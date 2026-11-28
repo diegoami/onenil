@@ -487,28 +487,32 @@ The committed post-week save (`desktop/faithful/fixtures/league-week28-played.js
 real-X11 harness is `desktop/faithful/played_window_check.py`. Engine tests:
 `desktop/faithful/tests/league_quick_match.rs`.
 
-## The quick-vs-watched league difference (review #238/#239, corrected by T124)
+## The watched league match is faithful (T124)
 
-[confirmed:archaeology T123 `000fe17`; native probe 2026-11-27] The native watched league admission
-(`prepared::Session::new_league` on the T119 fixture) completes 839 events and returns `0AB9:EBE2`,
-with `live_goals` `[1,2]` and `scores` `[2,1]` — Newcastle Utd 2 Blackburn R 1. The original
-T102/T123 witness is the **quick (Watch-off)** path: T123's unforced run ends **2-0** in 20,734
-draws with seven dispatcher actions, exactly T102/T117, and T49's Watch-off board shares the
-commentary panel. So the 2-1-vs-2-0 comparison is a difference between the watched and quick paths,
-**not** a demonstrated watched-engine divergence; there is no original watched league reference yet.
-The witnessed league week is reproduced by the quick engine (T118/T119); the watched league
-presentation remains an open gate, and the desktop refuses it rather than showing an unverified
-result.
+[confirmed:archaeology T124, 2026-11-28] The original watched league match is now
+captured in full and agrees with the native watched session on **every action and the
+final score**. The capture (T100 preparation state, `config+F2` watch flag, the watched
+match PIT divisor 1024) runs to `0AB9:E1F2` with **3,880 ticks, 170,933 draws and 839
+accepted actions**, final score **`[2, 1]`**. The native watched session emits 839
+events over the same 3,880 ticks, returns `0AB9:EBE2` and finishes `[2, 1]`.
 
-[archaeology T124 #283] captures the missing reference: the T100 preparation state with the
-recorded `0AB9:E24C`/`config+F2` watch intervention, the full accepted action/RNG/tick stream to
-`E1F2`. Its watched score replaces the quick 2-0 as the comparison target.
+Every action matches on code, player, secondary, side, club, minute and tick, from the
+tick-11 kickoff to the tick-3826 full time; the draw cursors differ by a constant 259,
+the setup-draw offset. The goals are identical — 56' player 2584 (club 130, side 0),
+79' player 2426 (122, 1) and 83' player 2436 (122, 1) — and **neither watched stream
+has a substitution action**. The quick path's 57' substitutions (2434 for 2427, 2423
+for 2435) are quick-only. The final D086/D087 pair is `[2, 1]`; the native `live_goals
+[1,2]` is the per-tick D0C4/C5 order, not the scoreboard order.
 
-[review #244] `python3 tools/compare_league_actions.py` compares the T123 quick dispatcher record
-with the native watched match: it aligns `score_changes` and dispatcher actions against
-`tick_live_goals`, goal events and substitution records, and prints the first real difference after
-the shared 0-0 opening. `--check` pins that quick-vs-watched difference and CI runs it, so neither
-side changes silently. The original quick record substitutes at 57' (2434 for 2427, 2423 for 2435);
-the native watched stream records no substitution action and no scene-player change. The
-watched-vs-watched comparison waits for T124.
+T123/T102 are the **quick (Watch-off)** path: 7 dispatcher actions, 2-0 and 20,734
+draws. The earlier "2-1 against 2-0" was therefore a quick-vs-watched path difference,
+not a watched-engine divergence. The watched league presentation's evidence gap is
+closed; the desktop still refuses it in `controller.rs`/`timeline.rs`, and delivering
+that presentation is a bounded native follow-up, not a fidelity investigation. The
+watched result is **2-1**, in the final board's order.
 
+[review #244] `python3 tools/compare_league_actions.py` remains the quick-vs-watched
+gate: it aligns the T123 quick dispatcher record with the native watched match and
+`--check` pins the first path difference (score change 0: quick `[1,2]` at 29' against
+watched `[1,0]` at 56'). The watched-vs-watched parity is archaeology T124's
+(`runs/T124/**`, `traces/T124/**`, `findings/F124.md`).

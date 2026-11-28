@@ -19,10 +19,11 @@ Electron/browser spike below is retained as superseded historical comparison, no
 The product runs the Rust engine and campaign in the native window, loads the original **load**
 route, edits the real squad, plays the computed match, posts the result exactly once and persists
 cash/week/result/table/next fixture across a fresh process. The witnessed league week is the quick
-(Watch-off) path; the only original league witness (T102/T123) is that quick path, so the native
-watched 2-1 has no watched reference yet (recorded in `campaign-state.md`). The desktop refuses it
-as an open gate until archaeology T124 captures the original watched league match. Browser delivery
-remains a separate later track.
+(Watch-off) path; archaeology T124 has now captured the original **watched** league match and the
+native watched session matches it exactly (839 actions, the 56'/79'/83' goals, final 2-1, no watched
+substitutions; `campaign-state.md`, `findings/F124.md`). The desktop still refuses the watched
+league presentation in `controller.rs`/`timeline.rs`, but that is now a delivery task, not an
+evidence gate. Browser delivery remains a separate later track.
 
 ## Historical: the T48 spike (superseded)
 
