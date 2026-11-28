@@ -18,6 +18,13 @@ const LEAGUE_SEED_SHA: &str = "9854d368bc5ed1e50c09182e18b989468602532317f2326b2
 /// the recorded return must be that one.
 const LEAGUE_NATIVE_RETURN: &str = "0AB9:EBE2";
 
+/// [confirmed:archaeology T124] The watched league match's own-club result
+/// (Blackburn 1 Newcastle 2); Watch off keeps the witnessed quick `[0, 2]`.
+pub const WATCHED_SCORE: [u16; 2] = [1, 2];
+
+/// The T104-rule projection for the watched 2-1, pinned so a drifted row fails.
+const WATCHED_TABLE_SHA: &str = "218e99c71f6b461c3ffc4c59c2fb62e2a8970663587859d4fa80fcb4d4ce1ca2";
+
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct LeagueSeed {
@@ -344,7 +351,7 @@ impl LeaguePlayed {
         Ok(self.prepared == seed.prepared_fixture
             && self.season == campaign.season
             && self.week_index == week_index
-            && self.score == seed.witnessed.score
+            && (self.score == seed.witnessed.score || self.score == WATCHED_SCORE)
             && self.native_return == LEAGUE_NATIVE_RETURN
             && self.request_revision < campaign.revision
             && self.request_sha256.len() == 64
@@ -446,6 +453,57 @@ pub(crate) fn league_table_reproduces() -> Result<(), String> {
     let round = crate::league_table::LeagueRound::captured()?;
     if !round.reproduces_captured_table() {
         return Err("the league table does not reproduce under the two-point rule".into());
+    }
+    Ok(())
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WatchedTable {
+    schema: String,
+    score: crate::league_table::Score,
+    rows: Vec<WatchedRow>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WatchedRow {
+    position: u8,
+    club: String,
+    row: crate::league_table::Row,
+}
+
+/// [T121] The watched 2-1 table must be the T104 model's projection, not a
+/// captured table with two rows edited.
+pub(crate) fn league_table_watched_reproduces() -> Result<(), String> {
+    let raw = include_bytes!("../fixtures/league-watched-table.json");
+    if format!("{:x}", Sha256::digest(raw)) != WATCHED_TABLE_SHA {
+        return Err("the watched league table fixture identity differs".into());
+    }
+    let fixture: WatchedTable = serde_json::from_slice(raw).map_err(|e| e.to_string())?;
+    if fixture.schema != "league-watched-table/1" {
+        return Err("unsupported watched league table schema".into());
+    }
+    if fixture.score.home_goals != 2 || fixture.score.away_goals != 1 {
+        return Err("the watched league table score differs".into());
+    }
+    let round = crate::league_table::LeagueRound::captured()?;
+    let rows: BTreeMap<String, crate::league_table::Row> = round
+        .apply_results(&round.watched_results(&fixture.score)?)
+        .into_iter()
+        .collect();
+    let table = round.watched_table(&fixture.score)?;
+    if table.len() != 16 || fixture.rows.len() != 16 {
+        return Err("the watched league table holds sixteen clubs".into());
+    }
+    for (position, (club, placed)) in table.iter().enumerate() {
+        let want = &fixture.rows[position];
+        if &want.club != club || want.position != *placed {
+            return Err("the watched league table order differs".into());
+        }
+        if rows.get(club) != Some(&want.row) {
+            return Err("the watched league table row differs".into());
+        }
     }
     Ok(())
 }
@@ -1005,6 +1063,66 @@ impl Campaign {
             return Err("the league week's following fixture differs".into());
         }
         league_table_reproduces()?;
+        self.validate()?;
+        if self.league_played.is_some() {
+            return Err("this fixture already has a recorded result".into());
+        }
+        if self != &ticket.campaign {
+            return Err("match completion is stale, foreign or unfinished".into());
+        }
+        self.transaction(|next| {
+            next.league_played = Some(LeaguePlayed {
+                prepared: seed.prepared_fixture.clone(),
+                season: ticket.campaign.season.clone(),
+                week_index: ticket.campaign.week_index,
+                request_revision: ticket.campaign.revision,
+                request_sha256: ticket.digest.clone(),
+                score,
+                native_return: native_return.into(),
+            });
+            next.cash = next
+                .cash
+                .checked_add(total_in)
+                .and_then(|v| v.checked_sub(total_out))
+                .ok_or("cash overflow")?;
+            Ok(())
+        })
+    }
+
+    /// [T121] The watched league result route: the T124-witnessed 2-1 commits
+    /// exactly once, with the T102 gate totals (score-independent) and the
+    /// unchanged following fixture. The table is the T104 model's 2-1 projection.
+    pub fn record_league_watched(
+        &mut self,
+        ticket: &MatchTicket,
+        score: [u16; 2],
+        native_return: &str,
+        total_in: i32,
+        total_out: i32,
+        following_competition: u8,
+        following_opponent: u16,
+        following_flags: u8,
+        following_name: &str,
+    ) -> Result<(), String> {
+        if ticket.kind != TicketKind::LeagueFixture {
+            return Err("match completion is stale, foreign or unfinished".into());
+        }
+        let seed = LeagueSeed::pinned()?;
+        if score != WATCHED_SCORE || native_return != LEAGUE_NATIVE_RETURN {
+            return Err("the watched league result differs".into());
+        }
+        if total_in != seed.cash.total_in || total_out != seed.cash.total_out {
+            return Err("the league week's authenticated movement differs".into());
+        }
+        let following = &seed.campaign.next_fixture;
+        if following.competition_code != following_competition
+            || following.opponent != following_opponent
+            || following.flags != following_flags
+            || following.opponent_name != following_name
+        {
+            return Err("the league week's following fixture differs".into());
+        }
+        league_table_watched_reproduces()?;
         self.validate()?;
         if self.league_played.is_some() {
             return Err("this fixture already has a recorded result".into());

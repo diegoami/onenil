@@ -347,3 +347,47 @@ fn the_played_table_fixture_is_the_model_output() {
         serde_json::from_str(include_str!("../fixtures/league-week28-table.json")).unwrap();
     assert_eq!(serde_json::to_value(played).unwrap(), fixture);
 }
+
+#[test]
+fn the_watched_table_fixture_is_the_model_output() {
+    use onenil_desktop::played_league;
+    let mut campaign = Campaign::initial_league().unwrap();
+    let ticket = campaign.match_ticket().unwrap();
+    campaign
+        .record_league_watched(
+            &ticket,
+            onenil_campaign::league_campaign::WATCHED_SCORE,
+            "0AB9:EBE2",
+            726_972,
+            80_639,
+            0,
+            103,
+            0,
+            "Chelsea",
+        )
+        .unwrap();
+    let played = played_league::played_league_watched(&campaign).unwrap();
+    let fixture: serde_json::Value =
+        serde_json::from_str(include_str!("../fixtures/league-week28-watched-table.json")).unwrap();
+    assert_eq!(serde_json::to_value(&played).unwrap(), fixture);
+    assert_eq!(
+        played
+            .rows
+            .iter()
+            .find(|row| row.club == "Newcastle Utd")
+            .unwrap()
+            .row
+            .goals_against,
+        31
+    );
+    assert_eq!(
+        played
+            .rows
+            .iter()
+            .find(|row| row.club == "Blackburn R")
+            .unwrap()
+            .row
+            .goals_for,
+        61
+    );
+}
