@@ -3,8 +3,10 @@
 
 T123 is the *quick* (Watch-off) dispatcher stream, not a watched match: the
 unforced T100 run ends 2-0 in 20,734 draws, exactly T102/T117. This tool
-therefore compares two different paths, not two watched engines. T124 captures
-the actual original watched league match for the later watched-vs-watched check.
+therefore compares two different paths, not two watched engines. Archaeology
+T124 captured the actual original watched league match and confirmed full parity
+with the native watched session (839 actions, final 2-1); this tool remains the
+quick-vs-watched gate.
 
 The original's T123 dispatcher actions and the native watched event stream are
 different vocabularies: the original records seven dispatcher actions (kickoff,
