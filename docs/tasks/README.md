@@ -176,3 +176,6 @@ One line per task: `- [T<nn>](T<nn>.md): <title> (#<issue>).`
 - [T118 The quick-result match engine](T118.md) (#232).
 - [T119 The desktop quick-result league week](T119.md) (#234).
 - [T120 The played league table and results screens](T120.md) (#236).
+
+- [T121 The watched league result transaction and table](T121.md) (#248).
+- [T122 The desktop watched league route](T122.md) (#249).
