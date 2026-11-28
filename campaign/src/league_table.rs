@@ -108,12 +108,21 @@ impl LeagueRound {
     /// The after-round rows under the given points values. Two and one are the
     /// captured rule; other values let a test prove the rule is load-bearing.
     pub fn apply_with(&self, win: u8, draw: u8) -> Vec<(String, Row)> {
+        self.apply_results_with(&self.results, win, draw)
+    }
+
+    /// The after-round rows for a substituted result list; the captured rule.
+    pub fn apply_results(&self, results: &[Score]) -> Vec<(String, Row)> {
+        self.apply_results_with(results, self.points[0], self.points[1])
+    }
+
+    fn apply_results_with(&self, results: &[Score], win: u8, draw: u8) -> Vec<(String, Row)> {
         let mut rows: Vec<(String, Row)> = self
             .clubs
             .iter()
             .map(|club| (club.club.clone(), club.pre.clone()))
             .collect();
-        for result in &self.results {
+        for result in results {
             let mut update = |name: &str, scored: u16, conceded: u16, at_home: bool| {
                 let row = rows
                     .iter_mut()
@@ -157,6 +166,36 @@ impl LeagueRound {
     /// The after-round rows under the captured rule.
     pub fn apply_round(&self) -> Vec<(String, Row)> {
         self.apply_with(self.points[0], self.points[1])
+    }
+
+    /// Replace the fixture result `home` v `away` with a watched score.
+    pub fn watched_results(&self, watched: &Score) -> Result<Vec<Score>, String> {
+        let mut results = self.results.clone();
+        let slot = results
+            .iter_mut()
+            .find(|result| result.home == watched.home && result.away == watched.away)
+            .ok_or("the watched score does not name a captured fixture")?;
+        *slot = watched.clone();
+        Ok(results)
+    }
+
+    /// Apply a watched score to the captured round and return the sorted table.
+    pub fn watched_table(&self, watched: &Score) -> Result<Vec<(String, u8)>, String> {
+        let rows = self.apply_results(&self.watched_results(watched)?);
+        let order: Vec<OrderRow> = rows
+            .into_iter()
+            .map(|(club, row)| OrderRow {
+                club,
+                pts: row.points,
+                goals_for: row.goals_for,
+                goals_against: row.goals_against,
+                position: 0,
+            })
+            .collect();
+        Ok(order_division(&order)
+            .into_iter()
+            .map(|(club, position)| (club.to_owned(), position))
+            .collect())
     }
 
     /// Whether every captured after-round row is what `apply_round` produces.
@@ -401,5 +440,70 @@ impl OrderWeek {
     /// The comparator's order for the week's rows.
     pub fn order(&self) -> Vec<(&str, u8)> {
         order_division(&self.rows)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// [T121] The accepted comparator must reproduce T104's captured 2-0 order
+    /// before it can order a watched 2-1 table.
+    #[test]
+    fn the_captured_order_is_the_comparator_output() {
+        let round = LeagueRound::captured().unwrap();
+        let rows: Vec<OrderRow> = round
+            .apply_round()
+            .into_iter()
+            .map(|(club, row)| OrderRow {
+                club,
+                pts: row.points,
+                goals_for: row.goals_for,
+                goals_against: row.goals_against,
+                position: 0,
+            })
+            .collect();
+        let captured = OrderWeek::captured(round.match_no).unwrap();
+        assert_eq!(order_division(&rows), captured.displayed());
+    }
+
+    /// [T121] The watched 2-1 is a projection of the captured rules; the quick
+    /// 2-0 still reproduces T104's captured table and order.
+    #[test]
+    fn the_watched_2_1_projects_from_the_captured_rules() {
+        let round = LeagueRound::captured().unwrap();
+        let order = OrderWeek::captured(round.match_no).unwrap();
+        let captured = order.displayed();
+        let quick = Score {
+            home: "Newcastle Utd".into(),
+            away: "Blackburn R".into(),
+            home_goals: 2,
+            away_goals: 0,
+        };
+        let quick_table: Vec<(String, u8)> = captured
+            .iter()
+            .map(|(club, position)| ((*club).to_owned(), *position))
+            .collect();
+        assert_eq!(round.watched_table(&quick).unwrap(), quick_table);
+
+        let watched = Score {
+            home: "Newcastle Utd".into(),
+            away: "Blackburn R".into(),
+            home_goals: 2,
+            away_goals: 1,
+        };
+        let results = round.watched_results(&watched).unwrap();
+        let rows: std::collections::BTreeMap<String, Row> =
+            round.apply_results(&results).into_iter().collect();
+        let newcastle = rows.get("Newcastle Utd").unwrap();
+        let blackburn = rows.get("Blackburn R").unwrap();
+        assert_eq!(newcastle.points, 45);
+        assert_eq!((newcastle.goals_for, newcastle.goals_against), (67, 31));
+        assert_eq!(blackburn.points, 38);
+        assert_eq!((blackburn.goals_for, blackburn.goals_against), (61, 35));
+        let table = round.watched_table(&watched).unwrap();
+        assert_eq!(table.len(), 16);
+        assert_eq!((table[0].0.as_str(), table[0].1), ("Newcastle Utd", 1));
+        assert_eq!((table[1].0.as_str(), table[1].1), ("Blackburn R", 2));
     }
 }

@@ -40,3 +40,37 @@ pub fn played_league(campaign: &Campaign) -> Option<PlayedLeague> {
         results: round.results,
     })
 }
+
+/// [T121] The watched 2-1 table: the T104 model's projection for the T124
+/// witnessed result, shown only when that result is the one recorded.
+pub fn played_league_watched(campaign: &Campaign) -> Option<PlayedLeague> {
+    if !crate::week::is_league(campaign) {
+        return None;
+    }
+    let played = campaign.league_played.as_ref()?;
+    if played.score != onenil_campaign::league_campaign::WATCHED_SCORE {
+        return None;
+    }
+    let watched = league_table::Score {
+        home: "Newcastle Utd".into(),
+        away: "Blackburn R".into(),
+        home_goals: 2,
+        away_goals: 1,
+    };
+    let round = league_table::LeagueRound::captured().ok()?;
+    let results = round.watched_results(&watched).ok()?;
+    let rows: std::collections::BTreeMap<String, league_table::Row> =
+        round.apply_results(&results).into_iter().collect();
+    let table = round.watched_table(&watched).ok()?;
+    let rows = table
+        .iter()
+        .map(|(club, position)| {
+            Some(PlayedRow {
+                position: *position,
+                club: club.clone(),
+                row: rows.get(club)?.clone(),
+            })
+        })
+        .collect::<Option<Vec<_>>>()?;
+    Some(PlayedLeague { rows, results })
+}
