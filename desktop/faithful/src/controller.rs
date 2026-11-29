@@ -28,6 +28,7 @@ pub enum Screen {
     CashFlow,
     TransferNews,
     TransferMarket,
+    Staff,
     Quit,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -44,6 +45,7 @@ pub enum Key {
     Escape,
     Space,
     Insert,
+    Delete,
     F7,
     F9,
     F10,
@@ -104,6 +106,8 @@ pub struct Controller {
     pub league_division: usize,
     /// [designed:T128] The witnessed transfer market's own screen state.
     pub market: crate::market::Market,
+    /// [designed:T130] The staff browser's own screen state.
+    pub staff: crate::staff::Browser,
     /// [confirmed: W033] The empty-results notice: the next key only dismisses it.
     pub notice: bool,
     pub exhibition: bool,
@@ -150,6 +154,7 @@ impl Default for Controller {
             history_top: 0,
             league_division: 0,
             market: crate::market::Market::new(),
+            staff: crate::staff::Browser::new(),
             notice: false,
             exhibition: false,
             match_ticket: None,
@@ -705,6 +710,11 @@ impl Controller {
                     self.league_division = 0;
                     self.screen = Screen::LeagueTables;
                 }
+                // [confirmed:T52 W049] The staff browser.
+                Key::Enter if self.menu == 5 => {
+                    self.staff = crate::staff::Browser::new();
+                    self.screen = Screen::Staff;
+                }
                 // [confirmed:T50 W036/W037] The transfer market's witnessed
                 // viewport; only the recorded player's terms are known (T128).
                 Key::Enter if self.menu == 3 => {
@@ -758,6 +768,25 @@ impl Controller {
                     }
                 }
                 crate::market::Action::None => (),
+            },
+            // [confirmed:T52, designed:T130] The recorded staff pages and the
+            // one witnessed hire; everything else is diagnosed.
+            Screen::Staff => match self.staff.key(key) {
+                crate::staff::Action::Leave => self.screen = Screen::Main,
+                crate::staff::Action::Hire(_) => {
+                    let candidate = self.staff.pages().candidate.clone();
+                    if let Err(error) = self.editor.campaign.record_scout_hire(
+                        &candidate.name,
+                        &candidate.country,
+                        &candidate.rating,
+                        candidate.cost_per_game,
+                        candidate.signing_on_fee,
+                    ) {
+                        self.staff.hired = false;
+                        self.staff.message = error;
+                    }
+                }
+                crate::staff::Action::None => (),
             },
             Screen::Players => match key {
                 Key::Up | Key::Down => {

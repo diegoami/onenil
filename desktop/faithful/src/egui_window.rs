@@ -35,6 +35,7 @@ impl eframe::App for Candidate {
                     egui::Key::Escape => Some(Key::Escape),
                     egui::Key::Space => Some(Key::Space),
                     egui::Key::Insert => Some(Key::Insert),
+                    egui::Key::Delete => Some(Key::Delete),
                     egui::Key::F7 => Some(Key::F7),
                     egui::Key::F9 => Some(Key::F9),
                     egui::Key::F10 => Some(Key::F10),
