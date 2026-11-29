@@ -1026,8 +1026,124 @@ impl Renderer {
         }
         self.text(0, 23, "Any key: management menu", TEXT, 0x000080, 80);
     }
+    /// [confirmed:T50, designed:T128] The witnessed market: the twenty listed
+    /// names, Gould's recorded details and terms, and the two witnessed bid
+    /// outcomes. Nothing beyond the records is drawn.
+    fn market_screen(&mut self, m: &crate::market::Market) {
+        let viewport = m.viewport();
+        let ink = TEXT;
+        let panel = 0x000080;
+        self.rect(0, 0, 80, 25, GROUND);
+        let title = format!("TRANSFERS   {}", viewport.tab);
+        self.text(0, 0, &title, CYAN, panel, 34);
+        match m.stage {
+            crate::market::Stage::List | crate::market::Stage::Accepted => {
+                let rows = m.rows();
+                for (i, row) in rows.iter().enumerate() {
+                    let fg = if i == m.index { panel } else { ink };
+                    let bg = if i == m.index { CYAN } else { GROUND };
+                    self.text(58, 2 + i, &format!("{:<13}", row.name), fg, bg, 13);
+                    self.text(71, 2 + i, &row.letter, fg, bg, 1);
+                }
+                self.text(
+                    0,
+                    23,
+                    "Up/Down: move   Enter: details   Esc: exit",
+                    ink,
+                    GROUND,
+                    47,
+                );
+                if m.stage == crate::market::Stage::Accepted {
+                    self.text(2, 21, "CONTRACT ACCEPTED : hit any key", CYAN, GROUND, 34);
+                }
+            }
+            crate::market::Stage::Offer => {
+                let d = &viewport.details;
+                self.text(
+                    0,
+                    1,
+                    &format!("{:<16} Age {}", d.name, d.age),
+                    ink,
+                    panel,
+                    30,
+                );
+                self.text(0, 2, &format!("Pos. {:<18}", d.position), ink, panel, 34);
+                self.text(
+                    0,
+                    3,
+                    &format!("Country {:<15} Height {}", d.country, d.height),
+                    ink,
+                    panel,
+                    44,
+                );
+                self.text(
+                    0,
+                    5,
+                    &format!("Contract status {:<22}", d.contract_status),
+                    ink,
+                    panel,
+                    40,
+                );
+                self.text(
+                    0,
+                    6,
+                    &format!(
+                        "Games remaining {:<14} Value {:>9}",
+                        d.games_remaining, d.value
+                    ),
+                    ink,
+                    panel,
+                    46,
+                );
+                self.text(
+                    0,
+                    8,
+                    &format!(
+                        "Club total: {} games, {} goals, avg {}",
+                        d.club_games, d.club_goals, d.club_average
+                    ),
+                    ink,
+                    panel,
+                    56,
+                );
+                self.text(0, 10, &format!("Wage {}", d.wage), ink, panel, 20);
+                self.text(0, 12, &format!("RATING {}", d.rating), ink, panel, 24);
+                self.text(50, 1, "MAKE YOUR", CYAN, panel, 12);
+                self.text(52, 2, "OFFER", CYAN, panel, 12);
+                self.text(52, 4, &format!("{:>9}", m.offer), ink, panel, 12);
+                self.text(50, 8, "Up/Down-change   (1000)", ink, GROUND, 30);
+                self.text(50, 9, "PgUp,PgDn-change  (10000)", ink, GROUND, 30);
+                self.text(50, 10, "Home,End-change (100000)", ink, GROUND, 30);
+                self.text(50, 12, "Enter-make offer", ink, GROUND, 20);
+                self.text(50, 13, "Esc-give up", ink, GROUND, 14);
+            }
+            crate::market::Stage::Contract => {
+                self.text(50, 1, "PLAYER CONTRACT", CYAN, panel, 17);
+                self.text(50, 3, &viewport.details.name, ink, panel, 12);
+                let values = [
+                    format!("Length {}", m.length),
+                    format!("Wage {}", m.wage),
+                    format!(
+                        "Allow internationals {}",
+                        if m.internationals { "yes" } else { "no" }
+                    ),
+                    format!("Signing on fee {}", m.signing_on_fee),
+                    "OFFER CONTRACT".to_string(),
+                ];
+                for (i, value) in values.iter().enumerate() {
+                    let fg = if i == m.category { CYAN } else { ink };
+                    self.text(50, 5 + i * 2, value, fg, panel, 26);
+                }
+                self.text(45, 17, "Enter-next category   Esc-cancel", ink, GROUND, 40);
+            }
+        }
+        if !m.message.is_empty() {
+            self.text(1, 24, &m.message, CYAN, GROUND, 78);
+        }
+    }
     pub fn draw(&mut self, c: &Controller) {
         match c.screen {
+            Screen::TransferMarket => self.market_screen(&c.market),
             // [confirmed: W033] The unplayed division table: the captured club
             // order and zero counters. No played row is invented here.
             Screen::LeagueTables => {
