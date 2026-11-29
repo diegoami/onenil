@@ -285,6 +285,26 @@ impl LiveJob {
             })();
             let _ = sender.send(Wire::End(result));
         });
+        // [T122] The league display pair follows the prepared fixture (the
+        // T119 Newcastle admission); the friendly routes keep the following
+        // slot, which is their own match fixture.
+        let league = campaign_match::profile(campaign)? == campaign_match::Profile::League;
+        let prepared = if league {
+            Some(
+                campaign
+                    .prepared_fixture
+                    .as_ref()
+                    .ok_or("the league campaign has no prepared fixture")?,
+            )
+        } else {
+            None
+        };
+        let opponent = prepared
+            .map(|row| u64::from(row.opponent))
+            .unwrap_or_else(|| u64::from(campaign.next_fixture.opponent));
+        let opponent_name = prepared
+            .map(|row| row.name.clone())
+            .unwrap_or_else(|| campaign.next_fixture.opponent_name.clone());
         Ok(Self {
             id,
             identity: binding,
@@ -300,14 +320,8 @@ impl LiveJob {
             reader_done: false,
             reaped: false,
             replacement_allowed,
-            expected_clubs: [
-                u64::from(campaign.club.id),
-                u64::from(campaign.next_fixture.opponent),
-            ],
-            expected_names: [
-                campaign.club.name.clone(),
-                campaign.next_fixture.opponent_name.clone(),
-            ],
+            expected_clubs: [u64::from(campaign.club.id), opponent],
+            expected_names: [campaign.club.name.clone(), opponent_name],
         })
     }
     pub fn pid(&self) -> u32 {

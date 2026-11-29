@@ -196,21 +196,43 @@ pub fn compute(root: &Path) -> Result<Timeline, String> {
 }
 pub fn compute_campaign(campaign: &onenil_campaign::Campaign) -> Result<Timeline, String> {
     let input = crate::campaign_match::admission(campaign)?;
-    let metadata = crate::campaign_match::metadata()?;
-    let display_clubs = [campaign.club.id, campaign.next_fixture.opponent];
-    let club_names = display_clubs.map(|id| {
-        metadata["clubs"][id.to_string()]
-            .as_str()
-            .map(str::to_owned)
-            .ok_or_else(|| "missing campaign club name".to_owned())
-    });
-    let [first, second] = club_names;
+    let profile = crate::campaign_match::profile(campaign)?;
+    // [T122] The league display pair follows the prepared fixture and the
+    // league names asset; the friendly routes keep the campaign metadata.
+    let (players, display_clubs, club_names) = match profile {
+        crate::campaign_match::Profile::League => {
+            let (players, club_names) = crate::campaign_match::league_display(campaign)?;
+            let opponent = campaign
+                .prepared_fixture
+                .as_ref()
+                .ok_or("the league campaign has no prepared fixture")?
+                .opponent;
+            let display_clubs = [campaign.club.id, opponent];
+            (players, display_clubs, club_names)
+        }
+        _ => {
+            let metadata = crate::campaign_match::metadata()?;
+            let display_clubs = [campaign.club.id, campaign.next_fixture.opponent];
+            let club_names = display_clubs.map(|id| {
+                metadata["clubs"][id.to_string()]
+                    .as_str()
+                    .map(str::to_owned)
+                    .ok_or_else(|| "missing campaign club name".to_owned())
+            });
+            let [first, second] = club_names;
+            (
+                metadata["players"].clone(),
+                display_clubs,
+                [first?, second?],
+            )
+        }
+    };
     compute_input(
         serde_json::to_value(input).map_err(|error| error.to_string())?,
-        &metadata["players"],
-        Some(crate::campaign_match::profile(campaign)?),
+        &players,
+        Some(profile),
         display_clubs.map(u64::from),
-        [first?, second?],
+        club_names,
     )
 }
 /// [designed:T78] Bounded read-only interval snapshot, produced by the engine
@@ -433,6 +455,19 @@ fn prepare_input(
         .iter()
         .map(|p| Ok((n(&p["id"])?, n(&p["p8"][0])?)))
         .collect::<Result<BTreeMap<_, _>, String>>()?;
+    // [T122 amendment] The league names asset witnesses only six players; the
+    // watched pitch needs 22 identities. Every setup player without a
+    // witnessed name renders by its witnessed id (the Sevilla opposition
+    // precedent) — fabricated names would be dishonest.
+    let mut names = names.clone();
+    if profile == Some(crate::campaign_match::Profile::League) {
+        for id in player_clubs.keys() {
+            let key = id.to_string();
+            if !names[&key].is_string() {
+                names[&key] = json!(format!("#{id}"));
+            }
+        }
+    }
     let messages: Vec<(String, String)> =
         serde_json::from_str(include_str!("../messages.json")).map_err(|e| e.to_string())?;
     let input = serde_json::from_value(input).map_err(|e| e.to_string())?;
@@ -450,10 +485,10 @@ fn prepare_input(
         Some(crate::campaign_match::Profile::Sevilla) => {
             return Err("the witnessed Sevilla route has no computed preparation".into())
         }
+        // [T122] The watched league route: the same prepared session under the
+        // league admission's own incoming witness (F124 watched parity).
         Some(crate::campaign_match::Profile::League) => {
-            return Err(
-                "the league fixture plays the quick result, not the watched timeline".into(),
-            )
+            onenil_engine::watched_compiled::prepared::Session::new_league(input)?
         }
         None => onenil_engine::watched_compiled::prepared::Session::new(input)?,
     };
@@ -470,7 +505,7 @@ fn prepare_input(
             initial,
             setup_draws,
             seed,
-            names: names.clone(),
+            names,
             messages,
             clubs,
             player_clubs,
@@ -861,20 +896,37 @@ impl LiveCampaign {
             );
         }
         let metadata = crate::campaign_match::metadata()?;
-        let clubs = [campaign.club.id, campaign.next_fixture.opponent];
-        let names = clubs.map(|id| {
-            metadata["clubs"][id.to_string()]
-                .as_str()
-                .map(str::to_owned)
-                .ok_or("missing campaign club name")
-        });
-        let [first, second] = names;
+        // [T122] The league display pair follows the prepared fixture and the
+        // league names asset; the friendly routes keep the campaign metadata.
+        let league = profile == crate::campaign_match::Profile::League;
+        let clubs = if league {
+            let opponent = campaign
+                .prepared_fixture
+                .as_ref()
+                .ok_or("the league campaign has no prepared fixture")?
+                .opponent;
+            [campaign.club.id, opponent]
+        } else {
+            [campaign.club.id, campaign.next_fixture.opponent]
+        };
+        let (players, club_names) = if league {
+            crate::campaign_match::league_display(campaign)?
+        } else {
+            let names = clubs.map(|id| {
+                metadata["clubs"][id.to_string()]
+                    .as_str()
+                    .map(str::to_owned)
+                    .ok_or("missing campaign club name")
+            });
+            let [first, second] = names;
+            (metadata["players"].clone(), [first?.into(), second?.into()])
+        };
         let (session, context) = prepare_input(
             serde_json::to_value(input).map_err(|e| e.to_string())?,
-            &metadata["players"],
+            &players,
             Some(profile),
             clubs.map(u64::from),
-            [first?.into(), second?.into()],
+            club_names,
         )?;
         Ok(Self {
             session,

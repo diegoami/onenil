@@ -187,8 +187,30 @@ impl Controller {
         self.request_campaign.as_ref() == Some(&self.editor.campaign)
     }
     fn fixture_matches(&self, clubs: &[u64], names: &[String; 2]) -> bool {
-        clubs.len() == 2
-            && clubs.contains(&u64::from(self.editor.campaign.club.id))
+        if clubs.len() != 2 {
+            return false;
+        }
+        // [T122] The league display pair follows the prepared fixture (the
+        // T119 Newcastle admission), not the following Chelsea slot.
+        if crate::campaign_match::profile(&self.editor.campaign)
+            == Ok(crate::campaign_match::Profile::League)
+        {
+            let Some(prepared) = self.editor.campaign.prepared_fixture.as_ref() else {
+                return false;
+            };
+            let display = [
+                u64::from(self.editor.campaign.club.id),
+                u64::from(prepared.opponent),
+            ];
+            let expected = [
+                self.editor.campaign.club.name.clone(),
+                prepared.name.clone(),
+            ];
+            return clubs.contains(&display[0])
+                && clubs.contains(&display[1])
+                && names == &expected;
+        }
+        clubs.contains(&u64::from(self.editor.campaign.club.id))
             && clubs.contains(&u64::from(self.editor.campaign.next_fixture.opponent))
             && *names
                 == [
@@ -301,6 +323,15 @@ impl Controller {
     /// worker; every other pair refuses here with readable feedback, before any
     /// engine contact. The snapshot stays read-only either way.
     fn confirm_replacement(&mut self, out_slot: usize, in_slot: usize) {
+        // [T122] The watched league match admits no replacement: the original
+        // made none in this match (T124), and the witnessed exchange belongs to
+        // the fresh route. The read-only squad view stays open either way.
+        if crate::campaign_match::profile(&self.editor.campaign)
+            == Ok(crate::campaign_match::Profile::League)
+        {
+            self.message = "The watched league match admits no replacement.".into();
+            return;
+        }
         let Some(playback) = self.interval_playback.as_ref() else {
             self.message = "The owned interval is gone.".into();
             return;
@@ -443,6 +474,17 @@ impl Controller {
     /// [designed:T65] Keep the computed receipt visible without claiming week progression.
     /// [designed:T91] The witnessed Sevilla result names itself once recorded.
     pub fn recorded_result_text(&self) -> Option<String> {
+        // [T122] The watched league result names itself once recorded: the
+        // managed-club score order the campaign stores.
+        if let Some(played) = self.editor.campaign.league_played.as_ref() {
+            return Some(format!(
+                "Result recorded: {} {}-{} {}. Continue through cash flow and transfer news.",
+                self.editor.campaign.club.name,
+                played.score[0],
+                played.score[1],
+                played.prepared.name
+            ));
+        }
         let (club, opponent, score, week) = match self.editor.campaign.second_fixture.as_ref() {
             Some(second) => (
                 self.editor.campaign.club.name.clone(),
@@ -487,22 +529,50 @@ impl Controller {
             first.map_err(|_| "score outside native storage")?,
             second.map_err(|_| "score outside native storage")?,
         ];
-        match (ticket.is_sevilla(), replacement) {
+        let league = !ticket.is_sevilla()
+            && crate::campaign_match::profile(&self.editor.campaign)
+                == Ok(crate::campaign_match::Profile::League);
+        if ticket.is_sevilla() {
             // [designed:T91] The witnessed Sevilla result posts with the
             // caller's own condition outcomes; the campaign validates them
             // against its pinned record before anything commits.
-            (true, None) => self.editor.campaign.record_sevilla_result(
+            if replacement.is_some() {
+                return Err("the witnessed Sevilla route admits no replacement".into());
+            }
+            return self.editor.campaign.record_sevilla_result(
                 &ticket,
                 score,
                 native_return,
                 condition_updates
                     .as_deref()
                     .ok_or("missing witnessed condition facts")?,
-            ),
-            (true, Some(_)) => Err("the witnessed Sevilla route admits no replacement".into()),
+            );
+        }
+        if league {
+            // [T122] The watched league result: T121's watched transaction,
+            // exactly once, with the T102 gate totals and the unchanged
+            // following fixture. The route admits no replacement.
+            if replacement.is_some() {
+                return Err("the watched league route admits no replacement".into());
+            }
+            let seed = onenil_campaign::league_campaign::LeagueSeed::pinned()?;
+            let following = self.editor.campaign.next_fixture.clone();
+            return self.editor.campaign.record_league_watched(
+                &ticket,
+                score,
+                native_return,
+                seed.cash.total_in,
+                seed.cash.total_out,
+                following.competition_code,
+                following.opponent,
+                following.flags,
+                &following.opponent_name,
+            );
+        }
+        match replacement {
             // [designed:T78] One campaign transaction: result ticket plus the
             // researched persisted roster exchange (archaeology T80 policy).
-            (false, Some(replacement)) => self.editor.campaign.record_match_with_replacement(
+            Some(replacement) => self.editor.campaign.record_match_with_replacement(
                 &ticket,
                 score,
                 native_return,
@@ -512,7 +582,7 @@ impl Controller {
                     .map_err(|_| "player id outside native storage")?,
                 u16::try_from(replacement.in_id).map_err(|_| "player id outside native storage")?,
             ),
-            (false, None) => self
+            None => self
                 .editor
                 .campaign
                 .record_match(&ticket, score, native_return),
@@ -638,10 +708,11 @@ impl Controller {
                     self.screen = Screen::Configuration;
                 }
                 // [confirmed:T102] The played league shows the round's results
-                // instead of the unplayed empty notice.
+                // instead of the unplayed empty notice; the watched 2-1 shows
+                // the T121 projection (T122).
                 Key::Enter
                     if self.menu == 7
-                        && crate::played_league::played_league(&self.editor.campaign).is_some() =>
+                        && crate::played_league::for_campaign(&self.editor.campaign).is_some() =>
                 {
                     self.screen = Screen::LeagueResults;
                 }
@@ -836,15 +907,20 @@ impl Controller {
                             && crate::campaign_match::profile(&self.editor.campaign)
                                 == Ok(crate::campaign_match::Profile::League)
                         {
-                            if self.watch_match {
-                                self.message = "The watched league match is not available in this build; turn Watch match off in Game configuration.".into();
-                                self.match_ticket = None;
-                                return;
-                            }
                             self.quick = None;
                             self.request_campaign = None;
                             self.job_id += 1;
-                            self.quick_requested = true;
+                            if self.watch_match {
+                                // [T122] The watched league route: the live
+                                // worker prepares the native watched session
+                                // from the T119 admission (F124 parity).
+                                self.request_campaign = Some(self.editor.campaign.clone());
+                                self.prepare_requested = true;
+                            } else {
+                                // [confirmed:T49/T102] Watch off keeps the
+                                // witnessed quick 2-0 at its real boundary.
+                                self.quick_requested = true;
+                            }
                             self.screen = Screen::Preparing;
                             return;
                         }

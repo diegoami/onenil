@@ -1008,7 +1008,8 @@ impl Renderer {
             0x000080,
             80,
         );
-        if let Some(played) = crate::played_league::played_league(&c.editor.campaign) {
+        // [T122] The watched 2-1 result shows the T121 model projection.
+        if let Some(played) = crate::played_league::for_campaign(&c.editor.campaign) {
             for (index, score) in played.results.iter().enumerate() {
                 self.text(
                     8,
@@ -1034,7 +1035,8 @@ impl Renderer {
                 // captured round-28 rows; Division One keeps the unplayed T116
                 // zeros.
                 if c.league_division == 0 {
-                    if let Some(played) = crate::played_league::played_league(&c.editor.campaign) {
+                    // [T122] The watched 2-1 result shows the T121 projection.
+                    if let Some(played) = crate::played_league::for_campaign(&c.editor.campaign) {
                         self.played_table(&played);
                         return;
                     }
