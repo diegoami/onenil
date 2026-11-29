@@ -179,3 +179,5 @@ One line per task: `- [T<nn>](T<nn>.md): <title> (#<issue>).`
 
 - [T121 The watched league result transaction and table](T121.md) (#248).
 - [T122 The desktop watched league route](T122.md) (#249).
+
+- [T127 The witnessed purchase transaction and its week posting](T127.md) (#252).
