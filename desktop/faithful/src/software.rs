@@ -61,6 +61,7 @@ pub fn run(
                 NativeKey::Escape => Some(Key::Escape),
                 NativeKey::Space => Some(Key::Space),
                 NativeKey::Insert => Some(Key::Insert),
+                NativeKey::Delete => Some(Key::Delete),
                 NativeKey::F7 => Some(Key::F7),
                 NativeKey::F9 => Some(Key::F9),
                 NativeKey::F10 => Some(Key::F10),

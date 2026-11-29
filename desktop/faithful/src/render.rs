@@ -1141,9 +1141,65 @@ impl Renderer {
             self.text(1, 24, &m.message, CYAN, GROUND, 78);
         }
     }
+    /// [confirmed:T52, designed:T130] The staff browser: the recorded page of
+    /// names, the recorded candidate's panel and the recorded answers.
+    fn staff_screen(&mut self, b: &crate::staff::Browser) {
+        let panel = 0x000080;
+        let ink = TEXT;
+        self.rect(0, 0, 80, 25, GROUND);
+        let title = format!("Currently viewing :  {}", b.role_name());
+        self.text(0, 1, &title, CYAN, GROUND, 40);
+        let names = b.names();
+        for (i, name) in names.iter().enumerate() {
+            let fg = if i == b.row { panel } else { ink };
+            let bg = if i == b.row { CYAN } else { GROUND };
+            self.text(1, 2 + i, &format!("{:<14}", name), fg, bg, 14);
+        }
+        if let Some((candidate, current, previous)) = b.panel() {
+            self.text(20, 2, "Name", ink, panel, 22);
+            self.text(43, 2, &format!("{:>14}", candidate.name), ink, panel, 15);
+            self.text(20, 4, "Country", ink, panel, 22);
+            self.text(43, 4, &format!("{:>14}", candidate.country), ink, panel, 15);
+            self.text(20, 6, "Rating", ink, panel, 22);
+            self.text(43, 6, &format!("{:>14}", candidate.rating), ink, panel, 15);
+            self.text(20, 8, "Current team", ink, panel, 22);
+            self.text(43, 8, &format!("{:>14}", current), ink, panel, 15);
+            self.text(20, 10, "Previous team", ink, panel, 22);
+            self.text(43, 10, &format!("{:>14}", previous), ink, panel, 15);
+            self.text(20, 12, "Cost per game", ink, panel, 22);
+            self.text(
+                43,
+                12,
+                &format!("{:>14}", candidate.cost_per_game),
+                ink,
+                panel,
+                15,
+            );
+            self.text(20, 14, "Signing-on bonus", ink, panel, 22);
+            self.text(
+                43,
+                14,
+                &format!("{:>14}", candidate.signing_on_fee),
+                ink,
+                panel,
+                15,
+            );
+        }
+        let footer = if b.hired {
+            "INS-Assistants   DEL-Physios   Enter: SACK Szulc   Esc-exit"
+        } else {
+            "INS-Assistants   DEL-Physios   Enter: Hire   Esc-exit"
+        };
+        self.text(20, 22, footer, ink, GROUND, 60);
+        if !b.message.is_empty() {
+            self.text(1, 24, &b.message, CYAN, GROUND, 78);
+        }
+    }
+
     pub fn draw(&mut self, c: &Controller) {
         match c.screen {
             Screen::TransferMarket => self.market_screen(&c.market),
+            Screen::Staff => self.staff_screen(&c.staff),
             // [confirmed: W033] The unplayed division table: the captured club
             // order and zero counters. No played row is invented here.
             Screen::LeagueTables => {
