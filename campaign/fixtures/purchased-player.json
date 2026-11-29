@@ -1,0 +1,33 @@
+{
+ "schema": "purchased-player/1",
+ "research_commit": "b815a525553359fda1cdda9993650296dea81bf8",
+ "sources": {
+  "identity": "runs/T126/identity-r0001.json",
+  "capture": "runs/T126/session-r0001"
+ },
+ "source_sha256": {
+  "runs/T126/identity-r0001.json": "bb30cb96f372b4e2f802091d3dfbe95c8fedb09c079134ce48f87822090e516e"
+ },
+ "player": {
+  "id": 2118,
+  "name": "J Gould",
+  "age": 26,
+  "current_position": 0,
+  "club_position": 0,
+  "individual_instructions": 17,
+  "availability": {
+   "condition_signed": 20,
+   "status_bits": 0
+  }
+ },
+ "contract": {
+  "fee": 370000,
+  "signing_on_fee": 37000,
+  "length": 1,
+  "wage": 740
+ },
+ "from_club": 106,
+ "to_club": 130,
+ "roster_slot": 18,
+ "evidence": "T126: save id 2118, club 106 (Coventry City) -> 130 (Blackburn R) roster slot 18, age 26, positions 0/0, condition 20, instructions 17, status 0; the club byte is the only field the purchase changes. T50/T125: contract Length 1, Wage 740, Signing-on fee 37,000, fee 370,000."
+}

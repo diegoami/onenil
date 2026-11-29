@@ -1,0 +1,35 @@
+{
+ "schema": "purchase-week/1",
+ "research_commit": "b815a525553359fda1cdda9993650296dea81bf8",
+ "sources": {
+  "statement": "runs/T125/session-r0004/step-0065.json",
+  "session": "runs/T125/session-r0004/session.json"
+ },
+ "source_sha256": {
+  "runs/T125/session-r0004/step-0065.json": "97c66a42098c2a3cbf21ecf53ea5e14dba4cdbe8ea2c93d885062dbc3afe4469",
+  "runs/T125/session-r0004/session.json": "deecdf7abc76863d97d48fc96d947669eb846221a656e1e0f809e14044b5624f"
+ },
+ "cash": {
+  "before": 452000,
+  "gate_receipts": 38761,
+  "player_salaries": 58060,
+  "staff_salaries": 4200,
+  "ground_maintenance": 7750,
+  "players_bought": 370000,
+  "contracts": 37000,
+  "total_in": 38761,
+  "total_out": 477010,
+  "funds": 13751
+ },
+ "following_fixture": {
+  "slot": 2,
+  "club": 130,
+  "opponent": 176,
+  "opponent_name": "Sevilla",
+  "competition_code": 1,
+  "flags": 0,
+  "venue_code": 0,
+  "opponent_flags": 0
+ },
+ "evidence": "T125 session-r0004 step-0065: the week after the purchase. Gate receipts 38,761 (the only cash in); player salaries 58,060, staff salaries 4,200, ground maintenance 7,750, players bought 370,000, contracts 37,000; total in 38,761, total out 477,010, club funds 13,751 from 452,000. T81's no-purchase week is 38,761/69,270, so the purchase adds 370,000 + 37,000 + 740."
+}
