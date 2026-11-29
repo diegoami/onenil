@@ -148,6 +148,51 @@ fn the_watch_switch_routes_the_league_fixture_and_cancellation_preserves_state()
 }
 
 #[test]
+fn the_played_league_prefers_the_watched_projection_only_for_the_watched_result() {
+    let mut campaign = Campaign::initial_league().unwrap();
+    assert!(played_league::for_campaign(&campaign).is_none());
+    let ticket = campaign.match_ticket().unwrap();
+    campaign
+        .record_league_week(
+            &ticket,
+            [0, 2],
+            "0AB9:EBE2",
+            726_972,
+            80_639,
+            0,
+            103,
+            0,
+            "Chelsea",
+        )
+        .unwrap();
+    // The quick 2-0 keeps the captured T104 round unchanged.
+    let quick = played_league::for_campaign(&campaign).unwrap();
+    let fixture: serde_json::Value =
+        serde_json::from_str(include_str!("../fixtures/league-week28-table.json")).unwrap();
+    assert_eq!(serde_json::to_value(&quick).unwrap(), fixture);
+    // The watched 2-1 replaces it with the T121 model projection.
+    let mut campaign = Campaign::initial_league().unwrap();
+    let ticket = campaign.match_ticket().unwrap();
+    campaign
+        .record_league_watched(
+            &ticket,
+            WATCHED_SCORE,
+            "0AB9:EBE2",
+            726_972,
+            80_639,
+            0,
+            103,
+            0,
+            "Chelsea",
+        )
+        .unwrap();
+    let watched = played_league::for_campaign(&campaign).unwrap();
+    let fixture: serde_json::Value =
+        serde_json::from_str(include_str!("../fixtures/league-week28-watched-table.json")).unwrap();
+    assert_eq!(serde_json::to_value(&watched).unwrap(), fixture);
+}
+
+#[test]
 fn the_watched_route_plays_to_the_real_boundaries_and_commits_once() {
     let campaign = Campaign::initial_league().unwrap();
     let mut controller = Controller::default();
@@ -226,8 +271,7 @@ fn the_watched_route_plays_to_the_real_boundaries_and_commits_once() {
     // The watched table and results are the T121 model projection.
     let played = played_league::played_league_watched(&controller.editor.campaign).unwrap();
     let fixture: serde_json::Value =
-        serde_json::from_str(include_str!("../fixtures/league-week28-watched-table.json"))
-            .unwrap();
+        serde_json::from_str(include_str!("../fixtures/league-week28-watched-table.json")).unwrap();
     assert_eq!(serde_json::to_value(&played).unwrap(), fixture);
     controller.menu = 7;
     controller.key(Key::Enter);

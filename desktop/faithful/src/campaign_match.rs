@@ -98,6 +98,38 @@ pub fn league_metadata() -> Result<Value, String> {
     Ok(value)
 }
 
+/// [T122] The watched league route's display identities: the campaign's own
+/// witnessed Blackburn names (the pinned T100 seed) plus the six T117 board
+/// names; the club pair follows the prepared fixture, not the following slot.
+/// Unwitnessed players stay unnamed here and render by their witnessed ids.
+pub fn league_display(campaign: &Campaign) -> Result<(Value, [String; 2]), String> {
+    let metadata = league_metadata()?;
+    let prepared = campaign
+        .prepared_fixture
+        .as_ref()
+        .ok_or("the league campaign has no prepared fixture")?;
+    let club_names = [
+        metadata["clubs"][campaign.club.id.to_string()]
+            .as_str()
+            .ok_or("missing league club name")?
+            .to_owned(),
+        metadata["clubs"][prepared.opponent.to_string()]
+            .as_str()
+            .ok_or("missing league opponent name")?
+            .to_owned(),
+    ];
+    let mut players = serde_json::Map::new();
+    for player in &campaign.players {
+        players.insert(player.id.to_string(), json!(player.name.clone()));
+    }
+    if let Some(named) = metadata["players"].as_object() {
+        for (id, name) in named {
+            players.insert(id.clone(), name.clone());
+        }
+    }
+    Ok((Value::Object(players), club_names))
+}
+
 pub fn admission(campaign: &Campaign) -> Result<Input, String> {
     let profile = profile(campaign)?;
     // [confirmed:archaeology T100/T119] The league preparation is the whole

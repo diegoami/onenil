@@ -146,16 +146,15 @@ fn the_configuration_panel_toggles_watch_off_and_back() {
 }
 
 #[test]
-fn the_league_preparation_requires_watch_off_and_records_the_quick_week() {
+fn the_league_preparation_with_watch_off_records_the_quick_week() {
     use onenil_desktop::controller::{Controller, Key, Screen};
     let mut controller = Controller::default();
     controller.editor.campaign = Campaign::initial_league().unwrap();
-    controller.key(Key::Enter);
-    assert_eq!(controller.screen, Screen::Preparation);
-    controller.key(Key::Enter);
-    assert_eq!(controller.screen, Screen::Preparation);
-    assert!(controller.message.contains("Watch match off"));
+    // [T122] Watch on now takes the watched league route (its own tests);
+    // the quick week below keeps the witnessed T119 route on Watch off.
     controller.watch_match = false;
+    controller.key(Key::Enter);
+    assert_eq!(controller.screen, Screen::Preparation);
     controller.key(Key::Enter);
     assert_eq!(controller.screen, Screen::Preparing);
     assert!(controller.quick_requested);

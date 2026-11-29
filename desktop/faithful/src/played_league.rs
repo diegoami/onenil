@@ -74,3 +74,10 @@ pub fn played_league_watched(campaign: &Campaign) -> Option<PlayedLeague> {
         .collect::<Option<Vec<_>>>()?;
     Some(PlayedLeague { rows, results })
 }
+
+/// [T122] The played round's screens: the watched projection when the watched
+/// 2-1 is the recorded result, otherwise the captured quick round. The quick
+/// 2-0 campaigns keep the T119/T120 presentation unchanged.
+pub fn for_campaign(campaign: &Campaign) -> Option<PlayedLeague> {
+    played_league_watched(campaign).or_else(|| played_league(campaign))
+}
