@@ -7,6 +7,7 @@ use std::{collections::BTreeSet, path::Path};
 pub mod league_campaign;
 pub mod league_display;
 pub mod league_table;
+pub mod purchase;
 mod result;
 pub mod sevilla_week;
 pub mod storage;
@@ -115,6 +116,10 @@ pub struct Campaign {
     /// `next_fixture` without an opponent (the 16-club schedule is complete).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub third_league_played: Option<crate::league_campaign::LeaguePlayed>,
+    /// [designed:T127] The one witnessed transfer purchase (archaeology
+    /// T125/T126): its terms and whether its week has posted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub purchase: Option<crate::purchase::Purchase>,
     pub next_fixture: Fixture,
     pub players: Vec<Player>,
 }
@@ -196,6 +201,7 @@ impl Campaign {
             league_played: None,
             second_league_played: None,
             third_league_played: None,
+            purchase: None,
             players: s.players,
         };
         c.validate()?;
@@ -210,6 +216,9 @@ impl Campaign {
         // The origin identifies the line; everything else is pinned inside its
         // own branch, and neither branch loosens the other's pins.
         if self.origin == crate::league_campaign::league_origin() {
+            if self.purchase.is_some() {
+                return Err("the witnessed purchase belongs to the friendly line".into());
+            }
             return self.validate_league_line();
         }
         let source = initial_source()?;
@@ -247,7 +256,14 @@ impl Campaign {
         let week_zero = self.week_index == source.week_index
             && self.cash == source.cash
             && self.next_fixture == source.next_fixture;
+        // [designed:T127] The same week, its witnessed purchase movement.
+        let week_one_purchased = self.week_index == 1
+            && self.purchase.as_ref().is_some_and(|p| p.posted)
+            && self.cash == crate::purchase::PurchaseWeek::pinned()?.cash.funds
+            && self.next_fixture == week_one_fixture
+            && self.played_fixture.is_some();
         let week_one = self.week_index == 1
+            && self.purchase.as_ref().is_none_or(|p| !p.posted)
             && self.cash == crate::result::WEEK_ONE_CASH
             && self.next_fixture == week_one_fixture
             // [designed:T95; #204] The week-one cash/fixture state is only
@@ -269,7 +285,7 @@ impl Campaign {
             || self.manager != source.manager
             || self.club.id != source.club.id
             || self.club.name != source.club.name
-            || !(week_zero || week_one || week_two)
+            || !(week_zero || week_one || week_one_purchased || week_two)
         {
             return Err("campaign context outside the supported saved club/fixture".into());
         }
@@ -307,13 +323,24 @@ impl Campaign {
                 return Err("the witnessed Sevilla condition outcomes differ".into());
             }
         }
-        self.validate_roster_and_players(&source)
+        self.validate_roster_and_players(&source)?;
+        self.validate_purchase()
+    }
+
+    /// [designed:T127] The shipped source line's own player ids.
+    pub(crate) fn source_player_ids() -> Result<Vec<u16>, String> {
+        Ok(initial_source()?.players.iter().map(|p| p.id).collect())
     }
     /// The roster and player-record identity checks, shared by both source
     /// lines: the roster carries exactly the source's ids, and every player
     /// record keeps its canonical name and club position.
     fn validate_roster_and_players(&self, source: &Source) -> Result<(), String> {
-        let expected: BTreeSet<_> = source.players.iter().map(|p| p.id).collect();
+        let mut expected: BTreeSet<_> = source.players.iter().map(|p| p.id).collect();
+        // [designed:T127, archaeology T126] Exactly one witnessed addition:
+        // the recorded purchase's own id, and nothing else.
+        if let Some(purchase) = self.purchase.as_ref() {
+            expected.insert(purchase.player_id);
+        }
         let roster: Vec<_> = self
             .club
             .first_team
@@ -331,6 +358,9 @@ impl Campaign {
             return Err("duplicate, missing or foreign player record".into());
         }
         for player in &self.players {
+            if Some(player.id) == self.purchase.as_ref().map(|p| p.player_id) {
+                continue;
+            }
             let original = source
                 .players
                 .iter()

@@ -28,11 +28,19 @@ impl SevillaWeek {
         serde_json::from_slice(raw).map_err(|e| e.to_string())
     }
     pub(crate) fn conditions_match(&self, campaign: &Campaign) -> bool {
-        campaign.players.len() == self.conditions.len()
-            && campaign
-                .players
-                .iter()
-                .all(|p| self.conditions.get(&p.id) == Some(&p.availability.condition_signed))
+        self.conditions_match_except(campaign, None)
+    }
+    /// [designed:T127] The witnessed condition outcomes bind the source squad;
+    /// a recorded purchase adds one row whose condition is bound by its own
+    /// record (purchase::validate_purchase), never by this receipt.
+    pub(crate) fn conditions_match_except(&self, campaign: &Campaign, extra: Option<u16>) -> bool {
+        campaign.players.len() == self.conditions.len() + usize::from(extra.is_some())
+            && campaign.players.iter().all(|p| {
+                if Some(p.id) == extra {
+                    return true;
+                }
+                self.conditions.get(&p.id) == Some(&p.availability.condition_signed)
+            })
     }
 }
 impl Campaign {
@@ -56,7 +64,7 @@ impl Campaign {
             || opponent != receipt.following_fixture.opponent
             || flags != receipt.following_fixture.flags
             || name != receipt.following_fixture.opponent_name
-            || !receipt.conditions_match(self)
+            || !receipt.conditions_match_except(self, self.purchase.as_ref().map(|p| p.player_id))
         {
             return Err(
                 "the Sevilla week's authenticated movement, fixture or conditions differ".into(),
