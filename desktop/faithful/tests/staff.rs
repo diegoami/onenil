@@ -18,13 +18,9 @@ fn to_szulc(c: &mut Controller) {
     c.key(Key::Insert);
     c.key(Key::Insert);
     assert_eq!(c.staff.role_name(), "Scouts");
-    // the first recorded scouts page; Down past its end turns to the page
-    // the capture reached, which ends in Szulc
-    for _ in 0..c.staff.names().len() {
-        c.key(Key::Down);
-    }
-    assert_eq!(c.staff.selected().as_deref(), Some("I Bobek"));
-    for _ in 0..18 {
+    // [confirmed:archaeology T132, F128] the whole Scouts pool is witnessed;
+    // Szulc is row 50 of it, and the window follows the cursor
+    for _ in 0..49 {
         c.key(Key::Down);
     }
     assert_eq!(c.staff.selected().as_deref(), Some("Z Szulc"));
@@ -47,7 +43,7 @@ fn the_pages_are_the_recorded_ones() {
 }
 
 #[test]
-fn the_roles_cycle_and_the_pages_turn_without_invented_rows() {
+fn the_roles_cycle_and_the_pool_clamps_without_invented_rows() {
     let mut c = browser();
     let assistants = c.staff.names();
     c.key(Key::Insert);
@@ -56,11 +52,15 @@ fn the_roles_cycle_and_the_pages_turn_without_invented_rows() {
     assert_eq!(c.staff.role_name(), "Scouts");
     let first = c.staff.names();
     assert_eq!(first[0], "A Cuccureddu");
+    // [confirmed:archaeology T132, F128] the pool's 200 entries all shift by
+    // one Down and the end clamps; no unwitnessed row ever appears
     for _ in 0..first.len() {
         c.key(Key::Down);
     }
-    assert_eq!(c.staff.page, 1);
-    assert_eq!(c.staff.selected().as_deref(), Some("I Bobek"));
+    assert_eq!(c.staff.names().len(), 200);
+    assert_eq!(c.staff.selected().as_deref(), Some("D Harmon"));
+    c.key(Key::Down);
+    assert_eq!(c.staff.selected().as_deref(), Some("D Harmon"));
     c.key(Key::Delete);
     assert_eq!(c.staff.role_name(), "Physios");
     assert_eq!(c.staff.names()[0], "S Giunta");

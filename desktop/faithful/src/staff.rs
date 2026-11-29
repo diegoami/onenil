@@ -7,6 +7,45 @@ use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 
 pub const PAGES_SHA: &str = "7afd209aa69d090a0f46ce112a2ca9f43a2a9f6f7d3a13ff602ce4aae5f21119";
+pub const POOL_SHA: &str = "cb585687e149b40d089bbc24d9fc16134293326515024ef990955c0537ade0ff";
+
+/// [confirmed:archaeology T132, F128] The whole Scouts pool: 200 candidates,
+/// walked one Down per stabilized step to its clamp. Z Szulc, the recorded
+/// candidate, is row 50; W Salvioni row 11; the incumbent T Parkes row 38.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Pool {
+    pub schema: String,
+    pub research_commit: String,
+    pub sources: BTreeMap<String, String>,
+    pub entries: Vec<String>,
+    pub evidence: String,
+}
+
+impl Pool {
+    pub fn pinned() -> Result<Self, String> {
+        let raw = include_bytes!("../fixtures/scouts-pool.json");
+        if format!("{:x}", Sha256::digest(raw)) != POOL_SHA {
+            return Err("scouts pool identity differs".into());
+        }
+        let pool: Self = serde_json::from_slice(raw).map_err(|e| e.to_string())?;
+        if pool.schema != "scouts-pool/1" {
+            return Err("the scouts pool's schema differs".into());
+        }
+        let pages = Pages::pinned()?;
+        let at = |index: usize, name: &str| {
+            if pool.entries.get(index).map(|s| s.as_str()) != Some(name) {
+                return Err(format!("{name} is not at the record's row {}", index + 1));
+            }
+            Ok(())
+        };
+        at(0, "A Cuccureddu")?;
+        at(10, "W Salvioni")?;
+        at(37, "T Parkes")?;
+        at(49, &pages.candidate.name)?;
+        Ok(pool)
+    }
+}
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -128,11 +167,47 @@ impl Browser {
 
     pub fn names(&self) -> Vec<String> {
         let role = self.role_name();
+        if role == "Scouts" {
+            // [confirmed:archaeology T132, F128] the whole pool is witnessed;
+            // the recorded pages were windows of this one list
+            return Pool::pinned().map(|pool| pool.entries).unwrap_or_default();
+        }
+        // the Assistants and Physios pools beyond their recorded pages are
+        // unwitnessed and stay refused
         self.pages
             .pages_of(&role)
             .get(self.page.min(self.role_pages().saturating_sub(1)))
             .map(|page| page.names.clone())
             .unwrap_or_default()
+    }
+
+    /// The window's first row: the cursor trails the window's bottom edge the
+    /// way the capture's own page followed the cursor (T132).
+    pub fn window_start(&self) -> usize {
+        let len = self.names().len();
+        self.row.saturating_sub(19).min(len.saturating_sub(20))
+    }
+
+    /// The incumbent the recorded candidate replaces.
+    pub fn incumbent(&self) -> Option<&str> {
+        let replaces = self.pages.candidate.replaces.as_str();
+        (!replaces.is_empty()).then_some(replaces)
+    }
+
+    /// The browser's own footer. T130's strings stand; the sack advertisement
+    /// extends to the incumbent's row, where the original's footer reads
+    /// `<- SACK Parkes` (T132, S054-scouts-down-37).
+    pub fn footer(&self) -> String {
+        if self.hired {
+            "INS-Assistants   DEL-Physios   Enter: SACK Szulc   Esc-exit".into()
+        } else if self.incumbent() == self.selected().as_deref() {
+            format!(
+                "INS-Assistants   DEL-Physios   Enter: SACK {}   Esc-exit",
+                self.pages.candidate.replaces
+            )
+        } else {
+            "INS-Assistants   DEL-Physios   Enter: Hire   Esc-exit".into()
+        }
     }
 
     pub fn selected(&self) -> Option<String> {
@@ -169,9 +244,10 @@ impl Browser {
                     let len = self.names().len();
                     if self.row + 1 < len {
                         self.row += 1;
-                    } else if self.page + 1 < self.role_pages() {
+                    } else if self.role_name() != "Scouts" && self.page + 1 < self.role_pages() {
                         // the capture's own movement: the next recorded page,
-                        // never an invented row in between
+                        // never an invented row in between. The Scouts pool is
+                        // witnessed end to end, so its window simply clamps.
                         self.page += 1;
                         self.row = 0;
                     }
@@ -197,6 +273,16 @@ impl Browser {
                     if self.hired && name == self.pages.candidate.name {
                         self.stage = Stage::SackConfirm;
                         self.message = self.pages.sack.question.clone();
+                        return Action::None;
+                    }
+                    // [confirmed:archaeology T132, S054-scouts-down-37] the
+                    // footer advertises the sack on the incumbent's own row,
+                    // but no incumbent dismissal is recorded: the question is
+                    // unwitnessed and the browser refuses before any change.
+                    if self.incumbent() == Some(name.as_str()) {
+                        self.message =
+                            "The incumbent's sack question is not recorded; no dismissal is possible."
+                                .into();
                         return Action::None;
                     }
                     match self.pages.answers.get(&name) {

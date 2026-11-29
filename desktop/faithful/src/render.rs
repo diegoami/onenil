@@ -1039,11 +1039,14 @@ impl Renderer {
         match m.stage {
             crate::market::Stage::List | crate::market::Stage::Accepted => {
                 let rows = m.rows();
-                for (i, row) in rows.iter().enumerate() {
+                // the window trails the cursor's bottom edge as the capture's
+                // own viewport did (T132)
+                let start = m.window_start();
+                for (i, row) in rows.iter().enumerate().skip(start).take(20) {
                     let fg = if i == m.index { panel } else { ink };
                     let bg = if i == m.index { CYAN } else { GROUND };
-                    self.text(58, 2 + i, &format!("{:<13}", row.name), fg, bg, 13);
-                    self.text(71, 2 + i, &row.letter, fg, bg, 1);
+                    self.text(58, 2 + i - start, &format!("{:<13}", row.name), fg, bg, 13);
+                    self.text(71, 2 + i - start, &row.letter, fg, bg, 1);
                 }
                 self.text(
                     0,
@@ -1150,10 +1153,13 @@ impl Renderer {
         let title = format!("Currently viewing :  {}", b.role_name());
         self.text(0, 1, &title, CYAN, GROUND, 40);
         let names = b.names();
-        for (i, name) in names.iter().enumerate() {
+        // the window trails the cursor's bottom edge as the capture's own
+        // page did (T132)
+        let start = b.window_start();
+        for (i, name) in names.iter().enumerate().skip(start).take(20) {
             let fg = if i == b.row { panel } else { ink };
             let bg = if i == b.row { CYAN } else { GROUND };
-            self.text(1, 2 + i, &format!("{:<14}", name), fg, bg, 14);
+            self.text(1, 2 + i - start, &format!("{:<14}", name), fg, bg, 14);
         }
         if let Some((candidate, current, previous)) = b.panel() {
             self.text(20, 2, "Name", ink, panel, 22);
@@ -1185,12 +1191,8 @@ impl Renderer {
                 15,
             );
         }
-        let footer = if b.hired {
-            "INS-Assistants   DEL-Physios   Enter: SACK Szulc   Esc-exit"
-        } else {
-            "INS-Assistants   DEL-Physios   Enter: Hire   Esc-exit"
-        };
-        self.text(20, 22, footer, ink, GROUND, 60);
+        let footer = b.footer();
+        self.text(20, 22, &footer, ink, GROUND, 60);
         if !b.message.is_empty() {
             self.text(1, 24, &b.message, CYAN, GROUND, 78);
         }
