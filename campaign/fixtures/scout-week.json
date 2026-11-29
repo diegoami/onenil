@@ -1,0 +1,35 @@
+{
+ "schema": "scout-week/1",
+ "research_commit": "bf366c3",
+ "sources": {
+  "statement": "runs/T52/session-r0001/step-0066.json",
+  "session": "runs/T52/session-r0001/session.json"
+ },
+ "source_sha256": {
+  "runs/T52/session-r0001/step-0066.json": "d0cbcc45c84af8fa1437473e463536e27608be908d17bda024196a5b691b0bb5",
+  "runs/T52/session-r0001/session.json": "fe7c91f2aeebca2491f23e2ce96d03321112ed8cb0c74e3aeea284d670916468"
+ },
+ "cash": {
+  "before": 452000,
+  "gate_receipts": 38761,
+  "player_salaries": 57320,
+  "staff_salaries": 4236,
+  "ground_maintenance": 7750,
+  "players_bought": 0,
+  "contracts": 29928,
+  "total_in": 38761,
+  "total_out": 99234,
+  "funds": 391527
+ },
+ "following_fixture": {
+  "slot": 2,
+  "club": 130,
+  "opponent": 176,
+  "opponent_name": "Sevilla",
+  "competition_code": 1,
+  "flags": 0,
+  "venue_code": 0,
+  "opponent_flags": 0
+ },
+ "evidence": "T52 session-r0001 step-0066: the hire week's statement. Gate receipts 38,761 (the only cash in); player salaries 57,320, staff salaries 4,236, ground maintenance 7,750, contracts 29,928; total in 38,761, total out 99,234, club funds 391,527 from 452,000. T125's no-hire week is 38,761/69,270 with staff salaries 4,200, so the hire adds 29,928 + 36. The displayed cost per game 516 is not the 36 and its relation is not established."
+}

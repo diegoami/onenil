@@ -387,6 +387,18 @@ impl Campaign {
             .played_fixture
             .as_ref()
             .ok_or("the friendly result must be recorded before the week completes")?;
+        // [designed:T129, archaeology T52] A staged witnessed hire makes this
+        // the hire week: its own authenticated movement, posted once.
+        if self.scout.as_ref().is_some_and(|h| !h.posted) {
+            return self.complete_scout_week(
+                total_in,
+                total_out,
+                following_competition,
+                following_opponent,
+                following_flags,
+                following_name,
+            );
+        }
         // [designed:T127, archaeology T125] A staged witnessed purchase makes
         // this the purchase week: its own authenticated movement, posted once.
         if self.purchase.as_ref().is_some_and(|p| !p.posted) {

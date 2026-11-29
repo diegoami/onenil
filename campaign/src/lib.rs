@@ -10,6 +10,7 @@ pub mod league_table;
 pub mod purchase;
 mod result;
 pub mod sevilla_week;
+pub mod staff;
 pub mod storage;
 pub use result::{MatchTicket, PlayedFixture};
 const SOURCE_SHA: &str = "ebafc57db43544adcf13d3c002f372e587d8cc201e4a1ae8aa1a74dd37e31483";
@@ -120,6 +121,9 @@ pub struct Campaign {
     /// T125/T126): its terms and whether its week has posted.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub purchase: Option<crate::purchase::Purchase>,
+    /// [designed:T129] The one witnessed staff hire (archaeology T52).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scout: Option<crate::staff::StaffHire>,
     pub next_fixture: Fixture,
     pub players: Vec<Player>,
 }
@@ -202,6 +206,7 @@ impl Campaign {
             second_league_played: None,
             third_league_played: None,
             purchase: None,
+            scout: None,
             players: s.players,
         };
         c.validate()?;
@@ -256,6 +261,12 @@ impl Campaign {
         let week_zero = self.week_index == source.week_index
             && self.cash == source.cash
             && self.next_fixture == source.next_fixture;
+        // [designed:T129] The same week, its witnessed hire movement.
+        let week_one_hired = self.week_index == 1
+            && self.scout.as_ref().is_some_and(|h| h.posted)
+            && self.cash == crate::staff::ScoutWeek::pinned()?.cash.funds
+            && self.next_fixture == week_one_fixture
+            && self.played_fixture.is_some();
         // [designed:T127] The same week, its witnessed purchase movement.
         let week_one_purchased = self.week_index == 1
             && self.purchase.as_ref().is_some_and(|p| p.posted)
@@ -285,7 +296,7 @@ impl Campaign {
             || self.manager != source.manager
             || self.club.id != source.club.id
             || self.club.name != source.club.name
-            || !(week_zero || week_one || week_one_purchased || week_two)
+            || !(week_zero || week_one || week_one_purchased || week_one_hired || week_two)
         {
             return Err("campaign context outside the supported saved club/fixture".into());
         }
@@ -324,7 +335,8 @@ impl Campaign {
             }
         }
         self.validate_roster_and_players(&source)?;
-        self.validate_purchase()
+        self.validate_purchase()?;
+        self.validate_staff()
     }
 
     /// [designed:T127] The shipped source line's own player ids.

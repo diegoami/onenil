@@ -1,0 +1,33 @@
+{
+ "schema": "scout-hire/1",
+ "research_commit": "bf366c3",
+ "sources": {
+  "browser": "runs/T52/session-r0001/step-0026.json",
+  "candidate": "runs/T52/session-r0001/step-0037.json",
+  "hired": "runs/T52/session-r0001/step-0040.json",
+  "session": "runs/T52/session-r0001/session.json"
+ },
+ "source_sha256": {
+  "runs/T52/session-r0001/step-0026.json": "1e1b8824bda8f15fcd6b6c23402a3cd57498ef441ee89f0e0997696893f18c0d",
+  "runs/T52/session-r0001/step-0037.json": "b384a9119c3cdcf5c28074bf153c83b3e3ed6a861d3513d2230349558cb7929a",
+  "runs/T52/session-r0001/step-0040.json": "542b924ca6565f93391d58a993c2911da7e019327567c862700f97fbb1a0cb75",
+  "runs/T52/session-r0001/session.json": "fe7c91f2aeebca2491f23e2ce96d03321112ed8cb0c74e3aeea284d670916468"
+ },
+ "candidate": {
+  "name": "Z Szulc",
+  "country": "POLAND",
+  "rating": "Vigilant",
+  "from_team": "Katowice",
+  "to_team": "Blackburn R",
+  "replaces": "T Parkes",
+  "cost_per_game": 516,
+  "signing_on_fee": 29928
+ },
+ "refusals": [
+  { "name": "N Pezzotti", "answer": "not interested" },
+  { "name": "A Cuccureddu", "answer": "refused" },
+  { "name": "W Salvioni", "answer": "refused" }
+ ],
+ "confirmation": "Okay? (Y/N)",
+ "evidence": "T52 session-r0001 W049/W050: the Scouts browser with Z Szulc of Katowice, Poland, Vigilant, cost per game 516, signing-on bonus 29,928; the Okay? (Y/N) confirmation, N cancelled, Enter again, Y hired; current team Blackburn R, previous Katowice; the staff panel shows him replacing T Parkes; funds still 452,000 at the hire. The other scouts' willingness is recorded only as their refusals."
+}
