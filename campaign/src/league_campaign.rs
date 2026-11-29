@@ -545,6 +545,7 @@ impl Campaign {
             second_league_played: None,
             third_league_played: None,
             purchase: None,
+            scout: None,
             players: s.players.clone(),
         };
         c.validate()?;

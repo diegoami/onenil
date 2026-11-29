@@ -154,6 +154,11 @@ impl Campaign {
         if self.purchase.is_some() {
             return Err("the witnessed purchase is already recorded".into());
         }
+        if self.scout.is_some() {
+            return Err(
+                "a scout hire already modifies this week; the combined case is unwitnessed".into(),
+            );
+        }
         if player != &receipt.player
             || fee != receipt.contract.fee
             || signing_on_fee != receipt.contract.signing_on_fee
