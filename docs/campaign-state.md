@@ -516,3 +516,56 @@ gate: it aligns the T123 quick dispatcher record with the native watched match a
 `--check` pins the first path difference (score change 0: quick `[1,2]` at 29' against
 watched `[1,0]` at 56'). The watched-vs-watched parity is archaeology T124's
 (`runs/T124/**`, `traces/T124/**`, `findings/F124.md`).
+
+## The witnessed purchase and its week (T127/T128)
+
+[confirmed:archaeology T125/T126; `findings/F125.md`, `F126.md`] The original's one recorded
+purchase is **J Gould**, save id **2118**: age 26, current/club position 0/0, condition 20,
+individual instructions 17, status 0, from Coventry City (club 106) into Blackburn's first-team
+roster **slot 18** (0-based; Coventry's slot 17). Only the club byte changes in his record. T50
+shows the contract's terms — fee **370,000**, signing-on fee **37,000**, wage **740**, length
+**1** — and a bid of **70,000** refused.
+
+`record_purchase` accepts exactly that row and those terms on the shipped state (week 0, 452,000
+available, the player absent, slot 18 empty) and **changes no cash**. The charge posts at the
+week's **completion**, as the original's statement does: Players bought 370,000, Contracts
+37,000, Player salaries 58,060 (740 over the no-purchase 57,320), Staff salaries 4,200, Ground
+maintenance 7,750, Gate receipts 38,761 → total out **477,010**, funds **13,751**. The three
+purchase lines are the whole difference: `477,010 − (370,000 + 37,000 + 740) = 69,270`, the
+plain week.
+
+The roster/player invariant is extended by exactly that one id and no other. A foreign id, a
+missing source id, another player, price, signing-on fee, wage, length or slot, a second
+purchase, a purchase beside a scout hire, or a week completed without the staged charge all
+refuse before any state change; `validate_purchase` re-derives the row, the slot and the posting
+from the pinned fixtures on every decode. Recorded and left unexplained: after the purchase,
+Coventry's vacated slot 17 holds id **3455**, which appears in no baseline roster (`F126`); it is
+not modelled.
+
+## The witnessed scout hire and its week (T129/T130)
+
+[confirmed:archaeology T52 `runs/T52/session-r0001`, W049/W050] The one recorded staff hire is
+**Z Szulc** of Katowice, Poland, rating Vigilant, cost per game **516**, signing-on bonus
+**29,928**, replacing **T Parkes** as the scout. The browser's other scouts are recorded only as
+refusals — `Pezzotti is not interested in joining you : hit any key`, and the same text for
+Cuccureddu and Salvioni — so no willingness rule is inferred.
+
+The hire itself changes **no cash** (funds stay 452,000); the week then posts the bonus as
+**Contracts 29,928** and the staff line as **4,236** (T125's no-hire baseline is 4,200, so the
+hire adds 29,928 + 36), giving total out **99,234** and funds **391,527**, once. Another
+candidate, other terms, a second hire, a hire beside a staged purchase, the plain week (69,270),
+the purchase week (477,010) and a foreign following fixture all refuse with no state change; the
+recorded hire is re-derived from the pinned fixtures on decode.
+
+The displayed **cost per game 516** is not the +36 staff delta. Both are witnessed; their
+relation is not, and nothing treats 516 as the weekly charge. Establishing it needs a second hire
+week or the static wage routine — an open research question, not a native rule.
+
+### The window cannot yet complete a purchase or hire week
+
+[designed] `WeekReceipt::for_campaign` in `desktop/faithful/src/week.rs` returns the plain week's
+statement (38,761 in / 69,270 out) unless the campaign is in the league or in the Sevilla week.
+After a staged purchase or hire the campaign's own completion correctly refuses that movement
+(`the purchase week's authenticated movement differs`), so the market and staff screens can
+record the transaction but the window cannot yet finish that week. The next transfer/staff slice
+is the staged week's own cash-flow/transfer-news receipt — not accepting 69,270 for either week.

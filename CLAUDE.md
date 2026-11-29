@@ -56,8 +56,11 @@ See [the desktop fidelity contract](docs/desktop-fidelity/README.md). The Rust e
    and merges on whichever model the owner runs it on, and spawns helpers on its own judgment.
 2. Work on a branch in the checkout at hand, one task at a time per checkout. Never `git stash`,
    never force-push, never rewrite `main`.
-3. One task, one PR, squash-merged once its Done-when lines and CI pass:
-   `gh pr merge <pr> --squash --match-head-commit <sha>`.
+3. One task, one PR, merged with a **merge commit** (the task's own commits are kept, as
+   onenil-archaeology does) once its Done-when lines and CI pass:
+   `gh pr merge <pr> --merge --match-head-commit <full-sha>`. Pass all 40 characters; a short sha
+   is refused. [designed: 2026-11-29] Replaces the earlier squash rule, which T127–T130 no longer
+   followed.
 4. [designed: owner, 2026-10-29, as in malpaco] Only milestones mandate a review. No session starts
    a review: the main session writes the prompt and the owner runs it on a model of their choice.
    Relay review findings in full.
@@ -87,6 +90,10 @@ See [the desktop fidelity contract](docs/desktop-fidelity/README.md). The Rust e
 14. **Nothing of the original game in git.** No executable, data, palette, font, save or savestate
     byte, and nothing that embeds them, in this repository or its releases
     (`tools/check_originals.py`).
+15. [designed: owner, 2026-11-24] **Keep going between tickets.** A session does not stop after each
+    merged task to ask which comes next: it continues to the next candidate it already named, one
+    task at a time, and stops only for an owner decision, a milestone review, a blocker it cannot
+    resolve, or when the named work is done. Report each merge as it lands.
 
 [designed: owner clarification, 2026-11-08] Original screens are design references
 and mockups, not a directive for total visual conversion. Preserve the recognisable

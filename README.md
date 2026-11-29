@@ -33,7 +33,8 @@ initial main menu. Press E on preparation for the separate fixed native exhibiti
 See [saved-club state, launch and limits](docs/campaign-state.md).
 Player options now implement Reposition, Club position and the observed goalkeeper
 Positioning cycle under Change tactics. Save/reload retains those edits. Other
-instruction rows and management actions remain unavailable.
+instruction rows remain unavailable, and so do the management entries whose captures
+the evidence does not reach.
 Acknowledge full time to record the computed fixture result, then use F7 to save it.
 Reload retains the recorded score, funds, lineup, instructions, week and the
 advertised next fixture (Sevilla/Aragones, Friendly #2), and blocks replay of
@@ -43,6 +44,18 @@ friendly post-match caller exists as a research-verified bounded route
 ([archaeology T88/T89](https://github.com/diegoami/onenil-archaeology/pull/193))
 that this desktop flow does not call yet. See the
 [persisted week route](records/T80/README.md).
+
+The main menu also opens the two witnessed management screens. **Transfer market** (fourth entry)
+draws the recorded 20-row domestic viewport, J Gould's details and offer editor, answers a 70,000
+bid with `BID REFUSED : try again`, and takes the 370,000 contract (37,000 signing-on fee, wage 740,
+length 1) into the campaign purchase at roster slot 18 without moving cash. **New staff** (sixth
+entry) draws the recorded Assistants, Physios and Scouts pages, repeats each candidate's recorded
+answer, and takes Z Szulc's `Okay? (Y/N)` into the witnessed hire (29,928 signing-on bonus, 516
+advertised per game, cash still 452,000). Both charges post at the week's completion inside the
+campaign (funds 13,751 and 391,527; see
+[saved-club state](docs/campaign-state.md)), but the window's cash-flow statement still shows the
+plain week, so that week cannot yet be completed from the window. Rows, players, tabs and roles the
+captures do not show refuse with a stated reason.
 
 Campaign play now uses the live halftime flow. Space opens reached commentary;
 Esc or Enter opens the bench. At HALF TIME, press a key to review the bench,

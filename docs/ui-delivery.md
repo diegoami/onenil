@@ -1,11 +1,11 @@
 # UI delivery comparison
 
-[designed: owner, 2026-11-06; updated 2026-11-27 after the B1–B6 milestone] **Desktop primary;
-browser secondary.** The selected production toolkit is the **software window** (`minifb` +
-`fontdue`, #103). The native Rust engine, campaign and desktop deliver B1–B6; the T48
+[designed: owner, 2026-11-06; updated 2026-11-29 after the transfer and staff slices] **Desktop
+primary; browser secondary.** The selected production toolkit is the **software window** (`minifb` +
+`fontdue`, #103). The native Rust engine, campaign and desktop deliver B1–B9; the T48
 Electron/browser spike below is retained as superseded historical comparison, not the delivery.
 
-## Delivered: the native software window (B1–B6)
+## Delivered: the native software window (B1–B9)
 
 | Gate | Delivered | Evidence |
 | --- | --- | --- |
@@ -15,15 +15,27 @@ Electron/browser spike below is retained as superseded historical comparison, no
 | B4 edited XI feeds preparation and posts once | T115 #227 → `db727dd` | `records/T115/window-r0006.json` (58 steps, 33 images), fresh-process reload |
 | B5 one complete friendly week | PR #175 → `efd7fc5` | settled full time, exactly-once result, cash flow (38,761 / 69,270), transfer news |
 | B6 one league result/table/next fixture | T116 #229, T117 #231, T118 #233, T119 #235, T120 #237 | `records/T119/window-r0007.json`, `records/T120/window-r0003.json`, `tools/replay_quick_match.py --check` |
+| The watched league presentation (Watch on) | T121 #248, T122 #249 → `d9e4401` | `records/T122/window-r0003.json`: 2-1 with the three goals, committed once, watched table |
+| Transfer market: recorded bid, contract and purchase | T127 #252, T128 #254 | 20-row recorded viewport, 70,000 refusal, 370,000 contract → the campaign's purchase; cash unchanged at the contract |
+| Staff browser and the witnessed hire | T129 #256, T130 #258 | recorded Assistants/Physios/Scouts pages, the three refusal texts, `Okay? (Y/N)`, Z Szulc hired with cash still 452,000 |
 
 The product runs the Rust engine and campaign in the native window, loads the original **load**
 route, edits the real squad, plays the computed match, posts the result exactly once and persists
-cash/week/result/table/next fixture across a fresh process. The witnessed league week is the quick
-(Watch-off) path; archaeology T124 has now captured the original **watched** league match and the
-native watched session matches it exactly (839 actions, the 56'/79'/83' goals, final 2-1, no watched
-substitutions; `campaign-state.md`, `findings/F124.md`). The desktop still refuses the watched
-league presentation in `controller.rs`/`timeline.rs`, but that is now a delivery task, not an
-evidence gate. Browser delivery remains a separate later track.
+cash/week/result/table/next fixture across a fresh process. The witnessed league week has both
+paths: Watch off is the quick 2-0 (T119/T120), and Watch on now plays the original **watched** match
+(T122) — the session matches archaeology T124 exactly (839 actions, the 56'/79'/83' goals, final 2-1,
+no watched substitutions; `campaign-state.md`, `findings/F124.md`) and commits once to the watched
+table. Browser delivery remains a separate later track.
+
+The management breadth beyond the squad is two more witnessed screens: the **Transfer market**
+(the recorded 20-row domestic viewport, J Gould's details and offer, the 70,000 refusal, the 370,000
+contract into T127's purchase) and **New staff** (the recorded Assistants/Physios/Scouts pages, the
+three `is not interested` texts, Z Szulc's `Okay? (Y/N)` into T129's hire). Both stop where the
+capture stops: the rows between the two Scout pages, the other market players' terms, the other
+market tabs, hiring an assistant or physio and affirmative sacking are unwitnessed and refuse with a
+stated reason. The purchase and hire post at the **week's completion** (13,751 and 391,527), but the
+window's cash-flow statement still shows the plain week's movement, so completing that week from the
+window refuses until that receipt is delivered (`campaign-state.md`).
 
 ## Historical: the T48 spike (superseded)
 
