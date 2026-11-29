@@ -18,6 +18,7 @@ Electron/browser spike below is retained as superseded historical comparison, no
 | The watched league presentation (Watch on) | T121 #248, T122 #249 → `d9e4401` | `records/T122/window-r0003.json`: 2-1 with the three goals, committed once, watched table |
 | Transfer market: recorded bid, contract and purchase | T127 #252, T128 #254 | 20-row recorded viewport, 70,000 refusal, 370,000 contract → the campaign's purchase; cash unchanged at the contract |
 | Staff browser and the witnessed hire | T129 #256, T130 #258 | recorded Assistants/Physios/Scouts pages, the three refusal texts, `Okay? (Y/N)`, Z Szulc hired with cash still 452,000 |
+| The history chapter's recorded screens | T131 #260 | the two recorded refusal notices, the empty transfer-history page and the three recorded team panels verbatim from the T53 records; the page and browser refuse once a week is played or a purchase/hire is staged |
 
 The product runs the Rust engine and campaign in the native window, loads the original **load**
 route, edits the real squad, plays the computed match, posts the result exactly once and persists
@@ -27,15 +28,17 @@ paths: Watch off is the quick 2-0 (T119/T120), and Watch on now plays the origin
 no watched substitutions; `campaign-state.md`, `findings/F124.md`) and commits once to the watched
 table. Browser delivery remains a separate later track.
 
-The management breadth beyond the squad is two more witnessed screens: the **Transfer market**
+The management breadth beyond the squad is three more witnessed screens: the **Transfer market**
 (the recorded 20-row domestic viewport, J Gould's details and offer, the 70,000 refusal, the 370,000
-contract into T127's purchase) and **New staff** (the recorded Assistants/Physios/Scouts pages, the
-three `is not interested` texts, Z Szulc's `Okay? (Y/N)` into T129's hire). Both stop where the
-capture stops: the rows between the two Scout pages, the other market players' terms, the other
-market tabs, hiring an assistant or physio and affirmative sacking are unwitnessed and refuse with a
-stated reason. The purchase and hire post at the **week's completion** (13,751 and 391,527), but the
-window's cash-flow statement still shows the plain week's movement, so completing that week from the
-window refuses until that receipt is delivered (`campaign-state.md`).
+contract into T127's purchase), **New staff** (the recorded Assistants/Physios/Scouts pages, the
+three `is not interested` texts, Z Szulc's `Okay? (Y/N)` into T129's hire) and the **history
+chapter's routes** (the two recorded refusal notices, the empty transfer-history page and the three
+recorded team panels, T131). Each stops where the capture stops: the rows between the two Scout
+pages, the other market players' terms, the other market tabs, hiring an assistant or physio,
+affirmative sacking, the unrecorded clubs' panels and any transfer-history row are unwitnessed and
+refuse with a stated reason. The purchase and hire post at the **week's completion** (13,751 and
+391,527), but the window's cash-flow statement still shows the plain week's movement, so completing
+that week from the window refuses until that receipt is delivered (`campaign-state.md`).
 
 ## Historical: the T48 spike (superseded)
 

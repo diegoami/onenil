@@ -29,6 +29,7 @@ pub enum Screen {
     TransferNews,
     TransferMarket,
     Staff,
+    TeamHistory,
     Quit,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -108,6 +109,8 @@ pub struct Controller {
     pub market: crate::market::Market,
     /// [designed:T130] The staff browser's own screen state.
     pub staff: crate::staff::Browser,
+    /// [confirmed:T53 W044] The recorded history chapter's page and panels.
+    pub team_history: crate::team_history::Browser,
     /// [confirmed: W033] The empty-results notice: the next key only dismisses it.
     pub notice: bool,
     pub exhibition: bool,
@@ -155,6 +158,7 @@ impl Default for Controller {
             league_division: 0,
             market: crate::market::Market::new(),
             staff: crate::staff::Browser::new(),
+            team_history: crate::team_history::Browser::new(),
             notice: false,
             exhibition: false,
             match_ticket: None,
@@ -742,6 +746,39 @@ impl Controller {
                         .map(|display| display.empty_results)
                         .unwrap_or_else(|error| error);
                 }
+                // [confirmed:T53 W043] The recorded statistics prerequisite:
+                // the notice is the only recorded state, in every state this
+                // build can reach (league match #4 never happens).
+                Key::Enter if self.menu == 11 => {
+                    self.notice = true;
+                    self.message = crate::team_history::Screens::pinned()
+                        .map(|screens| screens.statistics_refusal)
+                        .unwrap_or_else(|error| error);
+                }
+                // [confirmed:T53 W044] The recorded transfer-history page and
+                // the three recorded team panels, only at the state the
+                // capture witnesses: before any week and with no purchase or
+                // hire staged, whose panels and rows are then unwitnessed.
+                Key::Enter if self.menu == 12 => {
+                    let campaign = &self.editor.campaign;
+                    if campaign.week_index == 0
+                        && campaign.purchase.is_none()
+                        && campaign.scout.is_none()
+                    {
+                        self.team_history = crate::team_history::Browser::new();
+                        self.screen = Screen::TeamHistory;
+                    } else {
+                        self.message = "The history screens are recorded only before the first week; a played week or a staged purchase or hire is not recorded.".into();
+                    }
+                }
+                // [confirmed:T53 W045] The recorded seasonal prerequisite; no
+                // completed season is reachable in this build.
+                Key::Enter if self.menu == 13 => {
+                    self.notice = true;
+                    self.message = crate::team_history::Screens::pinned()
+                        .map(|screens| screens.seasonal_refusal)
+                        .unwrap_or_else(|error| error);
+                }
                 Key::F7 => self.save_requested = true,
                 Key::F9 => {
                     self.load_requested = true;
@@ -787,6 +824,12 @@ impl Controller {
                     }
                 }
                 crate::staff::Action::None => (),
+            },
+            // [confirmed:T53 W044] The recorded transfer-history page and the
+            // three recorded team panels; unrecorded directions clamp.
+            Screen::TeamHistory => match self.team_history.key(key) {
+                crate::team_history::Action::Leave => self.screen = Screen::Main,
+                crate::team_history::Action::None => (),
             },
             Screen::Players => match key {
                 Key::Up | Key::Down => {

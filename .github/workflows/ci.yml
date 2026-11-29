@@ -67,6 +67,16 @@ jobs:
           persist-credentials: false
       - name: Check the captured unplayed divisions and empty notice
         run: python3 campaign/import_league_display.py --research-root .cache/league-display-source --check
+      - name: Fetch the captured history screens
+        uses: actions/checkout@v4
+        with:
+          repository: diegoami/onenil-archaeology
+          ref: b815a525553359fda1cdda9993650296dea81bf8
+          fetch-depth: 0
+          path: .cache/history-screens-source
+          persist-credentials: false
+      - name: Check the captured history chapter's screens
+        run: python3 desktop/faithful/import_history_screens.py --research-root .cache/history-screens-source --check
       - run: cargo test --manifest-path campaign/Cargo.toml --locked
       - name: Check the witnessed Sevilla reference assets
         run: |

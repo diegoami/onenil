@@ -569,3 +569,29 @@ After a staged purchase or hire the campaign's own completion correctly refuses 
 (`the purchase week's authenticated movement differs`), so the market and staff screens can
 record the transaction but the window cannot yet finish that week. The next transfer/staff slice
 is the staged week's own cash-flow/transfer-news receipt — not accepting 69,270 for either week.
+
+## The history chapter's recorded screens (T131)
+
+[confirmed:archaeology T53 `runs/T53/session-r0001`, W043/W044/W045] The management menu's three
+history entries render what the supplied save witnesses. **Statistics** and **Seasonal history**
+open their recorded refusal notices — `Not available until after league match #4 : hit any key`
+(step-0013) and `No history available until a full season is completed : hit any key` (step-0023)
+— dismissed by the next key with the item still selected. Both texts stay true in every state the
+campaign can reach: its league counts never reach match #4 (the witnessed weeks complete the
+schedule) and no completed season is reachable.
+
+**Player/team history** opens the recorded empty `PLAYER TRANSFER HISTORY` page (step-0016, footer
+`↑↓-more   ◄┘-team histories   Esc-exit`); Down leaves it empty. Enter opens the team histories
+browser, which draws the three recorded panels verbatim — Blackburn R, Manchester Utd (Down),
+Aston Villa (Right, DIVISION ONE) — with the career values the capture shows (A Shearer 33,
+N Marker 111; B McLair 121 and 204; D Atkinson 57, P McGrath 184) and zeros everywhere else,
+because the supplied save has played no league match. Movement follows the capture's own moves and
+their reverses; every other direction and club clamps, and Escape returns to management with the
+item selected.
+
+The page and browser are admitted only at the capture's state — week 0 with no purchase and no
+hire staged; a played week or a staged modification refuses with a stated reason. The panels'
+season values after a played week and the transfer row of the witnessed purchase are unwitnessed,
+and the fixture's zeros are the recorded pre-season values, not derived season state.
+`fixtures/history-screens.json` is pinned line for line to the six T53 records by
+`desktop/faithful/import_history_screens.py --check` at b815a52.
