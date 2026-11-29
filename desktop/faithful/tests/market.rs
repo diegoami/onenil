@@ -28,7 +28,7 @@ fn the_viewport_is_the_witnessed_one() {
     assert_eq!(viewport.details.wage, 740);
     assert_eq!(viewport.contract.signing_on_fee, 37_000);
     let c = market();
-    assert_eq!(c.market.rows().len(), 20);
+    assert_eq!(c.market.rows().len(), 77);
     assert_eq!(c.market.rows()[0].name, "J Gould");
 }
 
@@ -78,8 +78,8 @@ fn the_accepted_offer_records_the_purchase_and_leaves_cash_alone() {
     assert_eq!(c.editor.campaign.club.first_team[18], Some(2118));
     c.key(Key::Space);
     assert_eq!(c.market.stage, Stage::List);
-    assert_eq!(c.market.rows().len(), 19);
-    assert!(c.market.rows().iter().all(|row| row.player_id.is_none()));
+    assert_eq!(c.market.rows().len(), 76);
+    assert!(c.market.rows().iter().all(|row| row.name != "J Gould"));
 }
 
 #[test]

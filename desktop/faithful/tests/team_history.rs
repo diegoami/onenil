@@ -152,10 +152,8 @@ fn a_staged_hire_refuses_the_entry() {
     assert_eq!(c.screen, Screen::Staff);
     c.key(Key::Insert);
     c.key(Key::Insert);
-    for _ in 0..c.staff.names().len() {
-        c.key(Key::Down);
-    }
-    for _ in 0..18 {
+    // [confirmed:archaeology T132, F128] Szulc is row 50 of the witnessed pool
+    for _ in 0..49 {
         c.key(Key::Down);
     }
     assert_eq!(c.staff.selected().as_deref(), Some("Z Szulc"));

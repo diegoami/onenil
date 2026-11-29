@@ -1,0 +1,321 @@
+{
+  "schema": "market-domestic/1",
+  "research_commit": "004e051c66b63455c21a8288f4b51ef895a7d3d4",
+  "sources": {
+    "session": "runs/T132/session-r0003/session.json at 004e051c66b63455c21a8288f4b51ef895a7d3d4",
+    "market_walk": "S011-market-open and S020-market-down steps (F127)",
+    "scouts_walk": "S053-scouts and S054-scouts-down steps (F128)"
+  },
+  "tab": "DOMESTIC",
+  "rows": [
+    {
+      "name": "J Gould",
+      "letter": "G"
+    },
+    {
+      "name": "M Hooper",
+      "letter": "G"
+    },
+    {
+      "name": "F Digby",
+      "letter": "G"
+    },
+    {
+      "name": "J Vaughan",
+      "letter": "G"
+    },
+    {
+      "name": "M Crossley",
+      "letter": "G"
+    },
+    {
+      "name": "L Martin",
+      "letter": "G"
+    },
+    {
+      "name": "B Parkin",
+      "letter": "G"
+    },
+    {
+      "name": "I Breckin",
+      "letter": "S"
+    },
+    {
+      "name": "S Ratcliffe",
+      "letter": "S"
+    },
+    {
+      "name": "M Heachcote",
+      "letter": "C"
+    },
+    {
+      "name": "J Newsome",
+      "letter": "C"
+    },
+    {
+      "name": "P Blades",
+      "letter": "C"
+    },
+    {
+      "name": "C Hill",
+      "letter": "C"
+    },
+    {
+      "name": "P Mardon",
+      "letter": "C"
+    },
+    {
+      "name": "S Smith",
+      "letter": "C"
+    },
+    {
+      "name": "P Gilchrist",
+      "letter": "C"
+    },
+    {
+      "name": "C Fleming",
+      "letter": "C"
+    },
+    {
+      "name": "S Tuck",
+      "letter": "C"
+    },
+    {
+      "name": "G Heald",
+      "letter": "C"
+    },
+    {
+      "name": "A Pearce",
+      "letter": "C"
+    },
+    {
+      "name": "M Flynn",
+      "letter": "C"
+    },
+    {
+      "name": "L Howarth",
+      "letter": "C"
+    },
+    {
+      "name": "J Kjeldbjerg",
+      "letter": "C"
+    },
+    {
+      "name": "D Maddix",
+      "letter": "C"
+    },
+    {
+      "name": "G Bellamy",
+      "letter": "C"
+    },
+    {
+      "name": "A Reeves",
+      "letter": "C"
+    },
+    {
+      "name": "A Fickling",
+      "letter": "b"
+    },
+    {
+      "name": "M Johnson",
+      "letter": "b"
+    },
+    {
+      "name": "N Cox",
+      "letter": "b"
+    },
+    {
+      "name": "W Phillips",
+      "letter": "B"
+    },
+    {
+      "name": "L Dixon",
+      "letter": "B"
+    },
+    {
+      "name": "G Mills",
+      "letter": "B"
+    },
+    {
+      "name": "M Mison",
+      "letter": "B"
+    },
+    {
+      "name": "T Vaughan",
+      "letter": "B"
+    },
+    {
+      "name": "S Harkness",
+      "letter": "B"
+    },
+    {
+      "name": "D May",
+      "letter": "B"
+    },
+    {
+      "name": "A Thompson",
+      "letter": "B"
+    },
+    {
+      "name": "G Patterson",
+      "letter": "D"
+    },
+    {
+      "name": "G Popescu",
+      "letter": "D"
+    },
+    {
+      "name": "K Walker",
+      "letter": "D"
+    },
+    {
+      "name": "M Gray",
+      "letter": "D"
+    },
+    {
+      "name": "A Porter",
+      "letter": "D"
+    },
+    {
+      "name": "T Jones",
+      "letter": "D"
+    },
+    {
+      "name": "N Pepper",
+      "letter": "D"
+    },
+    {
+      "name": "C Lee",
+      "letter": "\u00c7"
+    },
+    {
+      "name": "P Rogers",
+      "letter": "\u00c7"
+    },
+    {
+      "name": "S Thornber",
+      "letter": "\u00c7"
+    },
+    {
+      "name": "D Martin",
+      "letter": "\u00c7"
+    },
+    {
+      "name": "A Townsend",
+      "letter": "m"
+    },
+    {
+      "name": "T Orlygsson",
+      "letter": "m"
+    },
+    {
+      "name": "J Minton",
+      "letter": "M"
+    },
+    {
+      "name": "L Duxbury",
+      "letter": "M"
+    },
+    {
+      "name": "R Peacock",
+      "letter": "F"
+    },
+    {
+      "name": "D Whitehouse",
+      "letter": "F"
+    },
+    {
+      "name": "G Flitcroft",
+      "letter": "F"
+    },
+    {
+      "name": "D Carroll",
+      "letter": "F"
+    },
+    {
+      "name": "S Parrish",
+      "letter": "w"
+    },
+    {
+      "name": "R Woods",
+      "letter": "w"
+    },
+    {
+      "name": "M Robson",
+      "letter": "w"
+    },
+    {
+      "name": "P Hall",
+      "letter": "w"
+    },
+    {
+      "name": "A Kiwomya",
+      "letter": "W"
+    },
+    {
+      "name": "D Flitcroft",
+      "letter": "W"
+    },
+    {
+      "name": "J McCarthy",
+      "letter": "W"
+    },
+    {
+      "name": "U Rosler",
+      "letter": "\u00a2"
+    },
+    {
+      "name": "D Atkinson",
+      "letter": "\u00a2"
+    },
+    {
+      "name": "G Jones",
+      "letter": "\u00a2"
+    },
+    {
+      "name": "N Whelan",
+      "letter": "\u00a2"
+    },
+    {
+      "name": "C Maskell",
+      "letter": "\u00a2"
+    },
+    {
+      "name": "D Adebola",
+      "letter": "\u00a2"
+    },
+    {
+      "name": "M Carruthers",
+      "letter": "\u00a2"
+    },
+    {
+      "name": "R Jepson",
+      "letter": "\u00a2"
+    },
+    {
+      "name": "M Foyle",
+      "letter": "$"
+    },
+    {
+      "name": "J Goodman",
+      "letter": "$"
+    },
+    {
+      "name": "A Payton",
+      "letter": "$"
+    },
+    {
+      "name": "D Page",
+      "letter": "$"
+    },
+    {
+      "name": "T Cottee",
+      "letter": "$"
+    },
+    {
+      "name": "P Rideout",
+      "letter": "$"
+    }
+  ],
+  "evidence": "archaeology T132 runs/T132/session-r0003: the DOMESTIC list walked one Down per stabilized step to its clamp; T128's recorded viewport is the first twenty rows"
+}

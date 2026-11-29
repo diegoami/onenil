@@ -19,6 +19,7 @@ Electron/browser spike below is retained as superseded historical comparison, no
 | Transfer market: recorded bid, contract and purchase | T127 #252, T128 #254 | 20-row recorded viewport, 70,000 refusal, 370,000 contract → the campaign's purchase; cash unchanged at the contract |
 | Staff browser and the witnessed hire | T129 #256, T130 #258 | recorded Assistants/Physios/Scouts pages, the three refusal texts, `Okay? (Y/N)`, Z Szulc hired with cash still 452,000 |
 | The history chapter's recorded screens | T131 #260 | the two recorded refusal notices, the empty transfer-history page and the three recorded team panels verbatim from the T53 records; the page and browser refuse once a week is played or a purchase/hire is staged |
+| The full lists in the window | T133 #262 | the market scrolls all 77 DOMESTIC rows and the staff browser browses all 200 Scouts entries from the T132 records; the sack advertisement extends to the incumbent's row and his dismissal refuses |
 
 The product runs the Rust engine and campaign in the native window, loads the original **load**
 route, edits the real squad, plays the computed match, posts the result exactly once and persists

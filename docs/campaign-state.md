@@ -595,3 +595,23 @@ season values after a played week and the transfer row of the witnessed purchase
 and the fixture's zeros are the recorded pre-season values, not derived season state.
 `fixtures/history-screens.json` is pinned line for line to the six T53 records by
 `desktop/faithful/import_history_screens.py --check` at b815a52.
+
+## The full lists in the window (T133)
+
+[confirmed:archaeology T132 `runs/T132/session-r0003`, F127/F128] The market's DOMESTIC list and
+the staff browser's Scouts pool render their whole witnessed extents. The market scrolls its
+window over all **77 rows** (T128's recorded twenty are the first, unchanged; the window trails
+the cursor's bottom edge the way the capture's viewport followed it) and clamps at both ends; a
+bid on any row but Gould's still refuses — only his terms are recorded. The Scouts pool browses
+all **200 entries** (A Cuccureddu…D Harmon, twenty to a window): Szulc keeps his recorded answer
+and the hire at row 50, and the footer advertises `Enter: SACK T Parkes` on the incumbent's own
+row, where the original's footer reads `◄┘ - SACK Parkes` (T132, S054-scouts-down-37); the
+incumbent's dismissal question itself is unwitnessed and Enter refuses. The role keys stay as
+T130 modelled them: Insert forwards with wrap is witnessed on all four of its edges; Delete
+backwards is [designed], matching T132's Scouts→Physios edge but not T52's Physios→Scouts edge —
+the divergence is recorded in F128 rather than re-modelled.
+
+`fixtures/market-domestic.json` and `fixtures/scouts-pool.json` are pinned to the T132 session at
+`004e051` by `desktop/faithful/import_full_lists.py --check`, which re-verifies the walks'
+continuity and cross-checks T128's viewport and T130's candidate before writing. CI fetches the
+pinned commit and re-derives both.

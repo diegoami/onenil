@@ -8,6 +8,7 @@ use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 
 pub const VIEWPORT_SHA: &str = "89370df41df166c7a979e0a75e5544dc6dbb8767d0220712498320374328b4b6";
+pub const DOMESTIC_SHA: &str = "1ca2a3e0e9e76faa8ebc448610def41b70c3595c446c7c6db879b69b7d79e737";
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -86,6 +87,51 @@ impl Viewport {
     }
 }
 
+/// [confirmed:archaeology T132, F127] The whole DOMESTIC list: 77 rows,
+/// walked one Down per stabilized step to its clamp. T128's recorded viewport
+/// is the list's first twenty rows; the list's letters are the record's own
+/// glyphs, including the original's lowercase and symbol codes further down.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DomesticRow {
+    pub name: String,
+    pub letter: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Domestic {
+    pub schema: String,
+    pub research_commit: String,
+    pub sources: BTreeMap<String, String>,
+    pub tab: String,
+    pub rows: Vec<DomesticRow>,
+    pub evidence: String,
+}
+
+impl Domestic {
+    pub fn pinned() -> Result<Self, String> {
+        let raw = include_bytes!("../fixtures/market-domestic.json");
+        if format!("{:x}", Sha256::digest(raw)) != DOMESTIC_SHA {
+            return Err("market domestic identity differs".into());
+        }
+        let domestic: Self = serde_json::from_slice(raw).map_err(|e| e.to_string())?;
+        if domestic.schema != "market-domestic/1" || domestic.tab != "DOMESTIC" {
+            return Err("the domestic list's schema or tab differs".into());
+        }
+        let viewport = Viewport::pinned()?;
+        if domestic.rows.len() < viewport.rows.len()
+            || domestic.rows[..viewport.rows.len()]
+                .iter()
+                .zip(&viewport.rows)
+                .any(|(row, recorded)| row.name != recorded.name || row.letter != recorded.letter)
+        {
+            return Err("the recorded viewport is not the list's first twenty rows".into());
+        }
+        Ok(domestic)
+    }
+}
+
 /// The screen's own stage; the list is the entry state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Stage {
@@ -143,13 +189,21 @@ impl Market {
         }
     }
 
-    pub fn rows(&self) -> Vec<Row> {
+    pub fn rows(&self) -> Vec<DomesticRow> {
         let viewport = Viewport::pinned().unwrap_or_else(|_| fallback());
-        viewport
+        Domestic::pinned()
+            .unwrap_or_else(|_| fallback_domestic())
             .rows
             .into_iter()
-            .filter(|row| !(self.acquired && row.player_id.is_some()))
+            .filter(|row| !(self.acquired && row.name == viewport.details.name))
             .collect()
+    }
+
+    /// The window's first row: the cursor trails the window's bottom edge the
+    /// way the capture's own viewport followed the cursor (T132).
+    pub fn window_start(&self) -> usize {
+        let len = self.rows().len();
+        self.index.saturating_sub(19).min(len.saturating_sub(20))
     }
 
     pub fn viewport(&self) -> Viewport {
@@ -157,10 +211,11 @@ impl Market {
     }
 
     /// The one actionable row: the recorded player.
-    fn actionable(&self) -> Option<Row> {
+    fn actionable(&self) -> Option<DomesticRow> {
+        let viewport = self.viewport();
         self.rows()
             .get(self.index)
-            .filter(|row| row.player_id.is_some())
+            .filter(|row| row.name == viewport.details.name)
             .cloned()
     }
 
@@ -284,6 +339,19 @@ impl Market {
 impl Default for Market {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+fn fallback_domestic() -> Domestic {
+    // only reachable if the pinned fixture were damaged; the list is then
+    // empty rather than invented
+    Domestic {
+        schema: "market-domestic/1".into(),
+        research_commit: String::new(),
+        sources: BTreeMap::new(),
+        tab: "DOMESTIC".into(),
+        rows: Vec::new(),
+        evidence: String::new(),
     }
 }
 
