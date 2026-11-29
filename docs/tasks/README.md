@@ -185,3 +185,5 @@ One line per task: `- [T<nn>](T<nn>.md): <title> (#<issue>).`
 - [T128 The desktop transfer market screens](T128.md) (#254).
 
 - [T129 The witnessed scout hire and its week posting](T129.md) (#256).
+
+- [T130 The desktop staff browser screens](T130.md) (#258).
