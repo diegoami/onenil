@@ -17,5 +17,6 @@ pub mod worker;
 pub mod egui_window;
 
 pub mod live_worker;
+pub mod market;
 pub mod played_league;
 pub mod quick;

@@ -27,6 +27,7 @@ pub enum Screen {
     FullTime,
     CashFlow,
     TransferNews,
+    TransferMarket,
     Quit,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -101,6 +102,8 @@ pub struct Controller {
     pub history_top: usize,
     /// [confirmed: W033] 0 is PREMIER LEAGUE, 1 is DIVISION ONE.
     pub league_division: usize,
+    /// [designed:T128] The witnessed transfer market's own screen state.
+    pub market: crate::market::Market,
     /// [confirmed: W033] The empty-results notice: the next key only dismisses it.
     pub notice: bool,
     pub exhibition: bool,
@@ -146,6 +149,7 @@ impl Default for Controller {
             quick_resume_requested: false,
             history_top: 0,
             league_division: 0,
+            market: crate::market::Market::new(),
             notice: false,
             exhibition: false,
             match_ticket: None,
@@ -701,6 +705,12 @@ impl Controller {
                     self.league_division = 0;
                     self.screen = Screen::LeagueTables;
                 }
+                // [confirmed:T50 W036/W037] The transfer market's witnessed
+                // viewport; only the recorded player's terms are known (T128).
+                Key::Enter if self.menu == 3 => {
+                    self.market = crate::market::Market::new();
+                    self.screen = Screen::TransferMarket;
+                }
                 // [confirmed:T49 W031] Game configuration opens the settings
                 // panel; only the Watch match switch changes in this build.
                 Key::Enter if self.menu == 15 => {
@@ -728,6 +738,26 @@ impl Controller {
                 }
                 Key::F10 => self.screen = Screen::Quit,
                 _ => self.unsupported(),
+            },
+            // [confirmed:T50, designed:T128] The witnessed market. The keys
+            // are the original's; a bid or a contract the records do not
+            // witness is diagnosed, never invented.
+            Screen::TransferMarket => match self.market.key(key) {
+                crate::market::Action::Leave => self.screen = Screen::Main,
+                crate::market::Action::Purchase => {
+                    let viewport = self.market.viewport();
+                    if let Err(error) = self.editor.campaign.record_purchase(
+                        &viewport.player,
+                        viewport.offer.accepted as i32,
+                        viewport.contract.signing_on_fee,
+                        viewport.contract.length,
+                        viewport.contract.wage,
+                    ) {
+                        self.market.stage = crate::market::Stage::Contract;
+                        self.market.message = error;
+                    }
+                }
+                crate::market::Action::None => (),
             },
             Screen::Players => match key {
                 Key::Up | Key::Down => {

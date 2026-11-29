@@ -1,0 +1,140 @@
+{
+ "schema": "market-viewport/1",
+ "research_commit": "b815a525553359fda1cdda9993650296dea81bf8",
+ "sources": {
+  "list": "runs/T50/session-r0001/step-0005.json",
+  "details": "runs/T50/session-r0001/step-0012.json",
+  "accepted": "runs/T50/session-r0001/step-0020.json"
+ },
+ "source_sha256": {
+  "runs/T50/session-r0001/step-0005.json": "b3aa9c137bac366d149fb0853f0343d59b4855f2dfac5e09a7c56edfa341d602",
+  "runs/T50/session-r0001/step-0012.json": "3aa3a2e9c09b9f69307909f3876f455381ab1d2dce60399b0e9e6e50fb3c8597",
+  "runs/T50/session-r0001/step-0020.json": "dd281a53632a78f505e02e6da0e52904c81de44993655b17cd0bd89634346db0"
+ },
+ "tab": "DOMESTIC",
+ "rows": [
+  {
+   "name": "J Gould",
+   "letter": "G",
+   "player_id": 2118
+  },
+  {
+   "name": "M Hooper",
+   "letter": "G"
+  },
+  {
+   "name": "F Digby",
+   "letter": "G"
+  },
+  {
+   "name": "J Vaughan",
+   "letter": "G"
+  },
+  {
+   "name": "M Crossley",
+   "letter": "G"
+  },
+  {
+   "name": "L Martin",
+   "letter": "G"
+  },
+  {
+   "name": "B Parkin",
+   "letter": "G"
+  },
+  {
+   "name": "I Breckin",
+   "letter": "S"
+  },
+  {
+   "name": "S Ratcliffe",
+   "letter": "S"
+  },
+  {
+   "name": "M Heachcote",
+   "letter": "C"
+  },
+  {
+   "name": "J Newsome",
+   "letter": "C"
+  },
+  {
+   "name": "P Blades",
+   "letter": "C"
+  },
+  {
+   "name": "C Hill",
+   "letter": "C"
+  },
+  {
+   "name": "P Mardon",
+   "letter": "C"
+  },
+  {
+   "name": "S Smith",
+   "letter": "C"
+  },
+  {
+   "name": "P Gilchrist",
+   "letter": "C"
+  },
+  {
+   "name": "C Fleming",
+   "letter": "C"
+  },
+  {
+   "name": "S Tuck",
+   "letter": "C"
+  },
+  {
+   "name": "G Heald",
+   "letter": "C"
+  },
+  {
+   "name": "A Pearce",
+   "letter": "C"
+  }
+ ],
+ "details": {
+  "player_id": 2118,
+  "name": "J Gould",
+  "age": 26,
+  "team": "Coventry City--",
+  "position": "goalkeeper",
+  "country": "ENGLAND",
+  "height": "6' 1\"",
+  "wage": 740,
+  "value": 370000,
+  "games_remaining": 250,
+  "contract_status": "listed",
+  "club_games": 48,
+  "club_goals": 72,
+  "club_average": "1.50",
+  "rating": "not bad"
+ },
+ "offer": {
+  "start": 370000,
+  "accepted": 370000,
+  "refused": 70000,
+  "step": 1000
+ },
+ "contract": {
+  "length": 1,
+  "wage": 740,
+  "internationals": false,
+  "signing_on_fee": 37000
+ },
+ "evidence": "T50 session-r0001: step-0005 is the DOMESTIC market viewport as displayed (the rows and their G/S/C letters); step-0012 is Gould's details with the offer editor's advertised limits; step-0020 is CONTRACT ACCEPTED. The rows after the viewport, the other players' terms and the other league tabs are not witnessed.",
+ "player": {
+  "id": 2118,
+  "name": "J Gould",
+  "age": 26,
+  "current_position": 0,
+  "club_position": 0,
+  "individual_instructions": 17,
+  "availability": {
+   "condition_signed": 20,
+   "status_bits": 0
+  }
+ }
+}
