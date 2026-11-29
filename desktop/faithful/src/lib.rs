@@ -21,3 +21,4 @@ pub mod market;
 pub mod played_league;
 pub mod quick;
 pub mod staff;
+pub mod team_history;

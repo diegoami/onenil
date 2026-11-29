@@ -1196,10 +1196,23 @@ impl Renderer {
         }
     }
 
+    /// [confirmed:T53 W043/W044/W045] The recorded history chapter's screens:
+    /// the empty transfer-history page and the three recorded team panels,
+    /// each drawn line for line as the capture shows it.
+    fn team_history_screen(&mut self, b: &crate::team_history::Browser) {
+        self.rect(0, 0, 80, 25, GROUND);
+        for (row, line) in b.page().iter().enumerate() {
+            self.text(0, row, line, TEXT, GROUND, line.chars().count().max(1));
+        }
+    }
+
     pub fn draw(&mut self, c: &Controller) {
         match c.screen {
             Screen::TransferMarket => self.market_screen(&c.market),
             Screen::Staff => self.staff_screen(&c.staff),
+            // [confirmed:T53 W044/W045] The recorded history screens, drawn
+            // verbatim from the pinned fixture.
+            Screen::TeamHistory => self.team_history_screen(&c.team_history),
             // [confirmed: W033] The unplayed division table: the captured club
             // order and zero counters. No played row is invented here.
             Screen::LeagueTables => {
