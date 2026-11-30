@@ -87,6 +87,16 @@ jobs:
           persist-credentials: false
       - name: Check the captured DOMESTIC list and Scouts pool
         run: python3 desktop/faithful/import_full_lists.py --research-root .cache/full-lists-source --check
+      - name: Fetch the captured FOREIGN tab and staff pools
+        uses: actions/checkout@v4
+        with:
+          repository: diegoami/onenil-archaeology
+          ref: 3e0b9c742f0f4fd5fd416c5c0f6ec4eabbdb1dc9
+          fetch-depth: 0
+          path: .cache/foreign-and-pools-source
+          persist-credentials: false
+      - name: Check the captured FOREIGN tab and the Assistants and Physios pools
+        run: python3 desktop/faithful/import_foreign_and_pools.py --research-root .cache/foreign-and-pools-source --check
       - run: cargo test --manifest-path campaign/Cargo.toml --locked
       - name: Check the witnessed Sevilla reference assets
         run: |

@@ -92,10 +92,20 @@ fn a_changed_contract_and_another_row_refuse() {
     assert_eq!(c.market.stage, Stage::List);
     assert!(!c.market.message.is_empty());
     assert_eq!(c.editor.campaign, before);
+    // [confirmed:archaeology T137] Right enters the FOREIGN tab (witnessed);
+    // a further Right stays, because the other leagues are unwitnessed.
     c.key(Key::Right);
-    assert!(c.market.message.contains("DOMESTIC"));
+    assert_eq!(c.market.tab, 1);
+    assert!(c.market.message.is_empty());
+    c.key(Key::Right);
+    assert_eq!(c.market.tab, 1);
+    assert!(c.market.message.contains("unwitnessed"));
+    // back to DOMESTIC, where Gould's changed contract still refuses
+    c.key(Key::Left);
+    assert_eq!(c.market.tab, 0);
     c.key(Key::Up);
     c.key(Key::Enter);
+    assert_eq!(c.market.stage, Stage::Offer);
     c.key(Key::Enter);
     assert_eq!(c.market.stage, Stage::Contract);
     c.key(Key::Down);

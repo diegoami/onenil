@@ -1034,7 +1034,7 @@ impl Renderer {
         let ink = TEXT;
         let panel = 0x000080;
         self.rect(0, 0, 80, 25, GROUND);
-        let title = format!("TRANSFERS   {}", viewport.tab);
+        let title = format!("TRANSFERS   {}", m.tab_name());
         self.text(0, 0, &title, CYAN, panel, 34);
         match m.stage {
             crate::market::Stage::List | crate::market::Stage::Accepted => {
