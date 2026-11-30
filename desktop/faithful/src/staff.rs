@@ -8,6 +8,10 @@ use std::collections::BTreeMap;
 
 pub const PAGES_SHA: &str = "7afd209aa69d090a0f46ce112a2ca9f43a2a9f6f7d3a13ff602ce4aae5f21119";
 pub const POOL_SHA: &str = "cb585687e149b40d089bbc24d9fc16134293326515024ef990955c0537ade0ff";
+pub const ASSISTANTS_POOL_SHA: &str =
+    "09618e371d64abb82056a3149bdad21122aba789adab1a8a75b2e18384f67696";
+pub const PHYSIOS_POOL_SHA: &str =
+    "64ee73fd7ed6149cdaae53cf810c3f813150700eee751403e401edc2073b3a4c";
 
 /// [confirmed:archaeology T132, F128] The whole Scouts pool: 200 candidates,
 /// walked one Down per stabilized step to its clamp. Z Szulc, the recorded
@@ -43,6 +47,66 @@ impl Pool {
         at(10, "W Salvioni")?;
         at(37, "T Parkes")?;
         at(49, &pages.candidate.name)?;
+        Ok(pool)
+    }
+}
+
+/// [confirmed:archaeology T137, F131] The Assistants and Physios pools: 200
+/// candidates each, walked one Down per stabilized step to their clamps in
+/// the same session that walked the Scouts pool (T132). The membership
+/// randomises per game boot (F131): the fixtures pin the witnessed boot's
+/// instance, whose first nineteen names are the recorded pages' (T52/T130).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RolePool {
+    pub schema: String,
+    pub research_commit: String,
+    pub sources: BTreeMap<String, String>,
+    pub role: String,
+    pub entries: Vec<String>,
+    pub evidence: String,
+}
+
+impl RolePool {
+    /// The witnessed pools by role. `include_bytes!` needs literals, so the
+    /// three reads are spelled out.
+    pub fn pinned(role: &str) -> Result<Self, String> {
+        let (raw, sha) = match role {
+            "Assistants" => (
+                include_bytes!("../fixtures/assistants-pool.json") as &[u8],
+                ASSISTANTS_POOL_SHA,
+            ),
+            "Physios" => (
+                include_bytes!("../fixtures/physios-pool.json") as &[u8],
+                PHYSIOS_POOL_SHA,
+            ),
+            other => return Err(format!("the {other} role has no witnessed pool")),
+        };
+        if format!("{:x}", Sha256::digest(raw)) != sha {
+            return Err("staff pool identity differs".into());
+        }
+        let pool: Self = serde_json::from_slice(raw).map_err(|e| e.to_string())?;
+        if pool.schema != "staff-pool/1" || pool.role != role {
+            return Err("the staff pool's schema or role differs".into());
+        }
+        if pool.entries.len() != 200 {
+            return Err("the staff pool's extent differs".into());
+        }
+        let pages = Pages::pinned()?;
+        // [confirmed:F131] the pool membership randomises per game boot: only
+        // the FIRST entry is stable across boots (witnessed in T52's and
+        // T137's sessions); the rest of the recorded page is that boot's
+        // window, so equality beyond the first name is not asserted.
+        let page = pages
+            .pages
+            .iter()
+            .find(|p| p.role == role)
+            .ok_or_else(|| format!("the {role} role has no recorded page"))?;
+        if pool.entries.first().map(|s| s.as_str()) != page.names.first().map(|s| s.as_str()) {
+            return Err(format!(
+                "the {role} pool's first entry differs from the recorded one"
+            ));
+        }
         Ok(pool)
     }
 }
@@ -167,13 +231,18 @@ impl Browser {
 
     pub fn names(&self) -> Vec<String> {
         let role = self.role_name();
-        if role == "Scouts" {
-            // [confirmed:archaeology T132, F128] the whole pool is witnessed;
-            // the recorded pages were windows of this one list
-            return Pool::pinned().map(|pool| pool.entries).unwrap_or_default();
+        // [confirmed:archaeology T132+T137, F128/F131] all three pools are
+        // witnessed end to end; the recorded pages were windows of these lists
+        let from_pool = match role.as_str() {
+            "Assistants" => RolePool::pinned("Assistants").ok().map(|p| p.entries),
+            "Physios" => RolePool::pinned("Physios").ok().map(|p| p.entries),
+            "Scouts" => Pool::pinned().ok().map(|p| p.entries),
+            _ => None,
+        };
+        if let Some(entries) = from_pool {
+            return entries;
         }
-        // the Assistants and Physios pools beyond their recorded pages are
-        // unwitnessed and stay refused
+        // the recorded pages remain as the fallback: never an invented name
         self.pages
             .pages_of(&role)
             .get(self.page.min(self.role_pages().saturating_sub(1)))
@@ -256,7 +325,12 @@ impl Browser {
                 Key::Insert => {
                     self.role = (self.role + 1) % self.pages.roles().len().max(1);
                     self.page = 0;
-                    self.row = 0;
+                    // [confirmed:archaeology T137, F128] the slot cursor is
+                    // carried across roles: the witnessed carried position
+                    // clamped to the new pool's end (T137's first session),
+                    // and the reset route witnessed the preserved index.
+                    // Clamp to the entered pool's end, as the records show.
+                    self.row = self.row.min(self.names().len().saturating_sub(1));
                     self.message.clear();
                 }
                 Key::Delete => {

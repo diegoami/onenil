@@ -1,0 +1,389 @@
+{
+  "schema": "market-foreign/1",
+  "research_commit": "3e0b9c742f0f4fd5fd416c5c0f6ec4eabbdb1dc9",
+  "sources": {
+    "session": "runs/T137/session-r0003/session.json at 3e0b9c742f0f4fd5fd416c5c0f6ec4eabbdb1dc9",
+    "foreign_walk": "S012-foreign-switch and S020-foreign-down steps (F131)",
+    "pools_walk": "S051/S052/S053 steps: the Assistants and Physios pools (F131)"
+  },
+  "tab": "FOREIGN",
+  "rows": [
+    {
+      "name": "M Lipcak",
+      "letter": "G"
+    },
+    {
+      "name": "T Gill",
+      "letter": "G"
+    },
+    {
+      "name": "N Schippers",
+      "letter": "G"
+    },
+    {
+      "name": "K Shtama",
+      "letter": "G"
+    },
+    {
+      "name": "R Goriupp",
+      "letter": "G"
+    },
+    {
+      "name": "J Byrne",
+      "letter": "G"
+    },
+    {
+      "name": "S Menzo",
+      "letter": "G"
+    },
+    {
+      "name": "E Voda",
+      "letter": "G"
+    },
+    {
+      "name": "C Pourchaux",
+      "letter": "G"
+    },
+    {
+      "name": "K Tohouroglu",
+      "letter": "G"
+    },
+    {
+      "name": "W Zenga",
+      "letter": "G"
+    },
+    {
+      "name": "P Maes",
+      "letter": "G"
+    },
+    {
+      "name": "M Granholm",
+      "letter": "S"
+    },
+    {
+      "name": "P Andersson",
+      "letter": "S"
+    },
+    {
+      "name": "L Zetterlund",
+      "letter": "S"
+    },
+    {
+      "name": "J Martagon",
+      "letter": "S"
+    },
+    {
+      "name": "A McLaren",
+      "letter": "S"
+    },
+    {
+      "name": "T Foldvari",
+      "letter": "C"
+    },
+    {
+      "name": "M Kanerva",
+      "letter": "C"
+    },
+    {
+      "name": "H Aune",
+      "letter": "C"
+    },
+    {
+      "name": "J Wirmola",
+      "letter": "C"
+    },
+    {
+      "name": "M Kree",
+      "letter": "C"
+    },
+    {
+      "name": "F Couto",
+      "letter": "C"
+    },
+    {
+      "name": "C McCart",
+      "letter": "C"
+    },
+    {
+      "name": "F William",
+      "letter": "C"
+    },
+    {
+      "name": "P Mosor",
+      "letter": "C"
+    },
+    {
+      "name": "T Lapinski",
+      "letter": "C"
+    },
+    {
+      "name": "A Millen",
+      "letter": "C"
+    },
+    {
+      "name": "M Pana",
+      "letter": "C"
+    },
+    {
+      "name": "T Csik",
+      "letter": "C"
+    },
+    {
+      "name": "D Medved",
+      "letter": "C"
+    },
+    {
+      "name": "D Stefanovic",
+      "letter": "C"
+    },
+    {
+      "name": "M Rednic",
+      "letter": "C"
+    },
+    {
+      "name": "M Nilsson",
+      "letter": "C"
+    },
+    {
+      "name": "P Englund",
+      "letter": "C"
+    },
+    {
+      "name": "S Jenei",
+      "letter": "b"
+    },
+    {
+      "name": "K Ing'risten",
+      "letter": "b"
+    },
+    {
+      "name": "T Olias",
+      "letter": "b"
+    },
+    {
+      "name": "G Favalli",
+      "letter": "b"
+    },
+    {
+      "name": "T Wolf",
+      "letter": "b"
+    },
+    {
+      "name": "F Galli",
+      "letter": "b"
+    },
+    {
+      "name": "C Stavrou",
+      "letter": "b"
+    },
+    {
+      "name": "F Laville",
+      "letter": "B"
+    },
+    {
+      "name": "S Stewart",
+      "letter": "B"
+    },
+    {
+      "name": "F Petruzzi",
+      "letter": "B"
+    },
+    {
+      "name": "A Ledwon",
+      "letter": "B"
+    },
+    {
+      "name": "I Vasilev",
+      "letter": "B"
+    },
+    {
+      "name": "S Gauld",
+      "letter": "B"
+    },
+    {
+      "name": "V Ternavski",
+      "letter": "B"
+    },
+    {
+      "name": "S Christ",
+      "letter": "B"
+    },
+    {
+      "name": "J V Den Brom",
+      "letter": "B"
+    },
+    {
+      "name": "E V De Leur",
+      "letter": "D"
+    },
+    {
+      "name": "Z Barasic",
+      "letter": "D"
+    },
+    {
+      "name": "L Basaula",
+      "letter": "D"
+    },
+    {
+      "name": "A Mitropulos",
+      "letter": "D"
+    },
+    {
+      "name": "B Ter Avest",
+      "letter": "D"
+    },
+    {
+      "name": "A Huetter",
+      "letter": "D"
+    },
+    {
+      "name": "O Metin",
+      "letter": "\u00c7"
+    },
+    {
+      "name": "I Dob'volski",
+      "letter": "\u00c7"
+    },
+    {
+      "name": "Y Mehmet",
+      "letter": "\u00c7"
+    },
+    {
+      "name": "L Milla",
+      "letter": "\u00c7"
+    },
+    {
+      "name": "O Trustfull",
+      "letter": "\u00c7"
+    },
+    {
+      "name": "T Zagorakis",
+      "letter": "\u00c7"
+    },
+    {
+      "name": "C Pignol",
+      "letter": "\u00c7"
+    },
+    {
+      "name": "D Baholli",
+      "letter": "\u00c7"
+    },
+    {
+      "name": "H Arsene",
+      "letter": "\u00c7"
+    },
+    {
+      "name": "S Petterson",
+      "letter": "\u00c7"
+    },
+    {
+      "name": "J Duro",
+      "letter": "\u00c7"
+    },
+    {
+      "name": "P Orlandini",
+      "letter": "\u00c7"
+    },
+    {
+      "name": "A Boghossian",
+      "letter": "\u00c7"
+    },
+    {
+      "name": "K Reynisson",
+      "letter": "\u00c7"
+    },
+    {
+      "name": "P Santos",
+      "letter": "m"
+    },
+    {
+      "name": "G Marocchi",
+      "letter": "m"
+    },
+    {
+      "name": "C Oceano",
+      "letter": "m"
+    },
+    {
+      "name": "J Baquero",
+      "letter": "m"
+    },
+    {
+      "name": "J Todt",
+      "letter": "m"
+    },
+    {
+      "name": "G Sermeter",
+      "letter": "F"
+    },
+    {
+      "name": "P Rai",
+      "letter": "F"
+    },
+    {
+      "name": "M Frydek",
+      "letter": "w"
+    },
+    {
+      "name": "I Zamfir",
+      "letter": "w"
+    },
+    {
+      "name": "S Rusnak",
+      "letter": "$"
+    },
+    {
+      "name": "R Bebeto",
+      "letter": "$"
+    },
+    {
+      "name": "G Hristov",
+      "letter": "$"
+    },
+    {
+      "name": "J Nemec",
+      "letter": "$"
+    },
+    {
+      "name": "F Neubarth",
+      "letter": "$"
+    },
+    {
+      "name": "R Jasinski",
+      "letter": "$"
+    },
+    {
+      "name": "U Spies",
+      "letter": "$"
+    },
+    {
+      "name": "D Attard",
+      "letter": "$"
+    },
+    {
+      "name": "G Kopunovic",
+      "letter": "$"
+    },
+    {
+      "name": "A Zickler",
+      "letter": "$"
+    },
+    {
+      "name": "D Ginola",
+      "letter": "$"
+    },
+    {
+      "name": "V Smicer",
+      "letter": "$"
+    },
+    {
+      "name": "P Vahirua",
+      "letter": "$"
+    },
+    {
+      "name": "P V Hooydonk",
+      "letter": "$"
+    }
+  ],
+  "evidence": "archaeology T137 runs/T137/session-r0003: the FOREIGN list walked one Down per stabilized step to its clamp, entered and exited by the witnessed Right/Left of the tab switch; T50's witnessed fragment is the first viewport"
+}

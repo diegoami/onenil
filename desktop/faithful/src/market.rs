@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 
 pub const VIEWPORT_SHA: &str = "89370df41df166c7a979e0a75e5544dc6dbb8767d0220712498320374328b4b6";
 pub const DOMESTIC_SHA: &str = "1ca2a3e0e9e76faa8ebc448610def41b70c3595c446c7c6db879b69b7d79e737";
+pub const FOREIGN_SHA: &str = "258f5e23e9b5feaab64c0ecce328d3b85e1fe01e68b52d7e82bb691ebb33b4c4";
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -87,6 +88,43 @@ impl Viewport {
     }
 }
 
+/// [confirmed:archaeology T137, F131] The whole FOREIGN list: 94 rows, walked
+/// one Down per stabilized step to its clamp, entered and exited by the
+/// witnessed Right/Left of the tab switch. T50's witnessed fragment
+/// (step-0007: M Lipcak, T Gill, …, H Aune) is the list's first viewport.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Foreign {
+    pub schema: String,
+    pub research_commit: String,
+    pub sources: BTreeMap<String, String>,
+    pub tab: String,
+    pub rows: Vec<DomesticRow>,
+    pub evidence: String,
+}
+
+impl Foreign {
+    pub fn pinned() -> Result<Self, String> {
+        let raw = include_bytes!("../fixtures/market-foreign.json");
+        if format!("{:x}", Sha256::digest(raw)) != FOREIGN_SHA {
+            return Err("market foreign identity differs".into());
+        }
+        let foreign: Self = serde_json::from_slice(raw).map_err(|e| e.to_string())?;
+        if foreign.schema != "market-foreign/1" || foreign.tab != "FOREIGN" {
+            return Err("the foreign list's schema or tab differs".into());
+        }
+        if foreign.rows.len() != 94
+            || foreign.rows.first().map(|r| r.name.as_str()) != Some("M Lipcak")
+            || foreign.rows.last().map(|r| r.name.as_str()) != Some("P V Hooydonk")
+        {
+            return Err("the foreign list's extent or ends differ".into());
+        }
+        Ok(foreign)
+    }
+}
+
+pub const TABS: [&str; 2] = ["DOMESTIC", "FOREIGN"];
+
 /// [confirmed:archaeology T132, F127] The whole DOMESTIC list: 77 rows,
 /// walked one Down per stabilized step to its clamp. T128's recorded viewport
 /// is the list's first twenty rows; the list's letters are the record's own
@@ -151,6 +189,9 @@ pub enum Action {
 #[derive(Debug, Clone)]
 pub struct Market {
     pub stage: Stage,
+    /// The witnessed tab (T50 step-0007/0008: Right DOMESTIC→FOREIGN, Left
+    /// FOREIGN→DOMESTIC; further leagues are unwitnessed).
+    pub tab: usize,
     pub index: usize,
     pub offer: i64,
     pub category: usize,
@@ -176,6 +217,7 @@ impl Market {
         let viewport = Viewport::pinned().unwrap_or_else(|_| fallback());
         Self {
             stage: Stage::List,
+            tab: 0,
             index: 0,
             offer: viewport.offer.start,
             category: 0,
@@ -189,14 +231,25 @@ impl Market {
         }
     }
 
+    /// The active tab's rows. The DOMESTIC list loses the acquired player;
+    /// the FOREIGN list is unaffected by a DOMESTIC purchase.
     pub fn rows(&self) -> Vec<DomesticRow> {
         let viewport = Viewport::pinned().unwrap_or_else(|_| fallback());
+        if self.tab == 1 {
+            return Foreign::pinned()
+                .unwrap_or_else(|_| fallback_foreign())
+                .rows;
+        }
         Domestic::pinned()
             .unwrap_or_else(|_| fallback_domestic())
             .rows
             .into_iter()
             .filter(|row| !(self.acquired && row.name == viewport.details.name))
             .collect()
+    }
+
+    pub fn tab_name(&self) -> &'static str {
+        TABS[self.tab.min(TABS.len() - 1)]
     }
 
     /// The window's first row: the cursor trails the window's bottom edge the
@@ -249,9 +302,23 @@ impl Market {
                             "Only the recorded player's terms are known; no bid is possible.".into()
                     }
                 },
+                // [confirmed:T50 step-0007/0008, T137] Right enters the
+                // FOREIGN tab and Left returns to DOMESTIC - the witnessed
+                // `←→-leagues` transitions. Right on FOREIGN and Left on
+                // DOMESTIC stay: further leagues are unwitnessed.
+                Key::Right if self.tab == 0 => {
+                    self.tab = 1;
+                    self.index = 0;
+                    self.message.clear();
+                }
+                Key::Left if self.tab == 1 => {
+                    self.tab = 0;
+                    self.index = 0;
+                    self.message.clear();
+                }
                 Key::Left | Key::Right => {
                     self.message =
-                        "Only the DOMESTIC list is recorded; the other leagues are unwitnessed."
+                        "Only the DOMESTIC and FOREIGN lists are recorded; the other leagues are unwitnessed."
                             .into()
                 }
                 Key::Escape => return Action::Leave,
@@ -339,6 +406,17 @@ impl Market {
 impl Default for Market {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+fn fallback_foreign() -> Foreign {
+    Foreign {
+        schema: "market-foreign/1".into(),
+        research_commit: String::new(),
+        sources: BTreeMap::new(),
+        tab: "FOREIGN".into(),
+        rows: Vec::new(),
+        evidence: String::new(),
     }
 }
 

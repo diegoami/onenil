@@ -40,7 +40,12 @@ affirmative sacking, the unrecorded clubs' panels and any transfer-history row a
 refuse with a stated reason. The purchase and hire post at the **week's completion** (13,751 and
 391,527), and the window completes those weeks with their own receipts (T135): the staged week's
 cash flow shows the witnessed movement — players bought 370,000 with contracts 37,000, or
-contracts 29,928 with staff salaries 4,236 — instead of the plain week's.
+contracts 29,928 with staff salaries 4,236 — instead of the plain week's. The market's
+`←→-leagues` switch is witnessed and delivered (T138): Right enters the FOREIGN tab's 94-row
+list (T137's walked extent), Left returns to DOMESTIC's 77, and further leagues stay refused
+as unwitnessed. The staff browser browses all three pools at their full witnessed extents —
+Assistants 200, Physios 200, Scouts 200 (T132/T137) — with the role switch carrying the slot
+cursor across roles as the records witness.
 
 ## Historical: the T48 spike (superseded)
 

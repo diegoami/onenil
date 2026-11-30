@@ -622,3 +622,23 @@ the divergence is recorded in F128 rather than re-modelled.
 `004e051` by `desktop/faithful/import_full_lists.py --check`, which re-verifies the walks'
 continuity and cross-checks T128's viewport and T130's candidate before writing. CI fetches the
 pinned commit and re-derives both.
+
+## The FOREIGN tab and the full staff pools in the window (T138)
+
+[confirmed:archaeology T137 `runs/T137/session-r0003`, F131] The market's \`←→-leagues\` switch
+is delivered: Right enters the **FOREIGN tab's 94-row list** (M Lipcak…P V Hooydonk — T50's
+witnessed twenty-row fragment is its first viewport), Left returns to DOMESTIC, the window
+scrolls one row per Down with both ends clamping, and further leagues stay refused as
+unwitnessed; a bid on a FOREIGN row refuses (only Gould's terms are recorded). The staff
+browser browses all three pools at their full witnessed extents — **Assistants 200**
+(N Pezzotti…M Tero), **Physios 200** (S Giunta…A Marshall), **Scouts 200** (A Cuccureddu…
+D Harmon; Szulc's hire at row 50 and the incumbent's sack advertisement at row 38 stand) —
+every list scrolling one row per Down with both ends clamping. The role switch keeps T130's
+model (Insert forwards with wrap; Delete backwards) with the **slot cursor carried across
+roles**, as T137's records witness, and its unwitnessed edges stay as F128 recorded them.
+
+`fixtures/market-foreign.json`, `fixtures/assistants-pool.json` and `fixtures/physios-pool.json`
+are pinned to the T137 session by `desktop/faithful/import_foreign_and_pools.py --check`. The
+staff pools' membership randomises per game boot (F131): the fixtures pin the witnessed boot's
+instance, and a member present in one boot (V Di Palma, Assistants index 10) can be absent in
+another (T52's recorded page) — the extents are the stable witnessed quantities.
