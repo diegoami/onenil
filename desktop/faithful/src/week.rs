@@ -4,6 +4,12 @@
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
+fn pinned_receipt(text: &str, sha: &str) -> WeekReceipt {
+    let digest = format!("{:x}", Sha256::digest(text.as_bytes()));
+    assert_eq!(digest, sha, "week receipt identity differs");
+    serde_json::from_str(text).expect("the pinned week receipt parses")
+}
+
 pub const WEEK_RECEIPT: &str = include_str!("../assets/week-receipt.json");
 pub const WEEK_RECEIPT_SHA256: &str =
     "821dd0c1fce2dd5024ec332aa3a3ff7c02bfb53cd37978f9b1991aa958536332";
@@ -13,6 +19,19 @@ pub const WEEK_RECEIPT_SHA256: &str =
 pub const LEAGUE_RECEIPT: &str = include_str!("../assets/league-week-receipt.json");
 pub const LEAGUE_RECEIPT_SHA256: &str =
     "f4445d243e67e3bcc1ed693658831bd604bcd5567b9aa29b8edc51d0957b16a3";
+
+/// [confirmed:archaeology T125] The purchase week's own statement: the
+/// friendly week with the witnessed purchase staged and completed.
+pub const PURCHASE_RECEIPT: &str = include_str!("../assets/purchase-week-receipt.json");
+pub const PURCHASE_RECEIPT_SHA256: &str =
+    "4237936ae289b562c1ecde3bb766175aeab59c6db1337f12cef31a0c84f6c5ad";
+
+/// [confirmed:archaeology T129] The hire week's own statement: the friendly
+/// week with the witnessed scout hire staged and completed (staff salaries
+/// 4,236 per F129's rule).
+pub const HIRE_RECEIPT: &str = include_str!("../assets/hire-week-receipt.json");
+pub const HIRE_RECEIPT_SHA256: &str =
+    "cd157fa80015f6a266622f84eec547a19ecfddb3e9d73fb6d1e3970d8a8fc165";
 
 /// The late-season league campaign (prepared or played week 28).
 pub fn is_league(campaign: &onenil_campaign::Campaign) -> bool {
@@ -108,6 +127,10 @@ pub struct WeekCash {
 impl WeekReceipt {
     /// [confirmed:archaeology 788b833 T93] Choose the completed match's week
     /// receipt. A persisted second result retains its own receipt after advance.
+    /// A staged or posted witnessed purchase makes this the purchase week and a
+    /// staged or posted witnessed hire the hire week (T125/T129); both staged
+    /// together is unwitnessed, so the plain week's receipt stands and the
+    /// campaign's own completion refuses the movement.
     pub fn for_campaign(campaign: &onenil_campaign::Campaign) -> Self {
         if is_league(campaign) {
             league_receipt()
@@ -115,6 +138,10 @@ impl WeekReceipt {
             let receipt = onenil_campaign::sevilla_week::SevillaWeek::pinned()
                 .expect("the pinned Sevilla week receipt authenticates");
             serde_json::from_value(receipt.presentation).expect("the pinned presentation parses")
+        } else if campaign.purchase.is_some() && campaign.scout.is_none() {
+            Self::purchase()
+        } else if campaign.scout.is_some() && campaign.purchase.is_none() {
+            Self::hire()
         } else {
             Self::pinned()
         }
@@ -126,5 +153,31 @@ impl WeekReceipt {
         let digest = format!("{:x}", Sha256::digest(WEEK_RECEIPT.as_bytes()));
         assert_eq!(digest, WEEK_RECEIPT_SHA256, "week receipt identity differs");
         serde_json::from_str(WEEK_RECEIPT).expect("the pinned week receipt parses")
+    }
+
+    /// [confirmed:archaeology T125] The purchase week's own receipt, bound to
+    /// the campaign's pinned purchase week (funds 13,751).
+    pub fn purchase() -> Self {
+        let receipt = pinned_receipt(PURCHASE_RECEIPT, PURCHASE_RECEIPT_SHA256);
+        let pinned = onenil_campaign::purchase::PurchaseWeek::pinned()
+            .expect("the pinned purchase week authenticates");
+        assert_eq!(
+            receipt.cash.after, pinned.cash.funds,
+            "the purchase receipt's funds differ from the pinned purchase week"
+        );
+        receipt
+    }
+
+    /// [confirmed:archaeology T129] The hire week's own receipt, bound to the
+    /// campaign's pinned scout week (funds 391,527).
+    pub fn hire() -> Self {
+        let receipt = pinned_receipt(HIRE_RECEIPT, HIRE_RECEIPT_SHA256);
+        let pinned = onenil_campaign::staff::ScoutWeek::pinned()
+            .expect("the pinned scout week authenticates");
+        assert_eq!(
+            receipt.cash.after, pinned.cash.funds,
+            "the hire receipt's funds differ from the pinned scout week"
+        );
+        receipt
     }
 }

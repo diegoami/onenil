@@ -561,14 +561,21 @@ The displayed **cost per game 516** is not the +36 staff delta. Both are witness
 relation is not, and nothing treats 516 as the weekly charge. Establishing it needs a second hire
 week or the static wage routine — an open research question, not a native rule.
 
-### The window cannot yet complete a purchase or hire week
+### The staged week completes with its own receipt (T135)
 
-[designed] `WeekReceipt::for_campaign` in `desktop/faithful/src/week.rs` returns the plain week's
-statement (38,761 in / 69,270 out) unless the campaign is in the league or in the Sevilla week.
-After a staged purchase or hire the campaign's own completion correctly refuses that movement
-(`the purchase week's authenticated movement differs`), so the market and staff screens can
-record the transaction but the window cannot yet finish that week. The next transfer/staff slice
-is the staged week's own cash-flow/transfer-news receipt — not accepting 69,270 for either week.
+[designed:T135] `WeekReceipt::for_campaign` in `desktop/faithful/src/week.rs` gained the staged
+branches: a witnessed purchase staged or posted makes the week return the **purchase week's own
+receipt** (players bought 370,000, contracts 37,000, player salaries 58,060, staff salaries
+4,200, ground 7,750, gate 38,761, total out 477,010, funds 13,751) and a witnessed hire the
+**hire week's own receipt** (contracts 29,928, staff salaries 4,236, total out 99,234, funds
+391,527) — each digest-pinned in `assets/purchase-week-receipt.json` /
+`assets/hire-week-receipt.json` and bound to the campaign's `PurchaseWeek`/`ScoutWeek` fixtures.
+The window's completion therefore posts the witnessed movement (`record_week_completion`'s
+staged dispatch accepts exactly it) and the full witnessed campaign line completes end to end.
+The plain week, the Sevilla week and the league receipts are unchanged; both modifications
+staged together remains unwitnessed (the plain receipt stands and the campaign refuses the
+movement), and the purchase/hire weeks' transfer-news rows are unwitnessed (T125/T129 recorded
+no news screen) so the receipts carry none.
 
 ## The history chapter's recorded screens (T131)
 
