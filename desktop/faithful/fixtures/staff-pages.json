@@ -1,133 +1,135 @@
 {
- "schema": "staff-pages/1",
- "research_commit": "e81c46b",
- "source_sha256": {
-  "runs/T52/session-r0001/step-0021.json": "804a0b852d255432c077a74bca9aed9526ba7db35281a924eb580bad952956bc",
-  "runs/T52/session-r0001/step-0024.json": "840280380bf8041dbc94edb8eac8722c567caa9c46ca517c4651affcd41118e9",
-  "runs/T52/session-r0001/step-0026.json": "1e1b8824bda8f15fcd6b6c23402a3cd57498ef441ee89f0e0997696893f18c0d",
-  "runs/T52/session-r0001/step-0037.json": "b384a9119c3cdcf5c28074bf153c83b3e3ed6a861d3513d2230349558cb7929a"
- },
- "pages": [
-  {
-   "role": "Assistants",
-   "source": "runs/T52/session-r0001/step-0021.json",
-   "names": [
-    "N Pezzotti",
-    "M Henke",
-    "V Cangelosi",
-    "R Biemen",
-    "E Henry",
-    "J Cane",
-    "R Antic",
-    "I Galbiati",
-    "P Sabatini",
-    "M Ibanez",
-    "C Filipov",
-    "A Knox",
-    "C Silvestre",
-    "L Vieri",
-    "U Hoeness",
-    "T Ivic",
-    "R Henrotay",
-    "V Broeck",
-    "P Turr"
-   ]
+  "schema": "staff-pages/1",
+  "research_commit": "e81c46b",
+  "source_sha256": {
+    "runs/T52/session-r0001/step-0021.json": "804a0b852d255432c077a74bca9aed9526ba7db35281a924eb580bad952956bc",
+    "runs/T52/session-r0001/step-0024.json": "840280380bf8041dbc94edb8eac8722c567caa9c46ca517c4651affcd41118e9",
+    "runs/T52/session-r0001/step-0026.json": "1e1b8824bda8f15fcd6b6c23402a3cd57498ef441ee89f0e0997696893f18c0d",
+    "runs/T52/session-r0001/step-0037.json": "b384a9119c3cdcf5c28074bf153c83b3e3ed6a861d3513d2230349558cb7929a"
   },
-  {
-   "role": "Physios",
-   "source": "runs/T52/session-r0001/step-0024.json",
-   "names": [
-    "S Giunta",
-    "P Kuhnt",
-    "D Ruggiero",
-    "P Minten",
-    "E Cartier",
-    "S Carmando",
-    "D Unzue",
-    "G Bertassi",
-    "E Marchi",
-    "D Gallardo",
-    "C Bozzetti",
-    "F Butenko",
-    "B Collins",
-    "G Lucas",
-    "D Marini",
-    "A Binder",
-    "G Horacio",
-    "K Pauwels",
-    "D Trzolek"
-   ]
+  "pages": [
+    {
+      "role": "Assistants",
+      "source": "runs/T52/session-r0001/step-0021.json (corrected 2026-11-30 per review finding #302: the original parse dropped V Di Palma)",
+      "names": [
+        "N Pezzotti",
+        "M Henke",
+        "V Cangelosi",
+        "R Biemen",
+        "E Henry",
+        "J Cane",
+        "R Antic",
+        "I Galbiati",
+        "P Sabatini",
+        "M Ibanez",
+        "V Di Palma",
+        "C Filipov",
+        "A Knox",
+        "C Silvestre",
+        "L Vieri",
+        "U Hoeness",
+        "T Ivic",
+        "R Henrotay",
+        "V Broeck",
+        "P Turr"
+      ]
+    },
+    {
+      "role": "Physios",
+      "source": "runs/T52/session-r0001/step-0024.json (corrected 2026-11-30 per review finding #302: the original parse dropped I Der Kaay)",
+      "names": [
+        "S Giunta",
+        "P Kuhnt",
+        "D Ruggiero",
+        "P Minten",
+        "E Cartier",
+        "S Carmando",
+        "D Unzue",
+        "G Bertassi",
+        "E Marchi",
+        "D Gallardo",
+        "C Bozzetti",
+        "F Butenko",
+        "B Collins",
+        "G Lucas",
+        "D Marini",
+        "A Binder",
+        "G Horacio",
+        "K Pauwels",
+        "I Der Kaay",
+        "D Trzolek"
+      ]
+    },
+    {
+      "role": "Scouts",
+      "source": "runs/T52/session-r0001/step-0026.json",
+      "names": [
+        "A Cuccureddu",
+        "C Schlipper",
+        "D Caso",
+        "D Gerestein",
+        "T Lefevre",
+        "A Bartali",
+        "H Diego",
+        "G Morini",
+        "C Focardi",
+        "J Fernandez",
+        "W Salvioni",
+        "H Cherenkov",
+        "D Dodds",
+        "G Prat",
+        "C Sala",
+        "K Rumenigge",
+        "J Lavos",
+        "R Vlieger",
+        "N Braem",
+        "L Kopke"
+      ]
+    },
+    {
+      "role": "Scouts",
+      "source": "runs/T52/session-r0001/step-0037.json",
+      "names": [
+        "I Bobek",
+        "E Rayer",
+        "F Marquet",
+        "M Adao",
+        "M Zamorano",
+        "F Connor",
+        "L Erana",
+        "T Parkes",
+        "B Charlton",
+        "D Marovic",
+        "A Plachta",
+        "J Costeado",
+        "L O'Kane",
+        "R Vitanov",
+        "I Balis",
+        "R Moran",
+        "E Simmes",
+        "T Freriksson",
+        "Z Szulc"
+      ]
+    }
+  ],
+  "answers": {
+    "N Pezzotti": "Pezzotti is not interested in joining you : hit any key",
+    "A Cuccureddu": "Cuccureddu is not interested in joining you : hit any key",
+    "W Salvioni": "Salvioni is not interested in joining you : hit any key",
+    "Z Szulc": "Szulc agrees to join you. Okay? (Y/N)"
   },
-  {
-   "role": "Scouts",
-   "source": "runs/T52/session-r0001/step-0026.json",
-   "names": [
-    "A Cuccureddu",
-    "C Schlipper",
-    "D Caso",
-    "D Gerestein",
-    "T Lefevre",
-    "A Bartali",
-    "H Diego",
-    "G Morini",
-    "C Focardi",
-    "J Fernandez",
-    "W Salvioni",
-    "H Cherenkov",
-    "D Dodds",
-    "G Prat",
-    "C Sala",
-    "K Rumenigge",
-    "J Lavos",
-    "R Vlieger",
-    "N Braem",
-    "L Kopke"
-   ]
+  "candidate": {
+    "name": "Z Szulc",
+    "country": "POLAND",
+    "rating": "Vigilant",
+    "from_team": "Katowice",
+    "to_team": "Blackburn R",
+    "cost_per_game": 516,
+    "signing_on_fee": 29928,
+    "replaces": "T Parkes"
   },
-  {
-   "role": "Scouts",
-   "source": "runs/T52/session-r0001/step-0037.json",
-   "names": [
-    "I Bobek",
-    "E Rayer",
-    "F Marquet",
-    "M Adao",
-    "M Zamorano",
-    "F Connor",
-    "L Erana",
-    "T Parkes",
-    "B Charlton",
-    "D Marovic",
-    "A Plachta",
-    "J Costeado",
-    "L O'Kane",
-    "R Vitanov",
-    "I Balis",
-    "R Moran",
-    "E Simmes",
-    "T Freriksson",
-    "Z Szulc"
-   ]
-  }
- ],
- "answers": {
-  "N Pezzotti": "Pezzotti is not interested in joining you : hit any key",
-  "A Cuccureddu": "Cuccureddu is not interested in joining you : hit any key",
-  "W Salvioni": "Salvioni is not interested in joining you : hit any key",
-  "Z Szulc": "Szulc agrees to join you. Okay? (Y/N)"
- },
- "candidate": {
-  "name": "Z Szulc",
-  "country": "POLAND",
-  "rating": "Vigilant",
-  "from_team": "Katowice",
-  "to_team": "Blackburn R",
-  "cost_per_game": 516,
-  "signing_on_fee": 29928,
-  "replaces": "T Parkes"
- },
- "sack": {
-  "question": "Sack Szulc? (Y/N)"
- },
- "evidence": "T52 session-r0001 W049: the three role pages (0021 Assistants, 0024 Physios, 0026 Scouts) and the scouts page reached by the capture's own scrolling (0037); the exact refusal texts (0028 Pezzotti, 0031 Cuccureddu, 0034 Salvioni - all 'is not interested in joining you'); the Okay? (Y/N) (0037/0039); the hire (0040); Sack Szulc? (Y/N) (0041). The rows between the two scouts pages were scrolled past and are not recorded."
+  "sack": {
+    "question": "Sack Szulc? (Y/N)"
+  },
+  "evidence": "T52 session-r0001 W049: the three role pages (0021 Assistants, 0024 Physios, 0026 Scouts) and the scouts page reached by the capture's own scrolling (0037); the exact refusal texts (0028 Pezzotti, 0031 Cuccureddu, 0034 Salvioni - all 'is not interested in joining you'); the Okay? (Y/N) (0037/0039); the hire (0040); Sack Szulc? (Y/N) (0041). The rows between the two scouts pages were scrolled past and are not recorded."
 }

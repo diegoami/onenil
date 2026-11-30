@@ -30,8 +30,8 @@ fn to_szulc(c: &mut Controller) {
 fn the_pages_are_the_recorded_ones() {
     let pages = Pages::pinned().unwrap();
     assert_eq!(pages.roles(), ["Assistants", "Physios", "Scouts"]);
-    assert_eq!(pages.pages_of("Assistants")[0].names.len(), 19);
-    assert_eq!(pages.pages_of("Physios")[0].names.len(), 19);
+    assert_eq!(pages.pages_of("Assistants")[0].names.len(), 20);
+    assert_eq!(pages.pages_of("Physios")[0].names.len(), 20);
     assert_eq!(pages.pages_of("Scouts").len(), 2);
     assert_eq!(pages.pages_of("Scouts")[1].names.last().unwrap(), "Z Szulc");
     assert!(pages.answers["N Pezzotti"].contains("not interested"));

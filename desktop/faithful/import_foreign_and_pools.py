@@ -158,8 +158,10 @@ def build(research):
         entries=assistants,
         evidence=('archaeology T137 runs/T137/session-r0003: the Assistants '
                   'pool walked one Down per stabilized step to its clamp - the '
-                  'pool membership randomises per game boot (F131), so this '
-                  'pins the witnessed boot\'s instance'),
+                  'membership is boot-stable across the two boots that have read '
+                  'it (T52\'s recorded page and T137\'s walk are identical '
+                  'name-for-name; F131 as amended by review finding #302), so '
+                  'this pins the game\'s pool'),
     )
     physios_pool = dict(
         schema='staff-pool/1',
@@ -169,8 +171,10 @@ def build(research):
         entries=physios,
         evidence=('archaeology T137 runs/T137/session-r0003: the Physios '
                   'pool walked one Down per stabilized step to its clamp - the '
-                  'pool membership randomises per game boot (F131), so this '
-                  'pins the witnessed boot\'s instance'),
+                  'membership is boot-stable across the two boots that have read '
+                  'it (T52\'s recorded page and T137\'s walk are identical '
+                  'name-for-name; F131 as amended by review finding #302), so '
+                  'this pins the game\'s pool'),
     )
     return ((json.dumps(market, indent=2) + '\n').encode(),
             (json.dumps(assistants_pool, indent=2) + '\n').encode(),
