@@ -129,9 +129,9 @@ fn the_purchase_week_completes_with_its_own_movement_once() {
     let receipt = WeekReceipt::for_campaign(&c.editor.campaign);
     assert_eq!(receipt.cash.total_out, 477_010);
     // and persists across a save/load cycle
-    let path = std::path::Path::new("/tmp/opencode/t135-purchase.json");
-    c.editor.campaign.save(path).unwrap();
-    let loaded = Campaign::load(path).unwrap();
+    let path = std::env::temp_dir().join("t135-purchase.json");
+    c.editor.campaign.save(&path).unwrap();
+    let loaded = Campaign::load(&path).unwrap();
     assert_eq!(loaded.cash, 13_751);
     assert_eq!(loaded.week_index, 1);
     let _ = std::fs::remove_file(path);
@@ -169,9 +169,9 @@ fn the_hire_week_completes_with_its_own_movement_once() {
     assert_eq!(c.editor.campaign.cash, 391_527);
     assert_eq!(c.editor.campaign.week_index, 1);
     assert!(c.editor.campaign.scout.as_ref().unwrap().posted);
-    let path = std::path::Path::new("/tmp/opencode/t135-hire.json");
-    c.editor.campaign.save(path).unwrap();
-    let loaded = Campaign::load(path).unwrap();
+    let path = std::env::temp_dir().join("t135-hire.json");
+    c.editor.campaign.save(&path).unwrap();
+    let loaded = Campaign::load(&path).unwrap();
     assert_eq!(loaded.cash, 391_527);
     let _ = std::fs::remove_file(path);
 }
