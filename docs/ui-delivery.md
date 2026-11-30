@@ -38,8 +38,9 @@ recorded team panels, T131). Each stops where the capture stops: the rows betwee
 pages, the other market players' terms, the other market tabs, hiring an assistant or physio,
 affirmative sacking, the unrecorded clubs' panels and any transfer-history row are unwitnessed and
 refuse with a stated reason. The purchase and hire post at the **week's completion** (13,751 and
-391,527), but the window's cash-flow statement still shows the plain week's movement, so completing
-that week from the window refuses until that receipt is delivered (`campaign-state.md`).
+391,527), and the window completes those weeks with their own receipts (T135): the staged week's
+cash flow shows the witnessed movement — players bought 370,000 with contracts 37,000, or
+contracts 29,928 with staff salaries 4,236 — instead of the plain week's.
 
 ## Historical: the T48 spike (superseded)
 

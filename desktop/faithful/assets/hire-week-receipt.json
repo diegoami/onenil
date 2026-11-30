@@ -1,0 +1,39 @@
+{
+ "schema": "hire-week-receipt/1",
+ "source_research": {
+  "session": "runs/T52/session-r0001/session.json",
+  "session_sha256": "fe7c91f2aeebca2491f23e2ce96d03321112ed8cb0c74e3aeea284d670916468",
+  "fixtures": "campaign/fixtures/scout-week.json",
+  "fixtures_sha256": "584750f558052c2500fd70489e7f786b9adbcc89ec0de9db3b93cea78fdb34c4"
+ },
+ "club": 130,
+ "manager": 1,
+ "week": {
+  "index_before": 0,
+  "index_after": 1
+ },
+ "cash": {
+  "before": 452000,
+  "gate_receipts": 38761,
+  "prize_money": 0,
+  "total_in": 38761,
+  "player_salaries": 57320,
+  "win_bonuses": 0,
+  "staff_salaries": 4236,
+  "ground_maintenance": 7750,
+  "contracts": 29928,
+  "total_out": 99234,
+  "after": 391527,
+  "overdraft_facility": 2920000
+ },
+ "transfer_rows": [],
+ "following_fixture": {
+  "competition": 1,
+  "opponent": 176,
+  "flags": 0,
+  "name": "Sevilla",
+  "manager": "Aragones"
+ },
+ "roster_unchanged": false,
+ "interpretation": "the hire week's own statement (T52 session-r0001 step-0066): the friendly week with the witnessed scout hire staged and completed - contracts 29,928 (Szulc's signing bonus) and staff salaries 4,236 on top of T81's 69,270 week. The staff salaries rule (F129): the line is the four staff slots' cost-per-game values summed, so the +36 is 516 (Z Szulc) - 480 (T Parkes, the replaced scout, whose own panel the T132 capture shows at S054-scouts-down-37); the cost per game is charged weekly in full. The transfer news rows are not recorded in the capture and stay empty; the overdraft facility is the witnessed 2,920,000"
+}
