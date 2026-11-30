@@ -209,5 +209,5 @@
     "M Bingham",
     "M Tero"
   ],
-  "evidence": "archaeology T137 runs/T137/session-r0003: the Assistants pool walked one Down per stabilized step to its clamp - the pool membership randomises per game boot (F131), so this pins the witnessed boot's instance"
+  "evidence": "archaeology T137 runs/T137/session-r0003: the Assistants pool walked one Down per stabilized step to its clamp - the membership is boot-stable across the two boots that have read it (T52's recorded page and T137's walk are identical name-for-name; F131 as amended by review finding #302), so this pins the game's pool"
 }

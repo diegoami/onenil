@@ -6,12 +6,12 @@ use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 
-pub const PAGES_SHA: &str = "7afd209aa69d090a0f46ce112a2ca9f43a2a9f6f7d3a13ff602ce4aae5f21119";
+pub const PAGES_SHA: &str = "df88aaa009148048679da815b180dff45146bd4b68713093989f918dafbee777";
 pub const POOL_SHA: &str = "cb585687e149b40d089bbc24d9fc16134293326515024ef990955c0537ade0ff";
 pub const ASSISTANTS_POOL_SHA: &str =
-    "09618e371d64abb82056a3149bdad21122aba789adab1a8a75b2e18384f67696";
+    "dfb3e9d55f6900570ba2c10cbed773e50d3ec646bcfda2a2f787b2865bebc305";
 pub const PHYSIOS_POOL_SHA: &str =
-    "64ee73fd7ed6149cdaae53cf810c3f813150700eee751403e401edc2073b3a4c";
+    "a2e7c6be4b1313ebe4eb7525cf100a44258e3ae3b9cc29f3e03a556658a3b5bb";
 
 /// [confirmed:archaeology T132, F128] The whole Scouts pool: 200 candidates,
 /// walked one Down per stabilized step to its clamp. Z Szulc, the recorded
@@ -51,11 +51,13 @@ impl Pool {
     }
 }
 
-/// [confirmed:archaeology T137, F131] The Assistants and Physios pools: 200
-/// candidates each, walked one Down per stabilized step to their clamps in
-/// the same session that walked the Scouts pool (T132). The membership
-/// randomises per game boot (F131): the fixtures pin the witnessed boot's
-/// instance, whose first nineteen names are the recorded pages' (T52/T130).
+/// [corrected:archaeology T137, F131 per review finding #302] The Assistants
+/// and Physios pools: 200 candidates each, walked one Down per stabilized
+/// step to their clamps in the same session that walked the Scouts pool
+/// (T132). The membership is boot-stable across the two boots that have read
+/// it (T52's recorded page and T137's walk are identical name-for-name — the
+/// earlier per-boot randomisation claim is withdrawn): the fixtures pin the
+/// game's pools.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RolePool {
@@ -93,18 +95,23 @@ impl RolePool {
             return Err("the staff pool's extent differs".into());
         }
         let pages = Pages::pinned()?;
-        // [confirmed:F131] the pool membership randomises per game boot: only
-        // the FIRST entry is stable across boots (witnessed in T52's and
-        // T137's sessions); the rest of the recorded page is that boot's
-        // window, so equality beyond the first name is not asserted.
         let page = pages
             .pages
             .iter()
             .find(|p| p.role == role)
             .ok_or_else(|| format!("the {role} role has no recorded page"))?;
-        if pool.entries.first().map(|s| s.as_str()) != page.names.first().map(|s| s.as_str()) {
+        // [corrected:F131, review finding #302] the pool membership is
+        // boot-stable: T52's recorded page and T137's walk are identical
+        // name-for-name (the earlier per-boot randomisation claim is
+        // withdrawn), so the whole recorded page is asserted against the
+        // pinned pool, not just the first name.
+        let head = pool.entries.get(..page.names.len()).ok_or_else(|| {
+            format!("the {role} pool is shorter than the recorded page")
+        })?;
+        if head != page.names.as_slice() {
             return Err(format!(
-                "the {role} pool's first entry differs from the recorded one"
+                "the {role} pool's first {} entries differ from the recorded page",
+                page.names.len()
             ));
         }
         Ok(pool)
