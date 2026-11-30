@@ -193,3 +193,5 @@ One line per task: `- [T<nn>](T<nn>.md): <title> (#<issue>).`
 - [T133 The market's full domestic list and the scouts pool in the window](T133.md) (#262).
 
 - [T135 The purchase and hire weeks' own receipts](T135.md) (#264).
+
+- [T138 The market's FOREIGN tab and the full staff pools in the window](T138.md) (#266).
