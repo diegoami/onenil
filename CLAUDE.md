@@ -74,6 +74,14 @@ See [the desktop fidelity contract](docs/desktop-fidelity/README.md). The Rust e
    ([docs/process.md](docs/process.md) §4): outputs pushed at each, private bytes to the owner's
    Drive, a checkpoint comment; long runs append-only with a resume command.
 9. Wait on a background job by its PID, never with `pgrep -f` (it matches the waiting shell).
+10. [designed: 2026-12-01, the T144 red-run lessons] Verify every local gate CI runs, in CI's own
+   configuration, before pushing: `cargo test` separately in `campaign/` and in
+   `desktop/faithful/` (the campaign crate's tests do not run under the desktop suite);
+   `RUSTFLAGS='-D warnings'` (the warnings gate is denied in CI); the raster-feature build with
+   the fetched font for anything touching `render.rs`. After a mutation probe on a tracked file,
+   restore it and verify the restore before anything else (an untracked or newly created file
+   cannot be `git checkout`-restored, and `rm -rf` inside a tracked tree has to be checked with
+   `git status` first).
 
 ## Project rules
 
