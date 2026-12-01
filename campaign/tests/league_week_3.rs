@@ -194,11 +194,25 @@ fn the_roster_is_unchanged_through_the_third_week() {
 }
 
 #[test]
-fn the_fourth_week_is_refused() {
+fn the_fourth_fixture_is_the_witnessed_cup_week() {
     let mut c = week29_played();
     let ticket = c.match_ticket().unwrap();
     c.record_league_week_3(&ticket, [5, 3], RETURN, 58_332, 90_827)
         .expect("the witnessed week completes");
+    // [designed:T144, archaeology T143] The fourth match is the League Cup
+    // Round 1: the ticket admits it and the witnessed 3-0 - the scorers
+    // T Gale 5', M Atkins 13' and T Sherwood 47' - records. A fifth match
+    // stays unwitnessed: the refusal names the cup.
+    let cup_ticket = c
+        .match_ticket()
+        .expect("the cup fixture admits the fourth match");
+    c.record_cup_week(
+        &cup_ticket,
+        [3, 0],
+        &[("T Gale", 5), ("M Atkins", 13), ("T Sherwood", 47)],
+    )
+    .expect("the witnessed cup week completes");
+    assert!(c.cup_played.is_some());
     let refused = c.match_ticket();
     assert_eq!(
         refused.err().map(|e| e.to_string()),
