@@ -1155,11 +1155,15 @@ impl Renderer {
         let panel = 0x000080;
         let ink = TEXT;
         self.rect(0, 0, 80, 25, GROUND);
-        // the left panel: the division and the sixteen clubs
+        // the left panel: the division and the current page's clubs
+        // (EUROPEAN's viewport; the other divisions their whole list)
         self.text(0, 1, &b.division_name(), ink, panel, 16);
-        for (i, club) in b.clubs().iter().enumerate() {
-            let fg = if i == b.cursor() { panel } else { ink };
-            let bg = if i == b.cursor() { CYAN } else { GROUND };
+        let (visible, offset) = b.visible();
+        let cursor = b.cursor();
+        for (i, club) in visible.iter().enumerate() {
+            let absolute = offset + i;
+            let fg = if absolute == cursor { panel } else { ink };
+            let bg = if absolute == cursor { CYAN } else { GROUND };
             self.text(1, 2 + i, &format!("{:<15}", club.name), fg, bg, 15);
         }
         let footer = format!(

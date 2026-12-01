@@ -16,7 +16,7 @@ use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 
-pub const RECORD_SHA: &str = "a7d86507c9972a178e169a73f98dd1a4251807fc4cdcc4f690aa8a5720b93e65";
+pub const RECORD_SHA: &str = "863edbec9cf7a25950079af03539e1798b8634e119d3ee232ee2bb17525846b9";
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -52,11 +52,23 @@ pub struct Division {
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub struct Pagination {
+    pub division: String,
+    pub page: usize,
+    pub page_starts: Vec<usize>,
+    pub list_extent: usize,
+    pub mechanism: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Record {
     pub schema: String,
     pub research_commit: String,
+    pub club_view_commit: String,
     pub sources: BTreeMap<String, String>,
     pub divisions: Vec<Division>,
+    pub pagination: Pagination,
     pub club_views: BTreeMap<String, BTreeMap<String, String>>,
     pub evidence: String,
 }
@@ -68,11 +80,24 @@ impl Record {
             return Err("the other-teams record's identity differs".into());
         }
         let record: Self = serde_json::from_slice(raw).map_err(|e| e.to_string())?;
-        if record.schema != "other-teams/1" {
+        if record.schema != "other-teams/2" {
             return Err("the other-teams record's schema differs".into());
         }
-        if record.divisions.len() != 2
-            || record.divisions.iter().any(|d| d.clubs.len() != 16)
+        let recorded: [(&str, usize); 7] = [
+            ("PREMIER LEAGUE", 16),
+            ("DIVISION ONE", 16),
+            ("DIVISION TWO", 16),
+            ("DIVISION THREE", 15),
+            ("NON-LEAGUE", 16),
+            ("EUROPEAN", 79),
+            ("SUPER LEAGUE", 16),
+        ];
+        if record.divisions.len() != 7
+            || record
+                .divisions
+                .iter()
+                .zip(recorded.iter())
+                .any(|(d, (name, extent))| &d.name != name || &d.clubs.len() != extent)
         {
             return Err("the other-teams record's extents differ".into());
         }
@@ -99,7 +124,7 @@ pub enum Action {
 pub struct Browser {
     pub record: Record,
     pub division: usize,
-    cursors: [usize; 2],
+    cursors: [usize; 7],
     pub view: View,
     pub message: String,
 }
@@ -107,20 +132,51 @@ pub struct Browser {
 impl Browser {
     pub fn new() -> Self {
         let record = Record::pinned().unwrap_or_else(|_| Record {
-            schema: "other-teams/1".into(),
+            schema: "other-teams/2".into(),
             research_commit: String::new(),
+            club_view_commit: String::new(),
             sources: BTreeMap::new(),
             divisions: Vec::new(),
+            pagination: crate::other_teams::Pagination {
+                division: String::new(),
+                page: 0,
+                page_starts: Vec::new(),
+                list_extent: 0,
+                mechanism: String::new(),
+            },
             club_views: BTreeMap::new(),
             evidence: String::new(),
         });
         Self {
             record,
             division: 0,
-            cursors: [0, 0],
+            cursors: [0; 7],
             view: View::Browser,
             message: String::new(),
         }
+    }
+
+    /// EUROPEAN's page starts, when the current division is EUROPEAN.
+    fn european_starts(&self) -> Option<&Vec<usize>> {
+        if self.record.pagination.division == "EUROPEAN" {
+            Some(&self.record.pagination.page_starts)
+        } else {
+            None
+        }
+    }
+
+    /// The current page's bounds within EUROPEAN's list: [start, end) per
+    /// the recorded page starts (the last page runs to the list's end).
+    fn european_page_bounds(&self) -> Option<(usize, usize)> {
+        let starts = self.european_starts()?;
+        let cursor = self.cursors[self.division];
+        let index = starts.iter().rposition(|s| *s <= cursor)?;
+        let start = starts[index];
+        let end = starts
+            .get(index + 1)
+            .copied()
+            .unwrap_or(self.record.pagination.list_extent);
+        Some((start, end))
     }
 
     pub fn division_name(&self) -> String {
@@ -151,6 +207,26 @@ impl Browser {
         self.clubs().get(self.cursor())
     }
 
+    /// The wrap bounds for Down/Up: EUROPEAN wraps within its current page
+    /// (the witnessed page wraps), the other divisions within their list.
+    fn wrap_bounds(&self) -> (usize, usize) {
+        if let Some((start, end)) = self.european_page_bounds() {
+            return (start, end);
+        }
+        (0, self.clubs().len())
+    }
+
+    /// The clubs visible on the one-screen list: EUROPEAN shows its current
+    /// page (the witnessed viewport), the other divisions their whole list
+    /// (every extent is at most sixteen).
+    pub fn visible(&self) -> (&[Club], usize) {
+        let all = self.clubs();
+        if let Some((start, end)) = self.european_page_bounds() {
+            return (&all[start..end], start);
+        }
+        (all, 0)
+    }
+
     /// The Insert's club view: witnessed for Manchester City only (the
     /// recorded fields); everywhere else it refuses.
     pub fn club_view(&self) -> Result<&BTreeMap<String, String>, String> {
@@ -167,49 +243,91 @@ impl Browser {
         use crate::controller::Key;
         match key {
             Key::Up => {
-                // [designed] mirrors the witnessed Down wrap: the list is a
-                // cycle, so Up at the first club returns to the last.
-                let len = self.clubs().len();
-                if len > 0 {
+                // [designed] mirrors the witnessed Down wrap: the list (or,
+                // in EUROPEAN, the current page) is a cycle, so Up at its
+                // first club returns to its last.
+                let (start, end) = self.wrap_bounds();
+                let span = end - start;
+                if span > 0 {
+                    let offset = self.cursors[self.division] - start;
                     self.cursors[self.division] =
-                        (self.cursors[self.division] + len - 1) % len;
+                        start + (offset + span - 1) % span;
                 }
                 self.message.clear();
                 Action::None
             }
             Key::Down => {
                 // [confirmed:T139 F132] the list wraps: the Down at the last
-                // club returns to the first (the confirming no-key poll).
-                let len = self.clubs().len();
-                if len > 0 {
-                    self.cursors[self.division] = (self.cursors[self.division] + 1) % len;
+                // club returns to the first (the confirming no-key poll). In
+                // EUROPEAN the wrap stays within the page (the witnessed
+                // page-1 walk's Down-16 returned to Tirane).
+                let (start, end) = self.wrap_bounds();
+                let span = end - start;
+                if span > 0 {
+                    let offset = self.cursors[self.division] - start;
+                    self.cursors[self.division] =
+                        start + (offset + 1) % span;
                 }
                 self.message.clear();
                 Action::None
             }
             Key::Right => {
-                // [confirmed:T139 F132] Right switches Premier → Division
-                // One. The further Rights (the four divisions beyond the two
-                // walked) are unwitnessed.
-                if self.division == 0 {
-                    self.division = 1;
+                // [confirmed:T141 F130/F132] Right cycles the seven
+                // divisions: the further steps reach Division Two, Division
+                // Three, NON-LEAGUE, EUROPEAN and SUPER LEAGUE, and the
+                // Right at SUPER LEAGUE lands back on the Premier at
+                // Blackburn R. Within EUROPEAN the Right flips the
+                // viewport: each flip lands at the next page's recorded
+                // start, and the last page's Right reaches SUPER LEAGUE.
+                if self.division_name() == "EUROPEAN" {
+                    if let Some(starts) = self.european_starts() {
+                        let cursor = self.cursors[self.division];
+                        match starts.iter().position(|s| *s == cursor) {
+                            Some(page) if page + 1 < starts.len() => {
+                                let next = starts[page + 1];
+                                self.cursors[self.division] = next;
+                                self.view = View::Browser;
+                                self.message.clear();
+                                Action::None
+                            }
+                            Some(_) => {
+                                // the last page's Right reaches SUPER LEAGUE
+                                self.division = (self.division + 1) % self.record.divisions.len();
+                                self.view = View::Browser;
+                                self.message.clear();
+                                Action::None
+                            }
+                            None => {
+                                self.message = "unwitnessed: the Right flips pages from a page start".into();
+                                Action::None
+                            }
+                        }
+                    } else {
+                        Action::None
+                    }
+                } else {
+                    // the switch lands the new division at its own
+                    // preserved cursor (T141: D1→D2 landed Stoke City, the
+                    // cursor Division Two's own walk had left at its start)
+                    self.division = (self.division + 1) % self.record.divisions.len();
                     self.view = View::Browser;
                     self.message.clear();
-                } else {
-                    self.message = "unwitnessed division".into();
+                    Action::None
                 }
-                Action::None
             }
             Key::Left => {
-                // [confirmed:T139 F132] the probe's witnessed reverse: Left
-                // returns to the Premier, each division's cursor preserved.
+                // [confirmed:T139 F132] Left retreats one division (the
+                // probe's witnessed reverse: Division One → the Premier);
+                // the retreat elsewhere is [designed], mirroring that edge.
                 // Left at the Premier is unwitnessed.
-                if self.division == 1 {
-                    self.division = 0;
+                if self.division == 0 {
+                    self.message = "unwitnessed division".into();
+                } else {
+                    // the retreat lands the entered division at its own
+                    // preserved cursor
+                    self.division -= 1;
                     self.view = View::Browser;
                     self.message.clear();
-                } else {
-                    self.message = "unwitnessed division".into();
                 }
                 Action::None
             }
