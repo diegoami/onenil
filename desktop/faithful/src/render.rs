@@ -1273,6 +1273,71 @@ impl Renderer {
         }
     }
 
+    /// [confirmed:T54 W043/W056] The statistics screen: the locked
+    /// prerequisite message, or the populated three panels (the top scorers,
+    /// the team league statistics, the current form) with the division
+    /// switching.
+    fn statistics_screen(
+        &mut self,
+        s: &crate::statistics::Statistics,
+        locked: bool,
+    ) {
+        self.rect(0, 0, 80, 25, GROUND);
+        if locked {
+            self.text(
+                8,
+                10,
+                crate::statistics::PREREQUISITE,
+                CYAN,
+                GROUND,
+                crate::statistics::PREREQUISITE.len(),
+            );
+            return;
+        }
+        let panels = s.panels();
+        self.text(1, 0, "Top scorers (league and cups)", CYAN, GROUND, 30);
+        self.text(40, 0, s.division_name(), CYAN, GROUND, 20);
+        if let Some(panels) = panels {
+            for (i, scorer) in panels.top_scorers.iter().enumerate() {
+                self.text(
+                    1,
+                    1 + i,
+                    &format!(
+                        "{} {:<14} {:<18} {:>3}",
+                        scorer.role_glyph, scorer.name, scorer.team,
+                        scorer.goals
+                    ),
+                    TEXT,
+                    GROUND,
+                    38,
+                );
+            }
+            let mut y: usize = 1;
+            for row in &panels.team_stats {
+                self.text(40, y, &row.stat, TEXT, GROUND, 20);
+                self.text(60, y, &row.club, TEXT, GROUND, 16);
+                self.text(78, y, &row.count.to_string(), TEXT, GROUND, 2);
+                y += 1;
+            }
+            self.text(40, y, "Current form", CYAN, GROUND, 20);
+            y += 1;
+            for row in &panels.form {
+                self.text(40, y, &row.stat, TEXT, GROUND, 20);
+                self.text(60, y, &row.club, TEXT, GROUND, 16);
+                self.text(78, y, &row.count.to_string(), TEXT, GROUND, 2);
+                y += 1;
+            }
+        }
+        self.text(
+            0,
+            23,
+            "↓,Enter-next division  Del,↑-previous division  Esc-exit",
+            CYAN,
+            GROUND,
+            60,
+        );
+    }
+
     fn staff_screen(&mut self, b: &crate::staff::Browser) {
         let panel = 0x000080;
         let ink = TEXT;
@@ -1340,6 +1405,7 @@ impl Renderer {
             Screen::TransferMarket => self.market_screen(&c.market),
             Screen::Staff => self.staff_screen(&c.staff),
             Screen::OtherTeams => self.other_teams_screen(&c.other_teams),
+            Screen::Statistics => self.statistics_screen(&c.statistics, c.statistics_locked),
             // [confirmed:T53 W044/W045] The recorded history screens, drawn
             // verbatim from the pinned fixture.
             Screen::TeamHistory => self.team_history_screen(&c.team_history),

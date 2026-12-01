@@ -54,18 +54,24 @@ fn the_fixture_is_the_recorded_one() {
 }
 
 #[test]
-fn statistics_and_seasonal_history_report_the_recorded_refusals() {
+fn statistics_opens_the_w043_prerequisite_and_seasonal_reports_the_refusal() {
     let mut c = main_menu();
+    // [confirmed:T54 W043, T144] Before the campaign's fourth played fixture
+    // the slot opens the statistics screen locked: the witnessed
+    // prerequisite message, any key dismisses back to the menu.
     c.menu = 11;
     c.key(Key::Enter);
-    assert!(c.notice);
-    assert_eq!(c.message, STATISTICS_REFUSAL);
-    assert_eq!(c.screen, Screen::Main);
-    // "hit any key" dismisses and does not also act on the menu underneath.
+    assert_eq!(c.screen, Screen::Statistics);
+    assert!(c.statistics_locked);
+    assert_eq!(
+        onenil_desktop::statistics::PREREQUISITE,
+        STATISTICS_REFUSAL
+    );
     c.key(Key::Space);
-    assert!(!c.notice && c.message.is_empty());
+    assert_eq!(c.screen, Screen::Main);
     assert_eq!(c.menu, 11);
 
+    // [confirmed:T54] The seasonal history slot keeps its recorded refusal.
     c.menu = 13;
     c.key(Key::Enter);
     assert!(c.notice);
@@ -176,10 +182,17 @@ fn a_played_week_refuses_the_entry() {
     c.key(Key::Enter);
     assert_eq!(c.screen, Screen::Main);
     assert!(c.message.contains("not recorded"));
-    // the refusal notices stay honest in every reachable state
+    // the refusals stay honest in every reachable state: the statistics
+    // slot is the locked W043 prerequisite (the one played fixture is fewer
+    // than four - F133), the seasonal slot its recorded refusal
     c.menu = 11;
     c.key(Key::Enter);
-    assert_eq!(c.message, STATISTICS_REFUSAL);
+    assert_eq!(c.screen, Screen::Statistics);
+    assert!(c.statistics_locked);
+    assert_eq!(
+        onenil_desktop::statistics::PREREQUISITE,
+        STATISTICS_REFUSAL
+    );
     c.key(Key::Space);
     c.menu = 13;
     c.key(Key::Enter);

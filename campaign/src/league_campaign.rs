@@ -508,6 +508,23 @@ pub(crate) fn league_table_watched_reproduces() -> Result<(), String> {
     Ok(())
 }
 
+/// [designed:T144, archaeology T143] The witnessed League Cup Round 1
+/// result: the campaign's fourth played fixture, the statistics unlock.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CupPlayed {
+    pub score: [u8; 2],
+    pub scorers: Vec<CupScorer>,
+    pub attendance: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CupScorer {
+    pub name: String,
+    pub minute: u8,
+}
+
 impl Campaign {
     /// [confirmed:archaeology T105 3a0f14d] The late-season machine exactly as
     /// the seed publishes it: the pre-week state.
@@ -519,6 +536,7 @@ impl Campaign {
             version: 1,
             origin: league_origin(),
             revision: 0,
+            cup_played: None,
             namespace: s.namespace.clone(),
             season: s.season.clone(),
             week_index: s.week_index,
@@ -1034,6 +1052,48 @@ impl Campaign {
     /// already pre-advanced to Chelsea at preparation (T101), so the week stays
     /// 54 and the next fixture stays the Chelsea row - T93's lesson: never
     /// advance an already-advanced projection.
+    /// [designed:T144, archaeology T143] The witnessed League Cup Round 1
+    /// week: Blackburn R 3-0 Portsmouth (T Gale 5', M Atkins 13',
+    /// T Sherwood 47', attendance 27,912) - the campaign's fourth played
+    /// fixture, the played fixture that opens the statistics (F133). The
+    /// score and the goal events are pinned; deviations refuse.
+    pub fn record_cup_week(
+        &mut self,
+        ticket: &crate::result::MatchTicket,
+        score: [u16; 2],
+        scorers: &[(&str, u8)],
+    ) -> Result<(), String> {
+        if ticket.kind != crate::result::TicketKind::CupFixture {
+            return Err("match completion is stale, foreign or unfinished".into());
+        }
+        if !is_week3_played_context(self) {
+            return Err("the cup fixture is not the campaign's fourth".into());
+        }
+        if score != [3, 0] {
+            return Err("the witnessed cup result differs".into());
+        }
+        let witnessed: [(&str, u8); 3] =
+            [("T Gale", 5), ("M Atkins", 13), ("T Sherwood", 47)];
+        if scorers != witnessed {
+            return Err("the witnessed cup goal events differ".into());
+        }
+        if self.cup_played.is_some() {
+            return Err("this fixture already has a recorded result".into());
+        }
+        self.cup_played = Some(CupPlayed {
+            score: [3, 0],
+            scorers: witnessed
+                .iter()
+                .map(|(name, minute)| CupScorer {
+                    name: (*name).into(),
+                    minute: *minute,
+                })
+                .collect(),
+            attendance: 27_912,
+        });
+        Ok(())
+    }
+
     pub fn record_league_week(
         &mut self,
         ticket: &MatchTicket,

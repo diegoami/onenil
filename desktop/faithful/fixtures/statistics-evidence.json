@@ -1,0 +1,811 @@
+{
+  "schema": "statistics-evidence/1",
+  "research_commit": "fbf5cfc6dad400145f904d3aa071036e41fea3d0",
+  "sources": {
+    "session": "runs/T54/session-r0001/session.json at fbf5cfc6dad400145f904d3aa071036e41fea3d0",
+    "rounds": "the league results screens, match numbers 1-3 (all clubs)",
+    "cup": "the League Cup Round 1 full-time and post-result screens; Blackburn R 3-0 Portsmouth (T Gale 5, M Atkins 13, T Sherwood 47)",
+    "statistics": "the populated statistics screens (W056): the Premier division and Division One recorded panels"
+  },
+  "rounds": [
+    {
+      "match_no": 1,
+      "results": [
+        {
+          "home": "Arsenal",
+          "home_goals": 1,
+          "away_goals": 1,
+          "away": "Coventry City"
+        },
+        {
+          "home": "Blackburn R",
+          "home_goals": 1,
+          "away_goals": 1,
+          "away": "Nottingham F"
+        },
+        {
+          "home": "Everton",
+          "home_goals": 1,
+          "away_goals": 4,
+          "away": "Liverpool"
+        },
+        {
+          "home": "Leeds Utd",
+          "home_goals": 1,
+          "away_goals": 2,
+          "away": "Q.P.R"
+        },
+        {
+          "home": "Newcastle Utd",
+          "home_goals": 3,
+          "away_goals": 0,
+          "away": "Sheffield Wed"
+        },
+        {
+          "home": "Tottenham H",
+          "home_goals": 2,
+          "away_goals": 0,
+          "away": "Southampton"
+        },
+        {
+          "home": "West Ham Utd",
+          "home_goals": 2,
+          "away_goals": 4,
+          "away": "Manchester Utd"
+        },
+        {
+          "home": "Wimbledon",
+          "home_goals": 1,
+          "away_goals": 1,
+          "away": "Chelsea"
+        }
+      ]
+    },
+    {
+      "match_no": 2,
+      "results": [
+        {
+          "home": "Chelsea",
+          "home_goals": 2,
+          "away_goals": 2,
+          "away": "West Ham Utd"
+        },
+        {
+          "home": "Coventry City",
+          "home_goals": 2,
+          "away_goals": 2,
+          "away": "Tottenham H"
+        },
+        {
+          "home": "Liverpool",
+          "home_goals": 3,
+          "away_goals": 0,
+          "away": "Arsenal"
+        },
+        {
+          "home": "Manchester Utd",
+          "home_goals": 1,
+          "away_goals": 1,
+          "away": "Leeds Utd"
+        },
+        {
+          "home": "Nottingham F",
+          "home_goals": 2,
+          "away_goals": 0,
+          "away": "Wimbledon"
+        },
+        {
+          "home": "Q.P.R",
+          "home_goals": 1,
+          "away_goals": 0,
+          "away": "Everton"
+        },
+        {
+          "home": "Sheffield Wed",
+          "home_goals": 1,
+          "away_goals": 3,
+          "away": "Blackburn R"
+        },
+        {
+          "home": "Southampton",
+          "home_goals": 1,
+          "away_goals": 3,
+          "away": "Newcastle Utd"
+        }
+      ]
+    },
+    {
+      "match_no": 3,
+      "results": [
+        {
+          "home": "Arsenal",
+          "home_goals": 0,
+          "away_goals": 2,
+          "away": "Q.P.R"
+        },
+        {
+          "home": "Blackburn R",
+          "home_goals": 0,
+          "away_goals": 2,
+          "away": "Southampton"
+        },
+        {
+          "home": "Chelsea",
+          "home_goals": 1,
+          "away_goals": 1,
+          "away": "Nottingham F"
+        },
+        {
+          "home": "Everton",
+          "home_goals": 2,
+          "away_goals": 3,
+          "away": "Manchester Utd"
+        },
+        {
+          "home": "Leeds Utd",
+          "home_goals": 3,
+          "away_goals": 1,
+          "away": "West Ham Utd"
+        },
+        {
+          "home": "Newcastle Utd",
+          "home_goals": 5,
+          "away_goals": 0,
+          "away": "Coventry City"
+        },
+        {
+          "home": "Tottenham H",
+          "home_goals": 0,
+          "away_goals": 2,
+          "away": "Liverpool"
+        },
+        {
+          "home": "Wimbledon",
+          "home_goals": 4,
+          "away_goals": 0,
+          "away": "Sheffield Wed"
+        }
+      ]
+    },
+    {
+      "match_no": 4,
+      "results": [
+        {
+          "home": "Coventry City",
+          "home_goals": 2,
+          "away_goals": 0,
+          "away": "Blackburn R"
+        },
+        {
+          "home": "Leeds Utd",
+          "home_goals": 5,
+          "away_goals": 1,
+          "away": "Chelsea"
+        },
+        {
+          "home": "Liverpool",
+          "home_goals": 4,
+          "away_goals": 1,
+          "away": "Newcastle Utd"
+        },
+        {
+          "home": "Manchester Utd",
+          "home_goals": 5,
+          "away_goals": 1,
+          "away": "Arsenal"
+        },
+        {
+          "home": "Q.P.R",
+          "home_goals": 3,
+          "away_goals": 2,
+          "away": "Tottenham H"
+        },
+        {
+          "home": "Sheffield Wed",
+          "home_goals": 1,
+          "away_goals": 0,
+          "away": "Nottingham F"
+        },
+        {
+          "home": "Southampton",
+          "home_goals": 0,
+          "away_goals": 0,
+          "away": "Wimbledon"
+        },
+        {
+          "home": "West Ham Utd",
+          "home_goals": 1,
+          "away_goals": 4,
+          "away": "Everton"
+        }
+      ]
+    }
+  ],
+  "cup": {
+    "results": [
+      {
+        "home": "Liverpool",
+        "home_goals": 5,
+        "away_goals": 0,
+        "away": "Swansea City"
+      },
+      {
+        "home": "Q.P.R",
+        "home_goals": 5,
+        "away_goals": 4,
+        "away": "Watford"
+      },
+      {
+        "home": "Nottingham F",
+        "home_goals": 4,
+        "away_goals": 3,
+        "away": "Aston Villa"
+      },
+      {
+        "home": "Blackburn R",
+        "home_goals": 3,
+        "away_goals": 0,
+        "away": "Portsmouth"
+      },
+      {
+        "home": "Oldham Ath",
+        "home_goals": 0,
+        "away_goals": 1,
+        "away": "W.B.A"
+      },
+      {
+        "home": "West Ham Utd",
+        "home_goals": 0,
+        "away_goals": 2,
+        "away": "Sheffield Wed"
+      },
+      {
+        "home": "Arsenal",
+        "home_goals": 7,
+        "away_goals": 0,
+        "away": "Notts County"
+      },
+      {
+        "home": "Ipswich Town",
+        "home_goals": 7,
+        "away_goals": 0,
+        "away": "Bradford City"
+      },
+      {
+        "home": "Manchester City",
+        "home_goals": 4,
+        "away_goals": 1,
+        "away": "Grimsby Town"
+      },
+      {
+        "home": "Bolton W",
+        "home_goals": 2,
+        "away_goals": 1,
+        "away": "Swindon Town"
+      },
+      {
+        "home": "Reading",
+        "home_goals": 0,
+        "away_goals": 1,
+        "away": "Tottenham H"
+      },
+      {
+        "home": "Middlesbro",
+        "home_goals": 2,
+        "away_goals": 1,
+        "away": "Wolves"
+      },
+      {
+        "home": "Leicester City",
+        "home_goals": 3,
+        "away_goals": 2,
+        "away": "Everton"
+      },
+      {
+        "home": "Tranmere Rovers",
+        "home_goals": 0,
+        "away_goals": 4,
+        "away": "Leeds Utd"
+      },
+      {
+        "home": "Stoke City",
+        "home_goals": 2,
+        "away_goals": 1,
+        "away": "Sheffield Utd"
+      },
+      {
+        "home": "Burnley",
+        "home_goals": 1,
+        "away_goals": 2,
+        "away": "Barnsley"
+      }
+    ],
+    "blackburn": {
+      "opponent": "Portsmouth",
+      "venue": "home",
+      "score": [
+        3,
+        0
+      ],
+      "scorers": [
+        {
+          "name": "T Gale",
+          "minute": 5
+        },
+        {
+          "name": "M Atkins",
+          "minute": 13
+        },
+        {
+          "name": "T Sherwood",
+          "minute": 47
+        }
+      ],
+      "attendance": 27912
+    }
+  },
+  "blackburn_goal_events": [
+    {
+      "competition": "league",
+      "match_no": 1,
+      "name": "S Ripley"
+    },
+    {
+      "competition": "league",
+      "match_no": 2,
+      "name": "C Sutton"
+    },
+    {
+      "competition": "league",
+      "match_no": 2,
+      "name": "C Sutton"
+    },
+    {
+      "competition": "league",
+      "match_no": 2,
+      "name": "A Shearer"
+    },
+    {
+      "competition": "cup",
+      "name": "T Gale"
+    },
+    {
+      "competition": "cup",
+      "name": "M Atkins"
+    },
+    {
+      "competition": "cup",
+      "name": "T Sherwood"
+    }
+  ],
+  "team_stats_computed": [
+    {
+      "stat": "Best attack",
+      "club": "Liverpool",
+      "count": 13,
+      "matches_recorded": true
+    },
+    {
+      "stat": "Worst attack",
+      "club": "Arsenal",
+      "count": 2,
+      "matches_recorded": false
+    },
+    {
+      "stat": "Best defence",
+      "club": "Liverpool",
+      "count": 2,
+      "matches_recorded": true
+    },
+    {
+      "stat": "Worst defence",
+      "club": "West Ham Utd",
+      "count": 13,
+      "matches_recorded": true
+    },
+    {
+      "stat": "Most home wins",
+      "club": "Liverpool",
+      "count": 2,
+      "matches_recorded": true
+    },
+    {
+      "stat": "Most home defeats",
+      "club": "Chelsea",
+      "count": 2,
+      "matches_recorded": false
+    },
+    {
+      "stat": "Most away wins",
+      "club": "Liverpool",
+      "count": 2,
+      "matches_recorded": true
+    },
+    {
+      "stat": "Most away defeats",
+      "club": "Nottingham F",
+      "count": 2,
+      "matches_recorded": false
+    }
+  ],
+  "team_stats_note": "the recorded rows are the screen's evidence; the naive fewest-goals computation matches most rows but the recorded Worst attack (Sheffield Wed, 2) diverges from the computed minimum (Arsenal, 1) - the original's own rule is unwitnessed and the decode remains open (G12)",
+  "recorded_statistics": {
+    "PREMIER LEAGUE": {
+      "top_scorers": [
+        {
+          "role_glyph": "$",
+          "name": "Cole",
+          "team": "Manchester Utd",
+          "goals": 7
+        },
+        {
+          "role_glyph": "$",
+          "name": "Walters",
+          "team": "Liverpool",
+          "goals": 6
+        },
+        {
+          "role_glyph": "$",
+          "name": "Blissett",
+          "team": "Wimbledon",
+          "goals": 5
+        },
+        {
+          "role_glyph": "¢",
+          "name": "Ferdinand",
+          "team": "Q.P.R",
+          "goals": 5
+        },
+        {
+          "role_glyph": "¢",
+          "name": "Clough",
+          "team": "Liverpool",
+          "goals": 4
+        },
+        {
+          "role_glyph": "$",
+          "name": "Mathie",
+          "team": "Newcastle Utd",
+          "goals": 4
+        },
+        {
+          "role_glyph": "W",
+          "name": "Wallace",
+          "team": "Leeds Utd",
+          "goals": 4
+        },
+        {
+          "role_glyph": "$",
+          "name": "White",
+          "team": "Leeds Utd",
+          "goals": 3
+        },
+        {
+          "role_glyph": "$",
+          "name": "Wegerle",
+          "team": "Coventry City",
+          "goals": 3
+        },
+        {
+          "role_glyph": "$",
+          "name": "Jones",
+          "team": "Coventry City",
+          "goals": 3
+        },
+        {
+          "role_glyph": "$",
+          "name": "Penrice",
+          "team": "Q.P.R",
+          "goals": 3
+        },
+        {
+          "role_glyph": "$",
+          "name": "Cottee",
+          "team": "West Ham Utd",
+          "goals": 3
+        },
+        {
+          "role_glyph": "¢",
+          "name": "Hughes",
+          "team": "Manchester Utd",
+          "goals": 3
+        },
+        {
+          "role_glyph": "F",
+          "name": "Cantona",
+          "team": "Manchester Utd",
+          "goals": 3
+        },
+        {
+          "role_glyph": "$",
+          "name": "Peacock",
+          "team": "Chelsea",
+          "goals": 3
+        },
+        {
+          "role_glyph": "¢",
+          "name": "Rosario",
+          "team": "Nottingham F",
+          "goals": 3
+        },
+        {
+          "role_glyph": "$",
+          "name": "Rosenthal",
+          "team": "Tottenham H",
+          "goals": 3
+        },
+        {
+          "role_glyph": "¢",
+          "name": "Kitson",
+          "team": "Newcastle Utd",
+          "goals": 3
+        },
+        {
+          "role_glyph": "W",
+          "name": "Harkness",
+          "team": "Liverpool",
+          "goals": 3
+        },
+        {
+          "role_glyph": "w",
+          "name": "Barnes",
+          "team": "Liverpool",
+          "goals": 2
+        }
+      ],
+      "team_stats": [
+        {
+          "stat": "Best attack",
+          "club": "Liverpool",
+          "count": 13
+        },
+        {
+          "stat": "Worst attack",
+          "club": "Sheffield Wed",
+          "count": 2
+        },
+        {
+          "stat": "Best defence",
+          "club": "Liverpool",
+          "count": 2
+        },
+        {
+          "stat": "Worst defence",
+          "club": "West Ham Utd",
+          "count": 13
+        },
+        {
+          "stat": "Most home wins",
+          "club": "Liverpool",
+          "count": 2
+        },
+        {
+          "stat": "Most home defeats",
+          "club": "Everton",
+          "count": 2
+        },
+        {
+          "stat": "Most away wins",
+          "club": "Liverpool",
+          "count": 2
+        },
+        {
+          "stat": "Most away defeats",
+          "club": "Sheffield Wed",
+          "count": 2
+        }
+      ],
+      "form": [
+        {
+          "stat": "Consecutive wins",
+          "club": "Liverpool",
+          "count": 4
+        },
+        {
+          "stat": "Consecutive defeats",
+          "club": "Arsenal",
+          "count": 3
+        },
+        {
+          "stat": "Games without a win",
+          "club": "Arsenal",
+          "count": 4
+        },
+        {
+          "stat": "Games without defeat",
+          "club": "Liverpool",
+          "count": 4
+        }
+      ]
+    },
+    "DIVISION ONE": {
+      "top_scorers": [
+        {
+          "role_glyph": "¢",
+          "name": "Fjortoft",
+          "team": "Middlesbro",
+          "goals": 7
+        },
+        {
+          "role_glyph": "$",
+          "name": "Geuntchev",
+          "team": "Ipswich Town",
+          "goals": 6
+        },
+        {
+          "role_glyph": "$",
+          "name": "Roberts",
+          "team": "Leicester City",
+          "goals": 5
+        },
+        {
+          "role_glyph": "$",
+          "name": "Gronendijk",
+          "team": "Manchester City",
+          "goals": 5
+        },
+        {
+          "role_glyph": "$",
+          "name": "Saunders",
+          "team": "Aston Villa",
+          "goals": 4
+        },
+        {
+          "role_glyph": "$",
+          "name": "Bull",
+          "team": "Wolves",
+          "goals": 4
+        },
+        {
+          "role_glyph": "¢",
+          "name": "Nogan",
+          "team": "Reading",
+          "goals": 3
+        },
+        {
+          "role_glyph": "$",
+          "name": "Simpson",
+          "team": "Derby County",
+          "goals": 3
+        },
+        {
+          "role_glyph": "¢",
+          "name": "Armstrong",
+          "team": "Crystal Palace",
+          "goals": 3
+        },
+        {
+          "role_glyph": "¢",
+          "name": "Sheron",
+          "team": "Norwich City",
+          "goals": 3
+        },
+        {
+          "role_glyph": "$",
+          "name": "McGinlay",
+          "team": "Bolton W",
+          "goals": 3
+        },
+        {
+          "role_glyph": "F",
+          "name": "Walsh",
+          "team": "Manchester City",
+          "goals": 2
+        },
+        {
+          "role_glyph": "¢",
+          "name": "Quinn",
+          "team": "Manchester City",
+          "goals": 2
+        },
+        {
+          "role_glyph": "W",
+          "name": "Salako",
+          "team": "Crystal Palace",
+          "goals": 2
+        },
+        {
+          "role_glyph": "¢",
+          "name": "Malkin",
+          "team": "Tranmere Rovers",
+          "goals": 2
+        },
+        {
+          "role_glyph": "¢",
+          "name": "Atkinson",
+          "team": "Crystal Palace",
+          "goals": 2
+        },
+        {
+          "role_glyph": "F",
+          "name": "Mason",
+          "team": "Ipswich Town",
+          "goals": 2
+        },
+        {
+          "role_glyph": "C",
+          "name": "Vickers",
+          "team": "Middlesbro",
+          "goals": 2
+        },
+        {
+          "role_glyph": "$",
+          "name": "Beadle",
+          "team": "Watford",
+          "goals": 2
+        },
+        {
+          "role_glyph": "¢",
+          "name": "Flo",
+          "team": "Sheffield Utd",
+          "goals": 2
+        }
+      ],
+      "team_stats": [
+        {
+          "stat": "Best attack",
+          "club": "Aston Villa",
+          "count": 10
+        },
+        {
+          "stat": "Worst attack",
+          "club": "Barnsley",
+          "count": 1
+        },
+        {
+          "stat": "Best defence",
+          "club": "Ipswich Town",
+          "count": 2
+        },
+        {
+          "stat": "Worst defence",
+          "club": "Barnsley",
+          "count": 12
+        },
+        {
+          "stat": "Most home wins",
+          "club": "Leicester City",
+          "count": 3
+        },
+        {
+          "stat": "Most home defeats",
+          "club": "Watford",
+          "count": 2
+        },
+        {
+          "stat": "Most away wins",
+          "club": "Manchester City",
+          "count": 2
+        },
+        {
+          "stat": "Most away defeats",
+          "club": "Tranmere Rovers",
+          "count": 2
+        }
+      ],
+      "form": [
+        {
+          "stat": "Consecutive wins",
+          "club": "Aston Villa",
+          "count": 3
+        },
+        {
+          "stat": "Consecutive defeats",
+          "club": "Barnsley",
+          "count": 4
+        },
+        {
+          "stat": "Games without a win",
+          "club": "Barnsley",
+          "count": 4
+        },
+        {
+          "stat": "Games without defeat",
+          "club": "Aston Villa",
+          "count": 4
+        }
+      ]
+    }
+  },
+  "evidence": "archaeology T54 runs/T54/session-r0001: the original's own league campaign after four played fixtures - the statistics unlock (F133/W056). The team-statistics and current-form panels are computed from the rounds' results and validated against these recorded rows; the top-scorers rows are the recorded evidence"
+}

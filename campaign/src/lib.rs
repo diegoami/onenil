@@ -12,6 +12,7 @@ mod result;
 pub mod sevilla_week;
 pub mod staff;
 pub mod storage;
+pub use league_campaign::{CupPlayed, CupScorer};
 pub use result::{MatchTicket, PlayedFixture};
 const SOURCE_SHA: &str = "ebafc57db43544adcf13d3c002f372e587d8cc201e4a1ae8aa1a74dd37e31483";
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -124,6 +125,10 @@ pub struct Campaign {
     /// [designed:T129] The one witnessed staff hire (archaeology T52).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub scout: Option<crate::staff::StaffHire>,
+    /// [designed:T144, archaeology T143] The witnessed League Cup Round 1
+    /// result: the campaign's fourth played fixture, the statistics unlock.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cup_played: Option<crate::league_campaign::CupPlayed>,
     pub next_fixture: Fixture,
     pub players: Vec<Player>,
 }
@@ -180,6 +185,7 @@ impl Campaign {
             version: 1,
             origin: origin(),
             revision: 0,
+            cup_played: None,
             namespace: s.namespace,
             season: s.season,
             week_index: s.week_index,

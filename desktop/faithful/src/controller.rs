@@ -30,6 +30,7 @@ pub enum Screen {
     TransferMarket,
     Staff,
     OtherTeams,
+    Statistics,
     TeamHistory,
     Quit,
 }
@@ -111,6 +112,11 @@ pub struct Controller {
     /// [designed:T130] The staff browser's own screen state.
     pub staff: crate::staff::Browser,
     pub other_teams: crate::other_teams::Browser,
+    pub statistics: crate::statistics::Statistics,
+    /// [confirmed:T54 W043] The Statistics prerequisite: before the
+    /// campaign's fourth played fixture the menu slot shows the witnessed
+    /// message and any key dismisses it.
+    pub statistics_locked: bool,
     /// [confirmed:T53 W044] The recorded history chapter's page and panels.
     pub team_history: crate::team_history::Browser,
     /// [confirmed: W033] The empty-results notice: the next key only dismisses it.
@@ -161,6 +167,8 @@ impl Default for Controller {
             market: crate::market::Market::new(),
             staff: crate::staff::Browser::new(),
             other_teams: crate::other_teams::Browser::new(),
+            statistics: crate::statistics::Statistics::new(),
+            statistics_locked: true,
             team_history: crate::team_history::Browser::new(),
             notice: false,
             exhibition: false,
@@ -729,6 +737,15 @@ impl Controller {
                     self.other_teams = crate::other_teams::Browser::new();
                     self.screen = Screen::OtherTeams;
                 }
+                // [confirmed:T54 W043/W056] Statistics: before the campaign's
+                // fourth played fixture (the League Cup Round 1 - F133) the
+                // slot shows the witnessed prerequisite message; after it the
+                // populated screen opens.
+                Key::Enter if self.menu == 11 => {
+                    self.statistics_locked = self.editor.campaign.cup_played.is_none();
+                    self.statistics = crate::statistics::Statistics::new();
+                    self.screen = Screen::Statistics;
+                }
                 // [confirmed:T50 W036/W037] The transfer market's witnessed
                 // viewport; only the recorded player's terms are known (T128).
                 Key::Enter if self.menu == 3 => {
@@ -826,6 +843,22 @@ impl Controller {
                 crate::other_teams::Action::Leave => self.screen = Screen::Main,
                 crate::other_teams::Action::None => (),
             },
+            // [confirmed:T54 W043/W056] The statistics screen: the locked
+            // prerequisite dismisses on any key; the populated screen's
+            // division keys advance and return, Escape exits.
+            Screen::Statistics => {
+                if self.statistics_locked {
+                    self.statistics_locked = false;
+                    self.screen = Screen::Main;
+                } else {
+                    match self.statistics.key(key) {
+                        crate::other_teams::Action::Leave => {
+                            self.screen = Screen::Main
+                        }
+                        crate::other_teams::Action::None => (),
+                    }
+                }
+            }
             Screen::Staff => match self.staff.key(key) {
                 crate::staff::Action::Leave => self.screen = Screen::Main,
                 crate::staff::Action::Hire(_) => {
