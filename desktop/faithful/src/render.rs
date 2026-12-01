@@ -1189,7 +1189,7 @@ impl Renderer {
                     ("Support", "Support"),
                 ];
                 for (i, (_, field)) in rows.iter().enumerate() {
-                    let y = 3 + i as i32 * 2;
+                    let y = 3 + i * 2;
                     self.text(19, y, *field, ink, panel, 22);
                     if let Some(value) = view.get(*field) {
                         self.text(43, y, value, ink, panel, 15);
@@ -1208,7 +1208,7 @@ impl Renderer {
             "hardness",
         ];
         for (i, field) in averages.iter().enumerate() {
-            let y = 2 + i as i32 * 2;
+            let y = 2 + i * 2;
             self.text(19, y, field, ink, panel, 22);
             if let Some(value) = club.info.get(*field) {
                 self.text(43, y, value, ink, panel, 15);
@@ -1217,7 +1217,7 @@ impl Renderer {
         self.text(19, 12, "RATINGS", CYAN, GROUND, 22);
         let lines = ["goalkeeper", "defence", "midfield", "attack"];
         for (i, line) in lines.iter().enumerate() {
-            let y = 13 + i as i32;
+            let y = 13 + i;
             self.text(19, y, line, ink, panel, 15);
             let blocks = "■".repeat(club.rating(line));
             self.text(35, y, &blocks, ink, panel, 17);
@@ -1237,7 +1237,7 @@ impl Renderer {
             "marking",
         ];
         for (i, field) in tactics.iter().enumerate() {
-            let y = 19 + i as i32;
+            let y = 19 + i;
             self.text(19, y, field, ink, panel, 22);
             if let Some(value) = club.tactics.get(*field) {
                 self.text(43, y, value, ink, panel, 15);
@@ -1248,19 +1248,19 @@ impl Renderer {
         for (i, player) in club.first.iter().enumerate() {
             self.text(
                 52,
-                1 + i as i32,
+                1 + i,
                 &format!("{:<13}{}", player.name, player.letter),
                 ink,
                 GROUND,
                 15,
             );
         }
-        let subs_at = 2 + club.first.len() as i32;
+        let subs_at = 2 + club.first.len();
         self.text(52, subs_at, "SUBS", CYAN, GROUND, 12);
         for (i, player) in club.subs.iter().enumerate() {
             self.text(
                 52,
-                subs_at + 1 + i as i32,
+                subs_at + 1 + i,
                 &format!("{:<13}{}", player.name, player.letter),
                 ink,
                 GROUND,
