@@ -26,6 +26,7 @@ fn week29_played() -> Campaign {
         103,
         0,
         "Chelsea",
+    &[],
     )
     .expect("the witnessed week-28 values complete the week");
     c.apply_league_week_processing()
@@ -45,6 +46,7 @@ fn week29_played() -> Campaign {
         102,
         1,
         "Wimbledon",
+    &[],
     )
     .expect("the witnessed week-29 values complete the week");
     c
@@ -71,7 +73,7 @@ fn the_third_week_applies_to_the_second_played_machine() {
     let ticket = c
         .match_ticket()
         .expect("the completed second week admits the third");
-    c.record_league_week_3(&ticket, [5, 3], RETURN, 58_332, 90_827)
+    c.record_league_week_3(&ticket, [5, 3], RETURN, 58_332, 90_827, &[])
         .expect("the witnessed week-30 values complete the week");
     assert_eq!(c.week_index, 56);
     assert_eq!(c.cash, 1_636_583);
@@ -158,7 +160,7 @@ fn the_roster_is_unchanged_through_the_third_week() {
     let before = week29_played();
     let mut c = week29_played();
     let ticket = c.match_ticket().unwrap();
-    c.record_league_week_3(&ticket, [5, 3], RETURN, 58_332, 90_827)
+    c.record_league_week_3(&ticket, [5, 3], RETURN, 58_332, 90_827, &[])
         .unwrap();
     assert_eq!(
         c.club.first_team, before.club.first_team,
@@ -197,7 +199,7 @@ fn the_roster_is_unchanged_through_the_third_week() {
 fn the_fourth_fixture_is_the_witnessed_cup_week() {
     let mut c = week29_played();
     let ticket = c.match_ticket().unwrap();
-    c.record_league_week_3(&ticket, [5, 3], RETURN, 58_332, 90_827)
+    c.record_league_week_3(&ticket, [5, 3], RETURN, 58_332, 90_827, &[])
         .expect("the witnessed week completes");
     // [designed:T144, archaeology T143] The fourth match is the League Cup
     // Round 1: the ticket admits it and the witnessed 3-0 - the scorers
@@ -231,7 +233,7 @@ fn a_foreign_ticket_completing_week_30_is_refused() {
         .expect("the pre-week machine admits its own ticket");
     let mut c = week29_played();
     assert!(c
-        .record_league_week_3(&foreign_ticket, [5, 3], RETURN, 58_332, 90_827)
+        .record_league_week_3(&foreign_ticket, [5, 3], RETURN, 58_332, 90_827, &[])
         .is_err());
 }
 
@@ -241,7 +243,7 @@ fn the_third_result_stores_the_request_week() {
     // pre-match value), the way week 29's result stored 54.
     let mut c = week29_played();
     let ticket = c.match_ticket().unwrap();
-    c.record_league_week_3(&ticket, [5, 3], RETURN, 58_332, 90_827)
+    c.record_league_week_3(&ticket, [5, 3], RETURN, 58_332, 90_827, &[])
         .expect("the witnessed week completes");
     let played = c.third_league_played.as_ref().unwrap();
     assert_eq!(
@@ -260,7 +262,7 @@ fn the_witnessed_condition_refreshes_apply() {
     // applies the post-league30 projection's condition_signed values.
     let mut c = week29_played();
     let ticket = c.match_ticket().unwrap();
-    c.record_league_week_3(&ticket, [5, 3], RETURN, 58_332, 90_827)
+    c.record_league_week_3(&ticket, [5, 3], RETURN, 58_332, 90_827, &[])
         .expect("the witnessed week completes");
     let expected = [
         ("H Berg", 28),
@@ -288,7 +290,7 @@ fn week30_played() -> Campaign {
     let ticket = c
         .match_ticket()
         .expect("the completed second week admits the third");
-    c.record_league_week_3(&ticket, [5, 3], RETURN, 58_332, 90_827)
+    c.record_league_week_3(&ticket, [5, 3], RETURN, 58_332, 90_827, &[])
         .expect("the witnessed week-30 values complete the week");
     c
 }
