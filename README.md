@@ -6,12 +6,9 @@ checked against the original through a Python harness. No byte of the original g
 repository; see [docs/artifacts.md](docs/artifacts.md). Rules: [CLAUDE.md](CLAUDE.md). Process:
 [docs/process.md](docs/process.md).
 
-A native desktop feasibility prototype now reproduces the original-style main menu and
-Players interaction, backed by the original saved Blackburn club and complete native save/load.
-The unchanged supplied campaign and exactly its witnessed first-team Pearce/Hendry
-exchange can play the PSG friendly with detailed
-player commentary, clock, score and pitch positions. It runs locally without a browser/server.
-Host provisioning (rustup, a sudo-free linker bundle, xdotool, the calibrated DOSBox-X) is the
+## Play the native desktop build
+
+The desktop game opens the saved Blackburn campaign. Host provisioning (rustup, a sudo-free linker bundle, xdotool, the calibrated DOSBox-X) is the
 [restore-on-a-new-machine checklist](https://github.com/diegoami/onenil-archaeology/blob/main/docs/environment.md)
 in the evidence repository; each crate builds separately with
 `cargo test --manifest-path <crate>/Cargo.toml --locked`:
@@ -20,6 +17,32 @@ in the evidence repository; each crate builds separately with
 python3 desktop/faithful/fetch_font.py
 cargo run --release --manifest-path desktop/faithful/Cargo.toml --features software --locked
 ```
+
+| From the starting menu | Controls |
+| --- | --- |
+| Players | Space opens the squad. Insert switches skills and details. Esc returns. |
+| Play the PSG friendly | Enter opens preparation. Enter on **PLAY GAME** starts the match. |
+| Save or load | F7 saves the campaign. F9 opens a saved campaign. |
+| Transfer market and New staff | Select the fourth or sixth menu entry, respectively. |
+| Other teams | From the initial menu selection, press Down fourteen times, then Enter. Up and Down browse clubs. Right cycles through seven divisions and pages through EUROPEAN. Insert opens Manchester City’s recorded club view. Esc returns to the menu. |
+
+See the [campaign guide](docs/campaign-state.md) for the supported week and save paths
+and the [Other teams record](docs/tasks/T142.md) for the witnessed navigation.
+
+From Windows PowerShell with WSLg, launch the already-built demo with:
+
+```powershell
+wsl --cd /home/diego/projects/onenil-archaeology/.cache/onenil-native --exec ./desktop/faithful/target/release/onenil-desktop --save /tmp/onenil-demo.json
+```
+
+Use your own native checkout path if it differs. The local build/font must exist;
+this launches the Linux desktop through WSLg. See the [current demo controls and
+readability proof](records/T70/README.md).
+
+## Development history
+
+<details>
+<summary>Earlier desktop milestones and their limits</summary>
 
 Space opens Players; Insert switches skills/details; Enter picks/places a player; Escape
 cancels/returns. F7 saves the complete campaign; F9 loads a native save, showing a chooser when several exist. Main-menu Enter opens the actual PSG
@@ -72,15 +95,7 @@ G keeper-glyph replacement and computed team colours. See the
 Arbitrary edited XIs and instruction combinations remain unsupported. This is a tested Linux desktop
 candidate, with several UI/statistics/management gaps; no final toolkit or Windows package is claimed.
 
-From Windows PowerShell with WSLg, launch the already-built demo with:
-
-```powershell
-wsl --cd /home/diego/projects/onenil-archaeology/.cache/onenil-native --exec ./desktop/faithful/target/release/onenil-desktop --save /tmp/onenil-demo.json
-```
-
-Use your own native checkout path if it differs. The local build/font must exist;
-this launches the Linux desktop through WSLg. See the [current demo controls and
-readability proof](records/T70/README.md).
+</details>
 
 The earlier technical watched preview remains available for engine evidence. The next product target is [one playable watched match](docs/first-playable.md),
 tracked in [issue35](https://github.com/diegoami/onenil/issues/35):choose a supported
