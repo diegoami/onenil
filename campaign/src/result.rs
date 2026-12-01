@@ -30,6 +30,10 @@ pub(crate) enum TicketKind {
     SevillaFriendly,
     /// [designed:T108] The late-season league fixture (archaeology T105 3a0f14d).
     LeagueFixture,
+    /// [designed:T144] The League Cup Round 1 fixture after the third
+    /// league week (archaeology T143: Blackburn R 3-0 Portsmouth, the
+    /// witnessed cup week that opens the statistics).
+    CupFixture,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -213,6 +217,20 @@ impl Campaign {
         // [designed:T108, archaeology T105 3a0f14d] The league line admits the
         // pre-week machine only; its witnessed week posts through its own API.
         if self.origin == crate::league_campaign::league_origin() {
+            // [designed:T144, archaeology T143] The completed third week
+            // admits the League Cup Round 1: the campaign's fourth fixture,
+            // the witnessed cup week that opens the statistics (F133). The
+            // fourth LEAGUE week stays unwitnessed.
+            if crate::league_campaign::is_week3_played_context(self)
+                && self.cup_played.is_none()
+            {
+                let digest = format!("{:x}", Sha256::digest(self.encode()?));
+                return Ok(MatchTicket {
+                    campaign: self.clone(),
+                    digest,
+                    kind: TicketKind::CupFixture,
+                });
+            }
             if crate::league_campaign::is_week3_played_context(self) {
                 return Err(crate::league_campaign::LEAGUE_FOURTH_MATCH_REFUSAL.into());
             }

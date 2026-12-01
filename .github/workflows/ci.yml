@@ -107,6 +107,16 @@ jobs:
           persist-credentials: false
       - name: Check the captured Other-teams browser
         run: python3 desktop/faithful/import_other_teams.py --research-root .cache/other-teams-source --check
+      - name: Fetch the captured statistics evidence
+        uses: actions/checkout@v4
+        with:
+          repository: diegoami/onenil-archaeology
+          ref: fbf5cfc6dad400145f904d3aa071036e41fea3d0
+          fetch-depth: 0
+          path: .cache/statistics-source
+          persist-credentials: false
+      - name: Check the captured statistics evidence
+        run: python3 desktop/faithful/import_statistics.py --research-root .cache/statistics-source --check
       - run: cargo test --manifest-path campaign/Cargo.toml --locked
       - name: Check the witnessed Sevilla reference assets
         run: |

@@ -663,3 +663,17 @@ players are recorded); `Esc-exit` returns to the menu.
 `desktop/faithful/import_other_teams.py --check`, which re-verifies the walks' continuity and
 the two wraps and cross-checks the Premier list against the committed T53 fragment before
 writing. CI fetches the pinned commit and re-derives it.
+
+## The statistics screen and the cup week (T144)
+
+[confirmed:archaeology T143 `cup-week-r0001.json`, F133] The campaign's schedule gains the
+League Cup Round 1 after the third league week (the witnessed sequence: three league weeks,
+then the cup as the fourth played fixture - F133's unlock condition). `record_cup_week` pins
+the witnessed 3-0 (T Gale 5', M Atkins 13', T Sherwood 47') and refuses deviations. The
+Statistics menu slot shows the W043 prerequisite before the fourth played fixture (Space
+dismisses) and the populated screen after it: the top scorers (the recorded goal events - the
+cup's three; the league scorer attribution is the named follow-up), the team league statistics
+and the current form rendered from the pinned evidence (the recorded rows; the naive Worst
+attack tie recorded as the G12 quirk). Down/Enter advance the division, Up/Delete return,
+Escape exits.
+
