@@ -21,7 +21,7 @@ fn browser_on_other_teams() -> Controller {
 
 #[test]
 fn menu_slot_fourteen_opens_the_browser_on_the_premier_at_blackburn() {
-    let mut c = browser_on_other_teams();
+    let c = browser_on_other_teams();
     assert_eq!(c.screen, Screen::OtherTeams);
     let b = &c.other_teams;
     assert_eq!(b.division_name(), "PREMIER LEAGUE");
