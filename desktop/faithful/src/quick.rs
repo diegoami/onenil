@@ -286,6 +286,16 @@ impl Match {
         };
         let seed = onenil_campaign::league_campaign::LeagueSeed::pinned()?;
         let following = campaign.next_fixture.clone();
+        // [designed:T144] The board's scorer events attribute the result.
+        let goal_events: Vec<onenil_campaign::MatchGoal> = self
+            .goals
+            .iter()
+            .map(|scorer| onenil_campaign::MatchGoal {
+                name: scorer.name.clone(),
+                minute: u8::try_from(scorer.minute).unwrap_or(u8::MAX),
+                club: self.clubs[usize::from(scorer.side)],
+            })
+            .collect();
         campaign.record_league_week(
             ticket,
             goals,
@@ -296,6 +306,7 @@ impl Match {
             following.opponent,
             following.flags,
             &following.opponent_name,
+            &goal_events,
         )
     }
 }

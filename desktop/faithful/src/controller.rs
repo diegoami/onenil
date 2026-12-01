@@ -440,6 +440,18 @@ impl Controller {
         };
         let seed = onenil_campaign::league_campaign::LeagueSeed::pinned()?;
         let following = self.editor.campaign.next_fixture.clone();
+        // [designed:T144] The board's scorer events attribute the result:
+        // the scorer's name, minute, and scoring club (the board's club
+        // order resolved to the club id).
+        let goal_events: Vec<onenil_campaign::MatchGoal> = board
+            .scorers
+            .iter()
+            .map(|scorer| onenil_campaign::MatchGoal {
+                name: scorer.name.clone(),
+                minute: u8::try_from(scorer.minute).unwrap_or(u8::MAX),
+                club: board.clubs[usize::from(scorer.side)],
+            })
+            .collect();
         self.editor.campaign.record_league_week(
             &ticket,
             goals,
@@ -450,6 +462,7 @@ impl Controller {
             following.opponent,
             following.flags,
             &following.opponent_name,
+            &goal_events,
         )?;
         Ok("Result recorded. Continue through cash flow and transfer news.".into())
     }
@@ -581,6 +594,9 @@ impl Controller {
             }
             let seed = onenil_campaign::league_campaign::LeagueSeed::pinned()?;
             let following = self.editor.campaign.next_fixture.clone();
+            // the watched route's goal-event capture (the playback
+            // timeline's goals resolved to the scorer names) is the named
+            // follow-up; the result records without the goal events
             return self.editor.campaign.record_league_watched(
                 &ticket,
                 score,
@@ -591,6 +607,7 @@ impl Controller {
                 following.opponent,
                 following.flags,
                 &following.opponent_name,
+                &[],
             );
         }
         match replacement {
