@@ -642,3 +642,24 @@ are pinned to the T137 session by `desktop/faithful/import_foreign_and_pools.py 
 staff pools' membership randomises per game boot (F131): the fixtures pin the witnessed boot's
 instance, and a member present in one boot (V Di Palma, Assistants index 10) can be absent in
 another (T52's recorded page) — the extents are the stable witnessed quantities.
+
+## The Other-teams browser in the window (T140)
+
+[confirmed:archaeology T139 `runs/T139/session-r0010`, F132] The management menu's Other-teams
+slot opens the browser (the witnessed fourteen-Down route) on the Premier division at Blackburn
+R. Both walked divisions' club lists hold **sixteen clubs** and **wrap at the Down-16 list
+ends** (the Down at the last club returns to the first — the confirming no-key polls); the
+witnessed Right/Left switch moves between the divisions **preserving each division's cursor**
+(Left from Division One lands the Premier at Blackburn R); further Rights and Left at the
+Premier refuse as unwitnessed. Per selection the middle panel renders the club's information
+(formation, the FIRST TEAM AVERAGES, the RATINGS bars, the TEAM VALUE digits, the TACTICS
+block) and the right panel its **full squad** (FIRST TEAM and SUBS with position letters) —
+the thirty-two walked clubs. The Insert's club view renders Manchester City's recorded fields
+(Name, Strips, Country, League, League position 1, Stadium capacity 28000, Support huge) and
+refuses elsewhere; the Space skills route stays the named follow-up (only City's six sampled
+players are recorded); `Esc-exit` returns to the menu.
+
+`fixtures/other-teams.json` is pinned to the T139 session at `fbf5cfc6` by
+`desktop/faithful/import_other_teams.py --check`, which re-verifies the walks' continuity and
+the two wraps and cross-checks the Premier list against the committed T53 fragment before
+writing. CI fetches the pinned commit and re-derives it.

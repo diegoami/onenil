@@ -195,3 +195,5 @@ One line per task: `- [T<nn>](T<nn>.md): <title> (#<issue>).`
 - [T135 The purchase and hire weeks' own receipts](T135.md) (#264).
 
 - [T138 The market's FOREIGN tab and the full staff pools in the window](T138.md) (#266).
+
+- [T140 The Other-teams browser: the two divisions, the panels and the squads in the window](T140.md) (#276).

@@ -1,0 +1,3267 @@
+{
+  "schema": "other-teams/1",
+  "research_commit": "fbf5cfc6dad400145f904d3aa071036e41fea3d0",
+  "sources": {
+    "session": "runs/T139/session-r0010/session.json at fbf5cfc6dad400145f904d3aa071036e41fea3d0",
+    "walks": "S010/S020 (Premier) and S030/S031 (Division One) steps; the wraps witnessed at Down 16 by the confirming no-key polls (F132)",
+    "probe": "S032/S033: the witnessed division switch's reverse - each division's cursor is preserved",
+    "club_view": "S044-details-insert: Manchester City's witnessed club view",
+    "cross_check": "runs/T53/session-r0001/step-0026: the Premier fragment's sixteen clubs"
+  },
+  "divisions": [
+    {
+      "name": "PREMIER LEAGUE",
+      "clubs": [
+        {
+          "name": "Blackburn R",
+          "info": {
+            "formation": "4-4-2",
+            "confidence": "worried",
+            "fitness": "reasonable",
+            "energy": "lively",
+            "hardness": "average",
+            "team_value": "│1│7,9│4│0,0│0│0│"
+          },
+          "ratings": {
+            "goalkeeper": 16,
+            "defence": 16,
+            "midfield": 16,
+            "attack": 16
+          },
+          "tactics": {
+            "positioning": "push forward",
+            "possession": "pass quickly",
+            "passing": "short passes",
+            "aggression": "go in hard",
+            "defence": "half pitch",
+            "protection": "sag back to box",
+            "offside": "offside trap",
+            "marking": "zonal"
+          },
+          "first": [
+            {
+              "name": "T Flowers",
+              "letter": "G"
+            },
+            {
+              "name": "I Pearce",
+              "letter": "C"
+            },
+            {
+              "name": "C Hendry",
+              "letter": "C"
+            },
+            {
+              "name": "G Le Saux",
+              "letter": "b"
+            },
+            {
+              "name": "H Berg",
+              "letter": "B"
+            },
+            {
+              "name": "M Atkins",
+              "letter": "D"
+            },
+            {
+              "name": "T Sherwood",
+              "letter": "Ç"
+            },
+            {
+              "name": "J Wilcox",
+              "letter": "w"
+            },
+            {
+              "name": "S Ripley",
+              "letter": "W"
+            },
+            {
+              "name": "C Sutton",
+              "letter": "¢"
+            },
+            {
+              "name": "A Shearer",
+              "letter": "$"
+            }
+          ],
+          "subs": [
+            {
+              "name": "T Gale",
+              "letter": "C"
+            },
+            {
+              "name": "P Warhurst",
+              "letter": "¢"
+            },
+            {
+              "name": "R Slater",
+              "letter": "D"
+            },
+            {
+              "name": "N Marker",
+              "letter": "C"
+            },
+            {
+              "name": "M Newell",
+              "letter": "$"
+            },
+            {
+              "name": "A Wright",
+              "letter": "B"
+            },
+            {
+              "name": "B Mimms",
+              "letter": "G"
+            }
+          ]
+        },
+        {
+          "name": "Manchester Utd",
+          "info": {
+            "formation": "4-4-2",
+            "confidence": "not bad",
+            "fitness": "fine",
+            "energy": "not bad",
+            "hardness": "assertive",
+            "team_value": "│ │9,3│4│0,0│0│0│"
+          },
+          "ratings": {
+            "goalkeeper": 16,
+            "defence": 16,
+            "midfield": 16,
+            "attack": 16
+          },
+          "tactics": {
+            "positioning": "stay back",
+            "possession": "pass quickly",
+            "passing": "long passes",
+            "aggression": "avoid injury",
+            "defence": "full pitch",
+            "protection": "stand ground",
+            "offside": "play safe",
+            "marking": "zonal"
+          },
+          "first": [
+            {
+              "name": "P Schmeichel",
+              "letter": "G"
+            },
+            {
+              "name": "G Pallister",
+              "letter": "S"
+            },
+            {
+              "name": "S Bruce",
+              "letter": "C"
+            },
+            {
+              "name": "D Irwin",
+              "letter": "b"
+            },
+            {
+              "name": "G Neville",
+              "letter": "B"
+            },
+            {
+              "name": "P Ince",
+              "letter": "Ç"
+            },
+            {
+              "name": "R Keane",
+              "letter": "F"
+            },
+            {
+              "name": "R Giggs",
+              "letter": "w"
+            },
+            {
+              "name": "A Kancelskis",
+              "letter": "W"
+            },
+            {
+              "name": "M Hughes",
+              "letter": "¢"
+            },
+            {
+              "name": "B McLair",
+              "letter": "$"
+            }
+          ],
+          "subs": [
+            {
+              "name": "N Butt",
+              "letter": "D"
+            },
+            {
+              "name": "E Cantona",
+              "letter": "F"
+            },
+            {
+              "name": "L Sharpe",
+              "letter": "Ç"
+            },
+            {
+              "name": "P Neville",
+              "letter": "C"
+            },
+            {
+              "name": "A Cole",
+              "letter": "$"
+            },
+            {
+              "name": "D May",
+              "letter": "B"
+            },
+            {
+              "name": "G Walsh",
+              "letter": "G"
+            }
+          ]
+        },
+        {
+          "name": "Nottingham F",
+          "info": {
+            "formation": "4-5-1",
+            "confidence": "could be worse",
+            "fitness": "acceptable",
+            "energy": "below par",
+            "hardness": "calm",
+            "team_value": "│1│2,9│0│5,0│0│0│"
+          },
+          "ratings": {
+            "goalkeeper": 16,
+            "defence": 16,
+            "midfield": 16,
+            "attack": 16
+          },
+          "tactics": {
+            "positioning": "stay back",
+            "possession": "keep the ball",
+            "passing": "long passes",
+            "aggression": "go in hard",
+            "defence": "full pitch",
+            "protection": "sag back to box",
+            "offside": "offside trap",
+            "marking": "zonal"
+          },
+          "first": [
+            {
+              "name": "M Crossley",
+              "letter": "G"
+            },
+            {
+              "name": "S Chettle",
+              "letter": "C"
+            },
+            {
+              "name": "C Cooper",
+              "letter": "C"
+            },
+            {
+              "name": "S Pearce",
+              "letter": "b"
+            },
+            {
+              "name": "D Lyttle",
+              "letter": "B"
+            },
+            {
+              "name": "D Phillips",
+              "letter": "D"
+            },
+            {
+              "name": "L Bohinen",
+              "letter": "m"
+            },
+            {
+              "name": "I Woan",
+              "letter": "M"
+            },
+            {
+              "name": "B Roy",
+              "letter": "w"
+            },
+            {
+              "name": "S Stone",
+              "letter": "W"
+            },
+            {
+              "name": "S Collymore",
+              "letter": "¢"
+            }
+          ],
+          "subs": [
+            {
+              "name": "A Haaland",
+              "letter": "S"
+            },
+            {
+              "name": "K Black",
+              "letter": "$"
+            },
+            {
+              "name": "S Gemmill",
+              "letter": "D"
+            },
+            {
+              "name": "C Tiler",
+              "letter": "C"
+            },
+            {
+              "name": "R Rosario",
+              "letter": "¢"
+            },
+            {
+              "name": "V Warner",
+              "letter": "B"
+            },
+            {
+              "name": "T Wright",
+              "letter": "G"
+            }
+          ]
+        },
+        {
+          "name": "Liverpool",
+          "info": {
+            "formation": "4-4-2",
+            "confidence": "average",
+            "fitness": "acceptable",
+            "energy": "below par",
+            "hardness": "average",
+            "team_value": "│ │9,5│9│8,0│0│0│"
+          },
+          "ratings": {
+            "goalkeeper": 16,
+            "defence": 16,
+            "midfield": 16,
+            "attack": 16
+          },
+          "tactics": {
+            "positioning": "push forward",
+            "possession": "pass quickly",
+            "passing": "short passes",
+            "aggression": "go in hard",
+            "defence": "half pitch",
+            "protection": "sag back to box",
+            "offside": "offside trap",
+            "marking": "zonal"
+          },
+          "first": [
+            {
+              "name": "D James",
+              "letter": "G"
+            },
+            {
+              "name": "P Babb",
+              "letter": "C"
+            },
+            {
+              "name": "N Ruddock",
+              "letter": "C"
+            },
+            {
+              "name": "S Bjornebye",
+              "letter": "b"
+            },
+            {
+              "name": "R Jones",
+              "letter": "B"
+            },
+            {
+              "name": "J Scales",
+              "letter": "D"
+            },
+            {
+              "name": "J Redknapp",
+              "letter": "Ç"
+            },
+            {
+              "name": "J Barnes",
+              "letter": "w"
+            },
+            {
+              "name": "S McManaman",
+              "letter": "W"
+            },
+            {
+              "name": "I Rush",
+              "letter": "¢"
+            },
+            {
+              "name": "R Fowler",
+              "letter": "$"
+            }
+          ],
+          "subs": [
+            {
+              "name": "D Matteo",
+              "letter": "C"
+            },
+            {
+              "name": "N Clough",
+              "letter": "¢"
+            },
+            {
+              "name": "J Molby",
+              "letter": "D"
+            },
+            {
+              "name": "M Wright",
+              "letter": "C"
+            },
+            {
+              "name": "M Walters",
+              "letter": "$"
+            },
+            {
+              "name": "S Harkness",
+              "letter": "B"
+            },
+            {
+              "name": "A Warner",
+              "letter": "G"
+            }
+          ]
+        },
+        {
+          "name": "Leeds Utd",
+          "info": {
+            "formation": "4-4-2",
+            "confidence": "ok",
+            "fitness": "acceptable",
+            "energy": "below par",
+            "hardness": "mild",
+            "team_value": "│1│1,5│4│0,0│0│0│"
+          },
+          "ratings": {
+            "goalkeeper": 16,
+            "defence": 16,
+            "midfield": 16,
+            "attack": 16
+          },
+          "tactics": {
+            "positioning": "push forward",
+            "possession": "pass quickly",
+            "passing": "short passes",
+            "aggression": "go in hard",
+            "defence": "half pitch",
+            "protection": "sag back to box",
+            "offside": "offside trap",
+            "marking": "zonal"
+          },
+          "first": [
+            {
+              "name": "J Lukic",
+              "letter": "G"
+            },
+            {
+              "name": "D Wetherall",
+              "letter": "C"
+            },
+            {
+              "name": "C Palmer",
+              "letter": "C"
+            },
+            {
+              "name": "T Dorigo",
+              "letter": "b"
+            },
+            {
+              "name": "G Kelly",
+              "letter": "B"
+            },
+            {
+              "name": "J Pemberton",
+              "letter": "D"
+            },
+            {
+              "name": "G McAllister",
+              "letter": "Ç"
+            },
+            {
+              "name": "G Speed",
+              "letter": "w"
+            },
+            {
+              "name": "R Wallace",
+              "letter": "W"
+            },
+            {
+              "name": "B Deane",
+              "letter": "¢"
+            },
+            {
+              "name": "T Yeboah",
+              "letter": "$"
+            }
+          ],
+          "subs": [
+            {
+              "name": "C Fairclough",
+              "letter": "C"
+            },
+            {
+              "name": "N Whelan",
+              "letter": "¢"
+            },
+            {
+              "name": "L Radebe",
+              "letter": "D"
+            },
+            {
+              "name": "A Couzens",
+              "letter": "C"
+            },
+            {
+              "name": "D White",
+              "letter": "$"
+            },
+            {
+              "name": "N W'thington",
+              "letter": "B"
+            },
+            {
+              "name": "M Beeney",
+              "letter": "G"
+            }
+          ]
+        },
+        {
+          "name": "Newcastle Utd",
+          "info": {
+            "formation": "4-4-2",
+            "confidence": "below par",
+            "fitness": "average",
+            "energy": "average",
+            "hardness": "average",
+            "team_value": "│1│1,5│5│3,0│0│0│"
+          },
+          "ratings": {
+            "goalkeeper": 16,
+            "defence": 16,
+            "midfield": 16,
+            "attack": 16
+          },
+          "tactics": {
+            "positioning": "push forward",
+            "possession": "keep the ball",
+            "passing": "short passes",
+            "aggression": "avoid injury",
+            "defence": "half pitch",
+            "protection": "stand ground",
+            "offside": "offside trap",
+            "marking": "man to man"
+          },
+          "first": [
+            {
+              "name": "P Srnicek",
+              "letter": "G"
+            },
+            {
+              "name": "D Peacock",
+              "letter": "S"
+            },
+            {
+              "name": "S Watson",
+              "letter": "C"
+            },
+            {
+              "name": "J Beresford",
+              "letter": "b"
+            },
+            {
+              "name": "M Hottiger",
+              "letter": "B"
+            },
+            {
+              "name": "S Howey",
+              "letter": "Ç"
+            },
+            {
+              "name": "B Venison",
+              "letter": "m"
+            },
+            {
+              "name": "R Lee",
+              "letter": "F"
+            },
+            {
+              "name": "R Fox",
+              "letter": "W"
+            },
+            {
+              "name": "P Kitson",
+              "letter": "¢"
+            },
+            {
+              "name": "P Beardsley",
+              "letter": "$"
+            }
+          ],
+          "subs": [
+            {
+              "name": "P Bracewell",
+              "letter": "M"
+            },
+            {
+              "name": "K Gillespie",
+              "letter": "w"
+            },
+            {
+              "name": "L Clark",
+              "letter": "Ç"
+            },
+            {
+              "name": "P Albert",
+              "letter": "C"
+            },
+            {
+              "name": "A Mathie",
+              "letter": "$"
+            },
+            {
+              "name": "R Elliott",
+              "letter": "B"
+            },
+            {
+              "name": "M Hooper",
+              "letter": "G"
+            }
+          ]
+        },
+        {
+          "name": "Tottenham H",
+          "info": {
+            "formation": "4-4-2",
+            "confidence": "not bad",
+            "fitness": "average",
+            "energy": "ok",
+            "hardness": "mild",
+            "team_value": "│ │8,4│0│0,0│0│0│"
+          },
+          "ratings": {
+            "goalkeeper": 16,
+            "defence": 16,
+            "midfield": 16,
+            "attack": 16
+          },
+          "tactics": {
+            "positioning": "stay back",
+            "possession": "keep the ball",
+            "passing": "long passes",
+            "aggression": "go in hard",
+            "defence": "half pitch",
+            "protection": "sag back to box",
+            "offside": "offside trap",
+            "marking": "man to man"
+          },
+          "first": [
+            {
+              "name": "I Walker",
+              "letter": "G"
+            },
+            {
+              "name": "G Mabbutt",
+              "letter": "S"
+            },
+            {
+              "name": "C Calderwood",
+              "letter": "C"
+            },
+            {
+              "name": "S Campbell",
+              "letter": "b"
+            },
+            {
+              "name": "D Austin",
+              "letter": "B"
+            },
+            {
+              "name": "G Popescu",
+              "letter": "D"
+            },
+            {
+              "name": "D Howells",
+              "letter": "m"
+            },
+            {
+              "name": "D Anderton",
+              "letter": "M"
+            },
+            {
+              "name": "N Barmby",
+              "letter": "F"
+            },
+            {
+              "name": "J Klinsmann",
+              "letter": "$"
+            },
+            {
+              "name": "T Sheringham",
+              "letter": "$"
+            }
+          ],
+          "subs": [
+            {
+              "name": "I Dumitrescu",
+              "letter": "Ç"
+            },
+            {
+              "name": "D Caskey",
+              "letter": "¢"
+            },
+            {
+              "name": "S Nethercott",
+              "letter": "D"
+            },
+            {
+              "name": "J Edinburgh",
+              "letter": "C"
+            },
+            {
+              "name": "R Rosenthal",
+              "letter": "$"
+            },
+            {
+              "name": "D Kerslake",
+              "letter": "B"
+            },
+            {
+              "name": "E Thorsvedt",
+              "letter": "G"
+            }
+          ]
+        },
+        {
+          "name": "Q.P.R",
+          "info": {
+            "formation": "4-4-2",
+            "confidence": "ok",
+            "fitness": "acceptable",
+            "energy": "below par",
+            "hardness": "assertive",
+            "team_value": "│ │6,4│3│0,0│0│0│"
+          },
+          "ratings": {
+            "goalkeeper": 16,
+            "defence": 16,
+            "midfield": 16,
+            "attack": 16
+          },
+          "tactics": {
+            "positioning": "push forward",
+            "possession": "pass quickly",
+            "passing": "short passes",
+            "aggression": "go in hard",
+            "defence": "half pitch",
+            "protection": "sag back to box",
+            "offside": "offside trap",
+            "marking": "zonal"
+          },
+          "first": [
+            {
+              "name": "T Roberts",
+              "letter": "G"
+            },
+            {
+              "name": "S Yates",
+              "letter": "C"
+            },
+            {
+              "name": "A McDonald",
+              "letter": "C"
+            },
+            {
+              "name": "C Wilson",
+              "letter": "b"
+            },
+            {
+              "name": "D Bardsley",
+              "letter": "B"
+            },
+            {
+              "name": "S Barker",
+              "letter": "D"
+            },
+            {
+              "name": "I Holloway",
+              "letter": "Ç"
+            },
+            {
+              "name": "T Sinclair",
+              "letter": "w"
+            },
+            {
+              "name": "A Impey",
+              "letter": "W"
+            },
+            {
+              "name": "L Ferdinand",
+              "letter": "¢"
+            },
+            {
+              "name": "K Gallen",
+              "letter": "$"
+            }
+          ],
+          "subs": [
+            {
+              "name": "D Maddix",
+              "letter": "C"
+            },
+            {
+              "name": "D Dichio",
+              "letter": "¢"
+            },
+            {
+              "name": "S Hodge",
+              "letter": "D"
+            },
+            {
+              "name": "K Ready",
+              "letter": "C"
+            },
+            {
+              "name": "G Penrice",
+              "letter": "$"
+            },
+            {
+              "name": "R Brevett",
+              "letter": "B"
+            },
+            {
+              "name": "S Dykstra",
+              "letter": "G"
+            }
+          ]
+        },
+        {
+          "name": "Wimbledon",
+          "info": {
+            "formation": "4-4-2",
+            "confidence": "could be worse",
+            "fitness": "ok",
+            "energy": "fine",
+            "hardness": "assertive",
+            "team_value": "│ │9,3│8│5,0│0│0│"
+          },
+          "ratings": {
+            "goalkeeper": 16,
+            "defence": 16,
+            "midfield": 16,
+            "attack": 16
+          },
+          "tactics": {
+            "positioning": "push forward",
+            "possession": "pass quickly",
+            "passing": "short passes",
+            "aggression": "go in hard",
+            "defence": "half pitch",
+            "protection": "sag back to box",
+            "offside": "offside trap",
+            "marking": "zonal"
+          },
+          "first": [
+            {
+              "name": "H Segers",
+              "letter": "G"
+            },
+            {
+              "name": "A Thorn",
+              "letter": "C"
+            },
+            {
+              "name": "A Reeves",
+              "letter": "C"
+            },
+            {
+              "name": "A Kimble",
+              "letter": "b"
+            },
+            {
+              "name": "W Barton",
+              "letter": "B"
+            },
+            {
+              "name": "V Jones",
+              "letter": "D"
+            },
+            {
+              "name": "R Earle",
+              "letter": "Ç"
+            },
+            {
+              "name": "G Elkins",
+              "letter": "w"
+            },
+            {
+              "name": "M Gayle",
+              "letter": "W"
+            },
+            {
+              "name": "E Ekoku",
+              "letter": "¢"
+            },
+            {
+              "name": "D Holdsworth",
+              "letter": "$"
+            }
+          ],
+          "subs": [
+            {
+              "name": "S Fitzgerald",
+              "letter": "C"
+            },
+            {
+              "name": "M Harford",
+              "letter": "¢"
+            },
+            {
+              "name": "O Leonh'dsen",
+              "letter": "D"
+            },
+            {
+              "name": "K Cunningham",
+              "letter": "C"
+            },
+            {
+              "name": "G Blissett",
+              "letter": "$"
+            },
+            {
+              "name": "C Perry",
+              "letter": "B"
+            },
+            {
+              "name": "N Sullivan",
+              "letter": "G"
+            }
+          ]
+        },
+        {
+          "name": "Southampton",
+          "info": {
+            "formation": "5-4-1",
+            "confidence": "average",
+            "fitness": "fine",
+            "energy": "not bad",
+            "hardness": "assertive",
+            "team_value": "│ │7,1│8│6,0│0│0│"
+          },
+          "ratings": {
+            "goalkeeper": 16,
+            "defence": 16,
+            "midfield": 16,
+            "attack": 16
+          },
+          "tactics": {
+            "positioning": "push forward",
+            "possession": "pass quickly",
+            "passing": "long passes",
+            "aggression": "avoid injury",
+            "defence": "half pitch",
+            "protection": "sag back to box",
+            "offside": "offside trap",
+            "marking": "man to man"
+          },
+          "first": [
+            {
+              "name": "B Grobbelaar",
+              "letter": "G"
+            },
+            {
+              "name": "S Charlton",
+              "letter": "S"
+            },
+            {
+              "name": "R Hall",
+              "letter": "C"
+            },
+            {
+              "name": "K Monkou",
+              "letter": "C"
+            },
+            {
+              "name": "F Benali",
+              "letter": "b"
+            },
+            {
+              "name": "J Kenna",
+              "letter": "B"
+            },
+            {
+              "name": "J Magilton",
+              "letter": "D"
+            },
+            {
+              "name": "N Maddison",
+              "letter": "m"
+            },
+            {
+              "name": "N Heaney",
+              "letter": "F"
+            },
+            {
+              "name": "M Le Tissier",
+              "letter": "W"
+            },
+            {
+              "name": "N Shipperley",
+              "letter": "¢"
+            }
+          ],
+          "subs": [
+            {
+              "name": "P Allen",
+              "letter": "M"
+            },
+            {
+              "name": "G Watson",
+              "letter": "¢"
+            },
+            {
+              "name": "J Dodd",
+              "letter": "B"
+            },
+            {
+              "name": "P Whiston",
+              "letter": "C"
+            },
+            {
+              "name": "C Maskell",
+              "letter": "¢"
+            },
+            {
+              "name": "T Widrington",
+              "letter": "b"
+            },
+            {
+              "name": "D Beasant",
+              "letter": "G"
+            }
+          ]
+        },
+        {
+          "name": "Chelsea",
+          "info": {
+            "formation": "4-4-2",
+            "confidence": "could be worse",
+            "fitness": "fine",
+            "energy": "not bad",
+            "hardness": "calm",
+            "team_value": "│ │6,5│1│4,0│0│0│"
+          },
+          "ratings": {
+            "goalkeeper": 16,
+            "defence": 16,
+            "midfield": 16,
+            "attack": 16
+          },
+          "tactics": {
+            "positioning": "push forward",
+            "possession": "pass quickly",
+            "passing": "long passes",
+            "aggression": "avoid injury",
+            "defence": "half pitch",
+            "protection": "sag back to box",
+            "offside": "offside trap",
+            "marking": "zonal"
+          },
+          "first": [
+            {
+              "name": "D Kharine",
+              "letter": "G"
+            },
+            {
+              "name": "J Kjeldbjerg",
+              "letter": "C"
+            },
+            {
+              "name": "E Johnsen",
+              "letter": "C"
+            },
+            {
+              "name": "F Sinclair",
+              "letter": "b"
+            },
+            {
+              "name": "S Clarke",
+              "letter": "B"
+            },
+            {
+              "name": "N Spackman",
+              "letter": "D"
+            },
+            {
+              "name": "D Wise",
+              "letter": "m"
+            },
+            {
+              "name": "E Newton",
+              "letter": "M"
+            },
+            {
+              "name": "D Rocastle",
+              "letter": "F"
+            },
+            {
+              "name": "G Peacock",
+              "letter": "$"
+            },
+            {
+              "name": "P Furlong",
+              "letter": "$"
+            }
+          ],
+          "subs": [
+            {
+              "name": "A Myers",
+              "letter": "Ç"
+            },
+            {
+              "name": "M Stein",
+              "letter": "$"
+            },
+            {
+              "name": "A Barness",
+              "letter": "D"
+            },
+            {
+              "name": "S Minto",
+              "letter": "C"
+            },
+            {
+              "name": "J Spencer",
+              "letter": "$"
+            },
+            {
+              "name": "C Burley",
+              "letter": "B"
+            },
+            {
+              "name": "K Hitchcock",
+              "letter": "G"
+            }
+          ]
+        },
+        {
+          "name": "Arsenal",
+          "info": {
+            "formation": "4-4-2",
+            "confidence": "could be worse",
+            "fitness": "average",
+            "energy": "ok",
+            "hardness": "assertive",
+            "team_value": "│ │6,0│0│5,0│0│0│"
+          },
+          "ratings": {
+            "goalkeeper": 16,
+            "defence": 16,
+            "midfield": 16,
+            "attack": 16
+          },
+          "tactics": {
+            "positioning": "push forward",
+            "possession": "pass quickly",
+            "passing": "short passes",
+            "aggression": "go in hard",
+            "defence": "half pitch",
+            "protection": "sag back to box",
+            "offside": "offside trap",
+            "marking": "zonal"
+          },
+          "first": [
+            {
+              "name": "D Seaman",
+              "letter": "G"
+            },
+            {
+              "name": "T Adams",
+              "letter": "C"
+            },
+            {
+              "name": "S Bould",
+              "letter": "C"
+            },
+            {
+              "name": "N Winterburn",
+              "letter": "b"
+            },
+            {
+              "name": "L Dixon",
+              "letter": "B"
+            },
+            {
+              "name": "J Jensen",
+              "letter": "D"
+            },
+            {
+              "name": "S Schwarz",
+              "letter": "Ç"
+            },
+            {
+              "name": "R Parlour",
+              "letter": "w"
+            },
+            {
+              "name": "P Merson",
+              "letter": "W"
+            },
+            {
+              "name": "K Campbell",
+              "letter": "¢"
+            },
+            {
+              "name": "I Wright",
+              "letter": "$"
+            }
+          ],
+          "subs": [
+            {
+              "name": "A Linighan",
+              "letter": "C"
+            },
+            {
+              "name": "J Hartson",
+              "letter": "¢"
+            },
+            {
+              "name": "D Hillier",
+              "letter": "D"
+            },
+            {
+              "name": "M Keown",
+              "letter": "C"
+            },
+            {
+              "name": "C Kiwomya",
+              "letter": "$"
+            },
+            {
+              "name": "S Morrow",
+              "letter": "B"
+            },
+            {
+              "name": "V Bartram",
+              "letter": "G"
+            }
+          ]
+        },
+        {
+          "name": "Sheffield Wed",
+          "info": {
+            "formation": "4-5-1",
+            "confidence": "average",
+            "fitness": "fine",
+            "energy": "not bad",
+            "hardness": "assertive",
+            "team_value": "│ │6,2│4│1,0│0│0│"
+          },
+          "ratings": {
+            "goalkeeper": 16,
+            "defence": 16,
+            "midfield": 16,
+            "attack": 16
+          },
+          "tactics": {
+            "positioning": "push forward",
+            "possession": "keep the ball",
+            "passing": "long passes",
+            "aggression": "avoid injury",
+            "defence": "half pitch",
+            "protection": "sag back to box",
+            "offside": "play safe",
+            "marking": "man to man"
+          },
+          "first": [
+            {
+              "name": "K Pressman",
+              "letter": "G"
+            },
+            {
+              "name": "D Walker",
+              "letter": "S"
+            },
+            {
+              "name": "A Pearce",
+              "letter": "C"
+            },
+            {
+              "name": "I Nolan",
+              "letter": "b"
+            },
+            {
+              "name": "P Atherton",
+              "letter": "B"
+            },
+            {
+              "name": "D Petrescu",
+              "letter": "D"
+            },
+            {
+              "name": "G Hyde",
+              "letter": "Ç"
+            },
+            {
+              "name": "J Sheridan",
+              "letter": "F"
+            },
+            {
+              "name": "A Sinton",
+              "letter": "w"
+            },
+            {
+              "name": "C Waddle",
+              "letter": "W"
+            },
+            {
+              "name": "M Bright",
+              "letter": "¢"
+            }
+          ],
+          "subs": [
+            {
+              "name": "K Ingesson",
+              "letter": "b"
+            },
+            {
+              "name": "M Williams",
+              "letter": "F"
+            },
+            {
+              "name": "C Bart-W'ms",
+              "letter": "D"
+            },
+            {
+              "name": "S Stewart",
+              "letter": "C"
+            },
+            {
+              "name": "G Whitingham",
+              "letter": "¢"
+            },
+            {
+              "name": "A Poric",
+              "letter": "B"
+            },
+            {
+              "name": "C Woods",
+              "letter": "G"
+            }
+          ]
+        },
+        {
+          "name": "West Ham Utd",
+          "info": {
+            "formation": "4-4-2",
+            "confidence": "ok",
+            "fitness": "no problems",
+            "energy": "no problems",
+            "hardness": "assertive",
+            "team_value": "│ │4,9│2│0,0│0│0│"
+          },
+          "ratings": {
+            "goalkeeper": 16,
+            "defence": 16,
+            "midfield": 16,
+            "attack": 16
+          },
+          "tactics": {
+            "positioning": "stay back",
+            "possession": "pass quickly",
+            "passing": "long passes",
+            "aggression": "avoid injury",
+            "defence": "full pitch",
+            "protection": "stand ground",
+            "offside": "play safe",
+            "marking": "zonal"
+          },
+          "first": [
+            {
+              "name": "L Miklosko",
+              "letter": "G"
+            },
+            {
+              "name": "S Potts",
+              "letter": "S"
+            },
+            {
+              "name": "A Martin",
+              "letter": "C"
+            },
+            {
+              "name": "J Dicks",
+              "letter": "b"
+            },
+            {
+              "name": "T Breacker",
+              "letter": "B"
+            },
+            {
+              "name": "I Bishop",
+              "letter": "Ç"
+            },
+            {
+              "name": "J Moncur",
+              "letter": "F"
+            },
+            {
+              "name": "M Holmes",
+              "letter": "w"
+            },
+            {
+              "name": "M Allen",
+              "letter": "W"
+            },
+            {
+              "name": "D Hutchison",
+              "letter": "¢"
+            },
+            {
+              "name": "T Cottee",
+              "letter": "$"
+            }
+          ],
+          "subs": [
+            {
+              "name": "M Rush",
+              "letter": "D"
+            },
+            {
+              "name": "J Boere",
+              "letter": "F"
+            },
+            {
+              "name": "D Williamson",
+              "letter": "Ç"
+            },
+            {
+              "name": "M Rieper",
+              "letter": "C"
+            },
+            {
+              "name": "T Morley",
+              "letter": "$"
+            },
+            {
+              "name": "K Rowland",
+              "letter": "B"
+            },
+            {
+              "name": "G Peyton",
+              "letter": "G"
+            }
+          ]
+        },
+        {
+          "name": "Everton",
+          "info": {
+            "formation": "4-4-2",
+            "confidence": "not bad",
+            "fitness": "average",
+            "energy": "ok",
+            "hardness": "mild",
+            "team_value": "│ │3,8│9│5,0│0│0│"
+          },
+          "ratings": {
+            "goalkeeper": 16,
+            "defence": 16,
+            "midfield": 16,
+            "attack": 16
+          },
+          "tactics": {
+            "positioning": "push forward",
+            "possession": "pass quickly",
+            "passing": "short passes",
+            "aggression": "go in hard",
+            "defence": "half pitch",
+            "protection": "sag back to box",
+            "offside": "offside trap",
+            "marking": "zonal"
+          },
+          "first": [
+            {
+              "name": "N Southall",
+              "letter": "G"
+            },
+            {
+              "name": "J Parkinson",
+              "letter": "C"
+            },
+            {
+              "name": "D Watson",
+              "letter": "C"
+            },
+            {
+              "name": "G Ablett",
+              "letter": "b"
+            },
+            {
+              "name": "M Jackson",
+              "letter": "B"
+            },
+            {
+              "name": "B Horne",
+              "letter": "D"
+            },
+            {
+              "name": "J Ebbrell",
+              "letter": "Ç"
+            },
+            {
+              "name": "A H'chcliffe",
+              "letter": "w"
+            },
+            {
+              "name": "D Unsworth",
+              "letter": "W"
+            },
+            {
+              "name": "D Ferguson",
+              "letter": "¢"
+            },
+            {
+              "name": "P Rideout",
+              "letter": "$"
+            }
+          ],
+          "subs": [
+            {
+              "name": "N Moore",
+              "letter": "C"
+            },
+            {
+              "name": "D Amokachi",
+              "letter": "¢"
+            },
+            {
+              "name": "I Snodin",
+              "letter": "D"
+            },
+            {
+              "name": "P Holmes",
+              "letter": "C"
+            },
+            {
+              "name": "G Stuart",
+              "letter": "$"
+            },
+            {
+              "name": "E Barrett",
+              "letter": "B"
+            },
+            {
+              "name": "J Kearton",
+              "letter": "G"
+            }
+          ]
+        },
+        {
+          "name": "Coventry City",
+          "info": {
+            "formation": "4-3-3",
+            "confidence": "average",
+            "fitness": "ok",
+            "energy": "fine",
+            "hardness": "assertive",
+            "team_value": "│ │4,8│0│7,0│0│0│"
+          },
+          "ratings": {
+            "goalkeeper": 16,
+            "defence": 16,
+            "midfield": 16,
+            "attack": 16
+          },
+          "tactics": {
+            "positioning": "push forward",
+            "possession": "pass quickly",
+            "passing": "long passes",
+            "aggression": "avoid injury",
+            "defence": "full pitch",
+            "protection": "sag back to box",
+            "offside": "offside trap",
+            "marking": "man to man"
+          },
+          "first": [
+            {
+              "name": "S Ogrizovic",
+              "letter": "G"
+            },
+            {
+              "name": "D Busst",
+              "letter": "S"
+            },
+            {
+              "name": "D Rennie",
+              "letter": "C"
+            },
+            {
+              "name": "S Morgan",
+              "letter": "b"
+            },
+            {
+              "name": "B Borrows",
+              "letter": "B"
+            },
+            {
+              "name": "P Cook",
+              "letter": "D"
+            },
+            {
+              "name": "S Flynn",
+              "letter": "m"
+            },
+            {
+              "name": "J Darby",
+              "letter": "M"
+            },
+            {
+              "name": "P Ndlovu",
+              "letter": "$"
+            },
+            {
+              "name": "R Wegerle",
+              "letter": "$"
+            },
+            {
+              "name": "D Dublin",
+              "letter": "$"
+            }
+          ],
+          "subs": [
+            {
+              "name": "A Pickering",
+              "letter": "S"
+            },
+            {
+              "name": "L Jenkinson",
+              "letter": "¢"
+            },
+            {
+              "name": "K Richardson",
+              "letter": "D"
+            },
+            {
+              "name": "S Pressley",
+              "letter": "C"
+            },
+            {
+              "name": "C Jones",
+              "letter": "$"
+            },
+            {
+              "name": "D Burrows",
+              "letter": "B"
+            },
+            {
+              "name": "J Gould",
+              "letter": "G"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "DIVISION ONE",
+      "clubs": [
+        {
+          "name": "Manchester City",
+          "info": {
+            "formation": "3-4-3",
+            "confidence": "not bad",
+            "fitness": "fine",
+            "energy": "not bad",
+            "hardness": "calm",
+            "team_value": "│ │6,9│7│9,0│0│0│"
+          },
+          "ratings": {
+            "goalkeeper": 16,
+            "defence": 16,
+            "midfield": 16,
+            "attack": 16
+          },
+          "tactics": {
+            "positioning": "stay back",
+            "possession": "pass quickly",
+            "passing": "short passes",
+            "aggression": "avoid injury",
+            "defence": "full pitch",
+            "protection": "sag back to box",
+            "offside": "offside trap",
+            "marking": "man to man"
+          },
+          "first": [
+            {
+              "name": "T Coton",
+              "letter": "G"
+            },
+            {
+              "name": "T Phelan",
+              "letter": "S"
+            },
+            {
+              "name": "K Curle",
+              "letter": "C"
+            },
+            {
+              "name": "M Vonk",
+              "letter": "C"
+            },
+            {
+              "name": "I Brightwell",
+              "letter": "Ç"
+            },
+            {
+              "name": "P Beagrie",
+              "letter": "M"
+            },
+            {
+              "name": "G Flitcroft",
+              "letter": "F"
+            },
+            {
+              "name": "N Summerbee",
+              "letter": "w"
+            },
+            {
+              "name": "N Quinn",
+              "letter": "¢"
+            },
+            {
+              "name": "U Rosler",
+              "letter": "¢"
+            },
+            {
+              "name": "P Walsh",
+              "letter": "$"
+            }
+          ],
+          "subs": [
+            {
+              "name": "R Edghill",
+              "letter": "C"
+            },
+            {
+              "name": "A Gronendijk",
+              "letter": "$"
+            },
+            {
+              "name": "S Lomas",
+              "letter": "M"
+            },
+            {
+              "name": "A Kernaghan",
+              "letter": "C"
+            },
+            {
+              "name": "A Mike",
+              "letter": "$"
+            },
+            {
+              "name": "M Gaudino",
+              "letter": "Ç"
+            }
+          ]
+        },
+        {
+          "name": "Aston Villa",
+          "info": {
+            "formation": "4-4-2",
+            "confidence": "ok",
+            "fitness": "adequate",
+            "energy": "fairly tired",
+            "hardness": "calm",
+            "team_value": "│ │5,2│6│8,0│0│0│"
+          },
+          "ratings": {
+            "goalkeeper": 16,
+            "defence": 16,
+            "midfield": 16,
+            "attack": 16
+          },
+          "tactics": {
+            "positioning": "push forward",
+            "possession": "keep the ball",
+            "passing": "short passes",
+            "aggression": "avoid injury",
+            "defence": "half pitch",
+            "protection": "stand ground",
+            "offside": "offside trap",
+            "marking": "man to man"
+          },
+          "first": [
+            {
+              "name": "M Bosnich",
+              "letter": "G"
+            },
+            {
+              "name": "P McGrath",
+              "letter": "S"
+            },
+            {
+              "name": "U Ehiogu",
+              "letter": "C"
+            },
+            {
+              "name": "S Staunton",
+              "letter": "b"
+            },
+            {
+              "name": "G Charles",
+              "letter": "B"
+            },
+            {
+              "name": "S Teale",
+              "letter": "Ç"
+            },
+            {
+              "name": "A Townsend",
+              "letter": "m"
+            },
+            {
+              "name": "R Houghton",
+              "letter": "F"
+            },
+            {
+              "name": "D Yorke",
+              "letter": "W"
+            },
+            {
+              "name": "D Atkinson",
+              "letter": "¢"
+            },
+            {
+              "name": "D Saunders",
+              "letter": "$"
+            }
+          ],
+          "subs": [
+            {
+              "name": "I Taylor",
+              "letter": "M"
+            },
+            {
+              "name": "G Fenton",
+              "letter": "w"
+            },
+            {
+              "name": "S Cowe",
+              "letter": "Ç"
+            },
+            {
+              "name": "B Small",
+              "letter": "C"
+            },
+            {
+              "name": "T Johnson",
+              "letter": "$"
+            },
+            {
+              "name": "P King",
+              "letter": "B"
+            }
+          ]
+        },
+        {
+          "name": "Crystal Palace",
+          "info": {
+            "formation": "5-4-1",
+            "confidence": "could be worse",
+            "fitness": "ok",
+            "energy": "fine",
+            "hardness": "mild",
+            "team_value": "│ │6,6│6│8,0│0│0│"
+          },
+          "ratings": {
+            "goalkeeper": 16,
+            "defence": 16,
+            "midfield": 16,
+            "attack": 16
+          },
+          "tactics": {
+            "positioning": "push forward",
+            "possession": "pass quickly",
+            "passing": "long passes",
+            "aggression": "avoid injury",
+            "defence": "half pitch",
+            "protection": "sag back to box",
+            "offside": "offside trap",
+            "marking": "man to man"
+          },
+          "first": [
+            {
+              "name": "N Martyn",
+              "letter": "G"
+            },
+            {
+              "name": "R Shaw",
+              "letter": "S"
+            },
+            {
+              "name": "D Patterson",
+              "letter": "C"
+            },
+            {
+              "name": "C Coleman",
+              "letter": "C"
+            },
+            {
+              "name": "D Gordon",
+              "letter": "b"
+            },
+            {
+              "name": "J Humphrey",
+              "letter": "B"
+            },
+            {
+              "name": "G Southgate",
+              "letter": "D"
+            },
+            {
+              "name": "A Preece",
+              "letter": "m"
+            },
+            {
+              "name": "R Newman",
+              "letter": "F"
+            },
+            {
+              "name": "J Salako",
+              "letter": "W"
+            },
+            {
+              "name": "C Armstrong",
+              "letter": "¢"
+            }
+          ],
+          "subs": [
+            {
+              "name": "B Bowry",
+              "letter": "M"
+            },
+            {
+              "name": "B Dyer",
+              "letter": "¢"
+            },
+            {
+              "name": "R Pitcher",
+              "letter": "B"
+            },
+            {
+              "name": "E Young",
+              "letter": "C"
+            },
+            {
+              "name": "I Dowie",
+              "letter": "¢"
+            },
+            {
+              "name": "J Vincent",
+              "letter": "b"
+            }
+          ]
+        },
+        {
+          "name": "Norwich City",
+          "info": {
+            "formation": "5-4-1",
+            "confidence": "could be worse",
+            "fitness": "average",
+            "energy": "average",
+            "hardness": "assertive",
+            "team_value": "│ │5,0│9│9,0│0│0│"
+          },
+          "ratings": {
+            "goalkeeper": 16,
+            "defence": 16,
+            "midfield": 16,
+            "attack": 16
+          },
+          "tactics": {
+            "positioning": "push forward",
+            "possession": "pass quickly",
+            "passing": "long passes",
+            "aggression": "avoid injury",
+            "defence": "half pitch",
+            "protection": "sag back to box",
+            "offside": "offside trap",
+            "marking": "man to man"
+          },
+          "first": [
+            {
+              "name": "B Gunn",
+              "letter": "G"
+            },
+            {
+              "name": "J Polston",
+              "letter": "S"
+            },
+            {
+              "name": "R Newman",
+              "letter": "C"
+            },
+            {
+              "name": "J Newsome",
+              "letter": "C"
+            },
+            {
+              "name": "M Bowen",
+              "letter": "b"
+            },
+            {
+              "name": "C Bradshaw",
+              "letter": "B"
+            },
+            {
+              "name": "R Ullathorne",
+              "letter": "D"
+            },
+            {
+              "name": "I Crook",
+              "letter": "m"
+            },
+            {
+              "name": "M Milligan",
+              "letter": "F"
+            },
+            {
+              "name": "N Adams",
+              "letter": "W"
+            },
+            {
+              "name": "A Ward",
+              "letter": "¢"
+            }
+          ],
+          "subs": [
+            {
+              "name": "D Sutch",
+              "letter": "M"
+            },
+            {
+              "name": "M Sheron",
+              "letter": "¢"
+            },
+            {
+              "name": "J Goss",
+              "letter": "B"
+            },
+            {
+              "name": "S Prior",
+              "letter": "C"
+            },
+            {
+              "name": "D Eadie",
+              "letter": "¢"
+            },
+            {
+              "name": "J Wright",
+              "letter": "b"
+            }
+          ]
+        },
+        {
+          "name": "Leicester City",
+          "info": {
+            "formation": "4-4-2",
+            "confidence": "not bad",
+            "fitness": "average",
+            "energy": "ok",
+            "hardness": "assertive",
+            "team_value": "│ │5,4│4│5,0│0│0│"
+          },
+          "ratings": {
+            "goalkeeper": 16,
+            "defence": 16,
+            "midfield": 16,
+            "attack": 16
+          },
+          "tactics": {
+            "positioning": "push forward",
+            "possession": "pass quickly",
+            "passing": "long passes",
+            "aggression": "avoid injury",
+            "defence": "half pitch",
+            "protection": "sag back to box",
+            "offside": "offside trap",
+            "marking": "zonal"
+          },
+          "first": [
+            {
+              "name": "K Poole",
+              "letter": "G"
+            },
+            {
+              "name": "C Hill",
+              "letter": "C"
+            },
+            {
+              "name": "N Mohan",
+              "letter": "C"
+            },
+            {
+              "name": "M Whitlow",
+              "letter": "b"
+            },
+            {
+              "name": "S Grayson",
+              "letter": "B"
+            },
+            {
+              "name": "J Willis",
+              "letter": "D"
+            },
+            {
+              "name": "M Draper",
+              "letter": "m"
+            },
+            {
+              "name": "M Blake",
+              "letter": "M"
+            },
+            {
+              "name": "L Philpott",
+              "letter": "F"
+            },
+            {
+              "name": "I Roberts",
+              "letter": "$"
+            },
+            {
+              "name": "D Lowe",
+              "letter": "$"
+            }
+          ],
+          "subs": [
+            {
+              "name": "G Parker",
+              "letter": "Ç"
+            },
+            {
+              "name": "J Joachim",
+              "letter": "$"
+            },
+            {
+              "name": "R Smith",
+              "letter": "D"
+            },
+            {
+              "name": "B Carey",
+              "letter": "C"
+            },
+            {
+              "name": "M Robins",
+              "letter": "$"
+            },
+            {
+              "name": "N Lewis",
+              "letter": "B"
+            }
+          ]
+        },
+        {
+          "name": "Ipswich Town",
+          "info": {
+            "formation": "4-4-2",
+            "confidence": "not bad",
+            "fitness": "fine",
+            "energy": "not bad",
+            "hardness": "average",
+            "team_value": "│ │3,8│2│4,0│0│0│"
+          },
+          "ratings": {
+            "goalkeeper": 16,
+            "defence": 16,
+            "midfield": 16,
+            "attack": 16
+          },
+          "tactics": {
+            "positioning": "push forward",
+            "possession": "keep the ball",
+            "passing": "short passes",
+            "aggression": "avoid injury",
+            "defence": "half pitch",
+            "protection": "stand ground",
+            "offside": "offside trap",
+            "marking": "man to man"
+          },
+          "first": [
+            {
+              "name": "C Forrest",
+              "letter": "G"
+            },
+            {
+              "name": "J Wark",
+              "letter": "S"
+            },
+            {
+              "name": "D Linighan",
+              "letter": "C"
+            },
+            {
+              "name": "F Yallop",
+              "letter": "b"
+            },
+            {
+              "name": "M Stockwell",
+              "letter": "B"
+            },
+            {
+              "name": "G Williams",
+              "letter": "Ç"
+            },
+            {
+              "name": "C Thomsen",
+              "letter": "m"
+            },
+            {
+              "name": "P Mason",
+              "letter": "F"
+            },
+            {
+              "name": "S Slater",
+              "letter": "W"
+            },
+            {
+              "name": "I Marshall",
+              "letter": "¢"
+            },
+            {
+              "name": "L Chapman",
+              "letter": "$"
+            }
+          ],
+          "subs": [
+            {
+              "name": "G Johnson",
+              "letter": "M"
+            },
+            {
+              "name": "S Milton",
+              "letter": "w"
+            },
+            {
+              "name": "S Sedgley",
+              "letter": "Ç"
+            },
+            {
+              "name": "P Whelan",
+              "letter": "C"
+            },
+            {
+              "name": "B Geuntchev",
+              "letter": "$"
+            },
+            {
+              "name": "T Vaughan",
+              "letter": "B"
+            }
+          ]
+        },
+        {
+          "name": "Middlesbro",
+          "info": {
+            "formation": "4-5-1",
+            "confidence": "not bad",
+            "fitness": "average",
+            "energy": "ok",
+            "hardness": "assertive",
+            "team_value": "│ │3,7│3│2,0│0│0│"
+          },
+          "ratings": {
+            "goalkeeper": 16,
+            "defence": 16,
+            "midfield": 16,
+            "attack": 16
+          },
+          "tactics": {
+            "positioning": "stay back",
+            "possession": "keep the ball",
+            "passing": "long passes",
+            "aggression": "go in hard",
+            "defence": "full pitch",
+            "protection": "sag back to box",
+            "offside": "offside trap",
+            "marking": "zonal"
+          },
+          "first": [
+            {
+              "name": "A Miller",
+              "letter": "G"
+            },
+            {
+              "name": "D Whyte",
+              "letter": "C"
+            },
+            {
+              "name": "N Pearson",
+              "letter": "C"
+            },
+            {
+              "name": "N Cox",
+              "letter": "b"
+            },
+            {
+              "name": "C Fleming",
+              "letter": "B"
+            },
+            {
+              "name": "J Pollock",
+              "letter": "D"
+            },
+            {
+              "name": "J Moreno",
+              "letter": "m"
+            },
+            {
+              "name": "C Hignett",
+              "letter": "M"
+            },
+            {
+              "name": "A Moore",
+              "letter": "w"
+            },
+            {
+              "name": "J Hendrie",
+              "letter": "W"
+            },
+            {
+              "name": "P Wilkinson",
+              "letter": "¢"
+            }
+          ],
+          "subs": [
+            {
+              "name": "C Blackmore",
+              "letter": "S"
+            },
+            {
+              "name": "U Fuchs",
+              "letter": "$"
+            },
+            {
+              "name": "R Mustoe",
+              "letter": "D"
+            },
+            {
+              "name": "S Vickers",
+              "letter": "C"
+            },
+            {
+              "name": "J Fjortoft",
+              "letter": "¢"
+            },
+            {
+              "name": "C Morris",
+              "letter": "B"
+            }
+          ]
+        },
+        {
+          "name": "Reading",
+          "info": {
+            "formation": "4-5-1",
+            "confidence": "ok",
+            "fitness": "average",
+            "energy": "average",
+            "hardness": "average",
+            "team_value": "│ │3,6│4│4,0│0│0│"
+          },
+          "ratings": {
+            "goalkeeper": 16,
+            "defence": 16,
+            "midfield": 16,
+            "attack": 16
+          },
+          "tactics": {
+            "positioning": "push forward",
+            "possession": "keep the ball",
+            "passing": "long passes",
+            "aggression": "avoid injury",
+            "defence": "half pitch",
+            "protection": "sag back to box",
+            "offside": "play safe",
+            "marking": "man to man"
+          },
+          "first": [
+            {
+              "name": "N Hislop",
+              "letter": "G"
+            },
+            {
+              "name": "D Wdowczyk",
+              "letter": "S"
+            },
+            {
+              "name": "A Williams",
+              "letter": "C"
+            },
+            {
+              "name": "D Kerr",
+              "letter": "b"
+            },
+            {
+              "name": "A Bernal",
+              "letter": "B"
+            },
+            {
+              "name": "P Parkinson",
+              "letter": "D"
+            },
+            {
+              "name": "M Gooding",
+              "letter": "Ç"
+            },
+            {
+              "name": "S Lovell",
+              "letter": "F"
+            },
+            {
+              "name": "S Osborn",
+              "letter": "w"
+            },
+            {
+              "name": "S Taylor",
+              "letter": "W"
+            },
+            {
+              "name": "J Quinn",
+              "letter": "¢"
+            }
+          ],
+          "subs": [
+            {
+              "name": "J Hopkins",
+              "letter": "b"
+            },
+            {
+              "name": "M Gilkes",
+              "letter": "F"
+            },
+            {
+              "name": "T Jones",
+              "letter": "D"
+            },
+            {
+              "name": "K McPherson",
+              "letter": "C"
+            },
+            {
+              "name": "L Nogan",
+              "letter": "¢"
+            },
+            {
+              "name": "J Lambert",
+              "letter": "B"
+            }
+          ]
+        },
+        {
+          "name": "Bolton W",
+          "info": {
+            "formation": "4-3-3",
+            "confidence": "could be worse",
+            "fitness": "average",
+            "energy": "ok",
+            "hardness": "calm",
+            "team_value": "│ │4,8│0│5,0│0│0│"
+          },
+          "ratings": {
+            "goalkeeper": 16,
+            "defence": 16,
+            "midfield": 16,
+            "attack": 16
+          },
+          "tactics": {
+            "positioning": "push forward",
+            "possession": "pass quickly",
+            "passing": "long passes",
+            "aggression": "avoid injury",
+            "defence": "full pitch",
+            "protection": "sag back to box",
+            "offside": "offside trap",
+            "marking": "man to man"
+          },
+          "first": [
+            {
+              "name": "K Branagan",
+              "letter": "G"
+            },
+            {
+              "name": "M Seagraves",
+              "letter": "S"
+            },
+            {
+              "name": "A Stubbs",
+              "letter": "C"
+            },
+            {
+              "name": "J Phillips",
+              "letter": "b"
+            },
+            {
+              "name": "S Green",
+              "letter": "B"
+            },
+            {
+              "name": "M Patterson",
+              "letter": "D"
+            },
+            {
+              "name": "J McAteer",
+              "letter": "m"
+            },
+            {
+              "name": "D Lee",
+              "letter": "M"
+            },
+            {
+              "name": "J McGinlay",
+              "letter": "$"
+            },
+            {
+              "name": "M Patelainen",
+              "letter": "$"
+            },
+            {
+              "name": "O Coyle",
+              "letter": "$"
+            }
+          ],
+          "subs": [
+            {
+              "name": "G Bergsson",
+              "letter": "S"
+            },
+            {
+              "name": "F De Freitas",
+              "letter": "¢"
+            },
+            {
+              "name": "R Sneekes",
+              "letter": "D"
+            },
+            {
+              "name": "S Coleman",
+              "letter": "C"
+            },
+            {
+              "name": "N Fisher",
+              "letter": "$"
+            },
+            {
+              "name": "A Thompson",
+              "letter": "B"
+            }
+          ]
+        },
+        {
+          "name": "Wolves",
+          "info": {
+            "formation": "4-4-2",
+            "confidence": "fine",
+            "fitness": "average",
+            "energy": "so-so",
+            "hardness": "tough",
+            "team_value": "│ │3,8│7│0,0│0│0│"
+          },
+          "ratings": {
+            "goalkeeper": 16,
+            "defence": 16,
+            "midfield": 16,
+            "attack": 16
+          },
+          "tactics": {
+            "positioning": "push forward",
+            "possession": "pass quickly",
+            "passing": "long passes",
+            "aggression": "avoid injury",
+            "defence": "half pitch",
+            "protection": "sag back to box",
+            "offside": "offside trap",
+            "marking": "zonal"
+          },
+          "first": [
+            {
+              "name": "M Stowell",
+              "letter": "G"
+            },
+            {
+              "name": "P Blades",
+              "letter": "C"
+            },
+            {
+              "name": "P Shirtliff",
+              "letter": "C"
+            },
+            {
+              "name": "A Thompson",
+              "letter": "b"
+            },
+            {
+              "name": "M Venus",
+              "letter": "B"
+            },
+            {
+              "name": "N Emblen",
+              "letter": "D"
+            },
+            {
+              "name": "D Ferguson",
+              "letter": "m"
+            },
+            {
+              "name": "M Rankine",
+              "letter": "M"
+            },
+            {
+              "name": "S Froggatt",
+              "letter": "F"
+            },
+            {
+              "name": "D Kelly",
+              "letter": "$"
+            },
+            {
+              "name": "S Bull",
+              "letter": "$"
+            }
+          ],
+          "subs": [
+            {
+              "name": "G Thomas",
+              "letter": "Ç"
+            },
+            {
+              "name": "D Goodman",
+              "letter": "$"
+            },
+            {
+              "name": "G Cowans",
+              "letter": "D"
+            },
+            {
+              "name": "B Law",
+              "letter": "C"
+            },
+            {
+              "name": "R Dennison",
+              "letter": "$"
+            },
+            {
+              "name": "J De Wolf",
+              "letter": "B"
+            }
+          ]
+        },
+        {
+          "name": "Tranmere Rovers",
+          "info": {
+            "formation": "4-4-2",
+            "confidence": "average",
+            "fitness": "adequate",
+            "energy": "fairly tired",
+            "hardness": "average",
+            "team_value": "│ │3,0│1│3,0│0│0│"
+          },
+          "ratings": {
+            "goalkeeper": 16,
+            "defence": 16,
+            "midfield": 16,
+            "attack": 16
+          },
+          "tactics": {
+            "positioning": "push forward",
+            "possession": "keep the ball",
+            "passing": "short passes",
+            "aggression": "avoid injury",
+            "defence": "half pitch",
+            "protection": "stand ground",
+            "offside": "offside trap",
+            "marking": "man to man"
+          },
+          "first": [
+            {
+              "name": "E Nixon",
+              "letter": "G"
+            },
+            {
+              "name": "S Garnett",
+              "letter": "S"
+            },
+            {
+              "name": "L O'Brien",
+              "letter": "C"
+            },
+            {
+              "name": "G Brannan",
+              "letter": "b"
+            },
+            {
+              "name": "G Stevens",
+              "letter": "B"
+            },
+            {
+              "name": "K Irons",
+              "letter": "Ç"
+            },
+            {
+              "name": "T Thomas",
+              "letter": "m"
+            },
+            {
+              "name": "J Morrissey",
+              "letter": "F"
+            },
+            {
+              "name": "P Nevin",
+              "letter": "W"
+            },
+            {
+              "name": "C Malkin",
+              "letter": "¢"
+            },
+            {
+              "name": "J Aldridge",
+              "letter": "$"
+            }
+          ],
+          "subs": [
+            {
+              "name": "S Mungall",
+              "letter": "M"
+            },
+            {
+              "name": "G Jones",
+              "letter": "w"
+            },
+            {
+              "name": "M Edwards",
+              "letter": "Ç"
+            },
+            {
+              "name": "J McGreal",
+              "letter": "C"
+            },
+            {
+              "name": "I Muir",
+              "letter": "$"
+            },
+            {
+              "name": "D Higgins",
+              "letter": "B"
+            }
+          ]
+        },
+        {
+          "name": "Barnsley",
+          "info": {
+            "formation": "4-4-2",
+            "confidence": "could be worse",
+            "fitness": "fine",
+            "energy": "not bad",
+            "hardness": "assertive",
+            "team_value": "│ │3,4│9│0,0│0│0│"
+          },
+          "ratings": {
+            "goalkeeper": 16,
+            "defence": 16,
+            "midfield": 16,
+            "attack": 16
+          },
+          "tactics": {
+            "positioning": "push forward",
+            "possession": "keep the ball",
+            "passing": "short passes",
+            "aggression": "avoid injury",
+            "defence": "half pitch",
+            "protection": "stand ground",
+            "offside": "offside trap",
+            "marking": "man to man"
+          },
+          "first": [
+            {
+              "name": "D Watson",
+              "letter": "G"
+            },
+            {
+              "name": "S Davis",
+              "letter": "S"
+            },
+            {
+              "name": "G Taggart",
+              "letter": "C"
+            },
+            {
+              "name": "G Fleming",
+              "letter": "b"
+            },
+            {
+              "name": "N Eaden",
+              "letter": "B"
+            },
+            {
+              "name": "D Wilson",
+              "letter": "Ç"
+            },
+            {
+              "name": "D Sheridan",
+              "letter": "m"
+            },
+            {
+              "name": "N Redfearn",
+              "letter": "F"
+            },
+            {
+              "name": "B O'Connell",
+              "letter": "W"
+            },
+            {
+              "name": "A Rammell",
+              "letter": "¢"
+            },
+            {
+              "name": "A Payton",
+              "letter": "$"
+            }
+          ],
+          "subs": [
+            {
+              "name": "G Hurst",
+              "letter": "M"
+            },
+            {
+              "name": "O Archdeacon",
+              "letter": "w"
+            },
+            {
+              "name": "M Bullock",
+              "letter": "Ç"
+            },
+            {
+              "name": "M Shotton",
+              "letter": "C"
+            },
+            {
+              "name": "A Liddell",
+              "letter": "$"
+            },
+            {
+              "name": "G Snodin",
+              "letter": "B"
+            }
+          ]
+        },
+        {
+          "name": "Watford",
+          "info": {
+            "formation": "4-4-2",
+            "confidence": "could be worse",
+            "fitness": "middling",
+            "energy": "average",
+            "hardness": "calm",
+            "team_value": "│ │3,4│6│9,0│0│0│"
+          },
+          "ratings": {
+            "goalkeeper": 16,
+            "defence": 16,
+            "midfield": 16,
+            "attack": 16
+          },
+          "tactics": {
+            "positioning": "push forward",
+            "possession": "keep the ball",
+            "passing": "short passes",
+            "aggression": "avoid injury",
+            "defence": "half pitch",
+            "protection": "stand ground",
+            "offside": "offside trap",
+            "marking": "man to man"
+          },
+          "first": [
+            {
+              "name": "K Miller",
+              "letter": "G"
+            },
+            {
+              "name": "K Millen",
+              "letter": "S"
+            },
+            {
+              "name": "D Holdsworth",
+              "letter": "C"
+            },
+            {
+              "name": "R Johnson",
+              "letter": "b"
+            },
+            {
+              "name": "G Lavin",
+              "letter": "B"
+            },
+            {
+              "name": "G Porter",
+              "letter": "Ç"
+            },
+            {
+              "name": "A Hess'haler",
+              "letter": "m"
+            },
+            {
+              "name": "C Ramage",
+              "letter": "F"
+            },
+            {
+              "name": "T Mooney",
+              "letter": "W"
+            },
+            {
+              "name": "J Moralee",
+              "letter": "¢"
+            },
+            {
+              "name": "K Phillips",
+              "letter": "$"
+            }
+          ],
+          "subs": [
+            {
+              "name": "G Fitzgerald",
+              "letter": "M"
+            },
+            {
+              "name": "D Bazeley",
+              "letter": "w"
+            },
+            {
+              "name": "D Payne",
+              "letter": "Ç"
+            },
+            {
+              "name": "C Foster",
+              "letter": "C"
+            },
+            {
+              "name": "P Beadle",
+              "letter": "$"
+            },
+            {
+              "name": "N Gibbs",
+              "letter": "B"
+            }
+          ]
+        },
+        {
+          "name": "Sheffield Utd",
+          "info": {
+            "formation": "3-5-2",
+            "confidence": "ok",
+            "fitness": "middling",
+            "energy": "average",
+            "hardness": "calm",
+            "team_value": "│ │2,7│5│0,0│0│0│"
+          },
+          "ratings": {
+            "goalkeeper": 16,
+            "defence": 16,
+            "midfield": 16,
+            "attack": 16
+          },
+          "tactics": {
+            "positioning": "stay back",
+            "possession": "keep the ball",
+            "passing": "long passes",
+            "aggression": "go in hard",
+            "defence": "full pitch",
+            "protection": "sag back to box",
+            "offside": "offside trap",
+            "marking": "man to man"
+          },
+          "first": [
+            {
+              "name": "A Kelly",
+              "letter": "G"
+            },
+            {
+              "name": "P Beesley",
+              "letter": "S"
+            },
+            {
+              "name": "B Gayle",
+              "letter": "C"
+            },
+            {
+              "name": "R Nilsen",
+              "letter": "C"
+            },
+            {
+              "name": "G Hodges",
+              "letter": "Ç"
+            },
+            {
+              "name": "P Rogers",
+              "letter": "Ç"
+            },
+            {
+              "name": "A Scott",
+              "letter": "w"
+            },
+            {
+              "name": "P Starbuck",
+              "letter": "W"
+            },
+            {
+              "name": "D Whitehouse",
+              "letter": "F"
+            },
+            {
+              "name": "J Flo",
+              "letter": "¢"
+            },
+            {
+              "name": "N Blake",
+              "letter": "$"
+            }
+          ],
+          "subs": [
+            {
+              "name": "C Hartfield",
+              "letter": "C"
+            },
+            {
+              "name": "J Gannon",
+              "letter": "Ç"
+            },
+            {
+              "name": "M Ward",
+              "letter": "Ç"
+            },
+            {
+              "name": "D Tuttle",
+              "letter": "C"
+            },
+            {
+              "name": "C Veart",
+              "letter": "$"
+            },
+            {
+              "name": "A Littlejohn",
+              "letter": "Ç"
+            }
+          ]
+        },
+        {
+          "name": "Derby County",
+          "info": {
+            "formation": "4-3-3",
+            "confidence": "below par",
+            "fitness": "average",
+            "energy": "ok",
+            "hardness": "passive",
+            "team_value": "│ │2,9│2│5,0│0│0│"
+          },
+          "ratings": {
+            "goalkeeper": 16,
+            "defence": 16,
+            "midfield": 16,
+            "attack": 16
+          },
+          "tactics": {
+            "positioning": "push forward",
+            "possession": "pass quickly",
+            "passing": "long passes",
+            "aggression": "avoid injury",
+            "defence": "full pitch",
+            "protection": "sag back to box",
+            "offside": "offside trap",
+            "marking": "man to man"
+          },
+          "first": [
+            {
+              "name": "S Sutton",
+              "letter": "G"
+            },
+            {
+              "name": "C Short",
+              "letter": "S"
+            },
+            {
+              "name": "P Williams",
+              "letter": "C"
+            },
+            {
+              "name": "D Wassall",
+              "letter": "b"
+            },
+            {
+              "name": "J Kavanagh",
+              "letter": "B"
+            },
+            {
+              "name": "J Harkes",
+              "letter": "D"
+            },
+            {
+              "name": "M Pembridge",
+              "letter": "m"
+            },
+            {
+              "name": "P Trollope",
+              "letter": "M"
+            },
+            {
+              "name": "P Simpson",
+              "letter": "$"
+            },
+            {
+              "name": "L Mills",
+              "letter": "$"
+            },
+            {
+              "name": "M Gabbiadini",
+              "letter": "$"
+            }
+          ],
+          "subs": [
+            {
+              "name": "L Carsley",
+              "letter": "S"
+            },
+            {
+              "name": "M Stallard",
+              "letter": "¢"
+            },
+            {
+              "name": "M Kuhl",
+              "letter": "D"
+            },
+            {
+              "name": "D Yates",
+              "letter": "C"
+            },
+            {
+              "name": "D Wrack",
+              "letter": "$"
+            },
+            {
+              "name": "S Nicholson",
+              "letter": "B"
+            }
+          ]
+        },
+        {
+          "name": "Grimsby Town",
+          "info": {
+            "formation": "5-4-1",
+            "confidence": "tentative",
+            "fitness": "ok",
+            "energy": "fine",
+            "hardness": "average",
+            "team_value": "│ │2,0│8│0,0│0│0│"
+          },
+          "ratings": {
+            "goalkeeper": 16,
+            "defence": 16,
+            "midfield": 16,
+            "attack": 16
+          },
+          "tactics": {
+            "positioning": "push forward",
+            "possession": "pass quickly",
+            "passing": "long passes",
+            "aggression": "avoid injury",
+            "defence": "half pitch",
+            "protection": "sag back to box",
+            "offside": "offside trap",
+            "marking": "man to man"
+          },
+          "first": [
+            {
+              "name": "P Crighton",
+              "letter": "G"
+            },
+            {
+              "name": "K Jobling",
+              "letter": "S"
+            },
+            {
+              "name": "M Lever",
+              "letter": "C"
+            },
+            {
+              "name": "G Rodger",
+              "letter": "C"
+            },
+            {
+              "name": "G Croft",
+              "letter": "b"
+            },
+            {
+              "name": "J McDermott",
+              "letter": "B"
+            },
+            {
+              "name": "D Gilbert",
+              "letter": "D"
+            },
+            {
+              "name": "P Groves",
+              "letter": "m"
+            },
+            {
+              "name": "G Childs",
+              "letter": "F"
+            },
+            {
+              "name": "J Dobbin",
+              "letter": "W"
+            },
+            {
+              "name": "S Livingston",
+              "letter": "¢"
+            }
+          ],
+          "subs": [
+            {
+              "name": "C Shakespear",
+              "letter": "M"
+            },
+            {
+              "name": "N Woods",
+              "letter": "¢"
+            },
+            {
+              "name": "B Laws",
+              "letter": "B"
+            },
+            {
+              "name": "P Handyside",
+              "letter": "C"
+            },
+            {
+              "name": "C Mendonca",
+              "letter": "¢"
+            },
+            {
+              "name": "A Fickling",
+              "letter": "b"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "club_views": {
+    "Manchester City": {
+      "Name": "Manchester City",
+      "Strips": "☻ ☻ ☻",
+      "Country": "ENGLAND",
+      "League": "DIVISION ONE",
+      "League position": "1",
+      "Stadium capacity": "28000",
+      "Support": "huge"
+    }
+  },
+  "evidence": "archaeology T139 runs/T139/session-r0010: the Other-teams browser walked one Down per stabilized step; both divisions' club lists wrap at Down 16; the division switch preserves each division's cursor (F132); the club view is witnessed for Manchester City only - everything unwitnessed refuses"
+}

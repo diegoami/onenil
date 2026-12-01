@@ -4,6 +4,7 @@ pub mod application;
 pub mod campaign_match;
 pub mod controller;
 pub mod editor;
+pub mod other_teams;
 pub mod history;
 #[cfg(feature = "raster")]
 pub mod render;

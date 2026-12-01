@@ -29,6 +29,7 @@ pub enum Screen {
     TransferNews,
     TransferMarket,
     Staff,
+    OtherTeams,
     TeamHistory,
     Quit,
 }
@@ -109,6 +110,7 @@ pub struct Controller {
     pub market: crate::market::Market,
     /// [designed:T130] The staff browser's own screen state.
     pub staff: crate::staff::Browser,
+    pub other_teams: crate::other_teams::Browser,
     /// [confirmed:T53 W044] The recorded history chapter's page and panels.
     pub team_history: crate::team_history::Browser,
     /// [confirmed: W033] The empty-results notice: the next key only dismisses it.
@@ -158,6 +160,7 @@ impl Default for Controller {
             league_division: 0,
             market: crate::market::Market::new(),
             staff: crate::staff::Browser::new(),
+            other_teams: crate::other_teams::Browser::new(),
             team_history: crate::team_history::Browser::new(),
             notice: false,
             exhibition: false,
@@ -719,6 +722,13 @@ impl Controller {
                     self.staff = crate::staff::Browser::new();
                     self.screen = Screen::Staff;
                 }
+                // [confirmed:T139 F132] The Other-teams browser: the
+                // witnessed route is fourteen Downs then Enter; it opens on
+                // the Premier division at Blackburn R.
+                Key::Enter if self.menu == 14 => {
+                    self.other_teams = crate::other_teams::Browser::new();
+                    self.screen = Screen::OtherTeams;
+                }
                 // [confirmed:T50 W036/W037] The transfer market's witnessed
                 // viewport; only the recorded player's terms are known (T128).
                 Key::Enter if self.menu == 3 => {
@@ -808,6 +818,14 @@ impl Controller {
             },
             // [confirmed:T52, designed:T130] The recorded staff pages and the
             // one witnessed hire; everything else is diagnosed.
+            // [confirmed:T139 F132] The Other-teams browser: both lists wrap
+            // at their Down-16 ends, the Right/Left switch preserves each
+            // division's cursor, the club view is witnessed for Manchester
+            // City only, and everything unwitnessed refuses.
+            Screen::OtherTeams => match self.other_teams.key(key) {
+                crate::other_teams::Action::Leave => self.screen = Screen::Main,
+                crate::other_teams::Action::None => (),
+            },
             Screen::Staff => match self.staff.key(key) {
                 crate::staff::Action::Leave => self.screen = Screen::Main,
                 crate::staff::Action::Hire(_) => {
