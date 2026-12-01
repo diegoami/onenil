@@ -15,6 +15,7 @@ fn main() -> Result<(), String> {
         103,
         0,
         "Chelsea",
+    &[],
     )?;
     std::fs::write(path, campaign.encode()?).map_err(|error| error.to_string())
 }

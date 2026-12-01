@@ -32,6 +32,7 @@ fn week28_done() -> Campaign {
         103,
         0,
         "Chelsea",
+    &[],
     )
     .expect("the witnessed week-28 values complete the week");
     c
@@ -115,6 +116,7 @@ fn the_witnessed_chain_opens_and_completes_the_second_week() {
         102,
         1,
         "Wimbledon",
+    &[],
     )
     .expect("the witnessed week-29 values complete the second week");
     assert_eq!(c.cash, 1_669_078);
@@ -157,6 +159,7 @@ fn an_edit_before_the_exchange_is_admitted() {
         102,
         1,
         "Wimbledon",
+    &[],
     )
     .expect("the witnessed week still completes");
     assert_eq!(c.revision, 5);
@@ -177,6 +180,7 @@ fn foreign_week2_values_are_refused() {
             opp,
             flags,
             name,
+        &[],
         )
     };
     assert_eq!(
@@ -273,6 +277,7 @@ fn the_third_week_is_now_admitted() {
         102,
         1,
         "Wimbledon",
+    &[],
     )
     .expect("the witnessed week completes");
     c.match_ticket()
@@ -293,6 +298,7 @@ fn forged_week2_states_are_refused_on_reload() {
         102,
         1,
         "Wimbledon",
+    &[],
     )
     .expect("the witnessed week completes");
     let bytes = c.encode().expect("the completed state encodes");

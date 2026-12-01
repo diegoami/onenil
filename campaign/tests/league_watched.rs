@@ -27,6 +27,7 @@ fn record(
         103,
         0,
         following,
+    &[],
     )
 }
 
@@ -125,6 +126,7 @@ fn the_quick_witnessed_two_nil_still_commits() {
             103,
             0,
             "Chelsea",
+        &[],
         )
         .expect("the quick witnessed result still completes");
     assert_eq!(campaign.league_played.unwrap().score, [0, 2]);
