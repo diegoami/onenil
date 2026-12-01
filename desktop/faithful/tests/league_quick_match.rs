@@ -102,6 +102,7 @@ fn the_league_campaign_admits_the_preparation_and_the_quick_result_completes_the
             103,
             0,
             "Chelsea",
+            &[],
         )
         .unwrap();
     assert_eq!(campaign.cash, 1_691_393);
@@ -255,6 +256,7 @@ fn the_played_league_uses_the_captured_round_rows_and_results() {
             103,
             0,
             "Chelsea",
+            &[],
         )
         .unwrap();
     let played = played_league::played_league(&campaign).unwrap();
@@ -297,6 +299,7 @@ fn the_played_league_opens_the_round_tables_and_results() {
             103,
             0,
             "Chelsea",
+            &[],
         )
         .unwrap();
     let mut controller = Controller::default();
@@ -339,6 +342,7 @@ fn the_played_table_fixture_is_the_model_output() {
             103,
             0,
             "Chelsea",
+            &[],
         )
         .unwrap();
     let played = played_league::played_league(&campaign).unwrap();
@@ -363,6 +367,7 @@ fn the_watched_table_fixture_is_the_model_output() {
             103,
             0,
             "Chelsea",
+            &[],
         )
         .unwrap();
     let played = played_league::played_league_watched(&campaign).unwrap();

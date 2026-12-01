@@ -12,6 +12,7 @@ fn main() -> Result<(), String> {
         103,
         0,
         "Chelsea",
+        &[],
     )?;
     let played = onenil_desktop::played_league::played_league_watched(&campaign)
         .ok_or("missing the watched league model")?;

@@ -163,6 +163,7 @@ fn the_played_league_prefers_the_watched_projection_only_for_the_watched_result(
             103,
             0,
             "Chelsea",
+            &[],
         )
         .unwrap();
     // The quick 2-0 keeps the captured T104 round unchanged.
@@ -184,6 +185,7 @@ fn the_played_league_prefers_the_watched_projection_only_for_the_watched_result(
             103,
             0,
             "Chelsea",
+            &[],
         )
         .unwrap();
     let watched = played_league::for_campaign(&campaign).unwrap();

@@ -320,6 +320,21 @@ pub struct LeaguePlayed {
     pub request_sha256: String,
     pub score: [u16; 2],
     pub native_return: String,
+    /// [designed:T144] The match's recorded goal events: the scorer's
+    /// display name, the minute, and the scoring club's id. Empty until the
+    /// scorer-attribution slice supplies them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub scorers: Vec<MatchGoal>,
+}
+
+/// [designed:T144] One recorded goal event: the scorer's display name, the
+/// minute, and the scoring club's id.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MatchGoal {
+    pub name: String,
+    pub minute: u8,
+    pub club: u16,
 }
 
 impl LeagueSeed {
@@ -883,6 +898,7 @@ impl Campaign {
         following_opponent: u16,
         following_flags: u8,
         following_name: &str,
+        goal_events: &[MatchGoal],
     ) -> Result<(), String> {
         if ticket.kind != TicketKind::LeagueFixture {
             return Err("match completion is stale, foreign or unfinished".into());
@@ -938,6 +954,7 @@ impl Campaign {
                 request_revision,
                 request_sha256,
                 score,
+                scorers: goal_events.to_vec(),
                 native_return: native_return.into(),
             });
             Ok(())
@@ -959,6 +976,7 @@ impl Campaign {
         native_return: &str,
         total_in: i32,
         total_out: i32,
+        goal_events: &[MatchGoal],
     ) -> Result<(), String> {
         if ticket.kind != TicketKind::LeagueFixture {
             return Err("match completion is stale, foreign or unfinished".into());
@@ -1038,6 +1056,7 @@ impl Campaign {
                 request_revision,
                 request_sha256,
                 score,
+                scorers: goal_events.to_vec(),
                 native_return: native_return.into(),
             });
             Ok(())
@@ -1105,6 +1124,7 @@ impl Campaign {
         following_opponent: u16,
         following_flags: u8,
         following_name: &str,
+        goal_events: &[MatchGoal],
     ) -> Result<(), String> {
         if ticket.kind != TicketKind::LeagueFixture {
             return Err("match completion is stale, foreign or unfinished".into());
@@ -1140,6 +1160,7 @@ impl Campaign {
                 request_revision: ticket.campaign.revision,
                 request_sha256: ticket.digest.clone(),
                 score,
+                scorers: goal_events.to_vec(),
                 native_return: native_return.into(),
             });
             next.cash = next
@@ -1165,6 +1186,7 @@ impl Campaign {
         following_opponent: u16,
         following_flags: u8,
         following_name: &str,
+        goal_events: &[MatchGoal],
     ) -> Result<(), String> {
         if ticket.kind != TicketKind::LeagueFixture {
             return Err("match completion is stale, foreign or unfinished".into());
@@ -1200,6 +1222,7 @@ impl Campaign {
                 request_revision: ticket.campaign.revision,
                 request_sha256: ticket.digest.clone(),
                 score,
+                scorers: goal_events.to_vec(),
                 native_return: native_return.into(),
             });
             next.cash = next
