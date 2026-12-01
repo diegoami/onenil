@@ -21,6 +21,7 @@ Electron/browser spike below is retained as superseded historical comparison, no
 | The history chapter's recorded screens | T131 #260 | the two recorded refusal notices, the empty transfer-history page and the three recorded team panels verbatim from the T53 records; the page and browser refuse once a week is played or a purchase/hire is staged |
 | The full lists in the window | T133 #262 | the market scrolls all 77 DOMESTIC rows and the staff browser browses all 200 Scouts entries from the T132 records; the sack advertisement extends to the incumbent's row and his dismissal refuses |
 | The Other-teams browser | T140 #276 | both walked divisions' sixteen-club lists wrap at the Down-16 list ends; the Right/Left division switch preserves each division's cursor; the thirty-two walked clubs' information panels and full squads render from the T139 records; Manchester City's club view is the recorded fields and INS refuses elsewhere |
+| The statistics screen and the cup week | T144 | the W043 prerequisite before the campaign's fourth played fixture; after the pinned cup week (Blackburn R 3-0 Portsmouth) the populated screen renders the recorded panels - the top scorers (Cole 7), the team league statistics and the current form - with the division switching; the naive Worst attack tie recorded as G12's quirk |
 
 The product runs the Rust engine and campaign in the native window, loads the original **load**
 route, edits the real squad, plays the computed match, posts the result exactly once and persists
