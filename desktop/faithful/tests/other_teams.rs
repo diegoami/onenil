@@ -30,7 +30,7 @@ fn menu_slot_fourteen_opens_the_browser_on_the_premier_at_blackburn() {
 }
 
 #[test]
-fn down_wraps_at_sixteen_in_both_divisions() {
+fn down_wraps_at_each_divisions_extent() {
     let mut c = browser_on_other_teams();
     c.key(Key::Down);
     assert_eq!(c.other_teams.selected().unwrap().name, "Manchester Utd");
@@ -50,9 +50,80 @@ fn down_wraps_at_sixteen_in_both_divisions() {
     }
     assert_eq!(c.other_teams.selected().unwrap().name, "Grimsby Town");
     c.key(Key::Down);
-    // Division One's wrap: the Down at Grimsby Town returns to Manchester
-    // City
     assert_eq!(c.other_teams.selected().unwrap().name, "Manchester City");
+}
+
+#[test]
+fn the_right_cycle_walks_all_seven_divisions() {
+    let mut c = browser_on_other_teams();
+    // the witnessed journey: five Rights reach EUROPEAN (landing at its
+    // recorded start Tirane), four flip its pages (Brondby, PAOK Salonika,
+    // PSV Eindhoven, Celtic), the Right at the last page's start reaches
+    // SUPER LEAGUE (at Juventus), and the Right at SUPER LEAGUE lands back
+    // on the Premier at Blackburn R (T141's Right-10 poll)
+    let expected: [(&str, &str); 11] = [
+        ("DIVISION ONE", "Manchester City"),
+        ("DIVISION TWO", "Stoke City"),
+        ("DIVISION THREE", "Crewe Alexandra"),
+        ("NON-LEAGUE", "Bournemouth"),
+        ("EUROPEAN", "Tirane"),
+        ("EUROPEAN", "Brondby"),
+        ("EUROPEAN", "PAOK Salonika"),
+        ("EUROPEAN", "PSV Eindhoven"),
+        ("EUROPEAN", "Celtic"),
+        ("SUPER LEAGUE", "Juventus"),
+        ("PREMIER LEAGUE", "Blackburn R"),
+    ];
+    for (division, club) in expected {
+        c.key(Key::Right);
+        assert_eq!(c.other_teams.division_name(), division);
+        assert_eq!(c.other_teams.selected().unwrap().name, club);
+    }
+    // the recorded extents: Division Three fifteen, EUROPEAN seventy-nine
+    let recorded: [(&str, usize); 2] = [("DIVISION THREE", 15), ("EUROPEAN", 79)];
+    for (division, expected_len) in recorded {
+        let division_field = c
+            .other_teams
+            .record
+            .divisions
+            .iter()
+            .find(|d| d.name == division)
+            .unwrap();
+        assert_eq!(division_field.clubs.len(), expected_len, "{}", division);
+    }
+}
+
+#[test]
+fn european_flips_pages_and_the_last_page_reaches_super_league() {
+    let mut c = browser_on_other_teams();
+    // to EUROPEAN: the journey's fifth Right (the recorded page starts:
+    // Tirane, Brondby, PAOK Salonika, PSV Eindhoven, Celtic)
+    for _ in 0..5 {
+        c.key(Key::Right);
+    }
+    assert_eq!(c.other_teams.division_name(), "EUROPEAN");
+    assert_eq!(c.other_teams.selected().unwrap().name, "Tirane");
+    // the Down at the page's last club (Odense) wraps within the page
+    for _ in 0..15 {
+        c.key(Key::Down);
+    }
+    assert_eq!(c.other_teams.selected().unwrap().name, "Odense");
+    c.key(Key::Down);
+    assert_eq!(c.other_teams.selected().unwrap().name, "Tirane");
+    // the Right at the page start flips to the next page's recorded start
+    let flips = ["Brondby", "PAOK Salonika", "PSV Eindhoven", "Celtic"];
+    for page_club in flips {
+        c.key(Key::Right);
+        assert_eq!(c.other_teams.selected().unwrap().name, page_club);
+    }
+    // the last page's Right reaches SUPER LEAGUE at its recorded first club
+    c.key(Key::Right);
+    assert_eq!(c.other_teams.division_name(), "SUPER LEAGUE");
+    assert_eq!(c.other_teams.selected().unwrap().name, "Juventus");
+    // and the Right at SUPER LEAGUE cycles back to the Premier
+    c.key(Key::Right);
+    assert_eq!(c.other_teams.division_name(), "PREMIER LEAGUE");
+    assert_eq!(c.other_teams.selected().unwrap().name, "Blackburn R");
 }
 
 #[test]
@@ -104,6 +175,49 @@ fn the_sampled_clubs_panels_and_squads_match_the_records() {
 }
 
 #[test]
+fn the_further_divisions_give_their_recorded_clubs() {
+    let mut c = browser_on_other_teams();
+    // Division One: the first Right lands at its first club (Manchester
+    // City)
+    c.key(Key::Right);
+    assert_eq!(c.other_teams.selected().unwrap().name, "Manchester City");
+    // Division Two: the switch lands at its first club (Stoke City); Oldham
+    // Ath sits at position three and carries R Graham (T141's walk)
+    c.key(Key::Right);
+    assert_eq!(c.other_teams.selected().unwrap().name, "Stoke City");
+    for _ in 0..3 {
+        c.key(Key::Down);
+    }
+    let oldham = c.other_teams.selected().unwrap();
+    assert_eq!(oldham.name, "Oldham Ath");
+    assert!(oldham.first.iter().chain(oldham.subs.iter())
+        .any(|p| p.name == "R Graham"));
+    // Division Three: the switch lands at Crewe Alexandra; Hull City sits
+    // at position five and carries J Graham
+    c.key(Key::Right);
+    assert_eq!(c.other_teams.selected().unwrap().name, "Crewe Alexandra");
+    for _ in 0..5 {
+        c.key(Key::Down);
+    }
+    let hull = c.other_teams.selected().unwrap();
+    assert_eq!(hull.name, "Hull City");
+    assert!(hull.first.iter().chain(hull.subs.iter())
+        .any(|p| p.name == "J Graham"));
+    // NON-LEAGUE: the switch lands at Bournemouth; Cardiff City - block
+    // 173's club - sits at position three and carries no Graham
+    c.key(Key::Right);
+    assert_eq!(c.other_teams.selected().unwrap().name, "Bournemouth");
+    for _ in 0..3 {
+        c.key(Key::Down);
+    }
+    let cardiff = c.other_teams.selected().unwrap();
+    assert_eq!(cardiff.name, "Cardiff City");
+    assert!(!cardiff.first.iter().chain(cardiff.subs.iter())
+        .any(|p| p.name.contains("Graham")));
+    assert_eq!(cardiff.first[0].name, "D Williams");
+}
+
+#[test]
 fn citys_club_view_renders_its_recorded_fields_and_other_clubs_refuse() {
     let mut c = browser_on_other_teams();
     // the witnessed Right reaches Division One at Manchester City
@@ -142,11 +256,34 @@ fn escape_returns_to_the_menu_and_the_unwitnessed_refuses() {
     // Left at the Premier is unwitnessed
     c.key(Key::Left);
     assert!(c.other_teams.message.contains("unwitnessed"));
-    // further Rights beyond Division One are unwitnessed
-    c.key(Key::Right);
-    c.key(Key::Right);
-    assert!(c.other_teams.message.contains("unwitnessed"));
     // the Space skills route is the named follow-up
     c.key(Key::Space);
     assert!(c.other_teams.message.contains("unwitnessed"));
+}
+
+#[test]
+fn left_retreats_one_division_and_the_mid_page_right_refuses() {
+    let mut c = browser_on_other_teams();
+    // walk the Premier to Liverpool (the witnessed third club)
+    for _ in 0..3 {
+        c.key(Key::Down);
+    }
+    c.key(Key::Right);
+    assert_eq!(c.other_teams.division_name(), "DIVISION ONE");
+    // the witnessed retreat: Left returns to the Premier at the preserved
+    // cursor
+    c.key(Key::Left);
+    assert_eq!(c.other_teams.division_name(), "PREMIER LEAGUE");
+    assert_eq!(c.other_teams.selected().unwrap().name, "Liverpool");
+    // a Right from a EUROPEAN cursor that is not a page start refuses (the
+    // witnessed flips land at the recorded page starts only)
+    for _ in 0..5 {
+        c.key(Key::Right);
+    }
+    assert_eq!(c.other_teams.division_name(), "EUROPEAN");
+    assert_eq!(c.other_teams.selected().unwrap().name, "Tirane");
+    c.key(Key::Down);
+    c.key(Key::Right);
+    assert!(c.other_teams.message.contains("unwitnessed"));
+    assert_eq!(c.other_teams.selected().unwrap().name, "Rapid Vienna");
 }

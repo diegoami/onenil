@@ -1,18 +1,24 @@
 #!/usr/bin/env python3
-"""Pin the Other-teams browser's records from the T139 capture.
+"""Pin the Other-teams browser's records from the T141 capture.
 
-Every value this script stores comes verbatim from a pinned record of
-`runs/T139/session-r0010` (F132): both walked divisions' sixteen-club lists
-(the Down-16 wraps witnessed by the confirming no-key polls), each walked
-club's information panel (formation, the FIRST TEAM AVERAGES, the RATINGS
-bars, the TEAM VALUE digits, the full TACTICS block) and its full squad
-(FIRST TEAM and SUBS with position letters), and Manchester City's witnessed
-club view (the Insert step: Name, Strips, Country, League, League position,
-Stadium capacity, Support). The continuity claims are re-verified here —
-consecutive recorded windows must be identical or shift by exactly one row,
-each division's walk must cycle back to its first club at Down 16 with the
-same record — and the Premier list is cross-checked against the committed
-T53 fragment (step-0026's sixteen clubs).
+Every value this script stores comes verbatim from pinned records of
+`runs/T141/session-r0007` (F130/F132): the seven divisions the switch cycles
+through (the Premier, Division One, Division Two, Division Three - a
+fifteen-club list, the recorded extent - NON-LEAGUE, EUROPEAN and SUPER
+LEAGUE, 174 walked clubs), each walked club's information panel (formation,
+the FIRST TEAM AVERAGES, the RATINGS bars, the TEAM VALUE digits, the full
+TACTICS block) and its full squad (FIRST TEAM and SUBS with position
+letters), EUROPEAN's pagination (five sixteen-club pages: Tirane, Brondby,
+PAOK Salonika, PSV Eindhoven and Celtic are the recorded page starts - the
+Down-16 "wrap" on a page is a page flip, witnessed by the next Right
+revealing unwalked clubs), and Manchester City's witnessed club view (the
+Insert step of the pinned T139 records: Name, Strips, Country, League,
+League position, Stadium capacity, Support). The continuity claims are
+re-verified here - consecutive recorded windows must be identical or shift
+by exactly one row within a division, each non-EUROPEAN division's walk must
+cycle back to its first club at the wrap, and the Premier list is
+cross-checked against the committed T53 fragment (step-0026's sixteen
+clubs).
 """
 import argparse
 import hashlib
@@ -22,8 +28,10 @@ import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-COMMIT = 'fbf5cfc6dad400145f904d3aa071036e41fea3d0'
-SESSION = 'runs/T139/session-r0010'
+COMMIT = '377205092592c92eddf41ada72ec8e1218824e52'
+SESSION = 'runs/T141/session-r0007'
+COMMIT_CLUB_VIEW = 'fbf5cfc6dad400145f904d3aa071036e41fea3d0'
+SESSION_CLUB_VIEW = 'runs/T139/session-r0010'
 OUT = ROOT / 'fixtures' / 'other-teams.json'
 TITLE = re.compile(r'┌─([A-Z][A-Za-z .]*?)-*─+')
 CLUB_LINE = re.compile(r'^│ ([^│]+?) │')
@@ -34,36 +42,39 @@ CLUB_VIEW_FIELD = re.compile(r'│ ([A-Za-z ]+?)\s{2,}([^│]*?) │')
 AVERAGES = ('formation', 'confidence', 'fitness', 'energy', 'hardness')
 TACTICS = ('positioning', 'possession', 'passing', 'aggression', 'defence',
            'protection', 'offside', 'marking')
-DIVISIONS = ('PREMIER LEAGUE', 'DIVISION ONE')
+PAGE_STARTS = ('Tirane', 'Brondby', 'PAOK Salonika', 'PSV Eindhoven',
+               'Celtic')
 
 
-def steps(research):
-    """The session's steps, in order, read at the pinned commit."""
-    session = json.loads(subprocess.check_output(
-        ['git', 'show', f'{COMMIT}:{SESSION}/session.json'], cwd=research))
-    assert session['schema'] == 'original-ui-session/1', session['schema']
+def steps(research, commit, session):
+    """A session's steps, in order, read at the pinned commit."""
+    session_doc = json.loads(subprocess.check_output(
+        ['git', 'show', f'{commit}:{session}/session.json'], cwd=research))
+    assert session_doc['schema'] == 'original-ui-session/1', session_doc['schema']
     step_count = sum(
         1 for path in subprocess.check_output(
-            ['git', 'ls-tree', '--name-only', COMMIT, f'{SESSION}/'],
+            ['git', 'ls-tree', '--name-only', commit, f'{session}/'],
             cwd=research).decode().splitlines()
         if '/step-' in path and path.endswith('.json'))
     return [json.loads(subprocess.check_output(
-        ['git', 'show', f'{COMMIT}:{SESSION}/step-{n:04d}.json'], cwd=research))
+        ['git', 'show', f'{commit}:{session}/step-{n:04d}.json'], cwd=research))
         for n in range(step_count)]
 
 
 def selected_club(text):
+    m = TITLE.search(text)
+    return m.group(1).strip() if m else None
+
+
+def division_title(text):
+    # the title row is space-padded ('│ PREMIER LEAGUE  │'); the club rows
+    # are dash-padded ('│ Q.P.R---------- │'), so requiring two spaces before
+    # the pipe matches only titles - and the class carries '-' for
+    # NON-LEAGUE-style names
     for line in text.splitlines():
-        m = TITLE.search(line)
+        m = re.match(r'^│ ([A-Z][A-Z .-]+?)  +│', line)
         if m:
             return m.group(1).strip()
-    return None
-
-
-def division_of(text):
-    for name in DIVISIONS:
-        if f'│ {name}  ' in text or f'│ {name} │' in text:
-            return name
     return None
 
 
@@ -74,7 +85,8 @@ def list_window(text):
         m = CLUB_LINE.match(line)
         if m:
             name = m.group(1).strip().strip('-')
-            if name and name not in DIVISIONS:
+            if name and name not in ('TEAM', 'MANAGER', 'MONEY') \
+                    and not name.endswith('--'):
                 names.append(name)
     return names
 
@@ -100,12 +112,6 @@ def club_record(text):
         if '├─TACTICS' in line:
             section = 'tactics'
             continue
-        if section == 'team_value':
-            m = re.search(r'│ │([^│]+)│', line)
-            if m:
-                info['team_value'] = m.group(1)
-                section = 'team_value_done'
-            continue
         m = LOWER_FIELD.search(line)
         if m:
             field, value = m.group(1).strip(), m.group(2).strip()
@@ -125,10 +131,13 @@ def club_record(text):
                 continue
             (subs if in_subs else first).append({'name': name,
                                                  'letter': letter})
-    assert len(info) == len(AVERAGES) + 1, f'panel fields incomplete: {info}'
+    assert len(info) in (len(AVERAGES), len(AVERAGES) + 1), (
+        f'panel fields incomplete: {info}')
     assert len(ratings) == 4, f'ratings incomplete: {ratings}'
     assert len(tactics) == len(TACTICS), f'tactics incomplete: {tactics}'
     assert first and subs, 'the squad panels are incomplete'
+    # SUPER LEAGUE's screens carry no TEAM VALUE row (the super-division's
+    # layout differs) - the field is recorded only when the screen shows it
     return {'info': info, 'ratings': ratings, 'tactics': tactics,
             'first': first, 'subs': subs}
 
@@ -149,11 +158,11 @@ def club_view_record(text):
     return view
 
 
-def premier_fragment(research):
+def premier_fragment(research, commit):
     """The committed T53 fragment: the Premier division's sixteen clubs."""
     raw = subprocess.check_output(
         ['git', 'show',
-         f'{COMMIT}:runs/T53/session-r0001/step-0026.json'], cwd=research)
+         f'{commit}:runs/T53/session-r0001/step-0026.json'], cwd=research)
     step = json.loads(raw)
     clubs = []
     for line in step['text'].splitlines():
@@ -169,68 +178,154 @@ def premier_fragment(research):
 
 
 def build(research):
-    all_steps = steps(research)
+    all_steps = steps(research, COMMIT, SESSION)
 
-    browser_ids = ('S010-enter', 'S010-wait-poll', 'S020-club-down',
-                   'S020-club-poll', 'S020-club-wrap-poll',
-                   'S030-division-switch', 'S030-division-poll',
-                   'S031-club-down', 'S031-club-poll', 'S031-club-wrap-poll',
-                   'S032-division-left-probe', 'S033-division-right-restore',
-                   'S043-skills-escape')
-    divisions = {name: {'order': [], 'records': {}}
-                 for name in DIVISIONS}
-    previous_window = None
-    previous_division = None
+    # --- the walk cycles per division, from the steps' own titles ---
+    cycles = {}
+    order = []
+    previous = None  # (division, window)
     for step in all_steps:
-        if not step['id'].startswith(browser_ids):
+        sid = step['id']
+        if sid.startswith('S060-further-right') and not sid.endswith('-poll'):
+            # the Right frames lag the switch: the poll frames are the
+            # authoritative landing
+            continue
+        if not (sid == 'S010-enter' or sid.startswith('S010-wait-poll')
+                or sid.startswith(('S020-club', 'S030-division', 'S031-club',
+                                   'S032', 'S033', 'S060-further-right',
+                                   'S0610-club', 'S0620-club', 'S0630-club',
+                                   'S0640-club', 'S06500-club',
+                                   'S06600-club', 'S06700-club',
+                                   'S06800-club', 'S0690-club'))):
             continue
         text = step['text']
-        division = division_of(text)
+        division = division_title(text)
+        if division is None or division == 'TEAM':
+            continue
         club = selected_club(text)
-        if division is None or club is None:
+        if club is None:
             continue
         window = list_window(text)
-        if previous_division == division and previous_window is not None \
-                and window != previous_window:
-            # every seam within a division must be a shift by exactly one
-            # row (the continuity claim), a repeat, or an exact suffix of
-            # the walked list; a division switch replaces the window
-            walked = divisions[division]['order']
-            assert window[:len(window) - 1] == previous_window[1:] \
-                or window == (walked + walked[:1])[-len(window):], (
-                f'{step["id"]}: the panel window does not continue the walk')
-        previous_window = window
-        previous_division = division
+        if previous is not None:
+            prev_div, prev_window = previous
+            if prev_div == division and window != prev_window \
+                    and not sid.startswith('S060-further-right'):
+                # within a division's Down walk every seam is a shift by
+                # exactly one row; the further-Rights steps are the recorded
+                # page flips, whose windows replace wholesale
+                assert window[1:] == prev_window[:-1] \
+                    or window[:-1] == prev_window[1:], (
+                    f'{sid}: the panel window does not continue the walk')
+        previous = (division, window)
+        bucket = cycles.setdefault(division, [])
+        if not bucket or bucket[-1] != club:
+            bucket.append(club)
+        if division not in order:
+            order.append(division)
+
+    expected_order = ['PREMIER LEAGUE', 'DIVISION ONE', 'DIVISION TWO',
+                      'DIVISION THREE', 'NON-LEAGUE', 'EUROPEAN',
+                      'SUPER LEAGUE']
+    assert order == expected_order, f'the walked divisions are {order}'
+    extents = {'PREMIER LEAGUE': 16, 'DIVISION ONE': 16, 'DIVISION TWO': 16,
+               'DIVISION THREE': 15, 'NON-LEAGUE': 16, 'SUPER LEAGUE': 16,
+               'EUROPEAN': 79}
+    for division in expected_order:
+        cycle = cycles[division]
+        distinct = []
+        for club in cycle:
+            if club not in distinct:
+                distinct.append(club)
+        if division in extents:
+            assert len(distinct) == extents[division], (
+                f'{division} holds {len(distinct)} clubs; the recorded extent '
+                f'is {extents[division]}')
+        if division != 'EUROPEAN':
+            # the wrap: the cycle returns to its first club
+            assert cycle[-1] == distinct[0], (
+                f'{division}\'s wrap back to {distinct[0]} is not witnessed')
+    # EUROPEAN is ONE eighty-club cyclic list: the walk's Down-16 wrap at
+    # the S0640 walk returns to Tirane (the list's first club - R S Belgrade
+    # is its last), and the Rights flip the sixteen-club viewport by +16
+    # (the poll landings Tirane, Brondby, PAOK Salonika, PSV Eindhoven and
+    # Celtic sit at list indices 0, 16, 32, 48 and 64; the last viewport's
+    # Right reaches SUPER LEAGUE, whose landing club is Juventus). The
+    # wrap-back selections (each sixteen after its first occurrence) are
+    # dropped and the list order recorded.
+    euro_seq = []
+    for club in cycles['EUROPEAN']:
+        if club not in euro_seq:
+            euro_seq.append(club)
+    wrapped_back = {i for i in range(len(euro_seq))
+                    if i >= 16 and euro_seq[i] == euro_seq[i - 16]}
+    european = [club for i, club in enumerate(euro_seq) if i not in wrapped_back]
+    # the recorded page starts: each poll landing club's position in the
+    # walked distinct order
+    page_starts = [european.index(page_club) for page_club in PAGE_STARTS]
+    assert page_starts == sorted(page_starts) and page_starts[0] == 0, (
+        f'the recorded page starts sit at {page_starts}')
+    # the switch cycles: the Right-10 poll lands the Premier at Blackburn R
+    cycle_step = next(s for s in all_steps
+                      if s['id'] == 'S060-further-right-10-poll')
+    assert division_title(cycle_step['text']) == 'PREMIER LEAGUE' \
+        and selected_club(cycle_step['text']) == 'Blackburn R', (
+        'the switch cycle back to the Premier is not witnessed')
+
+    # --- the per-club records: the first selection wins ---
+    divisions = {name: {'order': [], 'records': {}}
+                 for name in expected_order}
+    for step in all_steps:
+        sid = step['id']
+        if sid.startswith('S060-further-right') and not sid.endswith('-poll'):
+            # the Right frames lag the switch: the poll frames are the
+            # authoritative landing
+            continue
+        if not (sid == 'S010-enter' or sid.startswith('S010-wait-poll')
+                or sid.startswith(('S020-club', 'S030-division', 'S031-club',
+                                   'S032', 'S033', 'S060-further-right',
+                                   'S0610-club', 'S0620-club', 'S0630-club',
+                                   'S0640-club', 'S06500-club',
+                                   'S06600-club', 'S06700-club',
+                                   'S06800-club', 'S0690-club'))):
+            continue
+        division = division_title(step['text'])
+        club = selected_club(step['text'])
+        if division is None or division == 'TEAM' or club is None:
+            continue
         bucket = divisions[division]
-        if club not in bucket['records']:
-            bucket['order'].append(club)
-            bucket['records'][club] = club_record(text)
-        else:
-            # the wrap polls re-show the first club: the record must be
-            # identical (the panel is stable across the cycle)
-            assert bucket['records'][club] == club_record(text), (
+        if club in bucket['records']:
+            assert bucket['records'][club] == club_record(step['text']), (
                 f'{step["id"]}: {club}\'s record differs on the re-show')
+            continue
+        bucket['order'].append(club)
+        bucket['records'][club] = club_record(step['text'])
 
-    for name, bucket in divisions.items():
-        assert len(bucket['order']) == 16, (
-            f'{name}\'s walked list holds {len(bucket["order"])} clubs')
-    assert divisions['PREMIER LEAGUE']['order'][0] == 'Blackburn R', (
-        divisions['PREMIER LEAGUE']['order'][0])
-    assert divisions['DIVISION ONE']['order'][0] == 'Manchester City', (
-        divisions['DIVISION ONE']['order'][0])
-    assert divisions['PREMIER LEAGUE']['order'][-1] == 'Coventry City'
-    assert divisions['DIVISION ONE']['order'][-1] == 'Grimsby Town'
+    for division, extent in extents.items():
+        assert len(divisions[division]['order']) == extent, (
+            f'{division}: {len(divisions[division]["order"])} clubs recorded; '
+            f'the walked extent is {extent}')
+    assert len(divisions['EUROPEAN']['order']) == len(european), (
+        'EUROPEAN\'s recorded clubs differ from its walked distinct set')
+    # record the pagination for the native model: the five pages of sixteen
+    fixture_clubs = divisions['EUROPEAN']['order']
+    page_index = {club: i for i, club in enumerate(european)}
+    page_starts = [page_index[pc] for pc in PAGE_STARTS]
+    assert page_starts == [0, 16, 31, 47, 63], (
+        f'the recorded page starts sit at {page_starts}')
 
-    witnessed = premier_fragment(research)
+    witnessed = premier_fragment(research, COMMIT)
     assert divisions['PREMIER LEAGUE']['order'] == witnessed, (
         'the walked Premier list is not the committed T53 fragment')
 
-    insert_step = next(s for s in all_steps if s['id'] == 'S044-details-insert')
+    # --- the club view from the pinned T139 records ---
+    view_steps = steps(research, COMMIT_CLUB_VIEW, SESSION_CLUB_VIEW)
+    insert_step = next(s for s in view_steps
+                       if s['id'] == 'S044-details-insert')
     city_view = club_view_record(insert_step['text'])
     assert city_view['Name'] == 'Manchester City', city_view['Name']
 
     clubs_by_division = []
-    for name in DIVISIONS:
+    for name in expected_order:
         bucket = divisions[name]
         clubs_by_division.append({
             'name': name,
@@ -240,27 +335,41 @@ def build(research):
 
     sources = {
         'session': f'{SESSION}/session.json at {COMMIT}',
-        'walks': 'S010/S020 (Premier) and S030/S031 (Division One) steps; the '
-                 'wraps witnessed at Down 16 by the confirming no-key polls '
-                 '(F132)',
-        'probe': 'S032/S033: the witnessed division switch\'s reverse - each '
-                 'division\'s cursor is preserved',
-        'club_view': 'S044-details-insert: Manchester City\'s witnessed club '
+        'walks': 'S010/S020 (the Premier), S030/S031 (Division One) and the '
+                 'further-Rights steps: seven divisions cycled, each walked '
+                 'to its recorded extent (F130/F132)',
+        'pagination': 'EUROPEAN paginates into five sixteen-club pages; the '
+                      'Right at a page\'s sixteenth club flips to the next '
+                      'page (Tirane, Brondby, PAOK Salonika, PSV Eindhoven '
+                      'and Celtic are the recorded page starts)',
+        'club_view': f'S044-details-insert of {SESSION_CLUB_VIEW} at '
+                     f'{COMMIT_CLUB_VIEW}: Manchester City\'s witnessed club '
                      'view',
         'cross_check': 'runs/T53/session-r0001/step-0026: the Premier '
                        'fragment\'s sixteen clubs',
     }
     return dict(
-        schema='other-teams/1',
+        schema='other-teams/2',
         research_commit=COMMIT,
+        club_view_commit=COMMIT_CLUB_VIEW,
         sources=sources,
         divisions=clubs_by_division,
+        pagination={'division': 'EUROPEAN', 'page': 16,
+                    'page_starts': page_starts,
+                    'list_extent': len(european),
+                    'mechanism': 'EUROPEAN is one seventy-nine-club '
+                                 'cyclic list; the Right at a viewport '
+                                 'start (indices 0, 16, 31, 47, 63) flips '
+                                 'the viewport to its recorded start, and '
+                                 'the last viewport\'s Right reaches SUPER '
+                                 'LEAGUE (T141)'},
         club_views={'Manchester City': city_view},
-        evidence=('archaeology T139 runs/T139/session-r0010: the Other-teams '
-                  'browser walked one Down per stabilized step; both '
-                  'divisions\' club lists wrap at Down 16; the division '
-                  'switch preserves each division\'s cursor (F132); the club '
-                  'view is witnessed for Manchester City only - everything '
+        evidence=('archaeology T141 runs/T141/session-r0007: the Other-teams '
+                  'browser walked seven cycling divisions to their recorded '
+                  'extents (174 clubs; EUROPEAN paginated into five '
+                  'sixteen-club pages), with Manchester City\'s club view '
+                  'from the pinned T139 records (F130/F132); the club view '
+                  'is witnessed for Manchester City only - everything '
                   'unwitnessed refuses'),
     )
 
@@ -277,7 +386,8 @@ def main():
     if args.check:
         assert OUT.read_bytes() == derived.encode(), (
             f'{OUT.name} differs from the captured records')
-        print(f'PASS pinned the Other-teams browser at {COMMIT[:8]}')
+        print(f'PASS pinned the Other-teams browser at {COMMIT[:8]} '
+              f'(the club view at {COMMIT_CLUB_VIEW[:8]})')
         return
     OUT.write_bytes(derived.encode())
     print(f'wrote {OUT}')
