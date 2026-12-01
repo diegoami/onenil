@@ -126,13 +126,17 @@ def build(research):
 
     assistants = pool('S051-staff-open', 'S052-assistants-down', 'N Pezzotti')
     physios = pool('S053-insert', 'S053-physios-down', 'S Giunta')
-    # the pools' membership randomises per game boot (F131): T137's boot has
-    # V Di Palma at Assistants index 10 where T52's recorded page has none —
-    # so the recorded pages are NOT a valid cross-check beyond the first
-    # entry, and the pools are pinned as the witnessed boot's instance.
+    # [corrected:F131 per review finding #302] the pools' membership is
+    # boot-stable (T52's page and T137's walk are identical name-for-name),
+    # so the recorded pages ARE a valid cross-check beyond the first entry.
     staff = json.loads((ROOT / 'fixtures' / 'staff-pages.json').read_text())
-    scouts_page = next(p for p in staff['pages'] if p['role'] == 'Scouts')
-    assert scouts_page['names'][0] == 'A Cuccureddu', 'the first scout differs'
+    for page in staff['pages']:
+        role = page['role']
+        if role not in ('Assistants', 'Physios'):
+            continue
+        entries = assistants if role == 'Assistants' else physios
+        assert entries[:len(page['names'])] == page['names'], (
+            f'the recorded {role} page is not the pool\'s head')
 
     sources = {
         'session': f'{SESSION}/session.json at {COMMIT}',

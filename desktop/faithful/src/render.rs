@@ -1146,6 +1146,129 @@ impl Renderer {
     }
     /// [confirmed:T52, designed:T130] The staff browser: the recorded page of
     /// names, the recorded candidate's panel and the recorded answers.
+    /// [confirmed:T139 F132] The Other-teams browser: the division list and
+    /// the sixteen-club list on the left (the wrap witnessed at Down 16), the
+    /// selected club's information panel in the middle, its squad on the
+    /// right; the Insert's club view (witnessed for Manchester City) replaces
+    /// the middle panel.
+    fn other_teams_screen(&mut self, b: &crate::other_teams::Browser) {
+        let panel = 0x000080;
+        let ink = TEXT;
+        self.rect(0, 0, 80, 25, GROUND);
+        // the left panel: the division and the sixteen clubs
+        self.text(0, 1, &b.division_name(), ink, panel, 16);
+        for (i, club) in b.clubs().iter().enumerate() {
+            let fg = if i == b.cursor() { panel } else { ink };
+            let bg = if i == b.cursor() { CYAN } else { GROUND };
+            self.text(1, 2 + i, &format!("{:<15}", club.name), fg, bg, 15);
+        }
+        let footer = format!(
+            "{}↑↓-move  ←→-division  INS-Change information  SPACEBAR-Squad  Esc-exit",
+            if b.message.is_empty() {
+                String::new()
+            } else {
+                format!("{}  ", b.message)
+            }
+        );
+        self.text(0, 23, &footer, CYAN, GROUND, 80);
+        let Some(club) = b.selected() else {
+            return;
+        };
+        if b.view == crate::other_teams::View::Club {
+            // the Insert's club view: the recorded fields (witnessed for
+            // Manchester City)
+            self.text(18, 1, &format!("{:<30}", club.name), ink, panel, 30);
+            if let Ok(view) = b.club_view() {
+                let rows = [
+                    ("Name", "Name"),
+                    ("Strips", "Strips"),
+                    ("Country", "Country"),
+                    ("League", "League"),
+                    ("League position", "League position"),
+                    ("Stadium capacity", "Stadium capacity"),
+                    ("Support", "Support"),
+                ];
+                for (i, (_, field)) in rows.iter().enumerate() {
+                    let y = 3 + i as i32 * 2;
+                    self.text(19, y, *field, ink, panel, 22);
+                    if let Some(value) = view.get(*field) {
+                        self.text(43, y, value, ink, panel, 15);
+                    }
+                }
+            }
+            return;
+        }
+        // the browser view: the club's information panel in the middle
+        self.text(18, 0, &format!("{:^32}", club.name), ink, panel, 32);
+        let averages = [
+            "formation",
+            "confidence",
+            "fitness",
+            "energy",
+            "hardness",
+        ];
+        for (i, field) in averages.iter().enumerate() {
+            let y = 2 + i as i32 * 2;
+            self.text(19, y, field, ink, panel, 22);
+            if let Some(value) = club.info.get(*field) {
+                self.text(43, y, value, ink, panel, 15);
+            }
+        }
+        self.text(19, 12, "RATINGS", CYAN, GROUND, 22);
+        let lines = ["goalkeeper", "defence", "midfield", "attack"];
+        for (i, line) in lines.iter().enumerate() {
+            let y = 13 + i as i32;
+            self.text(19, y, line, ink, panel, 15);
+            let blocks = "■".repeat(club.rating(line));
+            self.text(35, y, &blocks, ink, panel, 17);
+        }
+        if let Some(value) = club.info.get("team_value") {
+            self.text(19, 17, "TEAM VALUE", CYAN, GROUND, 22);
+            self.text(43, 17, value, ink, panel, 15);
+        }
+        self.text(19, 18, "TACTICS", CYAN, GROUND, 22);
+        let tactics = [
+            "positioning",
+            "possession",
+            "passing",
+            "aggression",
+            "protection",
+            "offside",
+            "marking",
+        ];
+        for (i, field) in tactics.iter().enumerate() {
+            let y = 19 + i as i32;
+            self.text(19, y, field, ink, panel, 22);
+            if let Some(value) = club.tactics.get(*field) {
+                self.text(43, y, value, ink, panel, 15);
+            }
+        }
+        // the right panel: the club's full squad
+        self.text(52, 0, "FIRST TEAM", CYAN, GROUND, 12);
+        for (i, player) in club.first.iter().enumerate() {
+            self.text(
+                52,
+                1 + i as i32,
+                &format!("{:<13}{}", player.name, player.letter),
+                ink,
+                GROUND,
+                15,
+            );
+        }
+        let subs_at = 2 + club.first.len() as i32;
+        self.text(52, subs_at, "SUBS", CYAN, GROUND, 12);
+        for (i, player) in club.subs.iter().enumerate() {
+            self.text(
+                52,
+                subs_at + 1 + i as i32,
+                &format!("{:<13}{}", player.name, player.letter),
+                ink,
+                GROUND,
+                15,
+            );
+        }
+    }
+
     fn staff_screen(&mut self, b: &crate::staff::Browser) {
         let panel = 0x000080;
         let ink = TEXT;
@@ -1212,6 +1335,7 @@ impl Renderer {
         match c.screen {
             Screen::TransferMarket => self.market_screen(&c.market),
             Screen::Staff => self.staff_screen(&c.staff),
+            Screen::OtherTeams => self.other_teams_screen(&c.other_teams),
             // [confirmed:T53 W044/W045] The recorded history screens, drawn
             // verbatim from the pinned fixture.
             Screen::TeamHistory => self.team_history_screen(&c.team_history),
