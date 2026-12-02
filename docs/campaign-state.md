@@ -677,3 +677,18 @@ and the current form rendered from the pinned evidence (the recorded rows; the n
 attack tie recorded as the G12 quirk). Down/Enter advance the division, Up/Delete return,
 Escape exits.
 
+## The watched route's goal-event capture (T145)
+
+[T145] The watched league route now records its result's goal events. At full time the league
+branch of the result record harvests the playback timeline's `goal` events: the scorer's
+display name resolved through the campaign's players and the witnessed league metadata (an
+unwitnessed identity records by its id — `#2436`, the timeline's own fallback; fabricated
+names would be dishonest), the minute from the engine event, the scoring club from the
+scorer's own timeline club (the campaign id space; the view constructor enforces it), and the
+events pass to `record_league_watched`. The witnessed watched match commits G Le Saux 56/130,
+S Howey 79/122 and `#2436` 83/122 on `league_played.scorers` — the league matches' goal
+events join the cup's in the campaign's records. The capture is mutation-proven (minutes +1
+refused) and shown to fail against the delivered empty capture. The top-scorers panel's data
+source (the recorded evidence rows versus the campaign's own goal events) stays the owner's
+design question.
+
