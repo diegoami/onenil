@@ -105,6 +105,52 @@ impl Record {
     }
 }
 
+/// The witnessed skills screen's category row: the manual's category and
+/// M Bosnich's measured value.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SkillCategory {
+    pub category: String,
+    pub value: u16,
+}
+
+/// [confirmed:archaeology F150, `runs/T150/city-skills-r0001.json`] the
+/// Other-teams Space route's witnessed skills screen: M Bosnich (the squad
+/// list's first row) with the 22 measured values, decoded by F146's
+/// mechanism and verified against the save block (F149's chain). The route's
+/// further player selection is unwitnessed.
+pub const CITY_SKILLS_SHA: &str =
+    "4876b6dcbdcc6633381ae3eb8aba6a94238b51b4e6585828c54e51b33f713b99";
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CitySkills {
+    pub schema: String,
+    pub research_commit: String,
+    pub sources: BTreeMap<String, String>,
+    pub player: String,
+    pub club: String,
+    pub categories: Vec<SkillCategory>,
+    pub evidence: String,
+}
+
+impl CitySkills {
+    pub fn pinned() -> Result<Self, String> {
+        let raw = include_bytes!("../fixtures/city-skills.json");
+        if format!("{:x}", Sha256::digest(raw)) != CITY_SKILLS_SHA {
+            return Err("the city skills fixture's identity differs".into());
+        }
+        let skills: Self = serde_json::from_slice(raw).map_err(|e| e.to_string())?;
+        if skills.schema != "city-skills/1" {
+            return Err("the city skills schema differs".into());
+        }
+        if skills.categories.len() != 22 {
+            return Err("the witnessed skills screen holds 22 categories".into());
+        }
+        Ok(skills)
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum View {
     /// The browser view: the division list, the club's information panel and
@@ -126,6 +172,10 @@ pub struct Browser {
     pub division: usize,
     cursors: [usize; 7],
     pub view: View,
+    /// The club view's witnessed skills screen (M Bosnich, Manchester City):
+    /// entered by Space in City's club view, left by Escape. The further
+    /// player selection is unwitnessed and refuses.
+    pub skills: bool,
     pub message: String,
 }
 
@@ -152,6 +202,7 @@ impl Browser {
             division: 0,
             cursors: [0; 7],
             view: View::Browser,
+            skills: false,
             message: String::new(),
         }
     }
@@ -241,6 +292,24 @@ impl Browser {
 
     pub fn key(&mut self, key: crate::controller::Key) -> Action {
         use crate::controller::Key;
+        if self.skills {
+            // [confirmed:T53 step-0031; F150] the witnessed skills screen:
+            // M Bosnich's bars. The further player selection is unwitnessed
+            // and refuses; Escape returns to the club view [designed, the
+            // panel modes' cancel].
+            match key {
+                Key::Escape => {
+                    self.skills = false;
+                    self.message.clear();
+                    return Action::None;
+                }
+                _ => {
+                    self.message =
+                        "unwitnessed: the skills screen's further selection".into();
+                    return Action::None;
+                }
+            }
+        }
         match key {
             Key::Up => {
                 // [designed] mirrors the witnessed Down wrap: the list (or,
@@ -344,9 +413,21 @@ impl Browser {
                 Action::None
             }
             Key::Space => {
-                // The skills route is the named follow-up: only Manchester
-                // City's six sampled players are recorded (T139's fragment).
-                self.message = "unwitnessed: the skills route is a named follow-up".into();
+                // [confirmed:T53 step-0031; F150] the club view's Space
+                // opens the witnessed skills screen - M Bosnich,
+                // Manchester City's first squad row, the 22 measured bars
+                // (CitySkills). Witnessed for Manchester City's club view
+                // only; the browser view's Space refuses.
+                if self.view == View::Club
+                    && self.selected().map(|c| c.name.as_str())
+                        == Some("Manchester City")
+                {
+                    self.skills = true;
+                    self.message.clear();
+                } else {
+                    self.message =
+                        "unwitnessed: the skills route is a named follow-up".into();
+                }
                 Action::None
             }
             Key::Escape => {

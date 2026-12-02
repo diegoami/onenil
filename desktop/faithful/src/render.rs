@@ -1179,9 +1179,51 @@ impl Renderer {
             return;
         };
         if b.view == crate::other_teams::View::Club {
+            if b.skills {
+                // [confirmed:T53 step-0031; F150] the witnessed skills
+                // screen: M Bosnich's 22 bars, the manual's categories in
+                // the recorded order; the bars render as the established
+                // blocks ([designed] glyph - the faithful fact is the
+                // values' proportionality).
+                if let Ok(skills) = crate::other_teams::CitySkills::pinned() {
+                    self.text(1, 0, "PLAYER SKILLS", CYAN, GROUND, 16);
+                    for (i, category) in skills.categories.iter().enumerate() {
+                        let y = 1 + i;
+                        self.text(1, y, &category.category, ink, GROUND, 17);
+                        let blocks = "■".repeat(category.value as usize);
+                        self.text(20, y, &blocks, ink, GROUND, 20);
+                    }
+                }
+                // the right panel: the club's full squad (the browser's
+                // rendering, witnessed for City's recorded squad)
+                self.text(52, 0, "FIRST TEAM", CYAN, GROUND, 12);
+                for (i, player) in club.first.iter().enumerate() {
+                    self.text(
+                        52,
+                        1 + i,
+                        &format!("{:<13}{}", player.name, player.letter),
+                        ink,
+                        GROUND,
+                        15,
+                    );
+                }
+                let subs_at = 2 + club.first.len();
+                self.text(52, subs_at, "SUBS", CYAN, GROUND, 12);
+                for (i, player) in club.subs.iter().enumerate() {
+                    self.text(
+                        52,
+                        subs_at + 1 + i,
+                        &format!("{:<13}{}", player.name, player.letter),
+                        ink,
+                        GROUND,
+                        15,
+                    );
+                }
+                self.text(0, 23, "Esc-exit", CYAN, GROUND, 80);
+                return;
+            }
             // the Insert's club view: the recorded fields (witnessed for
-            // Manchester City)
-            self.text(18, 1, &format!("{:<30}", club.name), ink, panel, 30);
+            // Manchester City)            self.text(18, 1, &format!("{:<30}", club.name), ink, panel, 30);
             if let Ok(view) = b.club_view() {
                 let rows = [
                     ("Name", "Name"),
