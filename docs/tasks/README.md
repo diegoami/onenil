@@ -201,3 +201,5 @@ One line per task: `- [T<nn>](T<nn>.md): <title> (#<issue>).`
 - [T142 All seven divisions in the window](T142.md) (#280).
 
 - [T144 The cup week and the statistics: the campaign's fourth fixture and the populated screen](T144.md) (PR #283; no issue was opened).
+
+- [T148 The campaign models the decoded statistics walk (F147's consumption)](T148.md) (issue opened with the task).
