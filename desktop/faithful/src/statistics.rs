@@ -7,15 +7,17 @@
 //! evidence: the top scorers (the league and cups), the team league
 //! statistics and the current form for the Premier division and Division
 //! One. Down/Enter advance the division, Up/Delete return, Escape exits
-//! (the witnessed edges). The recorded Worst attack row (Sheffield Wed, 2)
-//! diverges from the naive fewest-goals computation (Arsenal, also 2 - the
-//! tie rule unwitnessed, G12); the screen renders the recorded rows as the
-//! evidence.
+//! (the witnessed edges). The team-statistics rows the screen renders are
+//! the recorded evidence; the campaign's own computation follows the decoded
+//! walk (archaeology F147 - the league table's position order, strict
+//! extremes, ties to the first-encountered club) and reproduces all eight
+//! recorded rows, the Worst attack tie (Sheffield Wed over Arsenal, both 2)
+//! included; the old naive artifact's divergences are gone (T148).
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 
-pub const EVIDENCE_SHA: &str = "9d72c5761694e20bcaa9853369af76fbc48d1e4fdf15c731fef39c410851804a";
+pub const EVIDENCE_SHA: &str = "d47a3ea24e89ffd864fe5dec07d2b03d070df361e61d408c74627758e04b6040";
 
 /// [confirmed:T54 W043] The witnessed prerequisite message, shown before the
 /// campaign's fourth played fixture.
@@ -117,9 +119,9 @@ pub struct GoalEvent {
     pub name: String,
 }
 
-/// The naive computation's row (the recorded rows are the evidence; the
-/// computation's rows record where they match and where the original's own
-/// rule diverges - the Worst attack tie, G12).
+/// The computed row (the recorded rows are the evidence; the computation
+/// follows the decoded walk - archaeology F147 - and every row matches the
+/// recorded one, T148).
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ComputedRow {

@@ -8,6 +8,7 @@ pub mod league_campaign;
 pub mod league_display;
 pub mod league_table;
 pub mod purchase;
+pub mod statistics;
 mod result;
 pub mod sevilla_week;
 pub mod staff;

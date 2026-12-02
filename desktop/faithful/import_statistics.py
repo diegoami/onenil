@@ -194,30 +194,55 @@ def build(research):
                 clubs[h]['hd'] += 1
                 clubs[a]['ad'] += 1
 
-    def mx(key):
-        return max(clubs.items(), key=lambda kv: kv[1][key])
+    # --- the decoded team-statistics walk (archaeology F147): the clubs in
+    # the league table's position order - the committed automatic table
+    # (S417) - each category's extreme kept under strict comparisons, so on
+    # a tie the first-encountered club holds the row. Maxima start at zero
+    # and only a positive value registers; minima start at the word's top.
+    def parse_table_order(text):
+        """The automatic table's clubs in position order."""
+        rows = []
+        for line in text.splitlines():
+            cells = [c.strip() for c in line.split('│')]
+            if len(cells) >= 13 and cells[1].isdigit():
+                rows.append((int(cells[1]), cells[2].rstrip(' -').strip()))
+        rows.sort()
+        return [name for _, name in rows]
 
-    def mn(key):
-        return min(clubs.items(), key=lambda kv: kv[1][key])
+    table_order = parse_table_order(by_id['S417-league-four-table']['text'])
+    assert set(table_order) == set(clubs), (
+        'the table order and the results grids name different clubs')
 
-    computed = {
-        'Best attack': (mx('gf'), 'gf'), 'Worst attack': (mn('gf'), 'gf'),
-        'Best defence': (mn('ga'), 'ga'), 'Worst defence': (mx('ga'), 'ga'),
-        'Most home wins': (mx('hw'), 'hw'),
-        'Most home defeats': (mx('hd'), 'hd'),
-        'Most away wins': (mx('aw'), 'aw'),
-        'Most away defeats': (mx('ad'), 'ad'),
-    }
+    walk = {}
+    for stat, sense, field in (
+            ('Best attack', 'max', 'gf'), ('Worst attack', 'min', 'gf'),
+            ('Best defence', 'min', 'ga'), ('Worst defence', 'max', 'ga'),
+            ('Most home wins', 'max', 'hw'),
+            ('Most home defeats', 'max', 'hl'),
+            ('Most away wins', 'max', 'aw'),
+            ('Most away defeats', 'max', 'al')):
+        current, club = (0 if sense == 'max' else 256), None
+        for name in table_order:
+            value = clubs[name][field]
+            if club is None:
+                if sense == 'min' or value > 0:
+                    current, club = value, name
+            elif (value > current if sense == 'max' else value < current):
+                current, club = value, name
+        walk[stat] = ((club, current), field)
+
     recorded = {r['stat']: (r['club'], r['count'])
                 for r in premier_stats['team_stats']}
     computed_rows = []
-    for stat, ((club, values), field) in computed.items():
+    for stat, ((club, value), field) in walk.items():
         recorded_club, recorded_count = recorded[stat]
         computed_rows.append({'stat': stat, 'club': club,
-                              'count': values[field],
+                              'count': value,
                               'matches_recorded':
                                   club == recorded_club
-                                  and values[field] == recorded_count})
+                                  and value == recorded_count})
+    assert all(row['matches_recorded'] for row in computed_rows), (
+        f'the decoded walk diverges from the recorded rows: {computed_rows}')
 
     # --- the recorded statistics screens ---
     sources = {
@@ -250,11 +275,15 @@ def build(research):
         ],
         team_stats_computed=computed_rows,
         team_stats_note=('the recorded rows are the screen\'s evidence; the '
-                         'naive fewest-goals computation matches most rows '
-                         'but the recorded Worst attack (Sheffield Wed, 2) '
-                         'diverges from the computed minimum (Arsenal, 1) - '
-                         'the original\'s own rule is unwitnessed and the '
-                         'decode remains open (G12)'),
+                         'computation follows the decoded walk (archaeology '
+                         'F147): the clubs in the league table\'s position '
+                         'order, each category\'s extreme kept under strict '
+                         'comparisons, ties to the first-encountered club - '
+                         'all eight rows reproduce, the Worst attack tie '
+                         '(Sheffield Wed, 14th, over Arsenal, 16th, both 2) '
+                         'included; the old naive artifact diverged in '
+                         'Worst attack, Most home defeats and Most away '
+                         'defeats, reading the draws columns as defeats'),
         recorded_statistics={'PREMIER LEAGUE': premier_stats,
                              'DIVISION ONE': division_one_stats},
         evidence=('archaeology T54 runs/T54/session-r0001: the original\'s '
