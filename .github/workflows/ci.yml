@@ -117,6 +117,15 @@ jobs:
           persist-credentials: false
       - name: Check the captured statistics evidence
         run: python3 desktop/faithful/import_statistics.py --research-root .cache/statistics-source --check
+      - name: Fetch Manchester City's witnessed skills record
+        uses: actions/checkout@v4
+        with:
+          repository: diegoami/onenil-archaeology
+          ref: 84e5e1250c6188652acf62ab66a837a660022cd4
+          path: .cache/city-skills-source
+          persist-credentials: false
+      - name: Check the witnessed city skills screen
+        run: python3 desktop/faithful/import_city_skills.py --research-root .cache/city-skills-source --check
       - run: cargo test --manifest-path campaign/Cargo.toml --locked
       - name: Check the witnessed Sevilla reference assets
         run: |

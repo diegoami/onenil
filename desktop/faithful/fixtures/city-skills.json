@@ -1,0 +1,102 @@
+{
+  "schema": "city-skills/1",
+  "research_commit": "84e5e125",
+  "sources": {
+    "record": "runs/T150/city-skills-r0001.json at 84e5e125",
+    "session": "runs/T53/session-r0001 step-0031 (S288-other-team-squad: M Bosnich selected)",
+    "solve": "the unique consistency triple [0, 3, 145] (A-group, B-group, scale - archaeology F150)"
+  },
+  "player": "M Bosnich",
+  "club": "Manchester City",
+  "categories": [
+    {
+      "category": "Shot stopping",
+      "value": 18
+    },
+    {
+      "category": "Tackling (1 on 1)",
+      "value": 17
+    },
+    {
+      "category": "Handling crosses",
+      "value": 18
+    },
+    {
+      "category": "Goal kicking",
+      "value": 16
+    },
+    {
+      "category": "Penalty stopping",
+      "value": 15
+    },
+    {
+      "category": "Tackling",
+      "value": 12
+    },
+    {
+      "category": "Blocking",
+      "value": 13
+    },
+    {
+      "category": "Marking",
+      "value": 8
+    },
+    {
+      "category": "Clearing",
+      "value": 14
+    },
+    {
+      "category": "Jumping",
+      "value": 15
+    },
+    {
+      "category": "Short passing",
+      "value": 9
+    },
+    {
+      "category": "Long passing",
+      "value": 8
+    },
+    {
+      "category": "Crossing",
+      "value": 8
+    },
+    {
+      "category": "Dribbling",
+      "value": 8
+    },
+    {
+      "category": "First touch",
+      "value": 8
+    },
+    {
+      "category": "Finding space",
+      "value": 1
+    },
+    {
+      "category": "Shooting power",
+      "value": 9
+    },
+    {
+      "category": "Shooting accuracy",
+      "value": 3
+    },
+    {
+      "category": "Heading power",
+      "value": 9
+    },
+    {
+      "category": "Heading accuracy",
+      "value": 5
+    },
+    {
+      "category": "Penalty taking",
+      "value": 8
+    },
+    {
+      "category": "Free kick taking",
+      "value": 8
+    }
+  ],
+  "evidence": "archaeology T53 runs/T53/session-r0001 step-0031: the Other-teams club view's Space route - the witnessed skills screen's bars, measured and solved (F150); the save entry at the recorded offset (F149's block)"
+}
