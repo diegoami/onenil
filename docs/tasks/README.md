@@ -197,3 +197,7 @@ One line per task: `- [T<nn>](T<nn>.md): <title> (#<issue>).`
 - [T138 The market's FOREIGN tab and the full staff pools in the window](T138.md) (#266).
 
 - [T140 The Other-teams browser: the two divisions, the panels and the squads in the window](T140.md) (#276).
+
+- [T142 All seven divisions in the window](T142.md) (#280).
+
+- [T144 The cup week and the statistics: the campaign's fourth fixture and the populated screen](T144.md) (PR #283; no issue was opened).
