@@ -258,6 +258,18 @@ fn the_watched_route_plays_to_the_real_boundaries_and_commits_once() {
     assert_eq!(played.score, WATCHED_SCORE);
     assert_eq!(played.native_return, "0AB9:EBE2");
     assert_eq!(played.prepared.name, "Newcastle Utd");
+    // The watched route's goal-event capture (T145): the playback timeline's
+    // goals resolved to the scorer names — the unwitnessed identity by its
+    // id — the minutes from the engine events, the clubs from the scorers'
+    // own timeline clubs.
+    assert_eq!(
+        played.scorers,
+        vec![
+            onenil_campaign::MatchGoal { name: "G Le Saux".into(), minute: 56, club: 130 },
+            onenil_campaign::MatchGoal { name: "S Howey".into(), minute: 79, club: 122 },
+            onenil_campaign::MatchGoal { name: "#2436".into(), minute: 83, club: 122 },
+        ]
+    );
     // The following Chelsea fixture and the week stay untouched.
     assert_eq!(committed.week_index, 54);
     assert_eq!(committed.next_fixture.slot, 55);

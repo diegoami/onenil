@@ -594,9 +594,41 @@ impl Controller {
             }
             let seed = onenil_campaign::league_campaign::LeagueSeed::pinned()?;
             let following = self.editor.campaign.next_fixture.clone();
-            // the watched route's goal-event capture (the playback
-            // timeline's goals resolved to the scorer names) is the named
-            // follow-up; the result records without the goal events
+            // [T145] The playback timeline's goal events attribute the
+            // watched result, mirroring the quick route's board attribution:
+            // the scorer's display name resolved through the campaign's
+            // players and the witnessed league metadata (an unwitnessed
+            // identity records by its id — fabricated names would be
+            // dishonest), the minute from the engine event, the scoring
+            // club from the scorer's own timeline club.
+            let names = crate::campaign_match::league_player_names(&self.editor.campaign)?;
+            let mut goal_events = Vec::new();
+            for frame in &playback.timeline.frames {
+                let clubs: std::collections::BTreeMap<u64, u64> =
+                    frame.view.players.iter().map(|p| (p.player, p.club)).collect();
+                for event in &frame.events {
+                    if event.kind != "goal" {
+                        continue;
+                    }
+                    let id = event.native["player"]
+                        .as_u64()
+                        .ok_or("goal event without a player")?;
+                    let minute = event.native["minute"]
+                        .as_u64()
+                        .ok_or("goal event without a minute")?;
+                    let club = *clubs.get(&id).ok_or("goal scorer outside the match view")?;
+                    let name = names
+                        .get(&u16::try_from(id).map_err(|_| "player id outside native storage")?)
+                        .cloned()
+                        .unwrap_or_else(|| format!("#{id}"));
+                    goal_events.push(onenil_campaign::MatchGoal {
+                        name,
+                        minute: u8::try_from(minute).unwrap_or(u8::MAX),
+                        club: u16::try_from(club)
+                            .map_err(|_| "club id outside native storage")?,
+                    });
+                }
+            }
             return self.editor.campaign.record_league_watched(
                 &ticket,
                 score,
@@ -607,7 +639,7 @@ impl Controller {
                 following.opponent,
                 following.flags,
                 &following.opponent_name,
-                &[],
+                &goal_events,
             );
         }
         match replacement {

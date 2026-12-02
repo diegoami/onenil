@@ -130,6 +130,30 @@ pub fn league_display(campaign: &Campaign) -> Result<(Value, [String; 2]), Strin
     Ok((Value::Object(players), club_names))
 }
 
+/// [T145] The league route's player display names: the campaign's own
+/// players, then the witnessed league metadata overlay — the timeline's own
+/// naming sources ([T122]), without the prepared-fixture dependency (the
+/// prepared fixture may be consumed by full time). An unwitnessed identity
+/// stays unnamed and records by its id; fabricated names would be dishonest.
+pub fn league_player_names(campaign: &Campaign) -> Result<std::collections::BTreeMap<u16, String>, String> {
+    let metadata = league_metadata()?;
+    let mut names = std::collections::BTreeMap::new();
+    for player in &campaign.players {
+        names.insert(player.id, player.name.clone());
+    }
+    if let Some(named) = metadata["players"].as_object() {
+        for (id, name) in named {
+            let id: u16 = id.parse().map_err(|_| "unparsable metadata player id")?;
+            let name = name
+                .as_str()
+                .ok_or("metadata player name is not a string")?
+                .to_owned();
+            names.insert(id, name);
+        }
+    }
+    Ok(names)
+}
+
 pub fn admission(campaign: &Campaign) -> Result<Input, String> {
     let profile = profile(campaign)?;
     // [confirmed:archaeology T100/T119] The league preparation is the whole
