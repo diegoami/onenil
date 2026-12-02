@@ -39,6 +39,7 @@ struct Recorded {
 #[derive(Deserialize)]
 struct Panels {
     team_stats: Vec<RecordedRow>,
+    form: Vec<RecordedRow>,
 }
 
 #[derive(Deserialize)]
@@ -252,4 +253,123 @@ fn the_naive_walk_diverges_exactly_as_the_old_artifact_recorded() {
         .map(|(s, c, n)| (s.to_string(), c.to_string(), *n))
         .collect();
     assert_eq!(divergences, want, "the naive divergence set differs");
+}
+
+#[test]
+fn the_decoded_form_rule_reproduces_the_recorded_rows() {
+    // archaeology F153's decoded rule: each match updates the two clubs'
+    // form counters (the winner's consecutive-wins and games-without-defeat
+    // increment, its defeats and winless run reset, the loser mirrored; a
+    // draw pairs the without counters' increments with both streaks'
+    // resets), and the panel's four rows take each category's strict
+    // maximum - ties keeping the incumbent in the league table's position
+    // order (the witnessed ties: Liverpool and Q.P.R both hold 4).
+    let evidence: Evidence = serde_json::from_str(EVIDENCE).unwrap();
+    let results: Vec<(String, String, u8, u8)> = evidence
+        .rounds
+        .iter()
+        .flat_map(|round| {
+            round
+                .results
+                .iter()
+                .map(|res| {
+                    (
+                        res.home.clone(),
+                        res.away.clone(),
+                        res.home_goals,
+                        res.away_goals,
+                    )
+                })
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    // the club order: [designed] the clubs' id order (the data file's
+    // order, here the alphabetical arrangement of the witnessed names) -
+    // the witnessed resolutions require Liverpool before Q.P.R and Arsenal
+    // before Chelsea, both of which the id order satisfies
+    let ordered: Vec<&str> = [
+        "Arsenal",
+        "Blackburn R",
+        "Chelsea",
+        "Coventry City",
+        "Everton",
+        "Leeds Utd",
+        "Liverpool",
+        "Manchester Utd",
+        "Newcastle Utd",
+        "Nottingham F",
+        "Q.P.R",
+        "Sheffield Wed",
+        "Southampton",
+        "Tottenham H",
+        "West Ham Utd",
+        "Wimbledon",
+    ]
+    .iter()
+    .copied()
+    .collect();
+    let got = onenil_campaign::statistics::form_statistics(&results, &ordered);
+    let recorded = &evidence.recorded_statistics.premier.form;
+    assert_eq!(got.len(), recorded.len(), "the row count differs");
+    for (got_row, want) in got.iter().zip(recorded.iter()) {
+        assert_eq!(got_row.stat, want.stat, "the category differs");
+        assert_eq!(got_row.club, want.club, "{}: the club differs", want.stat);
+        assert_eq!(
+            u32::from(got_row.count),
+            want.count,
+            "{}: the count differs",
+            want.stat
+        );
+    }
+}
+
+#[test]
+fn the_witnessed_counters_and_ties_match_f153s_record() {
+    // archaeology F153's recorded counters after round four: Liverpool
+    // [4, 0, 0, 4] (consecutive wins, consecutive defeats, games without a
+    // win, games without defeat), Arsenal [0, 3, 4, 0]. The witnessed
+    // state's form ties: Q.P.R also holds a 4-win streak and a 4-match
+    // unbeaten run - the recorded rows hold Liverpool, the position order's
+    // incumbent.
+    let evidence: Evidence = serde_json::from_str(EVIDENCE).unwrap();
+    let results: Vec<(String, String, u8, u8)> = evidence
+        .rounds
+        .iter()
+        .flat_map(|round| {
+            round
+                .results
+                .iter()
+                .map(|res| {
+                    (
+                        res.home.clone(),
+                        res.away.clone(),
+                        res.home_goals,
+                        res.away_goals,
+                    )
+                })
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    let counters = onenil_campaign::statistics::form_counters(&results);
+    let find = |name: &str| {
+        counters
+            .iter()
+            .find(|(club, _)| club == name)
+            .map(|(_, c)| c.clone())
+            .unwrap()
+    };
+    let liverpool = find("Liverpool");
+    assert_eq!(liverpool.consecutive_wins, 4);
+    assert_eq!(liverpool.consecutive_defeats, 0);
+    assert_eq!(liverpool.games_without_a_win, 0);
+    assert_eq!(liverpool.games_without_defeat, 4);
+    let arsenal = find("Arsenal");
+    assert_eq!(arsenal.consecutive_wins, 0);
+    assert_eq!(arsenal.consecutive_defeats, 3);
+    assert_eq!(arsenal.games_without_a_win, 4);
+    assert_eq!(arsenal.games_without_defeat, 0);
+    // the witnessed ties: Q.P.R's 4-win streak and 4-match unbeaten run
+    let qpr = find("Q.P.R");
+    assert_eq!(qpr.consecutive_wins, 4);
+    assert_eq!(qpr.games_without_defeat, 4);
 }

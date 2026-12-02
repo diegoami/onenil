@@ -73,3 +73,140 @@ pub fn team_statistics(ordered: &[(String, Row)]) -> Vec<TeamStatRow> {
     }
     rows
 }
+
+/// [confirmed:archaeology F153, `runs/T153/check.py`] The current-form
+/// panel's rule: each match updates the two clubs' form counters - the
+/// winner's consecutive-wins and games-without-defeat counters increment,
+/// its consecutive-defeats and games-without-a-win counters reset to zero,
+/// the loser mirrored; a draw pairs the without counters' increments with
+/// both streaks' resets ([derived] from the witnessed rows). The panel's
+/// four rows take each category's strict maximum - ties keep the
+/// incumbent's club.
+///
+/// `results` is the played matches in round order, as `(home, away,
+/// home_goals, away_goals)`; `ordered_clubs` is the division's clubs in the
+/// round-end pass's iteration order - the caller's [designed] choice, with
+/// the witnessed resolutions matching the clubs' id order (the data file's
+/// order): the recorded rows hold Liverpool over Q.P.R (Consecutive wins
+/// and Games without defeat, both 4) and Arsenal over Chelsea (Games
+/// without a win, both 4). The returned rows carry the screen's labels in
+/// the recorded order.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FormCounter {
+    pub consecutive_wins: u16,
+    pub consecutive_defeats: u16,
+    pub games_without_a_win: u16,
+    pub games_without_defeat: u16,
+}
+
+pub fn form_counters(results: &[(String, String, u8, u8)]) -> Vec<(String, FormCounter)> {
+    let mut order: Vec<String> = Vec::new();
+    let mut counters: std::collections::BTreeMap<String, FormCounter> =
+        std::collections::BTreeMap::new();
+    for (home, away, hg, ag) in results {
+        for club in [home, away] {
+            if !counters.contains_key(club) {
+                order.push(club.clone());
+                counters.insert(
+                    club.clone(),
+                    FormCounter {
+                        consecutive_wins: 0,
+                        consecutive_defeats: 0,
+                        games_without_a_win: 0,
+                        games_without_defeat: 0,
+                    },
+                );
+            }
+        }
+        match hg.cmp(ag) {
+            std::cmp::Ordering::Greater => {
+                let row = counters.get_mut(home).unwrap();
+                row.consecutive_wins += 1;
+                row.games_without_defeat += 1;
+                row.consecutive_defeats = 0;
+                row.games_without_a_win = 0;
+                let row = counters.get_mut(away).unwrap();
+                row.consecutive_defeats += 1;
+                row.games_without_a_win += 1;
+                row.consecutive_wins = 0;
+                row.games_without_defeat = 0;
+            }
+            std::cmp::Ordering::Less => {
+                let row = counters.get_mut(away).unwrap();
+                row.consecutive_wins += 1;
+                row.games_without_defeat += 1;
+                row.consecutive_defeats = 0;
+                row.games_without_a_win = 0;
+                let row = counters.get_mut(home).unwrap();
+                row.consecutive_defeats += 1;
+                row.games_without_a_win += 1;
+                row.consecutive_wins = 0;
+                row.games_without_defeat = 0;
+            }
+            std::cmp::Ordering::Equal => {
+                // the draw path [derived from the witnessed rows]: both
+                // without counters increment; both streaks reset
+                for club in [home, away] {
+                    let row = counters.get_mut(club).unwrap();
+                    row.games_without_a_win += 1;
+                    row.games_without_defeat += 1;
+                    row.consecutive_wins = 0;
+                    row.consecutive_defeats = 0;
+                }
+            }
+        }
+    }
+    order
+        .into_iter()
+        .map(|club| {
+            let counter = counters[&club].clone();
+            (club, counter)
+        })
+        .collect()
+}
+
+const FORM_CATEGORIES: [(&str, fn(&FormCounter) -> u16); 4] = [
+    ("Consecutive wins", |c| c.consecutive_wins),
+    ("Consecutive defeats", |c| c.consecutive_defeats),
+    ("Games without a win", |c| c.games_without_a_win),
+    ("Games without defeat", |c| c.games_without_defeat),
+];
+
+/// The form panel's rows: each category's strict maximum over the clubs in
+/// their first-appearance order - ties keep the incumbent (F153's
+/// strict-first rule; the witnessed state carries no category tie). A
+/// category whose maximum never leaves zero draws no row, exactly as the
+/// original's zero-club slot skips the draw.
+pub fn form_statistics<S: AsRef<str>>(
+    results: &[(String, String, u8, u8)],
+    ordered_clubs: &[S],
+) -> Vec<TeamStatRow> {
+    let counters = form_counters(results);
+    let mut rows = Vec::new();
+    for (stat, field) in FORM_CATEGORIES.iter() {
+        let mut holder: Option<(&str, u16)> = None;
+        for club in ordered_clubs {
+            let club = club.as_ref();
+            let counter = match counters.iter().find(|(name, _)| name == club) {
+                Some((_, counter)) => counter,
+                None => continue,
+            };
+            let value = field(counter);
+            let better = match holder {
+                None => value > 0,
+                Some((_, current)) => value > current,
+            };
+            if better {
+                holder = Some((club, value));
+            }
+        }
+        if let Some((club, count)) = holder {
+            rows.push(TeamStatRow {
+                stat,
+                club: club.to_string(),
+                count,
+            });
+        }
+    }
+    rows
+}
