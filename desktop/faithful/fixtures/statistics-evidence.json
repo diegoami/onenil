@@ -387,9 +387,9 @@
     },
     {
       "stat": "Worst attack",
-      "club": "Arsenal",
+      "club": "Sheffield Wed",
       "count": 2,
-      "matches_recorded": false
+      "matches_recorded": true
     },
     {
       "stat": "Best defence",
@@ -411,9 +411,9 @@
     },
     {
       "stat": "Most home defeats",
-      "club": "Chelsea",
+      "club": "Everton",
       "count": 2,
-      "matches_recorded": false
+      "matches_recorded": true
     },
     {
       "stat": "Most away wins",
@@ -423,12 +423,12 @@
     },
     {
       "stat": "Most away defeats",
-      "club": "Nottingham F",
+      "club": "Sheffield Wed",
       "count": 2,
-      "matches_recorded": false
+      "matches_recorded": true
     }
   ],
-  "team_stats_note": "the recorded rows are the screen's evidence; the naive fewest-goals computation matches most rows but the recorded Worst attack (Sheffield Wed, 2) diverges from the computed minimum (Arsenal, 1) - the original's own rule is unwitnessed and the decode remains open (G12)",
+  "team_stats_note": "the recorded rows are the screen's evidence; the computation follows the decoded walk (archaeology F147): the clubs in the league table's position order, each category's extreme kept under strict comparisons, ties to the first-encountered club - all eight rows reproduce, the Worst attack tie (Sheffield Wed, 14th, over Arsenal, 16th, both 2) included; the old naive artifact diverged in Worst attack, Most home defeats and Most away defeats, reading the draws columns as defeats",
   "recorded_statistics": {
     "PREMIER LEAGUE": {
       "top_scorers": [
