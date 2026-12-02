@@ -103,6 +103,21 @@ See [the desktop fidelity contract](docs/desktop-fidelity/README.md). The Rust e
     task at a time, and stops only for an owner decision, a milestone review, a blocker it cannot
     resolve, or when the named work is done. Report each merge as it lands.
 
+16. [designed: owner, 2026-12-02] **Like the original, everywhere.** The game plays every state
+    the original plays. Each system is the original's general rule, read in onenil-archaeology
+    and tested against runs of the original on many states (the archaeology's differential
+    oracle). Nothing is refused because no capture witnessed it; witnessed captures are test
+    anchors, not gates. A rule not read yet is an open task, not behaviour.
+17. [designed: owner, 2026-12-02] **The original's files at runtime, in two iterations.**
+    Iteration 1 reads the player's own original files (the save, the league `.DAT` files) at
+    runtime for every club and player; rule 14 is unchanged. Iteration 2 runs without them;
+    its data source is the owner's decision when iteration 1 is complete.
+18. [designed: owner, 2026-12-02] **Three departures, after the faithful game.** (1) Substitution
+    rules allowing more substitutions; (2) the centre forward bug fixed (the owner reports that
+    he never scores); (3) players on international duty are tired, not absent. Until then the
+    original's behaviour, the bug included, is reproduced. Each departure is its own task, made
+    against archaeology's confirmed reading of the rule it changes.
+
 [designed: owner clarification, 2026-11-08] Original screens are design references
 and mockups, not a directive for total visual conversion. Preserve the recognisable
 look and gameplay/workflow semantics, while allowing visual departures that improve
