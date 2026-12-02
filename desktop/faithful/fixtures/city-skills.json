@@ -1,8 +1,8 @@
 {
   "schema": "city-skills/1",
-  "research_commit": "84e5e125",
+  "research_commit": "84e5e1250c6188652acf62ab66a837a660022cd4",
   "sources": {
-    "record": "runs/T150/city-skills-r0001.json at 84e5e125",
+    "record": "runs/T150/city-skills-r0001.json at 84e5e1250c6188652acf62ab66a837a660022cd4",
     "session": "runs/T53/session-r0001 step-0031 (S288-other-team-squad: M Bosnich selected)",
     "solve": "the unique consistency triple [0, 3, 145] (A-group, B-group, scale - archaeology F150)"
   },

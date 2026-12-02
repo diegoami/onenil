@@ -120,7 +120,7 @@ pub struct SkillCategory {
 /// mechanism and verified against the save block (F149's chain). The route's
 /// further player selection is unwitnessed.
 pub const CITY_SKILLS_SHA: &str =
-    "e209021be5efb9f0810242ee1085a4b674036b20ee9704e08eafe4387a071b16";
+    "4876b6dcbdcc6633381ae3eb8aba6a94238b51b4e6585828c54e51b33f713b99";
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
