@@ -1,0 +1,373 @@
+{
+ "schema": "world-loader/1",
+ "saves": {
+  "One-Nil96/SAVE1.1-0": {
+   "sha256": "6ef61bcf78af17a78cbbdc50b68839be169552464b4f2ee9eec5ea9b3740bc36",
+   "league_sha256": "fc4bfa045b71ddede9692f40d6a4c0e3b29cc7334c1ec6e910c275f63f714352",
+   "week": 0,
+   "players": 3028,
+   "clubs_with_members": 176,
+   "goalkeepers": 289,
+   "count_sum_outfield": 0,
+   "count_sum_goalkeepers": 0,
+   "membership_mismatches": [],
+   "unnamed_members": 0
+  },
+  "saves/cup-winner/SAVE1.1-0": {
+   "sha256": "ad72e56978cb06dc7a1d687ad6a8782f8b7cfd180de17054600f8d6db3692c09",
+   "league_sha256": "fc4bfa045b71ddede9692f40d6a4c0e3b29cc7334c1ec6e910c275f63f714352",
+   "week": 37,
+   "players": 3031,
+   "clubs_with_members": 176,
+   "goalkeepers": 292,
+   "count_sum_outfield": 5505,
+   "count_sum_goalkeepers": 5527,
+   "membership_mismatches": [],
+   "unnamed_members": 0
+  },
+  "saves/interrupted-week-file/SAVE1.1-0": {
+   "sha256": "8d326ad475b8904aa153d994ee921b78f22317af1938960d3315c3f15864fbe7",
+   "league_sha256": "fc4bfa045b71ddede9692f40d6a4c0e3b29cc7334c1ec6e910c275f63f714352",
+   "week": 4,
+   "players": 3029,
+   "clubs_with_members": 176,
+   "goalkeepers": 290,
+   "count_sum_outfield": 0,
+   "count_sum_goalkeepers": 0,
+   "membership_mismatches": [],
+   "unnamed_members": 0
+  },
+  "saves/league-four-reloaded/SAVE1.1-0": {
+   "sha256": "abad4b6945c6c9b6bb6f6045cc12df5d3dc79193ccee889355fe21c2acc7f93c",
+   "league_sha256": "fc4bfa045b71ddede9692f40d6a4c0e3b29cc7334c1ec6e910c275f63f714352",
+   "week": 9,
+   "players": 3029,
+   "clubs_with_members": 176,
+   "goalkeepers": 290,
+   "count_sum_outfield": 1165,
+   "count_sum_goalkeepers": 1154,
+   "membership_mismatches": [],
+   "unnamed_members": 0
+  },
+  "saves/league-one-verified/SAVE1.1-0": {
+   "sha256": "d17a7abbb72d6810dd4b23cb93b90419a9f47ecee5ce17e9830533c10d8bfd5d",
+   "league_sha256": "fc4bfa045b71ddede9692f40d6a4c0e3b29cc7334c1ec6e910c275f63f714352",
+   "week": 5,
+   "players": 3029,
+   "clubs_with_members": 176,
+   "goalkeepers": 290,
+   "count_sum_outfield": 275,
+   "count_sum_goalkeepers": 263,
+   "membership_mismatches": [],
+   "unnamed_members": 0
+  },
+  "saves/league10/SAVE1.1-0": {
+   "sha256": "c43fd8ffc31a17e5fc460541cbb6ef5448689830a4b0cc8b1933c5f423edddb0",
+   "league_sha256": "fc4bfa045b71ddede9692f40d6a4c0e3b29cc7334c1ec6e910c275f63f714352",
+   "week": 19,
+   "players": 3031,
+   "clubs_with_members": 176,
+   "goalkeepers": 292,
+   "count_sum_outfield": 3023,
+   "count_sum_goalkeepers": 3045,
+   "membership_mismatches": [],
+   "unnamed_members": 0
+  },
+  "saves/league12-cup-qf/SAVE1.1-0": {
+   "sha256": "92fd2aa2f3e8b3c5eac76e63585b9fbfc2fd6df68d2c4679c56f3f2bdff6f4e6",
+   "league_sha256": "fc4bfa045b71ddede9692f40d6a4c0e3b29cc7334c1ec6e910c275f63f714352",
+   "week": 25,
+   "players": 3031,
+   "clubs_with_members": 176,
+   "goalkeepers": 292,
+   "count_sum_outfield": 3808,
+   "count_sum_goalkeepers": 3840,
+   "membership_mismatches": [],
+   "unnamed_members": 0
+  },
+  "saves/league16/SAVE1.1-0": {
+   "sha256": "5983cd6197e80bacecd99ae1f22827da13e7d0fb86866b4b3bf1dfbf91217859",
+   "league_sha256": "fc4bfa045b71ddede9692f40d6a4c0e3b29cc7334c1ec6e910c275f63f714352",
+   "week": 32,
+   "players": 3031,
+   "clubs_with_members": 176,
+   "goalkeepers": 292,
+   "count_sum_outfield": 4934,
+   "count_sum_goalkeepers": 4973,
+   "membership_mismatches": [],
+   "unnamed_members": 0
+  },
+  "saves/league24/SAVE1.1-0": {
+   "sha256": "83ca2bc3761302dbdb86dc9833102d7bc9edf35b53a7e67424bbc22b1ef9ee07",
+   "league_sha256": "fc4bfa045b71ddede9692f40d6a4c0e3b29cc7334c1ec6e910c275f63f714352",
+   "week": 47,
+   "players": 3035,
+   "clubs_with_members": 176,
+   "goalkeepers": 296,
+   "count_sum_outfield": 7128,
+   "count_sum_goalkeepers": 7187,
+   "membership_mismatches": [],
+   "unnamed_members": 0
+  },
+  "saves/league8/SAVE1.1-0": {
+   "sha256": "d230502014be76245cf174f793672a94dafdef129364838dbe47a25ad5989f0d",
+   "league_sha256": "fc4bfa045b71ddede9692f40d6a4c0e3b29cc7334c1ec6e910c275f63f714352",
+   "week": 16,
+   "players": 3029,
+   "clubs_with_members": 176,
+   "goalkeepers": 290,
+   "count_sum_outfield": 2508,
+   "count_sum_goalkeepers": 2534,
+   "membership_mismatches": [],
+   "unnamed_members": 0
+  },
+  "saves/new-season/SAVE1.1-0": {
+   "sha256": "9a027f4b5d3a8e9c119bec42fe01a547dd972cfb48ff2aa02868bf7338a27549",
+   "league_sha256": "fc4bfa045b71ddede9692f40d6a4c0e3b29cc7334c1ec6e910c275f63f714352",
+   "week": 0,
+   "players": 3036,
+   "clubs_with_members": 176,
+   "goalkeepers": 298,
+   "count_sum_outfield": 0,
+   "count_sum_goalkeepers": 0,
+   "membership_mismatches": [],
+   "unnamed_members": 0
+  },
+  "saves/post-league30/SAVE1.1-0": {
+   "sha256": "b246c62ff3b39c1e0bec42b30eb192a712bea01f8ee38035699424e1c2b7aa12",
+   "league_sha256": "fc4bfa045b71ddede9692f40d6a4c0e3b29cc7334c1ec6e910c275f63f714352",
+   "week": 56,
+   "players": 3037,
+   "clubs_with_members": 176,
+   "goalkeepers": 298,
+   "count_sum_outfield": 8708,
+   "count_sum_goalkeepers": 8775,
+   "membership_mismatches": [],
+   "unnamed_members": 0
+  },
+  "saves/post-league30-t115/SAVE1.1-0": {
+   "sha256": "cd4ce002f78af5ea761cca2c42b9492a31adad887b84c340a89d14aca402e306",
+   "league_sha256": "fc4bfa045b71ddede9692f40d6a4c0e3b29cc7334c1ec6e910c275f63f714352",
+   "week": 56,
+   "players": 3037,
+   "clubs_with_members": 176,
+   "goalkeepers": 298,
+   "count_sum_outfield": 8708,
+   "count_sum_goalkeepers": 8775,
+   "membership_mismatches": [],
+   "unnamed_members": 0
+  },
+  "saves/post-league30-t116/SAVE1.1-0": {
+   "sha256": "cd4ce002f78af5ea761cca2c42b9492a31adad887b84c340a89d14aca402e306",
+   "league_sha256": "fc4bfa045b71ddede9692f40d6a4c0e3b29cc7334c1ec6e910c275f63f714352",
+   "week": 56,
+   "players": 3037,
+   "clubs_with_members": 176,
+   "goalkeepers": 298,
+   "count_sum_outfield": 8708,
+   "count_sum_goalkeepers": 8775,
+   "membership_mismatches": [],
+   "unnamed_members": 0
+  },
+  "saves/post-purchase-t126/SAVE1.1-0": {
+   "sha256": "1cadc3741a5f489844eae3e64e5c950ea9be002cc2d9617624e6fc102d478ced",
+   "league_sha256": "fc4bfa045b71ddede9692f40d6a4c0e3b29cc7334c1ec6e910c275f63f714352",
+   "week": 0,
+   "players": 3029,
+   "clubs_with_members": 176,
+   "goalkeepers": 290,
+   "count_sum_outfield": 0,
+   "count_sum_goalkeepers": 0,
+   "membership_mismatches": [],
+   "unnamed_members": 0
+  },
+  "saves/pre-league28/SAVE1.1-0": {
+   "sha256": "d8354f5b70de5b7a5b9aac0eb54e151501350720e793c50c20179e1d41bb0275",
+   "league_sha256": "fc4bfa045b71ddede9692f40d6a4c0e3b29cc7334c1ec6e910c275f63f714352",
+   "week": 53,
+   "players": 3036,
+   "clubs_with_members": 176,
+   "goalkeepers": 297,
+   "count_sum_outfield": 7962,
+   "count_sum_goalkeepers": 8016,
+   "membership_mismatches": [],
+   "unnamed_members": 0
+  }
+ },
+ "shipped": {
+  "t152_names": 18,
+  "bosnich_id": 2261
+ },
+ "t54": {
+  "top_scorers": {
+   "division": 1,
+   "block_start": 17,
+   "rows_match": true,
+   "rows": 20
+  },
+  "human_club": {
+   "club": "Blackburn R",
+   "players": {
+    "T Flowers": [
+     6,
+     6
+    ],
+    "I Pearce": [
+     0,
+     0
+    ],
+    "C Hendry": [
+     0,
+     0
+    ],
+    "G Le Saux": [
+     0,
+     0
+    ],
+    "H Berg": [
+     0,
+     0
+    ],
+    "M Atkins": [
+     1,
+     1
+    ],
+    "T Sherwood": [
+     1,
+     1
+    ],
+    "J Wilcox": [
+     0,
+     0
+    ],
+    "S Ripley": [
+     1,
+     1
+    ],
+    "A Shearer": [
+     1,
+     1
+    ],
+    "T Gale": [
+     1,
+     1
+    ],
+    "P Warhurst": [
+     0,
+     0
+    ],
+    "R Slater": [
+     0,
+     0
+    ],
+    "N Marker": [
+     0,
+     0
+    ],
+    "M Newell": [
+     0,
+     0
+    ],
+    "A Wright": [
+     0,
+     0
+    ],
+    "B Mimms": [
+     0,
+     0
+    ]
+   },
+   "conceded": 6,
+   "departed": {
+    "C Sutton": {
+     "count": 3,
+     "witnessed_for_club": 2,
+     "now_at": "Honved Kispest"
+    }
+   }
+  },
+  "club_sums": {
+   "Liverpool": [
+    18,
+    13,
+    5
+   ],
+   "Q.P.R": [
+    13,
+    8,
+    5
+   ],
+   "Manchester Utd": [
+    16,
+    13,
+    3
+   ],
+   "Newcastle Utd": [
+    13,
+    12,
+    1
+   ],
+   "Leeds Utd": [
+    14,
+    10,
+    4
+   ],
+   "Wimbledon": [
+    12,
+    5,
+    7
+   ],
+   "Nottingham F": [
+    8,
+    4,
+    4
+   ],
+   "Coventry City": [
+    9,
+    5,
+    4
+   ],
+   "Tottenham H": [
+    7,
+    6,
+    1
+   ],
+   "Blackburn R": [
+    7,
+    4,
+    3
+   ],
+   "Southampton": [
+    4,
+    3,
+    1
+   ],
+   "Chelsea": [
+    8,
+    5,
+    3
+   ],
+   "Everton": [
+    9,
+    7,
+    2
+   ],
+   "Sheffield Wed": [
+    4,
+    2,
+    2
+   ],
+   "West Ham Utd": [
+    6,
+    6,
+    0
+   ],
+   "Arsenal": [
+    9,
+    2,
+    7
+   ]
+  },
+  "save_sha256": "abad4b6945c6c9b6bb6f6045cc12df5d3dc79193ccee889355fe21c2acc7f93c"
+ }
+}
