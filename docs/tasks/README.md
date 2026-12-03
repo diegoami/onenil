@@ -209,3 +209,5 @@ One line per task: `- [T<nn>](T<nn>.md): <title> (#<issue>).`
 - [T154 The campaign models the decoded form rule (F153's consumption)](T154.md) (issue opened with the task).
 
 - [T163 The form rows in the original's fixture order (archaeology F158; corrects T154)](T163.md) (#295).
+
+- [T164 The world from the player's own files: every club and player of a 96 save (F156's consumption)](T164.md) (issue opened with the task).
