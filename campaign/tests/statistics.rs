@@ -8,7 +8,9 @@
 //! in exactly the three rows the artifact recorded; that failure is the
 //! before-state the decoded walk fixes.
 use onenil_campaign::league_table::{self, OrderRow, Row};
-use onenil_campaign::statistics::team_statistics;
+use onenil_campaign::statistics::{
+    form_round_order, form_statistics, team_statistics, TeamStatRow,
+};
 use serde::Deserialize;
 
 #[derive(Deserialize)]
@@ -255,20 +257,14 @@ fn the_naive_walk_diverges_exactly_as_the_old_artifact_recorded() {
     assert_eq!(divergences, want, "the naive divergence set differs");
 }
 
-#[test]
-fn the_decoded_form_rule_reproduces_the_recorded_rows() {
-    // archaeology F153's decoded rule: each match updates the two clubs'
-    // form counters (the winner's consecutive-wins and games-without-defeat
-    // increment, its defeats and winless run reset, the loser mirrored; a
-    // draw pairs the without counters' increments with both streaks'
-    // resets), and the panel's four rows take each category's strict
-    // maximum - ties keeping the incumbent in the league table's position
-    // order (the witnessed ties: Liverpool and Q.P.R both hold 4).
-    let evidence: Evidence = serde_json::from_str(EVIDENCE).unwrap();
-    let results: Vec<(String, String, u8, u8)> = evidence
+type Fixture = (String, String, u8, u8);
+
+/// The evidence fixture's rounds as `(home, away, home_goals, away_goals)`.
+fn rounds_of(evidence: &Evidence) -> Vec<Vec<Fixture>> {
+    evidence
         .rounds
         .iter()
-        .flat_map(|round| {
+        .map(|round| {
             round
                 .results
                 .iter()
@@ -280,47 +276,116 @@ fn the_decoded_form_rule_reproduces_the_recorded_rows() {
                         res.away_goals,
                     )
                 })
-                .collect::<Vec<_>>()
+                .collect()
         })
+        .collect()
+}
+
+/// [confirmed:archaeology T54 step-0090] The round-3 table: the order
+/// (`DS:D7D6`, F41) in which round 4's fixtures are listed, by home club.
+const ROUND_3_TABLE: [&str; 16] = [
+    "Newcastle Utd",
+    "Liverpool",
+    "Q.P.R",
+    "Manchester Utd",
+    "Nottingham F",
+    "Wimbledon",
+    "Leeds Utd",
+    "Chelsea",
+    "Blackburn R",
+    "Tottenham H",
+    "Southampton",
+    "Coventry City",
+    "West Ham Utd",
+    "Arsenal",
+    "Everton",
+    "Sheffield Wed",
+];
+
+/// T54's managed club: byte 0x3A of its record is set every week (F158).
+const HUMAN: &str = "Blackburn R";
+
+fn rows_as_tuples(rows: &[TeamStatRow]) -> Vec<(String, String, u32)> {
+    rows.iter()
+        .map(|row| (row.stat.to_string(), row.club.clone(), u32::from(row.count)))
+        .collect()
+}
+
+#[test]
+fn the_form_rows_follow_the_originals_fixture_order() {
+    // [confirmed:archaeology F158, F159] round 4's rows are rebuilt from
+    // cleared during the round: the flagged fixture (Coventry City v
+    // Blackburn R, the human club's) first, then the rest by the home club's
+    // round-3 table position; per fixture both counters, then the rows for
+    // the home club and the away club, strictly. The ties: Liverpool and
+    // Q.P.R (4 wins), Liverpool and Manchester Utd (4 unbeaten), Arsenal,
+    // Chelsea and West Ham Utd (4 without a win) - each resolved by the
+    // fixture processed first.
+    let evidence = evidence();
+    let rounds = rounds_of(&evidence);
+    let (earlier, last) = rounds.split_at(3);
+    let earlier: Vec<Fixture> = earlier.concat();
+    let ordered = form_round_order(&last[0], &ROUND_3_TABLE, |club| club == HUMAN);
+    let homes: Vec<&str> = ordered.iter().map(|f| f.0.as_str()).collect();
+    assert_eq!(
+        homes,
+        [
+            "Coventry City",
+            "Liverpool",
+            "Q.P.R",
+            "Manchester Utd",
+            "Leeds Utd",
+            "Southampton",
+            "West Ham Utd",
+            "Sheffield Wed"
+        ],
+        "the processing order differs"
+    );
+    let got = form_statistics(&earlier, &ordered);
+    let want: Vec<(String, String, u32)> = evidence
+        .recorded_statistics
+        .premier
+        .form
+        .iter()
+        .map(|row| (row.stat.clone(), row.club.clone(), row.count))
         .collect();
-    // the club order: [designed] the clubs' id order (the data file's
-    // order, here the alphabetical arrangement of the witnessed names) -
-    // the witnessed resolutions require Liverpool before Q.P.R and Arsenal
-    // before Chelsea, both of which the id order satisfies
-    let ordered: Vec<&str> = [
-        "Arsenal",
-        "Blackburn R",
-        "Chelsea",
-        "Coventry City",
-        "Everton",
-        "Leeds Utd",
-        "Liverpool",
-        "Manchester Utd",
-        "Newcastle Utd",
-        "Nottingham F",
-        "Q.P.R",
-        "Sheffield Wed",
-        "Southampton",
-        "Tottenham H",
-        "West Ham Utd",
-        "Wimbledon",
-    ]
-    .iter()
-    .copied()
-    .collect();
-    let got = onenil_campaign::statistics::form_statistics(&results, &ordered);
-    let recorded = &evidence.recorded_statistics.premier.form;
-    assert_eq!(got.len(), recorded.len(), "the row count differs");
-    for (got_row, want) in got.iter().zip(recorded.iter()) {
-        assert_eq!(got_row.stat, want.stat, "the category differs");
-        assert_eq!(got_row.club, want.club, "{}: the club differs", want.stat);
-        assert_eq!(
-            u32::from(got_row.count),
-            want.count,
-            "{}: the count differs",
-            want.stat
-        );
-    }
+    assert_eq!(rows_as_tuples(&got), want, "the form rows differ from the screen's");
+}
+
+#[test]
+fn the_flagged_fixture_is_processed_first() {
+    // [confirmed:archaeology F158, `0AB9:EAB6`] the self-test of T158: two
+    // home wins from level counters; the flagged club's match is processed
+    // first although its home club is listed later.
+    let round: Vec<Fixture> = vec![
+        ("A".into(), "B".into(), 1, 0),
+        (HUMAN.into(), "C".into(), 1, 0),
+    ];
+    let table = ["A", "B", HUMAN, "C"];
+    let split = form_statistics(&[], &form_round_order(&round, &table, |c| c == HUMAN));
+    let plain = form_statistics(&[], &form_round_order(&round, &table, |_| false));
+    assert_eq!(split[0].stat, "Consecutive wins");
+    assert_eq!(split[0].club, HUMAN);
+    assert_eq!(plain[0].club, "A");
+}
+
+#[test]
+fn the_club_id_order_would_give_manchester_utd_the_unbeaten_row() {
+    // #295: in the clubs' id order Manchester Utd (11) precedes Liverpool
+    // (107); both reach 4 games without defeat in round 4, so that order
+    // gives the row to Manchester Utd, which the screen gives Liverpool.
+    let evidence = evidence();
+    let rounds = rounds_of(&evidence);
+    let earlier: Vec<Fixture> = rounds[..3].concat();
+    let mut ordered = form_round_order(&rounds[3], &ROUND_3_TABLE, |club| club == HUMAN);
+    let liverpool = ordered.iter().position(|f| f.0 == "Liverpool").unwrap();
+    let united = ordered.iter().position(|f| f.0 == "Manchester Utd").unwrap();
+    let fixture = ordered.remove(united);
+    ordered.insert(liverpool, fixture);
+    let got = form_statistics(&earlier, &ordered);
+    let unbeaten = got.iter().find(|row| row.stat == "Games without defeat").unwrap();
+    assert_eq!(unbeaten.club, "Manchester Utd");
+    assert_eq!(unbeaten.count, 4);
 }
 
 #[test]

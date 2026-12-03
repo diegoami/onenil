@@ -79,18 +79,11 @@ pub fn team_statistics(ordered: &[(String, Row)]) -> Vec<TeamStatRow> {
 /// winner's consecutive-wins and games-without-defeat counters increment,
 /// its consecutive-defeats and games-without-a-win counters reset to zero,
 /// the loser mirrored; a draw pairs the without counters' increments with
-/// both streaks' resets ([derived] from the witnessed rows). The panel's
-/// four rows take each category's strict maximum - ties keep the
-/// incumbent's club.
+/// both streaks' resets ([derived] from the witnessed rows).
 ///
 /// `results` is the played matches in round order, as `(home, away,
-/// home_goals, away_goals)`; `ordered_clubs` is the division's clubs in the
-/// round-end pass's iteration order - the caller's [designed] choice, with
-/// the witnessed resolutions matching the clubs' id order (the data file's
-/// order): the recorded rows hold Liverpool over Q.P.R (Consecutive wins
-/// and Games without defeat, both 4) and Arsenal over Chelsea (Games
-/// without a win, both 4). The returned rows carry the screen's labels in
-/// the recorded order.
+/// home_goals, away_goals)`. The panel's rows are rebuilt each league round
+/// in the original's fixture order: `form_round_order` and `form_statistics`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FormCounter {
     pub consecutive_wins: u16,
@@ -172,41 +165,93 @@ const FORM_CATEGORIES: [(&str, fn(&FormCounter) -> u16); 4] = [
     ("Games without defeat", |c| c.games_without_defeat),
 ];
 
-/// The form panel's rows: each category's strict maximum over the clubs in
-/// their first-appearance order - ties keep the incumbent (F153's
-/// strict-first rule; the witnessed state carries no category tie). A
-/// category whose maximum never leaves zero draws no row, exactly as the
-/// original's zero-club slot skips the draw.
-pub fn form_statistics<S: AsRef<str>>(
-    results: &[(String, String, u8, u8)],
-    ordered_clubs: &[S],
+/// [confirmed:archaeology F158, `runs/T158/check.py`; F159] A league round's
+/// fixtures in the matchday's processing order. `1B55:421A` lists the home
+/// clubs in the round-start table order (`DS:D7D6`, F41: `table_order`).
+/// `0AB9:EAB6` walks that list twice: first the fixtures with a flagged club
+/// (byte 0x3A of its record: the human club every week, a finalist in the
+/// week before a final), then the rest. A fixture whose home club is not in
+/// `table_order` is listed after the others, in its given order.
+pub fn form_round_order<S: AsRef<str>>(
+    round: &[(String, String, u8, u8)],
+    table_order: &[S],
+    flagged: impl Fn(&str) -> bool,
+) -> Vec<(String, String, u8, u8)> {
+    let position = |club: &str| {
+        table_order
+            .iter()
+            .position(|listed| listed.as_ref() == club)
+            .unwrap_or(table_order.len())
+    };
+    let mut listed: Vec<&(String, String, u8, u8)> = round.iter().collect();
+    listed.sort_by_key(|fixture| position(&fixture.0));
+    let (shown, rest): (Vec<_>, Vec<_>) = listed
+        .into_iter()
+        .partition(|fixture| flagged(&fixture.0) || flagged(&fixture.1));
+    shown.into_iter().chain(rest).cloned().collect()
+}
+
+/// [confirmed:archaeology F158, F159] The form panel's rows after a league
+/// round. The rows are cleared at the week's start (`01EF:4D34–4D53`). The
+/// counters run over `earlier` (every result before the round, in round
+/// order: `form_counters`). Then, for each of the round's fixtures in
+/// processing order (`round_in_order`, from `form_round_order`), `1B55:2301`
+/// updates both clubs' counters. `sub_210F` then offers each category's
+/// row to the home club and then to the away club, and a row is taken only
+/// by a strictly greater count. A category whose count stays zero draws no
+/// row, as the original's zero-club slot skips the draw.
+pub fn form_statistics(
+    earlier: &[(String, String, u8, u8)],
+    round_in_order: &[(String, String, u8, u8)],
 ) -> Vec<TeamStatRow> {
-    let counters = form_counters(results);
-    let mut rows = Vec::new();
-    for (stat, field) in FORM_CATEGORIES.iter() {
-        let mut holder: Option<(&str, u16)> = None;
-        for club in ordered_clubs {
-            let club = club.as_ref();
-            let counter = match counters.iter().find(|(name, _)| name == club) {
-                Some((_, counter)) => counter,
-                None => continue,
+    let mut counters: Vec<(String, FormCounter)> = form_counters(earlier);
+    let mut rows: [Option<(String, u16)>; 4] = [None, None, None, None];
+    for fixture in round_in_order {
+        for (club, counter) in form_counters(std::slice::from_ref(fixture)) {
+            let entry = match counters.iter().position(|(name, _)| *name == club) {
+                Some(index) => &mut counters[index].1,
+                None => {
+                    counters.push((club.clone(), zero_counter()));
+                    &mut counters.last_mut().unwrap().1
+                }
             };
-            let value = field(counter);
-            let better = match holder {
-                None => value > 0,
-                Some((_, current)) => value > current,
-            };
-            if better {
-                holder = Some((club, value));
+            *entry = step(entry, &counter);
+        }
+        for club in [&fixture.0, &fixture.1] {
+            let counter = &counters.iter().find(|(name, _)| name == club).unwrap().1;
+            for (row, (_, field)) in rows.iter_mut().zip(FORM_CATEGORIES.iter()) {
+                let value = field(counter);
+                if value > row.as_ref().map_or(0, |(_, count)| *count) {
+                    *row = Some((club.clone(), value));
+                }
             }
         }
-        if let Some((club, count)) = holder {
-            rows.push(TeamStatRow {
-                stat,
-                club: club.to_string(),
-                count,
-            });
-        }
     }
-    rows
+    rows.into_iter()
+        .zip(FORM_CATEGORIES.iter())
+        .filter_map(|(row, (stat, _))| {
+            row.map(|(club, count)| TeamStatRow { stat, club, count })
+        })
+        .collect()
+}
+
+fn zero_counter() -> FormCounter {
+    FormCounter {
+        consecutive_wins: 0,
+        consecutive_defeats: 0,
+        games_without_a_win: 0,
+        games_without_defeat: 0,
+    }
+}
+
+/// One match's effect on a club's counters: a counter the match increments
+/// (1 in `one`, the counters of that match alone) grows, every other resets.
+fn step(before: &FormCounter, one: &FormCounter) -> FormCounter {
+    let next = |count: u16, hit: u16| if hit > 0 { count + 1 } else { 0 };
+    FormCounter {
+        consecutive_wins: next(before.consecutive_wins, one.consecutive_wins),
+        consecutive_defeats: next(before.consecutive_defeats, one.consecutive_defeats),
+        games_without_a_win: next(before.games_without_a_win, one.games_without_a_win),
+        games_without_defeat: next(before.games_without_defeat, one.games_without_defeat),
+    }
 }
