@@ -207,3 +207,5 @@ One line per task: `- [T<nn>](T<nn>.md): <title> (#<issue>).`
 - [T151 The Other-teams skills route: Bosnich's witnessed screen in the window](T151.md) (issue opened with the task).
 
 - [T154 The campaign models the decoded form rule (F153's consumption)](T154.md) (issue opened with the task).
+
+- [T163 The form rows in the original's fixture order (archaeology F158; corrects T154)](T163.md) (#295).
