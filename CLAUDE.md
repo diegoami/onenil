@@ -112,6 +112,10 @@ See [the desktop fidelity contract](docs/desktop-fidelity/README.md). The Rust e
     Iteration 1 reads the player's own original files (the save, the league `.DAT` files) at
     runtime for every club and player; rule 14 is unchanged. Iteration 2 runs without them;
     its data source is the owner's decision when iteration 1 is complete.
+    [designed: owner, 2026-12-03] In iteration 1, a game loaded from the player's `SAVE1.1-0`
+    and the league file it names **replaces** the seeded state outright: the world
+    (`campaign::world`, T164) is the game's state, not a side source beside the native JSON
+    save.
 18. [designed: owner, 2026-12-02] **Three departures, after the faithful game.** (1) Substitution
     rules allowing more substitutions; (2) the centre forward bug fixed (the owner reports that
     he never scores); (3) players on international duty are tired, not absent. Until then the
