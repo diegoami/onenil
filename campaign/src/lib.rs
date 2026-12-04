@@ -8,10 +8,10 @@ pub mod league_campaign;
 pub mod league_display;
 pub mod league_table;
 pub mod purchase;
-pub mod statistics;
 mod result;
 pub mod sevilla_week;
 pub mod staff;
+pub mod statistics;
 pub mod storage;
 pub mod world;
 pub use league_campaign::{CupPlayed, CupScorer, MatchGoal};
@@ -133,6 +133,11 @@ pub struct Campaign {
     pub cup_played: Option<crate::league_campaign::CupPlayed>,
     pub next_fixture: Fixture,
     pub players: Vec<Player>,
+    /// [designed:T165, rule 17] A loaded original world is the campaign's
+    /// authority. The other fields are its checked active-manager projection.
+    /// Native JSON never serialises the original files; world export is refused.
+    #[serde(skip)]
+    world: Option<world::World>,
 }
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -180,6 +185,172 @@ pub enum Location {
     Reserve(usize),
 }
 impl Campaign {
+    /// [designed:T165, rule 17] Replace the seeded state with a player's own
+    /// 96 save and matching league. The world remains the authority for every
+    /// club and player; these fields project its active manager for old callers.
+    pub fn from_world(world: world::World) -> Result<Self, String> {
+        let campaign = Self::project_world(world)?;
+        campaign.validate()?;
+        Ok(campaign)
+    }
+
+    fn project_world(world: world::World) -> Result<Self, String> {
+        let manager_slot = world.manager_slot();
+        let club_id = if manager_slot == 0 {
+            0
+        } else {
+            let humans = world.humans();
+            [humans.0, humans.1]
+                .get(usize::from(manager_slot - 1))
+                .copied()
+                .ok_or("active manager is outside the two manager slots")?
+        };
+        let league_name = world
+            .league
+            .name()
+            .ok_or("the world was not loaded from a named league file")?
+            .to_owned();
+        let league_year = world.league.year();
+        let season_counter = world.season_counter();
+        let start_year = league_year
+            .checked_add(u16::from(season_counter))
+            .and_then(|year| year.checked_sub(2))
+            .ok_or("the save's season year is outside the supported domain")?;
+        let next = world.next_fixture(club_id);
+        let players = if club_id == 0 {
+            Vec::new()
+        } else {
+            world
+                .members(club_id)
+                .into_iter()
+                .map(|id| Player {
+                    id,
+                    name: world.label(id),
+                    age: world.age(id),
+                    current_position: world.current_position(id),
+                    club_position: world.group(id),
+                    individual_instructions: world.individual_instructions(id),
+                    availability: Availability {
+                        condition_signed: world.condition(id),
+                        status_bits: world.status_bits(id),
+                    },
+                })
+                .collect()
+        };
+        let slots = |words: Vec<u16>| {
+            <[Option<u16>; 20]>::try_from(
+                words
+                    .into_iter()
+                    .map(|id| if id == 0 { None } else { Some(id) })
+                    .collect::<Vec<_>>(),
+            )
+            .map_err(|_| "a club list does not hold twenty slots".to_owned())
+        };
+        Ok(Self {
+            schema: "onenil-campaign".into(),
+            version: 1,
+            origin: Origin {
+                research_commit: "runtime:F03/F126/F156/F158/F159".into(),
+                record_sha256: String::new(),
+                save_sha256: format!("{:x}", Sha256::digest(world.save_bytes())),
+                league_sha256: format!("{:x}", Sha256::digest(world.league.bytes())),
+            },
+            revision: 0,
+            namespace: Namespace {
+                edition: 96,
+                league: league_name,
+                league_year,
+            },
+            season: Season {
+                counter: season_counter,
+                start_year,
+                end_year: start_year + 1,
+            },
+            week_index: world.week(),
+            manager: Manager {
+                slot: manager_slot,
+                name_id: world.manager_name_id(),
+                name: world.manager_name(),
+            },
+            club: Club {
+                id: u16::from(club_id),
+                name: if club_id == 0 {
+                    String::new()
+                } else {
+                    world.club_name(club_id)
+                },
+                first_team: if club_id == 0 {
+                    [None; 20]
+                } else {
+                    slots(world.squad_list(club_id))?
+                },
+                reserves: if manager_slot == 0 {
+                    [None; 20]
+                } else {
+                    slots(world.human_list(usize::from(manager_slot - 1)))?
+                },
+                team_instructions: if club_id == 0 {
+                    0
+                } else {
+                    world.team_instructions(club_id)
+                },
+            },
+            cash: if manager_slot == 0 { 0 } else { world.cash() },
+            played_fixture: None,
+            second_fixture: None,
+            prepared_fixture: None,
+            league_played: None,
+            second_league_played: None,
+            third_league_played: None,
+            purchase: None,
+            scout: None,
+            cup_played: None,
+            next_fixture: next.map_or_else(
+                || Fixture {
+                    slot: world.week().saturating_add(1),
+                    club: u16::from(club_id),
+                    opponent: 0,
+                    opponent_name: String::new(),
+                    competition_code: 0,
+                    flags: 0,
+                    venue_code: 0,
+                    opponent_flags: 0,
+                },
+                |(slot, kind, opponent, flags, opponent_flags)| Fixture {
+                    slot,
+                    club: u16::from(club_id),
+                    opponent: u16::from(opponent),
+                    opponent_name: world.club_name(opponent),
+                    competition_code: kind,
+                    flags,
+                    venue_code: flags & 0x0F,
+                    opponent_flags,
+                },
+            ),
+            players,
+            world: Some(world),
+        })
+    }
+
+    /// The loaded original world, absent for the two legacy native seed lines.
+    pub fn world(&self) -> Option<&world::World> {
+        self.world.as_ref()
+    }
+
+    pub fn is_original_world(&self) -> bool {
+        self.world.is_some()
+    }
+
+    fn validate_original_world(&self) -> Result<(), String> {
+        let world = self.world.as_ref().ok_or("missing original world")?.clone();
+        let expected = Self::project_world(world)?;
+        if expected == *self {
+            Ok(())
+        } else {
+            Err("the active campaign projection differs from its original world".into())
+        }
+    }
+
     pub fn initial() -> Result<Self, String> {
         let s = initial_source()?;
         let c = Self {
@@ -216,6 +387,7 @@ impl Campaign {
             purchase: None,
             scout: None,
             players: s.players,
+            world: None,
         };
         c.validate()?;
         Ok(c)
@@ -223,6 +395,9 @@ impl Campaign {
     pub fn validate(&self) -> Result<(), String> {
         if self.schema != "onenil-campaign" || self.version != 1 {
             return Err("unsupported native campaign schema/version".into());
+        }
+        if self.world.is_some() {
+            return self.validate_original_world();
         }
         // [designed:T108, archaeology T105 3a0f14d] Two authenticated source
         // lines: the Sevilla research seed and the late-season league seed.
@@ -396,6 +571,9 @@ impl Campaign {
         Ok(())
     }
     pub fn encode(&self) -> Result<Vec<u8>, String> {
+        if self.world.is_some() {
+            return Err("an original-world session has no native JSON export".into());
+        }
         self.validate()?;
         serde_json::to_vec_pretty(self).map_err(|e| e.to_string())
     }
@@ -436,6 +614,9 @@ impl Campaign {
         &mut self,
         edit: impl FnOnce(&mut Self) -> Result<(), String>,
     ) -> Result<(), String> {
+        if self.world.is_some() {
+            return Err("an original-world session is read-only in T165".into());
+        }
         self.validate()?;
         let mut next = self.clone();
         edit(&mut next)?;
