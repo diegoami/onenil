@@ -18,12 +18,25 @@ pub struct Application {
     live_id: Option<u64>,
     last_step: Instant,
     save_candidates: Vec<PathBuf>,
+    original_league: Option<PathBuf>,
 }
 impl Application {
     pub fn new(root: PathBuf, save_path: PathBuf, load: bool) -> Result<Self, String> {
+        Self::new_with_league(root, save_path, load, None)
+    }
+
+    /// [designed:T165] A DOS save takes an explicit league, or resolves one
+    /// unique header-matching sibling DAT at load time. Native JSON is unchanged.
+    pub fn new_with_league(
+        root: PathBuf,
+        save_path: PathBuf,
+        load: bool,
+        original_league: Option<PathBuf>,
+    ) -> Result<Self, String> {
         let mut controller = Controller::default();
         if load {
-            if let Err(e) = controller.editor.load(&save_path) {
+            if let Err(e) = Self::load_editor(&mut controller.editor, &save_path, &original_league)
+            {
                 controller.message = format!("Load refused: {e}");
             }
         }
@@ -37,8 +50,57 @@ impl Application {
             quick: None,
             live_id: None,
             save_candidates: Vec::new(),
+            original_league,
             last_step: Instant::now(),
         })
+    }
+
+    fn original_save(path: &std::path::Path) -> bool {
+        path.extension()
+            .is_some_and(|extension| extension.eq_ignore_ascii_case("1-0"))
+    }
+
+    fn matching_league(save: &std::path::Path) -> Result<PathBuf, String> {
+        let bytes = std::fs::read(save).map_err(|e| e.to_string())?;
+        let header = bytes
+            .get(..3)
+            .ok_or("an original save is shorter than its league header")?;
+        let directory = save
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or(std::path::Path::new("."));
+        let mut matches = Vec::new();
+        for entry in std::fs::read_dir(directory).map_err(|e| e.to_string())? {
+            let path = entry.map_err(|e| e.to_string())?.path();
+            if path
+                .extension()
+                .is_some_and(|extension| extension.eq_ignore_ascii_case("dat"))
+                && std::fs::read(&path).map_err(|e| e.to_string())?.get(..3) == Some(header)
+            {
+                matches.push(path);
+            }
+        }
+        match matches.len() {
+            1 => Ok(matches.remove(0)),
+            0 => Err("no sibling DAT carries the original save's league header".into()),
+            _ => Err("more than one sibling DAT matches; use --league".into()),
+        }
+    }
+
+    fn load_editor(
+        editor: &mut crate::editor::Editor,
+        path: &std::path::Path,
+        league: &Option<PathBuf>,
+    ) -> Result<(), String> {
+        if Self::original_save(path) {
+            let league = match league {
+                Some(path) => path.clone(),
+                None => Self::matching_league(path)?,
+            };
+            editor.load_original(path, &league)
+        } else {
+            editor.load(path)
+        }
     }
     pub fn key(&mut self, key: Key) {
         self.controller.key(key);
@@ -57,22 +119,27 @@ impl Application {
         self.sync_jobs();
         if self.controller.save_requested {
             self.controller.save_requested = false;
-            self.controller.message = match self
-                .save_path
-                .parent()
-                .map(std::fs::create_dir_all)
-                .transpose()
-                .map_err(|e| e.to_string())
-                .and_then(|_| self.controller.editor.save(&self.save_path))
-            {
-                Ok(outcome) => {
-                    if outcome.directory_synced {
-                        "Native campaign saved (F9 reloads).".into()
-                    } else {
-                        "Native campaign saved; directory durability not confirmed.".into()
+            self.controller.message = if self.controller.editor.campaign.is_original_world() {
+                "Save refused: original-world sessions are read-only in T165; neither original file was touched."
+                    .into()
+            } else {
+                match self
+                    .save_path
+                    .parent()
+                    .map(std::fs::create_dir_all)
+                    .transpose()
+                    .map_err(|e| e.to_string())
+                    .and_then(|_| self.controller.editor.save(&self.save_path))
+                {
+                    Ok(outcome) => {
+                        if outcome.directory_synced {
+                            "Native campaign saved (F9 reloads).".into()
+                        } else {
+                            "Native campaign saved; directory durability not confirmed.".into()
+                        }
                     }
+                    Err(e) => format!("Save refused: {e}"),
                 }
-                Err(e) => format!("Save refused: {e}"),
             };
         }
         if self.controller.load_requested {
@@ -143,17 +210,17 @@ impl Application {
                 let entry = entry.map_err(|e| e.to_string())?;
                 let path = entry.path();
                 if entry.file_type().map_err(|e| e.to_string())?.is_file()
-                    && path
-                        .extension()
-                        .is_some_and(|s| s.eq_ignore_ascii_case("json"))
+                    && path.extension().is_some_and(|s| {
+                        s.eq_ignore_ascii_case("json") || s.eq_ignore_ascii_case("1-0")
+                    })
                 {
                     paths.push(path);
                     if paths.len() > 1024 {
-                        return Err("more than 1024 native save files".into());
+                        return Err("more than 1024 native/original save files".into());
                     }
                 }
             }
-            paths.sort_by_key(|p| (game_name(p).to_lowercase(), p.clone()));
+            paths.sort_by_key(|p| (save_entry_name(p).to_lowercase(), p.clone()));
             Ok(paths)
         })();
         let paths = match discovered {
@@ -163,11 +230,14 @@ impl Application {
                 return;
             }
         };
-        self.controller.load_entries = paths.iter().map(|p| game_name(p)).collect();
+        self.controller.load_entries = paths.iter().map(|p| save_entry_name(p)).collect();
         self.controller.load_index = 0;
         self.save_candidates = paths;
         match self.save_candidates.len() {
-            0 => self.controller.message = "No native saves in the configured directory.".into(),
+            0 => {
+                self.controller.message =
+                    "No native or original saves in the configured directory.".into()
+            }
             1 => self.restore(self.save_candidates[0].clone()),
             _ => {
                 self.cancel_workers();
@@ -179,7 +249,8 @@ impl Application {
         }
     }
     fn restore(&mut self, path: PathBuf) {
-        match self.controller.editor.load(&path) {
+        let original = Self::original_save(&path);
+        match Self::load_editor(&mut self.controller.editor, &path, &self.original_league) {
             Ok(()) => {
                 // Editor validates the complete candidate before replacing live state.
                 self.cancel_workers();
@@ -190,7 +261,11 @@ impl Application {
                 self.controller.load_entries.clear();
                 self.save_candidates.clear();
                 self.controller.clear_match();
-                self.controller.message = "Native campaign restored.".into();
+                self.controller.message = if original {
+                    "Original world loaded (read-only; F7 does not write it).".into()
+                } else {
+                    "Native campaign restored.".into()
+                };
             }
             Err(e) => self.controller.message = format!("Load refused: {e}"),
         }
@@ -356,8 +431,15 @@ impl Application {
         if self.save_path.exists() {
             self.restore(self.save_path.clone());
             if self.controller.screen != Screen::Startup {
-                self.controller.message = "Saved campaign loaded.".into();
+                self.controller.message = if self.controller.editor.campaign.is_original_world() {
+                    "Original world loaded (read-only; F7 does not write it).".into()
+                } else {
+                    "Saved campaign loaded.".into()
+                };
             }
+        } else if Self::original_save(&self.save_path) {
+            self.controller.message =
+                "Load refused: the configured original save does not exist.".into();
         } else {
             self.controller.editor = crate::editor::Editor::default();
             self.controller.screen = Screen::Main;
@@ -379,4 +461,18 @@ fn game_name(path: &std::path::Path) -> String {
         .chars()
         .map(|ch| if ch.is_control() { '?' } else { ch })
         .collect()
+}
+
+/// Keep a DOS SAVE1.1-0 distinct from a native SAVE1.json in mixed choosers.
+fn save_entry_name(path: &std::path::Path) -> String {
+    if Application::original_save(path) {
+        path.file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .chars()
+            .map(|ch| if ch.is_control() { '?' } else { ch })
+            .collect()
+    } else {
+        game_name(path)
+    }
 }

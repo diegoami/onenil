@@ -481,8 +481,8 @@ impl Renderer {
     }
     fn players(&mut self, c: &Controller) {
         let player = c.editor.card().and_then(|id| c.editor.player(id));
-        let unchanged = player
-            .is_some_and(|p| self.initial.players.iter().any(|original| p == original))
+        let unchanged = !c.editor.campaign.is_original_world()
+            && player.is_some_and(|p| self.initial.players.iter().any(|original| p == original))
             && c.editor.campaign.club.team_instructions == self.initial.club.team_instructions;
         let name = if unchanged {
             match (c.editor.card(), c.editor.panel) {
@@ -692,7 +692,8 @@ impl Renderer {
 
     fn team_panel(&mut self, c: &Controller) {
         self.text(22, 0, &c.editor.campaign.club.name, TEXT, GROUND, 15);
-        if c.editor.campaign.club.first_team != self.initial.club.first_team
+        if c.editor.campaign.is_original_world()
+            || c.editor.campaign.club.first_team != self.initial.club.first_team
             || c.editor.campaign.players != self.initial.players
             || c.editor.campaign.club.team_instructions != self.initial.club.team_instructions
         {
@@ -1246,13 +1247,7 @@ impl Renderer {
         }
         // the browser view: the club's information panel in the middle
         self.text(18, 0, &format!("{:^32}", club.name), ink, panel, 32);
-        let averages = [
-            "formation",
-            "confidence",
-            "fitness",
-            "energy",
-            "hardness",
-        ];
+        let averages = ["formation", "confidence", "fitness", "energy", "hardness"];
         for (i, field) in averages.iter().enumerate() {
             let y = 2 + i * 2;
             self.text(19, y, field, ink, panel, 22);
@@ -1319,11 +1314,7 @@ impl Renderer {
     /// prerequisite message, or the populated three panels (the top scorers,
     /// the team league statistics, the current form) with the division
     /// switching.
-    fn statistics_screen(
-        &mut self,
-        s: &crate::statistics::Statistics,
-        locked: bool,
-    ) {
+    fn statistics_screen(&mut self, s: &crate::statistics::Statistics, locked: bool) {
         self.rect(0, 0, 80, 25, GROUND);
         if locked {
             self.text(
@@ -1346,8 +1337,7 @@ impl Renderer {
                     1 + i,
                     &format!(
                         "{} {:<14} {:<18} {:>3}",
-                        scorer.role_glyph, scorer.name, scorer.team,
-                        scorer.goals
+                        scorer.role_glyph, scorer.name, scorer.team, scorer.goals
                     ),
                     TEXT,
                     GROUND,
@@ -1442,6 +1432,51 @@ impl Renderer {
         }
     }
 
+    /// [confirmed:archaeology F41/F159] A loaded world's table renders R29
+    /// rows in the saved R33 order; loading never re-sorts it.
+    fn world_table(&mut self, world: &onenil_campaign::world::World, division: usize) {
+        self.rect(0, 0, WIDTH as i32, HEIGHT as i32, 0x000080);
+        let number = division as u8 + 1;
+        let title = format!("{:^80}", world.league.division_name(number));
+        self.text(0, 1, &title, 0xffff55, 0x000080, 80);
+        self.text(
+            0,
+            3,
+            " # TEAM                P HW HD HL AW AD AL   F   A PTS",
+            CYAN,
+            0x000080,
+            80,
+        );
+        let start = division * 16;
+        for (index, &club) in world.table_order()[start..start + 16].iter().enumerate() {
+            let row = world.league_row(club);
+            let line = format!(
+                "{:>2} {:<17} {:>2} {:>2} {:>2} {:>2} {:>2} {:>2} {:>2} {:>3} {:>3} {:>3}",
+                index + 1,
+                world.club_name(club),
+                row.played,
+                row.home[0],
+                row.home[1],
+                row.home[2],
+                row.away[0],
+                row.away[1],
+                row.away[2],
+                row.goals_for,
+                row.goals_against,
+                row.points,
+            );
+            self.text(0, 4 + index, &line, TEXT, 0x000080, 80);
+        }
+        self.text(
+            0,
+            24,
+            "Down-next  Up-previous  Esc-exit",
+            CYAN,
+            0x000080,
+            80,
+        );
+    }
+
     pub fn draw(&mut self, c: &Controller) {
         match c.screen {
             Screen::TransferMarket => self.market_screen(&c.market),
@@ -1454,6 +1489,10 @@ impl Renderer {
             // [confirmed: W033] The unplayed division table: the captured club
             // order and zero counters. No played row is invented here.
             Screen::LeagueTables => {
+                if let Some(world) = c.editor.campaign.world() {
+                    self.world_table(world, c.league_division);
+                    return;
+                }
                 // [confirmed:T102/T103/T104] The played league shows the
                 // captured round-28 rows; Division One keeps the unplayed T116
                 // zeros.
@@ -1542,7 +1581,7 @@ impl Renderer {
                 self.text(
                     0,
                     24,
-                    "Native saves: Enter-load  F9-return  Esc-keeps list",
+                    "Native/original saves: Enter-load  F9-return  Esc-keeps list",
                     CYAN,
                     0,
                     80,
@@ -1721,7 +1760,55 @@ impl Renderer {
                 // stage shows Aragones, "Friendly #2" and away (runs/T81 session
                 // r0007; records/T82 menu_markers) — where the static sheet still
                 // carries the played opponent's manager, competition and venue.
-                if c.editor.campaign.week_index >= 1 {
+                if let Some(world) = c.editor.campaign.world() {
+                    // Do not leave the seeded PSG manager/competition/venue on
+                    // an arbitrary loaded world. The manager's generic name
+                    // decode is a later presentation slice; the other fields
+                    // come from the world's own calendar and club records.
+                    self.text(2, 14, "                ", TEXT, GROUND, 16);
+                    let opponent = c.editor.campaign.next_fixture.opponent as u8;
+                    if opponent != 0 {
+                        self.text(
+                            2,
+                            16,
+                            &world.league.division_name(world.division(opponent)),
+                            TEXT,
+                            GROUND,
+                            16,
+                        );
+                        self.text(
+                            2,
+                            18,
+                            &world.position(opponent).to_string(),
+                            TEXT,
+                            GROUND,
+                            16,
+                        );
+                    } else {
+                        self.text(2, 16, "                ", TEXT, GROUND, 16);
+                        self.text(2, 18, "                ", TEXT, GROUND, 16);
+                    }
+                    self.text(
+                        1,
+                        20,
+                        &format!("Kind {}", c.editor.campaign.next_fixture.competition_code),
+                        TEXT,
+                        GROUND,
+                        17,
+                    );
+                    self.text(
+                        13,
+                        21,
+                        if c.editor.campaign.next_fixture.venue_code == 0 {
+                            "away"
+                        } else {
+                            "home"
+                        },
+                        TEXT,
+                        GROUND,
+                        4,
+                    );
+                } else if c.editor.campaign.week_index >= 1 {
                     let receipt = if c.editor.campaign.week_index == 2 {
                         crate::week::WeekReceipt::for_campaign(&c.editor.campaign)
                     } else {

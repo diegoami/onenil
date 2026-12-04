@@ -580,6 +580,7 @@ impl Campaign {
             purchase: None,
             scout: None,
             players: s.players.clone(),
+            world: None,
         };
         c.validate()?;
         Ok(c)
@@ -1091,8 +1092,7 @@ impl Campaign {
         if score != [3, 0] {
             return Err("the witnessed cup result differs".into());
         }
-        let witnessed: [(&str, u8); 3] =
-            [("T Gale", 5), ("M Atkins", 13), ("T Sherwood", 47)];
+        let witnessed: [(&str, u8); 3] = [("T Gale", 5), ("M Atkins", 13), ("T Sherwood", 47)];
         if scorers != witnessed {
             return Err("the witnessed cup goal events differ".into());
         }

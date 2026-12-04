@@ -1,5 +1,7 @@
 //! [confirmed] T65 saved club/real IDs; T64 destination-following card during PUT HERE.
-use onenil_campaign::{storage::SaveOutcome, Campaign, Location as StoredLocation, Player};
+use onenil_campaign::{
+    storage::SaveOutcome, world::World, Campaign, Location as StoredLocation, Player,
+};
 use std::path::Path;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Location {
@@ -85,6 +87,15 @@ impl Editor {
     }
     pub fn load(&mut self, path: &Path) -> Result<(), String> {
         let candidate = Campaign::load(path)?;
+        self.campaign = candidate;
+        self.carried = None;
+        Ok(())
+    }
+    /// [designed:T165] Validate a complete original world before replacing the
+    /// live campaign. The two original files remain read-only inputs.
+    pub fn load_original(&mut self, save: &Path, league: &Path) -> Result<(), String> {
+        let world = World::load(save, league)?;
+        let candidate = Campaign::from_world(world)?;
         self.campaign = candidate;
         self.carried = None;
         Ok(())

@@ -21,8 +21,9 @@ pub fn run(
     load: bool,
     choose: bool,
     observe: Option<PathBuf>,
+    league: Option<PathBuf>,
 ) -> Result<(), String> {
-    let mut app = Application::new(root, save, load)?;
+    let mut app = Application::new_with_league(root, save, load, league)?;
     if choose {
         app.choose_save();
     } else if !load {

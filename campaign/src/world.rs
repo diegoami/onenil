@@ -23,28 +23,54 @@
 //!
 //! The save names its league file by the header bytes it carries (R24/R25 are
 //! the league file's R01/R02).
+//!
+//! [confirmed:archaeology `docs/campaign-seed.md`, F159] The typed campaign
+//! and league accessors below use the same fixed records as the original.
+
+use crate::league_table::Row;
+use sha2::{Digest, Sha256};
+use std::path::Path;
 
 /// Player ids run 1..PLAYERS; entry 0 is unused (F03 item 4).
 pub const PLAYERS: u16 = 3921;
 pub const CLUBS: u8 = 176;
 pub const SAVE_SIZE: usize = 194_426;
 
+const DIVISION_NAMES: usize = 6;
 const CLUB_NAMES: usize = 118;
 const POOL: usize = 16_299;
 const R26: usize = 3;
 const R27: usize = 31_371;
 const R28: usize = 90_186;
+const R29: usize = 101_098;
+const R30: usize = 103_210;
+const R31: usize = 133_834;
 const R32: usize = 144_042;
 const R33: usize = 144_289;
 const R37: usize = 144_577;
+const R40: usize = 146_351;
+const R41: usize = 154_447;
+const R44: usize = 159_640;
 const R46: usize = 171_652;
+const R50: usize = 176_389;
+const WEEKS: u8 = 58;
 /// The bytes a save shares with its league file (F156: `save[..3]`).
 const HEADER: usize = 3;
 
+fn sha256(bytes: &[u8]) -> String {
+    format!("{:x}", Sha256::digest(bytes))
+}
+
+fn latin1(bytes: &[u8]) -> String {
+    bytes.iter().map(|&b| char::from(b)).collect()
+}
+
 /// A league file (`ENGL-95.DAT` for every 96 save of the corpus).
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct League {
     data: Vec<u8>,
     offsets_at: usize,
+    name: Option<String>,
 }
 
 impl League {
@@ -57,7 +83,25 @@ impl League {
         if data.len() < offsets_at + 2 * (usize::from(PLAYERS) + 1) {
             return Err("the league file is shorter than its player names".into());
         }
-        Ok(Self { data, offsets_at })
+        Ok(Self {
+            data,
+            offsets_at,
+            name: None,
+        })
+    }
+
+    /// Read a league file, retaining its filename as its namespace identity.
+    pub fn load(path: impl AsRef<Path>) -> Result<Self, String> {
+        let path = path.as_ref();
+        let data = std::fs::read(path)
+            .map_err(|error| format!("cannot read league {}: {error}", path.display()))?;
+        let name = path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .map(str::to_owned);
+        let mut league = Self::new(data)?;
+        league.name = name;
+        Ok(league)
     }
 
     /// The file as read (for its digest).
@@ -65,14 +109,33 @@ impl League {
         &self.data
     }
 
+    pub fn sha256(&self) -> String {
+        sha256(&self.data)
+    }
+
+    /// R02: the league file's saved year.
+    pub fn year(&self) -> u16 {
+        u16::from_le_bytes([self.data[1], self.data[2]])
+    }
+
+    /// The basename supplied to `load`; `new` has no path identity.
+    pub fn name(&self) -> Option<&str> {
+        self.name.as_deref()
+    }
+
+    /// R05: a division name. Division numbers index these names directly:
+    /// English division 0 is SUPER LEAGUE and division 1 PREMIER LEAGUE.
+    pub fn division_name(&self, division: u8) -> String {
+        let at = DIVISION_NAMES + 16 * usize::from(division);
+        let len = usize::from(self.data[at]);
+        latin1(&self.data[at + 1..at + 1 + len])
+    }
+
     /// R06: the club's name (`club` is 1-based).
     pub fn club_name(&self, club: u8) -> String {
         let at = CLUB_NAMES + 16 * (usize::from(club) - 1);
         let len = usize::from(self.data[at]);
-        self.data[at + 1..at + 1 + len]
-            .iter()
-            .map(|&b| char::from(b))
-            .collect()
+        latin1(&self.data[at + 1..at + 1 + len])
     }
 
     fn offset(&self, k: u16) -> usize {
@@ -86,14 +149,12 @@ impl League {
         if to <= from {
             return String::new();
         }
-        self.data[POOL + from..POOL + to]
-            .iter()
-            .map(|&b| char::from(b))
-            .collect()
+        latin1(&self.data[POOL + from..POOL + to])
     }
 }
 
 /// A 96 save read with its league file.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct World {
     save: Vec<u8>,
     pub league: League,
@@ -116,15 +177,100 @@ impl World {
         Ok(Self { save, league })
     }
 
+    /// Load the player's save and league without changing either file.
+    pub fn load(
+        save_path: impl AsRef<Path>,
+        league_path: impl AsRef<Path>,
+    ) -> Result<Self, String> {
+        let save_path = save_path.as_ref();
+        let save = std::fs::read(save_path)
+            .map_err(|error| format!("cannot read save {}: {error}", save_path.display()))?;
+        Self::new(save, League::load(league_path)?)
+    }
+
+    /// The original save bytes, retained as the world session's authority.
+    pub fn save_bytes(&self) -> &[u8] {
+        &self.save
+    }
+
+    pub fn save_sha256(&self) -> String {
+        sha256(&self.save)
+    }
+
+    pub fn league_sha256(&self) -> String {
+        self.league.sha256()
+    }
+
     pub fn week(&self) -> u8 {
         self.save[R32]
+    }
+
+    /// Game-state byte 4: the active manager slot (1 or 2).
+    pub fn manager_slot(&self) -> u8 {
+        self.save[R32 + 4]
+    }
+
+    /// The active manager's club, or 0 when that manager has no club.
+    pub fn managed_club(&self) -> u8 {
+        match self.manager_slot() {
+            1 => self.humans().0,
+            2 => self.humans().1,
+            _ => 0,
+        }
+    }
+
+    /// Game-state word `2 * manager + 3`: the manager's name-pool identity.
+    pub fn manager_name_id(&self) -> u16 {
+        let at = R32 + 2 * usize::from(self.manager_slot()) + 3;
+        u16::from_le_bytes([self.save[at], self.save[at + 1]])
+    }
+
+    /// R44: an eleven-byte Pascal entry. An empty name is a valid loaded value.
+    pub fn manager_name(&self) -> String {
+        let at = R44 + 11 * usize::from(self.manager_name_id());
+        let len = usize::from(self.save[at]);
+        latin1(&self.save[at + 1..at + 1 + len])
+    }
+
+    /// Game-state byte 1: the saved season counter.
+    pub fn season_counter(&self) -> u8 {
+        self.save[R32 + 1]
+    }
+
+    /// [confirmed:`docs/campaign-seed.md`] The displayed season is league year
+    /// plus counter - 2 through league year plus counter - 1.
+    pub fn season_years(&self) -> (u16, u16) {
+        let counter = u16::from(self.season_counter());
+        (
+            self.league.year().wrapping_add(counter).wrapping_sub(2),
+            self.league.year().wrapping_add(counter).wrapping_sub(1),
+        )
+    }
+
+    /// R41: the active manager's signed 32-bit cash field.
+    pub fn cash(&self) -> i32 {
+        let manager = match self.manager_slot() {
+            1 => 0,
+            2 => 1,
+            slot => panic!("invalid active manager slot {slot}"),
+        };
+        let at = R41 + manager * 94 + 82;
+        i32::from_le_bytes(self.save[at..at + 4].try_into().unwrap())
     }
 
     pub fn club_of(&self, player: u16) -> u8 {
         self.save[R26 + 8 * usize::from(player)]
     }
 
-    /// F152's position group; 0 is the goalkeeper.
+    pub fn age(&self, player: u16) -> u8 {
+        self.save[R26 + 8 * usize::from(player) + 1]
+    }
+
+    pub fn current_position(&self, player: u16) -> u8 {
+        self.save[R26 + 8 * usize::from(player) + 6]
+    }
+
+    /// F152's position group; 0 is the goalkeeper. This is also the club position.
     pub fn group(&self, player: u16) -> u8 {
         self.save[R26 + 8 * usize::from(player) + 7]
     }
@@ -132,6 +278,18 @@ impl World {
     /// Goals scored, or for a goalkeeper conceded, in all competitions.
     pub fn count(&self, player: u16) -> u8 {
         self.save[R27 + 15 * usize::from(player) + 5]
+    }
+
+    pub fn condition(&self, player: u16) -> i8 {
+        self.save[R27 + 15 * usize::from(player) + 8] as i8
+    }
+
+    pub fn individual_instructions(&self, player: u16) -> u8 {
+        self.save[R27 + 15 * usize::from(player) + 10]
+    }
+
+    pub fn status_bits(&self, player: u16) -> u8 {
+        self.save[R27 + 15 * usize::from(player) + 11]
     }
 
     pub fn initial(&self, player: u16) -> char {
@@ -166,6 +324,16 @@ impl World {
         self.save[R28 + 62 * (usize::from(club) - 1) + 0x37]
     }
 
+    /// R28 byte 57: the club's packed team instructions.
+    pub fn team_instructions(&self, club: u8) -> u8 {
+        self.save[R28 + 62 * (usize::from(club) - 1) + 57]
+    }
+
+    /// R28 byte 0x36: the club's saved position in its division.
+    pub fn position(&self, club: u8) -> u8 {
+        self.save[R28 + 62 * (usize::from(club) - 1) + 0x36]
+    }
+
     /// The human clubs (`DCBA`, `DCBB`); 0 for no second manager.
     pub fn humans(&self) -> (u8, u8) {
         (self.save[R37], self.save[R37 + 1])
@@ -179,6 +347,108 @@ impl World {
     /// `DS:D7D6`: the 176 clubs in table order, sixteen per division block.
     pub fn table_order(&self) -> &[u8] {
         &self.save[R33..R33 + usize::from(CLUBS)]
+    }
+
+    /// [confirmed:archaeology `docs/campaign-seed.md`] The current week's next
+    /// calendar slot and its reciprocal opponent row. No club, an exhausted
+    /// calendar, or no opponent yields no fixture rather than an indexed panic.
+    pub fn next_fixture(&self, club: u8) -> Option<(u8, u8, u8, u8, u8)> {
+        let week = self.week();
+        if club == 0 || club > CLUBS || week >= WEEKS {
+            return None;
+        }
+        let slot = week + 1;
+        let at = Self::calendar_offset(club, slot)?;
+        let opponent = self.save[at + 1];
+        if opponent == 0 || opponent > CLUBS {
+            return None;
+        }
+        let reverse = Self::calendar_offset(opponent, slot)?;
+        Some((
+            slot,
+            self.save[at],
+            opponent,
+            self.save[at + 2],
+            self.save[reverse + 2],
+        ))
+    }
+
+    fn calendar_offset(club: u8, week: u8) -> Option<usize> {
+        if club == 0 || club > CLUBS || week == 0 || week > WEEKS {
+            return None;
+        }
+        Some(R30 + 174 * (usize::from(club) - 1) + 3 * (usize::from(week) - 1))
+    }
+
+    /// R30: `(kind, opponent, venue, status)` for a one-based calendar week.
+    pub fn calendar_entry(&self, club: u8, week: u8) -> Option<(u8, u8, u8, u8)> {
+        let at = Self::calendar_offset(club, week)?;
+        let flags = self.save[at + 2];
+        Some((self.save[at], self.save[at + 1], flags & 0x0F, flags >> 4))
+    }
+
+    /// R31: the listed (home) club's packed score, low nibble its own goals.
+    pub fn score(&self, club: u8, week: u8) -> Option<u8> {
+        if club == 0 || club > CLUBS || week == 0 || week > WEEKS {
+            return None;
+        }
+        Some(self.save[R31 + 58 * (usize::from(club) - 1) + usize::from(week) - 1])
+    }
+
+    /// R29 decoded into the campaign's existing league-table row shape.
+    pub fn league_row(&self, club: u8) -> Row {
+        let at = R29 + 12 * (usize::from(club) - 1);
+        Row {
+            played: self.save[at],
+            points: self.save[at + 1],
+            home: [self.save[at + 2], self.save[at + 4], self.save[at + 6]],
+            away: [self.save[at + 3], self.save[at + 5], self.save[at + 7]],
+            goals_for: u16::from_le_bytes([self.save[at + 8], self.save[at + 9]]),
+            goals_against: u16::from_le_bytes([self.save[at + 10], self.save[at + 11]]),
+        }
+    }
+
+    /// R50: the points added for a league win.
+    pub fn points_per_win(&self) -> u8 {
+        self.save[R50]
+    }
+
+    /// R40, in the form panel's order: consecutive wins, consecutive defeats,
+    /// games without a win, games without defeat.
+    pub fn form_counters(&self, club: u8) -> [u8; 4] {
+        let at = R40 + 46 * (usize::from(club) - 1);
+        [0xD, 0xF, 0x11, 0x13].map(|offset| self.save[at + offset])
+    }
+
+    /// R40: the four season-best counters, one byte before each current value.
+    pub fn form_bests(&self, club: u8) -> [u8; 4] {
+        let at = R40 + 46 * (usize::from(club) - 1);
+        [0xC, 0xE, 0x10, 0x12].map(|offset| self.save[at + offset])
+    }
+
+    /// R32: the division's four saved `(club, count)` form rows.
+    pub fn form_rows(&self, division: u8) -> [(u8, u8); 4] {
+        let division = usize::from(division);
+        [1, 2, 3, 4].map(|row| {
+            (
+                self.save[R32 + 0x2F + 4 * division + row],
+                self.save[R32 + 0x43 + 4 * division + row],
+            )
+        })
+    }
+
+    /// [confirmed:archaeology F133/F159] Played fixtures of any competition,
+    /// including cups: an opponent and calendar status nibble 4.
+    pub fn played_fixture_count(&self, club: u8) -> usize {
+        if club == 0 || club > CLUBS {
+            return 0;
+        }
+        (1..=WEEKS)
+            .filter(|&week| {
+                let at = Self::calendar_offset(club, week).unwrap();
+                self.save[at + 1] != 0 && self.save[at + 2] >> 4 == 4
+            })
+            .count()
     }
 
     /// The players whose byte 0 is the club.
