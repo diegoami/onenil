@@ -42,6 +42,7 @@ fn run() -> Result<(), String> {
         argument("--save")?.unwrap_or_else(|| root.join(".cache/desktop-campaign/SAVE1.json"));
     let load = args.iter().any(|s| s == "--load");
     let choose = args.iter().any(|s| s == "--choose-save");
+    let league = argument("--league")?;
     if load && choose {
         return Err("choose either --load or --choose-save".into());
     }
@@ -54,17 +55,26 @@ fn run() -> Result<(), String> {
             load,
             choose,
             argument("--observe")?,
+            league,
         );
     }
     #[cfg(feature = "software")]
     {
-        onenil_desktop::software::run(root, font, save, load, choose, argument("--observe")?)
+        onenil_desktop::software::run(
+            root,
+            font,
+            save,
+            load,
+            choose,
+            argument("--observe")?,
+            league,
+        )
     }
     #[cfg(all(feature = "egui", not(feature = "software")))]
     unreachable!();
     #[cfg(not(any(feature = "software", feature = "egui")))]
     {
-        let _ = (root, font, save, load, choose);
+        let _ = (root, font, save, load, choose, league);
         Err("Build with --features software for the native window.".into())
     }
 }

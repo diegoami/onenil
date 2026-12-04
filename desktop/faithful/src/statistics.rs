@@ -21,8 +21,7 @@ pub const EVIDENCE_SHA: &str = "d47a3ea24e89ffd864fe5dec07d2b03d070df361e61d408c
 
 /// [confirmed:T54 W043] The witnessed prerequisite message, shown before the
 /// campaign's fourth played fixture.
-pub const PREREQUISITE: &str =
-    "Not available until after league match #4 : hit any key";
+pub const PREREQUISITE: &str = "Not available until after league match #4 : hit any key";
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -152,6 +151,13 @@ pub struct Statistics {
     /// 0 = the Premier division's panels, 1 = Division One's (the witnessed
     /// Down/Enter advance and Up/Delete return).
     pub page: usize,
+    world: Option<WorldPanels>,
+}
+
+#[derive(Debug, Clone)]
+struct WorldPanels {
+    names: Vec<String>,
+    panels: Vec<DivisionPanels>,
 }
 
 impl Default for Statistics {
@@ -184,15 +190,87 @@ impl Statistics {
             recorded_statistics: BTreeMap::new(),
             evidence: String::new(),
         });
-        Self { evidence, page: 0 }
+        Self {
+            evidence,
+            page: 0,
+            world: None,
+        }
     }
 
-    pub fn division_name(&self) -> &'static str {
+    /// [designed:T165] A loaded world renders its own five league divisions.
+    /// The two pinned native pages remain byte-for-byte the old evidence path.
+    pub fn for_campaign(campaign: &onenil_campaign::Campaign) -> Self {
+        let mut statistics = Self::new();
+        statistics.world = campaign.world().map(|world| {
+            let mut names = Vec::new();
+            let mut panels = Vec::new();
+            for division in 1..=5u8 {
+                names.push(world.league.division_name(division));
+                let block_start = 1 + 16 * usize::from(division - 1);
+                let (_, scorers) = world.top_scorers(block_start);
+                let top_scorers = scorers
+                    .into_iter()
+                    .map(|player| TopScorer {
+                        role_glyph: String::new(),
+                        name: world.label(player),
+                        team: world.club_name(world.club_of(player)),
+                        goals: world.count(player),
+                    })
+                    .collect();
+                let ordered: Vec<_> = world.table_order()[block_start - 1..block_start + 15]
+                    .iter()
+                    .map(|&club| (world.club_name(club), world.league_row(club)))
+                    .collect();
+                let team_stats = onenil_campaign::statistics::team_statistics(&ordered)
+                    .into_iter()
+                    .map(|row| StatRow {
+                        stat: row.stat.into(),
+                        club: row.club,
+                        count: u32::from(row.count),
+                    })
+                    .collect();
+                let form = world
+                    .form_rows(division)
+                    .into_iter()
+                    .zip([
+                        "Consecutive wins",
+                        "Consecutive defeats",
+                        "Games without a win",
+                        "Games without defeat",
+                    ])
+                    .filter(|((club, _), _)| *club != 0)
+                    .map(|((club, count), stat)| StatRow {
+                        stat: stat.into(),
+                        club: world.club_name(club),
+                        count: u32::from(count),
+                    })
+                    .collect();
+                panels.push(DivisionPanels {
+                    top_scorers,
+                    team_stats,
+                    form,
+                });
+            }
+            WorldPanels { names, panels }
+        });
+        statistics
+    }
+
+    pub fn division_name(&self) -> &str {
+        if let Some(world) = &self.world {
+            return world
+                .names
+                .get(self.page)
+                .map_or("PREMIER LEAGUE", String::as_str);
+        }
         let names = ["PREMIER LEAGUE", "DIVISION ONE"];
         names.get(self.page).copied().unwrap_or("PREMIER LEAGUE")
     }
 
     pub fn panels(&self) -> Option<&DivisionPanels> {
+        if let Some(world) = &self.world {
+            return world.panels.get(self.page);
+        }
         let names = ["PREMIER LEAGUE", "DIVISION ONE"];
         let key = names.get(self.page).copied().unwrap_or("PREMIER LEAGUE");
         self.evidence.recorded_statistics.get(key)
@@ -204,7 +282,8 @@ impl Statistics {
             // [confirmed:T54 W056] Down/Enter advance the division; Up/Delete
             // return; Escape exits.
             Key::Down | Key::Enter => {
-                if self.page + 1 < 2 {
+                let divisions = self.world.as_ref().map_or(2, |world| world.panels.len());
+                if self.page + 1 < divisions {
                     self.page += 1;
                 }
                 crate::other_teams::Action::None

@@ -377,6 +377,9 @@ impl Controller {
     }
     /// [designed] Supported prototype actions; original keeper/age guards preserved.
     pub fn option_available(&self, option: usize) -> bool {
+        if self.editor.campaign.is_original_world() {
+            return option == 7;
+        }
         let Some(p) = self.editor.card().and_then(|id| self.editor.player(id)) else {
             return false;
         };
@@ -604,8 +607,12 @@ impl Controller {
             let names = crate::campaign_match::league_player_names(&self.editor.campaign)?;
             let mut goal_events = Vec::new();
             for frame in &playback.timeline.frames {
-                let clubs: std::collections::BTreeMap<u64, u64> =
-                    frame.view.players.iter().map(|p| (p.player, p.club)).collect();
+                let clubs: std::collections::BTreeMap<u64, u64> = frame
+                    .view
+                    .players
+                    .iter()
+                    .map(|p| (p.player, p.club))
+                    .collect();
                 for event in &frame.events {
                     if event.kind != "goal" {
                         continue;
@@ -624,8 +631,7 @@ impl Controller {
                     goal_events.push(onenil_campaign::MatchGoal {
                         name,
                         minute: u8::try_from(minute).unwrap_or(u8::MAX),
-                        club: u16::try_from(club)
-                            .map_err(|_| "club id outside native storage")?,
+                        club: u16::try_from(club).map_err(|_| "club id outside native storage")?,
                     });
                 }
             }
@@ -724,7 +730,14 @@ impl Controller {
             // capture exercises one step in each direction, so the edges clamp.
             Screen::LeagueTables => match key {
                 Key::Up => self.league_division = self.league_division.saturating_sub(1),
-                Key::Down => self.league_division = (self.league_division + 1).min(1),
+                Key::Down => {
+                    let last = if self.editor.campaign.is_original_world() {
+                        4
+                    } else {
+                        1
+                    };
+                    self.league_division = (self.league_division + 1).min(last);
+                }
                 Key::Escape => self.screen = Screen::Main,
                 _ => (),
             },
@@ -757,6 +770,13 @@ impl Controller {
                     // shortcut selects Players; Escape keeps that main item.
                     self.menu = 1;
                     self.players();
+                }
+                Key::Enter
+                    if self.editor.campaign.is_original_world()
+                        && ![1, 6, 7, 11].contains(&self.menu) =>
+                {
+                    self.message = "This seeded/captured route is unavailable for the loaded original world in T165."
+                        .into();
                 }
                 Key::Enter if self.menu == 0 => {
                     self.exhibition = false;
@@ -791,8 +811,14 @@ impl Controller {
                 // slot shows the witnessed prerequisite message; after it the
                 // populated screen opens.
                 Key::Enter if self.menu == 11 => {
-                    self.statistics_locked = self.editor.campaign.cup_played.is_none();
-                    self.statistics = crate::statistics::Statistics::new();
+                    self.statistics_locked = match self.editor.campaign.world() {
+                        Some(world) => {
+                            world.played_fixture_count(self.editor.campaign.club.id as u8) < 4
+                        }
+                        None => self.editor.campaign.cup_played.is_none(),
+                    };
+                    self.statistics =
+                        crate::statistics::Statistics::for_campaign(&self.editor.campaign);
                     self.screen = Screen::Statistics;
                 }
                 // [confirmed:T50 W036/W037] The transfer market's witnessed
@@ -901,9 +927,7 @@ impl Controller {
                     self.screen = Screen::Main;
                 } else {
                     match self.statistics.key(key) {
-                        crate::other_teams::Action::Leave => {
-                            self.screen = Screen::Main
-                        }
+                        crate::other_teams::Action::Leave => self.screen = Screen::Main,
                         crate::other_teams::Action::None => (),
                     }
                 }
