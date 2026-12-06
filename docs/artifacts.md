@@ -14,23 +14,28 @@ The repositories are public and the game is copyrighted: its bytes never enter g
 
 ## The Google Drive folder
 
-[The folder](https://drive.google.com/drive/folders/1IyIUQBE_Clkv6aBizULKIymRzHBLd4U8) (`My Drive/1-0`,
-on the owner's Windows machine `G:\Meine Ablage\1-0`) holds `One-Nil95/` and `One-Nil96/`. Its
+[The folder](https://drive.google.com/drive/folders/1e8GNGG5W3XQXqm9-wh1r2dmaj_A92Ndw) (`My Drive/1-0`
+of a Google account the owner keeps for this work alone) holds `One-Nil95/` and `One-Nil96/`. Its
 location is `artifacts.json`.
 
 - With [rclone](https://rclone.org), once per machine: a remote `onenildrive` of type drive whose
   root is that folder (`rclone config create onenildrive drive scope=drive
-  root_folder_id=1IyIUQBE_Clkv6aBizULKIymRzHBLd4U8`, a browser login). Then
+  root_folder_id=1e8GNGG5W3XQXqm9-wh1r2dmaj_A92Ndw`, a browser login). Then
   `python3 tools/artifacts.py pull` copies the folder into `.cache/`, `pull One-Nil96/1-0.EXE` one
   file, `push .cache/<file>` uploads one, `where` prints the location.
 - By hand: copy the folder from Google Drive into `.cache/`.
-- In a cloud session: create the remote with a token from a configured machine, kept in a secret,
-  never committed.
+- In a cloud session: the environment variable `GOAL2_RCLONE_TOKEN` holds that account's token
+  (from `rclone authorize "drive"`, signed in as it); define the remote from the environment:
+  `RCLONE_CONFIG_ONENILDRIVE_TYPE=drive RCLONE_CONFIG_ONENILDRIVE_ROOT_FOLDER_ID=1e8GNGG5W3XQXqm9-wh1r2dmaj_A92Ndw
+  RCLONE_CONFIG_ONENILDRIVE_TOKEN="$GOAL2_RCLONE_TOKEN"`. Never committed.
 
-**What the login can reach.** A remote created with `scope=drive` holds a login to the owner's
-whole Google Drive: `root_folder_id` only sets where rclone starts, it is no security boundary. Keep
-such a token on the owner's machine. For CI, use a Google service account that the folder alone is
-shared with (it sees nothing else), never the owner's own token.
+**What the login can reach.** [designed: owner, 2026-12-06] A remote created with `scope=drive`
+holds a login to the whole Drive of the account it signs in as: `root_folder_id` only sets where
+rclone starts, it is no security boundary. The folder therefore lives in a Google account kept for
+this work alone (its Drive holds only the project's files), so its token can be given to a cloud
+session; the owner's own account's token is never used there. Before 2026-12-06 the folder was
+`1IyIUQBE_Clkv6aBizULKIymRzHBLd4U8` in the owner's own Drive; earlier run records name it, and stay
+as they are. For CI, use a Google service account that the folder alone is shared with.
 
 rclone's shared Google Drive client_id is being retired during 2026: give the remote its own
 client_id (`client_id`/`client_secret`, https://rclone.org/drive/#making-your-own-client-id) before then.
