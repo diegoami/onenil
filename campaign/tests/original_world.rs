@@ -179,8 +179,11 @@ fn path_loaded_league_identity_is_the_real_file() {
 }
 
 fn originals() -> Option<PathBuf> {
+    // ONENIL_ORIGINALS, else the repository's own .cache (a cloud session's
+    // tools/cloud-setup.sh restores it there; docs/artifacts.md)
     std::env::var_os("ONENIL_ORIGINALS")
         .map(PathBuf::from)
+        .or_else(|| Some(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.cache")))
         .filter(|path| path.join("One-Nil96").is_dir())
 }
 
