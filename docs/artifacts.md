@@ -27,10 +27,19 @@ location is `artifacts.json`.
 - In a cloud session: create the remote with a token from a configured machine, kept in a secret,
   never committed.
 
-**What the login can reach.** A remote created with `scope=drive` holds a login to the owner's
-whole Google Drive: `root_folder_id` only sets where rclone starts, it is no security boundary. Keep
-such a token on the owner's machine. For CI, use a Google service account that the folder alone is
-shared with (it sees nothing else), never the owner's own token.
+**What the login can reach.** A remote created with `scope=drive` holds a login to the whole
+Google Drive account: `root_folder_id` only sets where rclone starts, it is no security boundary.
+[designed: owner, 2026-12-06] The account holding `1-0` is dedicated to this project, so that
+whole-account token may be given to the owner's own cloud sessions (as a session secret, never
+committed). CI still uses no token: its checks skip without `.cache`.
+
+**For a cloud session.** On the owner's machine, upload the whole private cache, keeping its
+directory layout. `artifacts.py push` flattens paths, so use rclone directly:
+`rclone copy .cache onenildrive: --exclude "venv/**" --exclude "**/__pycache__/**" --exclude capture.lock`.
+In the cloud session, `python3 tools/artifacts.py pull` restores `.cache`. Then rebuild the
+emulator's environment: `python3 -m venv .cache/venv && .cache/venv/bin/pip install -r
+requirements.txt`. The archaeology cache is about 114 MB without the venv (2026-12-06); onenil's
+tests read it through `ONENIL_ORIGINALS`.
 
 rclone's shared Google Drive client_id is being retired during 2026: give the remote its own
 client_id (`client_id`/`client_secret`, https://rclone.org/drive/#making-your-own-client-id) before then.
