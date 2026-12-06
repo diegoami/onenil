@@ -38,13 +38,29 @@ Google Drive account: `root_folder_id` only sets where rclone starts, it is no s
 whole-account token may be given to the owner's own cloud sessions (as a session secret, never
 committed). CI still uses no token: its checks skip without `.cache`.
 
-**For a cloud session.** On the owner's machine, upload the whole private cache, keeping its
-directory layout. `artifacts.py push` flattens paths, so use rclone directly:
-`rclone copy .cache onenildrive: --exclude "venv/**" --exclude "**/__pycache__/**" --exclude capture.lock`.
-In the cloud session, `python3 tools/artifacts.py pull` restores `.cache`. Then rebuild the
-emulator's environment: `python3 -m venv .cache/venv && .cache/venv/bin/pip install -r
-requirements.txt`. The archaeology cache is about 114 MB without the venv (2026-12-06); onenil's
-tests read it through `ONENIL_ORIGINALS`.
+**For a cloud session** (Claude Code on the web). On the owner's machine, upload the whole private
+cache, keeping its directory layout. `artifacts.py push` flattens paths, so use rclone directly:
+`rclone copy .cache onenildrive: --exclude "venv/**" --exclude "**/__pycache__/**" --exclude capture.lock`
+(about 113 MiB, 260 files, on 2026-12-06). The cloud environment, set up once at claude.ai/code
+(environment selector, New environment):
+
+- **Network access**: Limited, with package managers allowed. The default list already holds
+  `*.googleapis.com`, `accounts.google.com`, PyPI and Ubuntu's mirrors.
+- **Setup script** (root, before Claude starts, cached): `apt-get update && apt-get install -y
+  rclone python3-venv`. onenil also needs Rust there if the image lacks `cargo`. No token goes
+  in the script: it cannot read the variables, and its disk is snapshotted.
+- **Environment variables**: the remote, with no config file (rclone reads
+  `RCLONE_CONFIG_<REMOTE>_<KEY>`). Set `RCLONE_CONFIG_ONENILDRIVE_TYPE=drive`,
+  `RCLONE_CONFIG_ONENILDRIVE_SCOPE=drive`, `RCLONE_CONFIG_ONENILDRIVE_ROOT_FOLDER_ID=<the folder
+  ID>` and `RCLONE_CONFIG_ONENILDRIVE_TOKEN='<the token JSON from the owner's rclone.conf>'`.
+  Everyone using the environment can read them.
+
+At each session start, `.claude/settings.json`'s SessionStart hook runs `tools/cloud-setup.sh`.
+Locally it does nothing; in the cloud it pulls `.cache` from the folder when missing (and, in
+archaeology, builds `.cache/venv` from `requirements.txt`). Repository hooks run only in a session
+opened on **one** repository. In a two-repository session, run `bash tools/cloud-setup.sh` in each
+by hand, with `CLAUDE_CODE_REMOTE=true`. onenil's tests that read the originals use
+`ONENIL_ORIGINALS`, or else the repository's own `.cache`.
 
 rclone's shared Google Drive client_id is being retired during 2026: give the remote its own
 client_id (`client_id`/`client_secret`, https://rclone.org/drive/#making-your-own-client-id) before then.
