@@ -14,8 +14,8 @@ The repositories are public and the game is copyrighted: its bytes never enter g
 
 ## The Google Drive folder
 
-[The folder](https://drive.google.com/drive/folders/1e8GNGG5W3XQXqm9-wh1r2dmaj_A92Ndw) (`My Drive/1-0`,
-on the owner's Windows machine `G:\Meine Ablage\1-0`) holds `One-Nil95/` and `One-Nil96/`. Its
+[The folder](https://drive.google.com/drive/folders/1e8GNGG5W3XQXqm9-wh1r2dmaj_A92Ndw) (`My Drive/1-0`
+of a Google account the owner keeps for this work alone) holds `One-Nil95/` and `One-Nil96/`. Its
 location is `artifacts.json`.
 
 - With [rclone](https://rclone.org), once per machine: a remote `onenildrive` of type drive whose

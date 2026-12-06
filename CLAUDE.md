@@ -8,8 +8,8 @@ records and tasks). The model is goal2 / goal2-archaeology, with one lesson appl
 
 ## The original game
 
-The binaries are in the owner's private Google Drive folder **`1-0`** (My Drive; on the owner's
-Windows machine `G:\Meine Ablage\1-0`;
+The binaries are in the owner's private Google Drive folder **`1-0`** (My Drive of a Google account the owner
+keeps for this work alone, [designed: owner, 2026-12-06];
 [link](https://drive.google.com/drive/folders/1e8GNGG5W3XQXqm9-wh1r2dmaj_A92Ndw)): `One-Nil95/`
 (`1-095.EXE`) and `One-Nil96/` (`1-0.EXE`), with their league data, palette, font and saves.
 `python3 tools/artifacts.py pull` copies them into the git-ignored `.cache/` through the rclone
