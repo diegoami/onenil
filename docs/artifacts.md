@@ -14,18 +14,23 @@ The repositories are public and the game is copyrighted: its bytes never enter g
 
 ## The Google Drive folder
 
-[The folder](https://drive.google.com/drive/folders/1IyIUQBE_Clkv6aBizULKIymRzHBLd4U8) (`My Drive/1-0`,
+[The folder](https://drive.google.com/drive/folders/1e8GNGG5W3XQXqm9-wh1r2dmaj_A92Ndw) (`My Drive/1-0`,
 on the owner's Windows machine `G:\Meine Ablage\1-0`) holds `One-Nil95/` and `One-Nil96/`. Its
 location is `artifacts.json`.
 
 - With [rclone](https://rclone.org), once per machine: a remote `onenildrive` of type drive whose
   root is that folder (`rclone config create onenildrive drive scope=drive
-  root_folder_id=1IyIUQBE_Clkv6aBizULKIymRzHBLd4U8`, a browser login). Then
+  root_folder_id=1e8GNGG5W3XQXqm9-wh1r2dmaj_A92Ndw`, a browser login). Then
   `python3 tools/artifacts.py pull` copies the folder into `.cache/`, `pull One-Nil96/1-0.EXE` one
   file, `push .cache/<file>` uploads one, `where` prints the location.
 - By hand: copy the folder from Google Drive into `.cache/`.
 - In a cloud session: create the remote with a token from a configured machine, kept in a secret,
   never committed.
+
+[designed: owner, 2026-12-06] **The folder moved** to a Google account dedicated to this project
+(folder ID `1e8GNGG5W3XQXqm9-wh1r2dmaj_A92Ndw`, the rclone remote's `root_folder_id`). Run
+records written before then cite the old folder ID `1IyIUQBE_Clkv6aBizULKIymRzHBLd4U8`; they
+are immutable (rule 13), and their files are in the new folder under the same names.
 
 **What the login can reach.** A remote created with `scope=drive` holds a login to the whole
 Google Drive account: `root_folder_id` only sets where rclone starts, it is no security boundary.
