@@ -126,6 +126,8 @@ it starts. Each task file is in [tasks/](tasks/README.md); each keeps its notes 
 | [T167](tasks/T167.md) game RNG and trace | A | main | S | T166 | F02, F175, F06 | |
 | [T169](tasks/T169.md) week pipeline, `season/` crate | A | main | M | T166, T167 | week.md, F252, F158 | |
 | [T168](tasks/T168.md) oracle bridge, rule differential | A | main | M | T169 | F160, F167, F168 | |
+| [T237](tasks/T237.md) the player's `1-0.EXE` at runtime (added 2026-12-19) | A | main | M | T168 | F01, F02 | |
+| [T240](tasks/T240.md) the machine after boot and load (added 2026-12-19) | A | main | L | T237 | F160 §1 | boot writes |
 | [T170](tasks/T170.md) matchday passes | B | M | M | T169, T168 | week.md, F158, F196 | |
 | [T171](tasks/T171.md) computer fixtures (E8F3) | B | M | M | T170 | F196, F07, F11 | `022B` |
 | [T172](tasks/T172.md) computer eleven | B | M | M | T169 | F200, F178, F170 | `9EF3`, `53FB` |
@@ -162,6 +164,7 @@ it starts. Each task file is in [tasks/](tasks/README.md); each keeps its notes 
 | [T203](tasks/T203.md) season end in the window | F | F | M | T197, T199 | F240-F247 | |
 | [T204](tasks/T204.md) **Gate F** a season in the window | F | main | M | T198-T203, T210, T212 | | review |
 | [T205](tasks/T205.md) watched coverage map | G | M | S | none | F260-F293 | **A8** |
+| [T213](tasks/T213.md)-[T234](tasks/T234.md) the watched ports T205 wrote (T213 kit colours before T207; T216 managed side; T219 extra time and shoot-out; T222/T225/T228 conformance; T231 projections; T234 stubs) | G | M | S-M | T205 | F260-F293 | T219: `E094-E18B`, `8434` |
 | [T207](tasks/T207.md) watched match from a native preparation | G | M | M | T173, T205 | F39, F40, F124, F160 | **A8** |
 | T213, T216, … the watched ports T205 lists | G | M | ? | T205 | F260-F293 | **A8** |
 | [T210](tasks/T210.md) **Gate G** Watch on, byte for byte | G | main | L | T207, the ports, T198 | F160 | **A8** |
@@ -192,6 +195,34 @@ task, not a port (rule 16: "a rule not read yet is an open task, not behaviour")
 The draw-order questions the findings leave open (F177, F180, F181, F205, F222: "checked for
 their range only") need no archaeology task first: `compare_week.py` settles them against the
 oracle trace, and a divergence it cannot explain becomes one.
+
+## Changes after the backlog merged (2026-12-19)
+
+- **The whole data segment.** [derived: lane M, T173] the match setups read the original's whole
+  data segment (about 170 KB of state), not only the save's blocks; [confirmed: archaeology F160 §1]
+  the oracle itself runs on one machine after boot and load. Two Gate A tasks are added: T237 (the
+  player's `1-0.EXE` at runtime, the owner's decision) and T240 (the machine). T171, T173 and T174
+  merge after T240; T170 and T175 merge without their with-originals line until then.
+- **No embedded data-segment tables** ([designed: owner, 2026-12-19], CLAUDE.md rule 17): T172, T194,
+  T195 and T196 read their tables through T237's reader before they merge; T237 replaces T169's
+  schedule constant.
+- **New archaeology prerequisites**, from the lanes' stops (each port refuses there):
+
+| # | Routine | Blocks | Found by |
+| --- | --- | --- | --- |
+| A12 | `1B55:4E0C` and the library `24BC:04C0` (bits 0x80/0x08 of `p15[0xA]` through `53FB`, every computer club) | T172 → Gate B | lane M |
+| A13 | `1998:16B1`, the human managers' weekly squad pass | T175 → Gate B | lane M |
+| A14 | (dropped: `0AB9:ED56` is read by F199 and the listing) | | |
+| A15 | `06E8:3082`, the human's contract decision at the season end | T194 | lane M |
+| A16 | `1B55:3D6D(week)`: draws and writes calendar entries (not a screen); reached at the cup draws of weeks 8, 14, 18, 23, 29, 35 and by `4A8F` in week 12 | T186, T188 → Gates C, D | lane M |
+| A17 | `1B55:68EB`, via `01EF:291E` → `368A` when a human club is at level 5 or below at the season end | T196 | lane M |
+
+  A5 is no longer a blocker: F198 reads `117C`, ported by T189. Corrections the lanes found for
+  archaeology's findings (the listing over the prose): F195 (the empty-slot skip, signed byte
+  arguments, `random(0) = 1`), F186/F198 (`1B55:34B1` pays a prize, not a screen), F191 item 1,
+  F182 items 6 and 7.
+- **The season end's order** is the original's (`docs/season/T195.md`): `01EF:25FD` first, `4019`
+  between the reorder and the levels, the ageing inside the head; T196 and T198 follow it.
 
 ## Parallel sessions
 
