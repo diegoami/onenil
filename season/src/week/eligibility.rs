@@ -39,9 +39,3 @@ pub fn run(_world: &mut GuestWorld, _rng: &mut GameRng, _inputs: &Inputs) -> Res
 pub fn diff(input: &str) -> Option<String> {
     super::duty::diff(input)
 }
-
-/// The rule differential's entry (`tools/diff_rules.py`, T168): the port that replaces this stub
-/// answers one payload line with one result line.
-pub fn diff(_input: &str) -> Option<String> {
-    None
-}
