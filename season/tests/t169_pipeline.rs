@@ -1,9 +1,32 @@
 //! T169: the week advance as a pipeline (archaeology `week.md` T157, `sub_4D08` 4D08-4F80).
 //! Synthetic images only: no original byte.
+use onenil_campaign::exe::{Exe, DS_PARAGRAPH};
 use onenil_campaign::guest::{GuestWorld, Region};
 use onenil_campaign::world::{League, SAVE_SIZE};
-use onenil_season::week::{self, SCHEDULE, STEPS};
+use onenil_season::week::{self, schedule_kind, SCHEDULE_AT, STEPS};
 use onenil_season::{advance, guest_rng, Inputs, Unported};
+use std::sync::Arc;
+
+/// The kind of each week as week.md lists them (a table of the weeks, not of the bytes).
+fn kind_of(week: usize) -> u8 {
+    match week {
+        0 | 58 => 10,
+        1..=4 => 1,
+        8 | 14 | 18 | 25 | 31 | 37 => 3,
+        23 | 29 | 35 | 41 | 46 | 51 => 4,
+        10 | 12 | 20 | 22 | 27 | 33 | 39 | 43 | 48 | 53 | 57 => 5,
+        _ => 0,
+    }
+}
+
+/// A synthetic executable whose data segment holds the schedule at `DS:A26A` (weeks 0..=58).
+fn synthetic_exe() -> Exe {
+    let mut image = vec![0xEEu8; DS_PARAGRAPH * 16 + 0xA530];
+    for week in 0..=58 {
+        image[DS_PARAGRAPH * 16 + SCHEDULE_AT + week] = kind_of(week);
+    }
+    Exe::from_image(image)
+}
 
 fn world() -> GuestWorld {
     let mut save = vec![0u8; SAVE_SIZE];
@@ -13,7 +36,9 @@ fn world() -> GuestWorld {
     let mut data = vec![0u8; 16_299 + n + 1 + 7_844 + 3_921 * 2 + 176 * 2 + 528 + 3_920 * 2];
     data[..3].copy_from_slice(&save[..3]);
     data[4..6].copy_from_slice(&(n as u16).to_le_bytes());
-    GuestWorld::load(save, League::new(data).unwrap()).unwrap()
+    GuestWorld::load(save, League::new(data).unwrap())
+        .unwrap()
+        .with_exe(Arc::new(synthetic_exe()))
 }
 
 /// [designed] The stop is some `Unported` step whose routine a stub file names with its owner task; while
@@ -53,17 +78,33 @@ fn flag(w: &GuestWorld, club: usize) -> u8 {
 }
 
 #[test]
-fn the_schedule_is_weeks_dot_mds() {
-    let count = |kind: u8| SCHEDULE.iter().filter(|&&k| k == kind).count();
+fn the_schedule_is_read_from_the_executables_data_segment() {
+    let w = world();
+    let count = |kind: u8| {
+        (0..=58u8)
+            .filter(|&k| schedule_kind(&w, k) == Some(kind))
+            .count()
+    };
     assert_eq!(count(0), 30);
     assert_eq!(count(1), 4);
     assert_eq!(count(3), 6);
     assert_eq!(count(4), 6);
     assert_eq!(count(5), 11);
     assert_eq!(count(10), 2);
-    assert_eq!(SCHEDULE[5], 0);
-    assert_eq!(SCHEDULE[8], 3);
-    assert_eq!(SCHEDULE[57], 5);
+    // a week the executable marks differently follows the executable, not a constant
+    let mut image = synthetic_exe().image().to_vec();
+    image[DS_PARAGRAPH * 16 + SCHEDULE_AT + 8] = 0;
+    let altered = world().with_exe(Arc::new(Exe::from_image(image)));
+    assert_eq!(schedule_kind(&altered, 8), Some(0));
+}
+
+#[test]
+fn step_1_without_an_executable_stops_and_changes_nothing() {
+    let w0 = world();
+    let mut w = GuestWorld::load(w0.image().to_vec(), w0.league().clone()).unwrap();
+    w.set_u8(Region::State, 0, 4);
+    assert!(week::step1_week(&mut w).is_err());
+    assert_eq!(w.u8(Region::State, 0), 4);
 }
 
 #[test]
@@ -74,7 +115,7 @@ fn step_1_increments_the_week_and_clears_on_a_league_week() {
     w.region_mut(Region::State)[0x44..0x44 + 20].fill(0xBB);
     w.set_u8(Region::State, 0x2F, 0xCC);
     w.set_u8(Region::State, 0x58, 0xDD);
-    assert_eq!(week::step1_week(&mut w), 5);
+    assert_eq!(week::step1_week(&mut w), Ok(5));
     assert_eq!(w.u8(Region::State, 0), 5);
     assert_eq!(w.u8(Region::State, 4), 1);
     assert!(w.region(Region::State)[0x30..0x30 + 20]
@@ -93,7 +134,7 @@ fn step_1_keeps_the_bytes_on_a_cup_week() {
     set_week(&mut w, 7); // -> week 8, the League Cup
     w.region_mut(Region::State)[0x30..0x30 + 20].fill(0xAA);
     w.region_mut(Region::State)[0x44..0x44 + 20].fill(0xBB);
-    week::step1_week(&mut w);
+    week::step1_week(&mut w).unwrap();
     assert_eq!(w.u8(Region::State, 0), 8);
     assert!(w.region(Region::State)[0x30..0x30 + 20]
         .iter()
@@ -186,7 +227,12 @@ fn shipped() -> Option<GuestWorld> {
         .filter(|p| p.join("One-Nil96").is_dir())?;
     let save = std::fs::read(root.join("One-Nil96/SAVE1.1-0")).ok()?;
     let league = League::load(root.join("One-Nil96/ENGL-95.DAT")).ok()?;
-    Some(GuestWorld::load(save, league).unwrap())
+    let exe = Exe::load(root.join("One-Nil96/1-0.EXE")).ok()?;
+    Some(
+        GuestWorld::load(save, league)
+            .unwrap()
+            .with_exe(Arc::new(exe)),
+    )
 }
 
 #[test]
@@ -232,4 +278,19 @@ fn the_watched_and_new_game_stubs_name_their_owners() {
         Err(Unported("1B55:0BA1"))
     );
     assert_eq!(new_game::OWNER, "T206");
+}
+
+#[test]
+fn the_players_exe_holds_week_mds_schedule_at_a26a() {
+    let Some(w) = shipped() else {
+        eprintln!("skipped: no One-Nil96 originals");
+        return;
+    };
+    for week in 0..=58u8 {
+        assert_eq!(
+            schedule_kind(&w, week),
+            Some(kind_of(usize::from(week))),
+            "week {week}"
+        );
+    }
 }

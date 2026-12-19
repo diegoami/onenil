@@ -12,8 +12,10 @@
 //! wrapping, not idiomatic ownership: a week's rules index regions by
 //! pointer and record, as the original does.
 
+use crate::exe::Exe;
 use crate::world::{League, SAVE_SIZE};
 use std::ops::Range;
+use std::sync::Arc;
 
 /// The bytes a save shares with its league file (R24/R25 and R03's place).
 const HEADER: usize = 3;
@@ -244,6 +246,7 @@ impl LeagueRegion {
 pub struct GuestWorld {
     image: Vec<u8>,
     league: League,
+    exe: Option<Arc<Exe>>,
 }
 
 impl GuestWorld {
@@ -263,7 +266,26 @@ impl GuestWorld {
         Ok(Self {
             image: save,
             league,
+            exe: None,
         })
+    }
+
+    /// [designed: T237, CLAUDE.md rule 17] Attach the player's own `1-0.EXE`: the rules that read
+    /// tables of the data segment read them through [`GuestWorld::ds`], never from a copy of theirs.
+    pub fn with_exe(mut self, exe: Arc<Exe>) -> Self {
+        self.exe = Some(exe);
+        self
+    }
+
+    /// The executable, when one is attached.
+    pub fn exe(&self) -> Option<&Exe> {
+        self.exe.as_deref()
+    }
+
+    /// `len` bytes of the executable's initialised data segment from `DS:offset` (None without an
+    /// executable, or beyond the initialised part).
+    pub fn ds(&self, offset: usize, len: usize) -> Option<&[u8]> {
+        self.exe.as_deref()?.ds(offset, len)
     }
 
     /// The league file, read-only.
