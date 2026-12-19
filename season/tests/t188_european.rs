@@ -6,6 +6,16 @@ use onenil_campaign::world::{League, SAVE_SIZE};
 use onenil_season::week::european::{run, sort_groups, European};
 use onenil_season::{guest_rng, Inputs, Unported};
 
+/// [designed: T237] The data-segment bytes these scenarios read, stated here (the venue nibbles of a pair and the prize of
+/// kind 8); the original's tables are not copied.
+fn exe() -> onenil_campaign::exe::Exe {
+    onenil_campaign::exe::Exe::synthetic(&[
+        (0x113C, &[1, 2]),
+        (0x113E, &[0, 2]),
+        (0x108A + 16, &75u16.to_le_bytes()),
+    ])
+}
+
 fn world() -> GuestWorld {
     let mut save = vec![0u8; SAVE_SIZE];
     save[0] = 9;
@@ -14,7 +24,9 @@ fn world() -> GuestWorld {
     let mut data = vec![0u8; 16_299 + n + 1 + 7_844 + 3_921 * 2 + 176 * 2 + 528 + 3_920 * 2];
     data[..3].copy_from_slice(&save[..3]);
     data[4..6].copy_from_slice(&(n as u16).to_le_bytes());
-    let mut w = GuestWorld::load(save, League::new(data).unwrap()).unwrap();
+    let mut w = GuestWorld::load(save, League::new(data).unwrap())
+        .unwrap()
+        .with_exe(std::sync::Arc::new(exe()));
     for i in 0..176 {
         w.set_u8(Region::TableOrder, i, i as u8 + 1);
     }
@@ -22,7 +34,7 @@ fn world() -> GuestWorld {
 }
 
 fn eu<'a>(w: &'a mut GuestWorld, rng: &'a mut onenil_season::GameRng) -> European<'a> {
-    European { world: w, rng }
+    European::new(w, rng).unwrap()
 }
 
 fn cal(w: &GuestWorld, club: u8, week: u8) -> [u8; 3] {
@@ -384,7 +396,11 @@ fn corpus(root: &std::path::Path) -> Vec<(String, GuestWorld)> {
         for f in files {
             let data = std::fs::read(&f).unwrap();
             if data[..3] == save[..3] {
+                // rule 17: the tables are read from the player's own 1-0.EXE
+                let exe = onenil_campaign::exe::Exe::load(root.join("One-Nil96").join("1-0.EXE"))
+                    .unwrap();
                 if let Ok(w) = GuestWorld::load(save.clone(), League::new(data).unwrap()) {
+                    let w = w.with_exe(std::sync::Arc::new(exe));
                     out.push((dir.file_name().unwrap().to_string_lossy().into_owned(), w));
                 }
                 break;
