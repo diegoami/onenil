@@ -1,10 +1,42 @@
 //! T195: the season end's clubs (F173, F174, F179, F180, F185): the scores and ranks, the club-list reorder with its three promotion and
 //! relegation swaps and the finalists at 13-16, the levels, the ratings and the club links, on synthetic worlds (no original byte); the
 //! corpus tests read the player's own saves and skip without them (rule 14).
+use onenil_campaign::exe::Exe;
 use onenil_campaign::guest::{GuestWorld, Region};
 use onenil_campaign::world::{League, SAVE_SIZE};
 use onenil_season::season_end::clubs::{run, Clubs};
 use onenil_season::{guest_rng, Inputs};
+
+/// [designed: T237] The data-segment bytes these scenarios read, stated here, not copied from the original: a
+/// made-up score table (twice the draw), the Pascal sets of F180 item 3 (the last three of a level and the first
+/// three of the next, boundaries 32, 48, 64), the home country's score, and the short tables of F173/F185.
+fn score_t(i: usize) -> u8 {
+    (2 * i) as u8
+}
+
+fn exe() -> Exe {
+    let mut lose = [0u8; 32];
+    let mut gain = [0u8; 32];
+    for b in [32usize, 48, 64] {
+        for e in [b - 2, b - 1, b] {
+            lose[e >> 3] |= 1 << (e & 7);
+        }
+        for e in [b + 1, b + 2, b + 3] {
+            gain[e >> 3] |= 1 << (e & 7);
+        }
+    }
+    let table: Vec<u8> = (0..16).map(score_t).collect();
+    Exe::synthetic(&[
+        (0x0221, &table),
+        (0x0232, &lose),
+        (0x0252, &gain),
+        (0x0E69 + 9, &[100]),
+        (0x021A, &[220, 200, 185, 180, 178, 178, 200]),
+        (0x1088, &[40, 12, 8]),
+        (0x02D8, &[32, 48, 64]),
+        (0x0360, &[3, 253]),
+    ])
+}
 
 /// A world whose league file gives club `c` the country `country(c)`; the game's country is 9; the list is `1 ..= 176`.
 fn world(country: impl Fn(usize) -> u8) -> GuestWorld {
@@ -18,7 +50,9 @@ fn world(country: impl Fn(usize) -> u8) -> GuestWorld {
     for c in 0..176 {
         data[2_934 + c] = country(c + 1);
     }
-    let mut w = GuestWorld::load(save, League::new(data).unwrap()).unwrap();
+    let mut w = GuestWorld::load(save, League::new(data).unwrap())
+        .unwrap()
+        .with_exe(std::sync::Arc::new(exe()));
     for i in 0..176 {
         w.set_u8(Region::TableOrder, i, i as u8 + 1);
     }
@@ -31,7 +65,7 @@ fn home(_: usize) -> u8 {
 }
 
 fn clubs<'a>(w: &'a mut GuestWorld, rng: &'a mut onenil_season::GameRng) -> Clubs<'a> {
-    Clubs { world: w, rng }
+    Clubs::new(w, rng).unwrap()
 }
 
 fn list(w: &GuestWorld) -> Vec<u8> {
@@ -152,7 +186,7 @@ fn levels_and_places_follow_the_list_positions() {
 /// F180: the scores of the list positions (replayed with an independent generator), the rank by score, the cleared scores.
 #[test]
 fn the_scores_are_ranked_and_cleared() {
-    let table = [0u32, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16];
+    let table: Vec<u32> = (0..16).map(|i| u32::from(score_t(i))).collect();
     let mut w = world(home);
     w.set_u16(Region::Seed, 0, 4242);
     w.set_u8(Region::Clubs62, 62 * 4 + 0x34, 250); // club 5 starts high: saturates at 255
@@ -370,7 +404,11 @@ fn load(root: &std::path::Path, save: &std::path::Path) -> Option<GuestWorld> {
     for f in files {
         let data = std::fs::read(&f).unwrap();
         if data[..3] == save[..3] {
-            return GuestWorld::load(save, League::new(data).unwrap()).ok();
+            // rule 17: the tables are read from the player's own 1-0.EXE
+            let exe = Exe::load(root.join("One-Nil96").join("1-0.EXE")).ok()?;
+            return GuestWorld::load(save, League::new(data).unwrap())
+                .ok()
+                .map(|w| w.with_exe(std::sync::Arc::new(exe)));
         }
     }
     None

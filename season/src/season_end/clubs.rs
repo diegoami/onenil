@@ -19,30 +19,77 @@ pub const ROUTINE: &str = "01EF:25FD";
 
 const CLUB_RECORD: usize = 62;
 const CLUBS: usize = 176;
-/// `DS:0221`: the score table by a draw of 1 ..= 15 (F180 item 2). [confirmed: F180]
-const SCORE_T: [u16; 16] = [0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16];
-/// The Pascal sets `DS:0232` and `DS:0252` (F180 item 3): the last three of the levels 1-3 and the first three of the next.
-const SET_LOSE: [u16; 9] = [30, 31, 32, 46, 47, 48, 62, 63, 64];
-const SET_GAIN: [u16; 9] = [33, 34, 35, 49, 50, 51, 65, 66, 67];
-/// `DS:0E69[country]` for a country byte up to 0x20, else 0x61 (`1B55:0000`). [confirmed: F180 item 4]
-const COUNTRY_SCORE: [u8; 33] = [
-    14, 50, 89, 108, 97, 50, 97, 84, 75, 100, 75, 115, 117, 89, 97, 65, 119, 50, 50, 65, 105, 65,
-    97, 106, 100, 97, 110, 97, 89, 97, 113, 60, 105,
-];
-/// `DS:021A`: the level table of the blend (F173 item 1); `DS:1088`: the step caps (item 2).
-const LEVEL_T1: [u8; 7] = [220, 200, 185, 180, 178, 178, 200];
-const STEP_T2: [u8; 3] = [40, 12, 8];
-/// `DS:02D8 ..`: the level boundaries of the promotion swaps; `DS:0360`: the moves (+3 and -3) (F185 item 2).
-const BOUNDARIES: [u8; 3] = [32, 48, 64];
-const MOVES: [u8; 2] = [3, 253];
+/// [designed: T237, CLAUDE.md rule 17] The data-segment tables of this part, read from the player's own
+/// `1-0.EXE` (`GuestWorld::ds`); none is copied here. `DS:0221` the score table by a draw of 1 ..= 15
+/// (bytes; F180 item 2); the Pascal sets `DS:0232` and `DS:0252` (32-byte bit sets, F180 item 3: the last
+/// three of the levels 1-3 and the first three of the next); `DS:0E69[country]` the country score
+/// (F180 item 4, a country byte up to 0x20); `DS:021A` the level table of the blend and `DS:1088` the step
+/// caps (F173 items 1 and 2); `DS:02D8` the level boundaries of the promotion swaps and `DS:0360` the
+/// moves (+3 and -3) (F185 item 2).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Tables {
+    score_t: [u16; 16],
+    set_lose: [u8; 32],
+    set_gain: [u8; 32],
+    country_score: [u8; 33],
+    level_t1: [u8; 7],
+    step_t2: [u8; 3],
+    boundaries: [u8; 3],
+    moves: [u8; 2],
+}
+
+impl Tables {
+    fn read_with<'a>(ds: impl Fn(usize, usize) -> Option<&'a [u8]>) -> Option<Self> {
+        let mut score_t = [0u16; 16];
+        for (t, b) in score_t.iter_mut().zip(ds(0x0221, 16)?) {
+            *t = u16::from(*b);
+        }
+        Some(Self {
+            score_t,
+            set_lose: ds(0x0232, 32)?.try_into().ok()?,
+            set_gain: ds(0x0252, 32)?.try_into().ok()?,
+            country_score: ds(0x0E69, 33)?.try_into().ok()?,
+            level_t1: ds(0x021A, 7)?.try_into().ok()?,
+            step_t2: ds(0x1088, 3)?.try_into().ok()?,
+            boundaries: ds(0x02D8, 3)?.try_into().ok()?,
+            moves: ds(0x0360, 2)?.try_into().ok()?,
+        })
+    }
+
+    /// The tables of the world's attached executable.
+    pub fn read(world: &GuestWorld) -> Result<Self, Unported> {
+        Self::read_with(|o, n| world.ds(o, n)).ok_or(Unported(
+            "DS:0221 tables of 01EF:25FD (no 1-0.EXE attached, or a short one)",
+        ))
+    }
+
+    /// The tables of an executable (a synthetic one in the tests).
+    pub fn from_exe(exe: &onenil_campaign::exe::Exe) -> Option<Self> {
+        Self::read_with(|o, n| exe.ds(o, n))
+    }
+
+    /// Whether `element` is in a Pascal set of 32 bytes.
+    fn member(set: &[u8; 32], element: u16) -> bool {
+        set.get(usize::from(element >> 3))
+            .is_some_and(|b| b >> (element & 7) & 1 != 0)
+    }
+}
 
 /// The season end's clubs on the guest world, with the game's random stream.
 pub struct Clubs<'a> {
     pub world: &'a mut GuestWorld,
     pub rng: &'a mut GameRng,
+    /// The data-segment tables of the world's executable.
+    pub tables: Tables,
 }
 
-impl Clubs<'_> {
+impl<'a> Clubs<'a> {
+    /// The season end's clubs over a world; it needs its `1-0.EXE` attached (`GuestWorld::with_exe`).
+    pub fn new(world: &'a mut GuestWorld, rng: &'a mut GameRng) -> Result<Self, Unported> {
+        let tables = Tables::read(world)?;
+        Ok(Self { world, rng, tables })
+    }
+
     fn draw(&mut self, n: u16, site: &'static str) -> u16 {
         self.rng.draw(self.world.image_mut(), n, site)
     }
@@ -106,11 +153,11 @@ impl Clubs<'_> {
     }
 
     /// `1B55:0000(country)`.
-    fn country_score(country: u8) -> u16 {
+    fn country_score(&self, country: u8) -> u16 {
         if country > 0x20 {
             0x61
         } else {
-            u16::from(COUNTRY_SCORE[usize::from(country)])
+            u16::from(self.tables.country_score[usize::from(country)])
         }
     }
 
@@ -123,13 +170,13 @@ impl Clubs<'_> {
                 1..=16 => {
                     let home = self.is_home(club);
                     let site = if home { "01EF:262F" } else { "01EF:265B" };
-                    let t = SCORE_T[self.draw(15, site) as usize];
+                    let t = self.tables.score_t[self.draw(15, site) as usize];
                     base.wrapping_add(if home { t >> 1 } else { t })
                 }
                 17..=80 => {
-                    if SET_LOSE.contains(&(i as u16)) {
+                    if Tables::member(&self.tables.set_lose, i as u16) {
                         base.wrapping_sub(6)
-                    } else if SET_GAIN.contains(&(i as u16)) {
+                    } else if Tables::member(&self.tables.set_gain, i as u16) {
                         base.wrapping_add(6)
                     } else {
                         base
@@ -137,9 +184,9 @@ impl Clubs<'_> {
                 }
                 81..=96 if self.is_home(club) => base,
                 _ => {
-                    let t = SCORE_T
+                    let t = self.tables.score_t
                         [self.draw(15, if i <= 96 { "01EF:2740" } else { "01EF:278B" }) as usize];
-                    t.wrapping_add(Self::country_score(self.country(club)))
+                    t.wrapping_add(self.country_score(self.country(club)))
                 }
             };
             self.add_score(club, v);
@@ -242,7 +289,7 @@ impl Clubs<'_> {
         for k in 1..=6 {
             let e = self.entry(k);
             if e == p6 || e == p8 {
-                let v = MOVES[usize::from(e == p8)];
+                let v = self.tables.moves[usize::from(e == p8)];
                 self.set_entry(k, e.wrapping_add(v));
                 break;
             }
@@ -262,7 +309,7 @@ impl Clubs<'_> {
                 }
             }
         }
-        for b in BOUNDARIES {
+        for b in self.tables.boundaries {
             for k in 1..=3u8 {
                 self.exchange(copy, b - 3 + k, b + k);
             }
@@ -412,7 +459,7 @@ impl Clubs<'_> {
         }
         for i in 1..=CLUBS {
             let c = self.list(i);
-            let t1 = u16::from(LEVEL_T1[self.level_index(c, 7)?]);
+            let t1 = u16::from(self.tables.level_t1[self.level_index(c, 7)?]);
             let rank = u16::from(self.rec(c, 0x33));
             let r = u16::from(self.world.u8(Region::D936, usize::from(c) - 1));
             let sum = (3 * r + 3).wrapping_add(t1.wrapping_sub(rank));
@@ -428,7 +475,8 @@ impl Clubs<'_> {
             if self.is_human(c) || (self.rec(c, 0x37) as i8) >= 3 {
                 continue;
             }
-            let cap = STEP_T2[self.level_index(c, 3).map_err(|_| Unported("1B55:2A7C"))?];
+            let cap =
+                self.tables.step_t2[self.level_index(c, 3).map_err(|_| Unported("1B55:2A7C"))?];
             if cap > self.world.u8(Region::D9e6, usize::from(c) - 1) {
                 self.world.add_u8(Region::D9e6, usize::from(c) - 1, 5);
             }
@@ -549,7 +597,7 @@ impl Clubs<'_> {
 /// The season-end entry's part (`01EF:3DCE` calls `25FD`): the scores, the ranks and the cleared scores. The head's parts (`reorder`,
 /// `levels`, `blend`, `step`, `staff`, `links` of [`Clubs`]) are called by the new season's head (T196) in `01EF:2CD1`'s order.
 pub fn run(world: &mut GuestWorld, rng: &mut GameRng, _inputs: &Inputs) -> Result<(), Unported> {
-    Clubs { world, rng }.score_and_rank();
+    Clubs::new(world, rng)?.score_and_rank();
     Ok(())
 }
 
@@ -557,6 +605,29 @@ fn fnv(bytes: &[u8]) -> u32 {
     bytes.iter().fold(0x811C_9DC5u32, |h, &b| {
         (h ^ u32::from(b)).wrapping_mul(0x0100_0193)
     })
+}
+
+/// [designed: T237] The differential reads the data-segment bytes from the player's own `1-0.EXE` in
+/// `.cache` (`ONENIL_EXE` overrides); without it the differential answers nothing.
+fn diff_exe() -> Option<&'static onenil_campaign::exe::Exe> {
+    use std::sync::OnceLock;
+    static EXE: OnceLock<Option<onenil_campaign::exe::Exe>> = OnceLock::new();
+    EXE.get_or_init(|| {
+        let path = std::env::var_os("ONENIL_EXE")
+            .map(std::path::PathBuf::from)
+            .or_else(|| {
+                // beside the crate, or (a copy of the crate under a temporary directory) from the cwd up
+                let here = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+                let cwd = std::env::current_dir().ok()?;
+                [here]
+                    .into_iter()
+                    .chain(cwd.ancestors().map(std::path::Path::to_path_buf))
+                    .map(|d| d.join(".cache/One-Nil96/1-0.EXE"))
+                    .find(|p| p.exists())
+            })?;
+        onenil_campaign::exe::Exe::load(path).ok()
+    })
+    .as_ref()
 }
 
 /// The staff entries the differential world holds.
@@ -621,6 +692,7 @@ pub fn diff(input: &str) -> Option<String> {
         let mut clubs = Clubs {
             world: &mut w,
             rng: &mut rng,
+            tables: Tables::from_exe(diff_exe()?)?,
         };
         match op {
             "rank" => clubs.score_and_rank(),

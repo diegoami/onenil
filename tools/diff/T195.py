@@ -16,7 +16,7 @@ from pathlib import Path
 TASK = "T195"
 RULE = "season_end::clubs"
 # one comparison of the port flipped, for `diff_rules.py --mutate`: the reorder's promotion swap moves the entry the other way
-MUTATION = ("season/src/season_end/clubs.rs", "const MOVES: [u8; 2] = [3, 253];", "const MOVES: [u8; 2] = [253, 3];")
+MUTATION = ("season/src/season_end/clubs.rs", "self.tables.moves[usize::from(e == p8)]", "self.tables.moves[usize::from(e != p8)]")
 
 DS, SS = 0x2864, 0x9000
 SEG = {"recs": 0x4000, "state": 0x5000, "ctry": 0x6000, "dcc8": 0x7000, "dcd4": 0x8000, "dccc": 0xA000, "dcd0": 0xB000}
