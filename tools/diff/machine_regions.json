@@ -1,0 +1,239 @@
+{
+ "note": "[designed: T240] Every region of the data segment where the native machine differs from the original's start state (the oracle's T04-load state with a save laid over it), with what it is, its writer and the archaeology prerequisite. Bounds only: no original byte. Checked by tools/machine_check.py.",
+ "regions": [
+  {
+   "from": "0020",
+   "to": "0021",
+   "class": "ui state",
+   "what": "the configuration box's row (F167)",
+   "writer": "0006:10BF (the box)",
+   "prerequisite": "none for the week: UI position",
+   "bytes": 1
+  },
+  {
+   "from": "00E0",
+   "to": "00E1",
+   "class": "ui state",
+   "what": "the main menu's row (F167)",
+   "writer": "the weekly loop 0006:1B52 / menu code",
+   "prerequisite": "none for the week: UI position",
+   "bytes": 1
+  },
+  {
+   "from": "0EC4",
+   "to": "0EC5",
+   "class": "load state",
+   "what": "the load's first-pass flag (1 in the file, 0 after the load; read at 1B55:096D-0984)",
+   "writer": "1B55:0CF2 / 091D",
+   "prerequisite": "T199/T203 when the window saves and loads; none for the week",
+   "bytes": 1
+  },
+  {
+   "from": "0F20",
+   "to": "0F21",
+   "class": "ui state",
+   "what": "a one-byte flag the file holds as 1 (F249 cites it)",
+   "writer": "a screen routine of F249",
+   "prerequisite": "none for the week",
+   "bytes": 1
+  },
+  {
+   "from": "A4E8",
+   "to": "A52B",
+   "class": "runtime state",
+   "what": "the cells around the RNG seed word A51C (the seed itself is the save's R38 and matches); words 3F44 / 7E80 / 9FFF ... are written once at start",
+   "writer": "the Pascal runtime's start (24BC) ",
+   "prerequisite": "archaeology: name the writer in the start-up path (0000:0000 -> 1B55:7BDE, 1B55:0CF2, the unit inits of 24BC and 232A); no ported rule reads it yet, so a port that does takes this first",
+   "bytes": 67
+  },
+  {
+   "from": "D08D",
+   "to": "D09E",
+   "class": "unattributed scalars",
+   "what": "dwords the start writes (B800 is the text video segment)",
+   "writer": "start-up",
+   "prerequisite": "archaeology: name the writer in the start-up path (0000:0000 -> 1B55:7BDE, 1B55:0CF2, the unit inits of 24BC and 232A); no ported rule reads it yet, so a port that does takes this first",
+   "bytes": 17
+  },
+  {
+   "from": "D0D0",
+   "to": "D0D2",
+   "class": "unattributed scalars",
+   "what": "one word",
+   "writer": "start-up",
+   "prerequisite": "archaeology: name the writer in the start-up path (0000:0000 -> 1B55:7BDE, 1B55:0CF2, the unit inits of 24BC and 232A); no ported rule reads it yet, so a port that does takes this first",
+   "bytes": 2
+  },
+  {
+   "from": "D1D4",
+   "to": "D1DB",
+   "class": "unattributed scalars",
+   "what": "seven bytes",
+   "writer": "start-up",
+   "prerequisite": "archaeology: name the writer in the start-up path (0000:0000 -> 1B55:7BDE, 1B55:0CF2, the unit inits of 24BC and 232A); no ported rule reads it yet, so a port that does takes this first",
+   "bytes": 7
+  },
+  {
+   "from": "D676",
+   "to": "D698",
+   "class": "file state",
+   "what": "four dwords and the league file's name string ENGL-95.DAT (the loader 1B55:0730's file)",
+   "writer": "1B55:013C (the name builder), 1B55:0730",
+   "prerequisite": "T199 when a window loads files; none for the week",
+   "bytes": 34
+  },
+  {
+   "from": "D6EC",
+   "to": "D6F0",
+   "class": "path state",
+   "what": "a path string ('C:\\\\', F251/F242)",
+   "writer": "24BC:14EE (the path splitter)",
+   "prerequisite": "none for the week",
+   "bytes": 4
+  },
+  {
+   "from": "D731",
+   "to": "D74B",
+   "class": "path state",
+   "what": "the save's file name 'SAVE1.1-0' and its path (F251)",
+   "writer": "1B55:0C3A / 24BC:14EE",
+   "prerequisite": "T199 (writing the save through T166's writer); none for the week",
+   "bytes": 26
+  },
+  {
+   "from": "D7A4",
+   "to": "D7D6",
+   "class": "far pointer cells",
+   "what": "the heap addresses of the league and save far blocks ([DS:D7A6]...[DS:D7D2]); the machine addresses a block by its GuestWorld region, not by address",
+   "writer": "1B55:0730 / 0C3A (the allocations)",
+   "prerequisite": "not needed: regions replace heap addresses",
+   "bytes": 50
+  },
+  {
+   "from": "DCB6",
+   "to": "DCE6",
+   "class": "far pointer cells",
+   "what": "the heap addresses of the save blocks R36, R39-R45, R49 ([DS:DCB6]...)",
+   "writer": "1B55:0C3A (the allocations)",
+   "prerequisite": "not needed: regions replace heap addresses",
+   "bytes": 48
+  },
+  {
+   "from": "DD5B",
+   "to": "DD65",
+   "class": "unattributed scalars",
+   "what": "ten bytes among the pointer cells",
+   "writer": "start-up",
+   "prerequisite": "archaeology: name the writer in the start-up path (0000:0000 -> 1B55:7BDE, 1B55:0CF2, the unit inits of 24BC and 232A); no ported rule reads it yet, so a port that does takes this first",
+   "bytes": 10
+  },
+  {
+   "from": "DE06",
+   "to": "DE45",
+   "class": "runtime state",
+   "what": "a copyright string and the start's scalars",
+   "writer": "start-up",
+   "prerequisite": "archaeology: name the writer in the start-up path (0000:0000 -> 1B55:7BDE, 1B55:0CF2, the unit inits of 24BC and 232A); no ported rule reads it yet, so a port that does takes this first",
+   "bytes": 63
+  },
+  {
+   "from": "DE82",
+   "to": "DE8B",
+   "class": "runtime pointers",
+   "what": "[DS:DE84], the far pointer to the seed cell (F02, F167), the key cell DE88 (F233) and neighbours",
+   "writer": "24BC:1F1F-1F27 (the seed pointer), the key reader",
+   "prerequisite": "not needed: the seed is a region (T167); DE88 is a UI cell",
+   "bytes": 9
+  },
+  {
+   "from": "DEFA",
+   "to": "DF15",
+   "class": "path state",
+   "what": "file path strings (F251)",
+   "writer": "24BC:14EE",
+   "prerequisite": "none for the week",
+   "bytes": 27
+  },
+  {
+   "from": "DFDC",
+   "to": "DFE0",
+   "class": "path state",
+   "what": "the string 'C:\\\\'",
+   "writer": "24BC:14EE",
+   "prerequisite": "none for the week",
+   "bytes": 4
+  },
+  {
+   "from": "E021",
+   "to": "E025",
+   "class": "path state",
+   "what": "the string '*.*'",
+   "writer": "24BC:14EE",
+   "prerequisite": "none for the week",
+   "bytes": 4
+  },
+  {
+   "from": "E080",
+   "to": "E084",
+   "class": "path state",
+   "what": "the current directory (F251: DS:E080)",
+   "writer": "24BC:141F, 1EEE",
+   "prerequisite": "none for the week",
+   "bytes": 4
+  },
+  {
+   "from": "E0C5",
+   "to": "E0C9",
+   "class": "path state",
+   "what": "the default name '*.*' (F251)",
+   "writer": "24BC:1EEE",
+   "prerequisite": "none for the week",
+   "bytes": 4
+  },
+  {
+   "from": "E0DA",
+   "to": "E0E4",
+   "class": "unattributed scalars",
+   "what": "ten bytes",
+   "writer": "start-up",
+   "prerequisite": "archaeology: name the writer in the start-up path (0000:0000 -> 1B55:7BDE, 1B55:0CF2, the unit inits of 24BC and 232A); no ported rule reads it yet, so a port that does takes this first",
+   "bytes": 10
+  },
+  {
+   "from": "F57A",
+   "to": "F5A5",
+   "class": "display state",
+   "what": "the palette copy (6-bit DAC values)",
+   "writer": "232A video start / 24BC:1AD5 (F03 R22)",
+   "prerequisite": "none for the week: display",
+   "bytes": 43
+  },
+  {
+   "from": "F872",
+   "to": "F946",
+   "class": "display state",
+   "what": "the video-state word F872 (F236) and a table of screen cells (20 13)",
+   "writer": "232A / 24BC video routines",
+   "prerequisite": "none for the week: display",
+   "bytes": 212
+  },
+  {
+   "from": "FA26",
+   "to": "FA46",
+   "class": "runtime state",
+   "what": "the runtime's saved frame and exit state",
+   "writer": "24BC start",
+   "prerequisite": "none for the week",
+   "bytes": 32
+  },
+  {
+   "from": "FB26",
+   "to": "FB74",
+   "class": "runtime state",
+   "what": "the saved interrupt vectors (F000:CA60 ... the BIOS) and the runtime's exit chain",
+   "writer": "24BC start",
+   "prerequisite": "none for the week",
+   "bytes": 78
+  }
+ ]
+}
