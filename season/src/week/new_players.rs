@@ -212,13 +212,17 @@ pub fn free_id(world: &mut GuestWorld, rng: &mut GameRng, club: usize) -> usize 
     }
     let start = usize::from(rng.draw(world.image_mut(), 0xDC0, "1B55:5BFB")) - 1;
     let mut id = start;
-    while world.u8(Region::Players8, p8(id, 0)) != 0 {
+    // [designed] one lap at most: the original loops for ever on a full table, which no game reaches
+    for _ in 0..=0xDC0 {
+        if world.u8(Region::Players8, p8(id, 0)) == 0 {
+            return id;
+        }
         id += 1;
         if id > 0xDC0 {
             id = 1;
         }
     }
-    id
+    0
 }
 
 /// [confirmed: F188, `1B55:6170`] a new player for `slot` (1..=20) of `club`, of `position`; the draws come
@@ -326,6 +330,14 @@ pub fn close_squad(
     Some(())
 }
 
+/// [confirmed: F189 item 2, `06E8:2DC6` 2DFE-2E20] refill or close, the leaver's word already zero: a squad
+/// under 14 is refilled; at 14 or more a player whose byte `+6` is not 0 is not, and a goalkeeper is when the
+/// club needs one.
+pub fn refills(world: &GuestWorld, t: &Tables, club: usize, leaver_p6: u8) -> bool {
+    world.u8(Region::Clubs62, rec(club, 0x32)) < 14
+        || (leaver_p6 == 0 && needs_goalkeeper(world, t, club))
+}
+
 /// [confirmed: F189, `06E8:2DC6`] a player has left `club`: a new player takes his slot (a squad under 14,
 /// or a goalkeeper the club needs), or the squad closes up. A starter's closing needs `0AB9:9882`'s pick
 /// (F189: `4E81` unread), which the week does not port here: that case stops as `Unported`.
@@ -343,9 +355,7 @@ pub fn leave(
     };
     let p6 = world.u8(Region::Players8, p8(id, 6));
     world.set_u16(Region::Clubs62, rec(club, 2 * slot - 2), 0);
-    let size = world.u8(Region::Clubs62, rec(club, 0x32));
-    let replace = size < 14 || (p6 == 0 && needs_goalkeeper(world, t, club));
-    if replace {
+    if refills(world, t, club, p6) {
         refill(world, rng, t, club, slot, p6);
         return Ok(());
     }
@@ -448,5 +458,127 @@ pub fn generate(
         fitness,
         w,
         v,
+    }
+}
+
+/// The synthetic tables of the differential (a formula both sides compute; no original byte): see
+/// `tools/diff/T180.py`.
+pub fn diff_tables() -> Tables {
+    let mut t = Tables {
+        term: [0; 5],
+        age_base: [20, 23],
+        rating_base: [25, 30],
+        zero_age_base: [22, 27],
+        position_divisor: [0; 14],
+        names: [
+            5, 65, 66, 67, 68, 69, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        ],
+        quota: [2, 1, 1, 0, 1, 1, 2, 0],
+        rows: vec![0; 14 * 41],
+        slot_column: [0; 21],
+    };
+    for (i, v) in t.term.iter_mut().enumerate() {
+        *v = (10 * (i + 1) + 3) as u8;
+    }
+    // `DS:12CF[0]` is also `DS:12CE[1]` (the tables overlap in the data segment)
+    for (i, v) in t.position_divisor.iter_mut().enumerate() {
+        *v = if i == 0 { 30 } else { (3 + i % 5) as u8 };
+    }
+    for (i, v) in t.rows.iter_mut().enumerate() {
+        *v = ((i / 14) * 3 + (i % 14) * 7) as u8 % 13;
+    }
+    for (k, v) in t.slot_column.iter_mut().enumerate() {
+        *v = ((k * 5) % 13 + 1) as u8;
+    }
+    t
+}
+
+fn nums(input: &str) -> Option<(&str, Vec<i64>)> {
+    let mut it = input.split_whitespace();
+    let tag = it.next()?;
+    let v = it.map(|x| x.parse().ok()).collect::<Option<Vec<i64>>>()?;
+    Some((tag, v))
+}
+
+/// The rule differential's entry (`tools/diff_rules.py`, T168; `tools/diff/T180.py`). Tags:
+/// `gen id kp age base n pos`, `free seed b1 b2 b3 k occupied..`, `leave level size p6 slot picked
+/// w1..w20 p7_1..p7_20`, `rating age r base`.
+pub fn diff(input: &str) -> Option<String> {
+    let (tag, v) = nums(input)?;
+    let t = diff_tables();
+    match tag {
+        "rating" if v.len() == 3 => {
+            Some(rating_after_age(v[0] as u8, v[1] as u8, v[2] as u8).to_string())
+        }
+        "gen" if v.len() == 6 => {
+            let mut rng = GameRng::at(0);
+            let mut image = [0u8; 2];
+            let g = generate(
+                &mut rng,
+                &mut image[..],
+                &t,
+                v[0] as u16,
+                v[1] as usize,
+                v[2] as u8,
+                v[3] as u8,
+                v[4] as u16,
+                v[5] as u8,
+            );
+            Some(format!(
+                "{} {} {} {} {} {} {} {} {} {} {}",
+                g.d5,
+                g.age,
+                g.r,
+                g.rating,
+                g.d6,
+                u8::from(g.flagged),
+                g.term,
+                g.contract,
+                g.fitness,
+                g.w,
+                g.v
+            ))
+        }
+        "free" if v.len() >= 5 => {
+            let mut w = super::blank_world();
+            let rng = &mut crate::guest_rng();
+            rng.set_seed(w.image_mut(), v[0] as u16);
+            for (i, b) in v[1..4].iter().enumerate() {
+                w.set_u8(Region::Clubs62, 0x3B + i, *b as u8);
+            }
+            for occupied in &v[5..] {
+                w.set_u8(Region::Players8, p8(*occupied as usize, 0), 1);
+            }
+            Some(free_id(&mut w, rng, 1).to_string())
+        }
+        "leave" if v.len() == 5 + 40 => {
+            let mut w = super::blank_world();
+            w.set_u8(Region::Clubs62, rec(1, 0x37), v[0] as u8);
+            w.set_u8(Region::Clubs62, rec(1, 0x32), v[1] as u8);
+            let (p6, slot, picked) = (v[2] as u8, v[3] as usize, v[4] as usize);
+            for k in 0..20 {
+                let id = v[5 + k] as usize;
+                w.set_u16(Region::Clubs62, rec(1, 2 * k), id as u16);
+                w.set_u8(Region::Players8, p8(id, 7), v[25 + k] as u8);
+            }
+            let id = usize::from(w.u16(Region::Clubs62, rec(1, 2 * slot - 2)));
+            w.set_u16(Region::Clubs62, rec(1, 2 * slot - 2), 0);
+            let _ = id;
+            if refills(&w, &t, 1, p6) {
+                return Some("refill".into());
+            }
+            if close_squad(&mut w, 1, slot, picked, p6).is_none() {
+                return Some("none".into());
+            }
+            let words: Vec<String> = (0..20)
+                .map(|k| w.u16(Region::Clubs62, rec(1, 2 * k)).to_string())
+                .collect();
+            Some(format!(
+                "close {} {}",
+                w.u8(Region::Clubs62, rec(1, 0x32)),
+                words.join(" ")
+            ))
+        }
+        _ => None,
     }
 }
