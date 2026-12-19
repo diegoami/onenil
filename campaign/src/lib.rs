@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::{collections::BTreeSet, path::Path};
+pub mod exe;
 pub mod guest;
 pub mod league_campaign;
 pub mod league_display;
