@@ -219,12 +219,13 @@ fn originals() -> Option<PathBuf> {
         })
 }
 
-/// [confirmed: F125/T81, F205] the shipped save's first week, a friendly: gate receipts 38,761 and ground maintenance
-/// 7,750, by the rule from the save's own clubs, stadium and supporters, and the executable's tables. The attendance
-/// is two draws over the clubs' supports (the match's own draws precede it, so the seed here is a sweep): every seed's
-/// gate is `attendance x 3 / 2`, and the witnessed 38,761 (attendance 25,841) lies inside the window the seeds span.
+/// [confirmed: F125/T81, F205] the shipped save's first week, a friendly. Ground maintenance 7,750 is re-derived from the
+/// save's own stadium byte. The gate 38,761 is **not** re-derived here (Done-when 1 is not met for it): the attendance is
+/// two draws over the clubs' supports, and the draws that precede it in the week's stream arrive with the match day
+/// (lane M). What this test shows is a bound: every seed's gate is `attendance x 3 / 2`, and the witnessed attendance
+/// 25,841 (38,761 = 25,841 x 3 / 2) lies inside the window the seeds span.
 #[test]
-fn the_witnessed_friendly_week_from_the_shipped_save() {
+fn the_witnessed_friendly_week_is_inside_the_window_the_rule_spans() {
     let Some(root) = originals() else {
         eprintln!("skipped: no One-Nil96 files (ONENIL_ORIGINALS or .cache)");
         return;
