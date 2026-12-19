@@ -1,0 +1,13 @@
+//! [designed: T169] Stub for the season end: history, the question, autosave. Owner: T197. Until that task lands this
+//! returns `Unported("01EF:25FD")`; the port edits only this file.
+use crate::{GameRng, Inputs, Unported};
+use onenil_campaign::guest::GuestWorld;
+
+/// The task that ports this file.
+pub const OWNER: &str = "T197";
+/// The routine the first call reaches.
+pub const ROUTINE: &str = "01EF:25FD";
+
+pub fn run(_world: &mut GuestWorld, _rng: &mut GameRng, _inputs: &Inputs) -> Result<(), Unported> {
+    Err(Unported(ROUTINE))
+}

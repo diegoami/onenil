@@ -127,6 +127,7 @@ jobs:
       - name: Check the witnessed city skills screen
         run: python3 desktop/faithful/import_city_skills.py --research-root .cache/city-skills-source --check
       - run: cargo test --manifest-path campaign/Cargo.toml --locked
+      - run: cargo test --manifest-path season/Cargo.toml --locked
       - name: Check the witnessed Sevilla reference assets
         run: |
           python3 tools/sevilla_reference_inputs.py --research-root .cache/sevilla-source --check
@@ -137,6 +138,7 @@ jobs:
         run: |
           RUSTFLAGS=-Dwarnings cargo check --manifest-path engine/Cargo.toml --locked --all-targets
           RUSTFLAGS=-Dwarnings cargo check --manifest-path campaign/Cargo.toml --locked --all-targets
+          RUSTFLAGS=-Dwarnings cargo check --manifest-path season/Cargo.toml --locked --all-targets
           RUSTFLAGS=-Dwarnings cargo check --manifest-path desktop/faithful/Cargo.toml --locked --all-targets
       - name: Replay the owned interval against both original streams
         run: |

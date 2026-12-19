@@ -1,0 +1,9 @@
+[package]
+name = "onenil-season"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+onenil-engine = { path = "../engine" }
+onenil-campaign = { path = "../campaign" }

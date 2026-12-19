@@ -1,0 +1,13 @@
+//! [designed: T169] Stub for the international call-up. Owner: T185. Until that task lands this
+//! returns `Unported("1B55:6E74")`; the port edits only this file.
+use crate::{GameRng, Inputs, Unported};
+use onenil_campaign::guest::GuestWorld;
+
+/// The task that ports this file.
+pub const OWNER: &str = "T185";
+/// The routine the first call reaches.
+pub const ROUTINE: &str = "1B55:6E74";
+
+pub fn run(_world: &mut GuestWorld, _rng: &mut GameRng, _inputs: &Inputs) -> Result<(), Unported> {
+    Err(Unported(ROUTINE))
+}
