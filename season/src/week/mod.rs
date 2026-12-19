@@ -205,3 +205,45 @@ pub fn advance(
     report.steps_run.push(13);
     Ok(report)
 }
+
+/// A synthetic world (no original byte) for the differentials and the examples.
+pub fn blank_world() -> GuestWorld {
+    use onenil_campaign::world::{League, SAVE_SIZE};
+    let mut save = vec![0u8; SAVE_SIZE];
+    save[0] = 9;
+    let n = 40usize;
+    let mut data = vec![0u8; 16_299 + n + 1 + 7_844 + 3_921 * 2 + 176 * 2 + 528 + 3_920 * 2];
+    data[..3].copy_from_slice(&save[..3]);
+    data[4..6].copy_from_slice(&(n as u16).to_le_bytes());
+    GuestWorld::load(save, League::new(data).unwrap()).unwrap()
+}
+
+/// The differential of step 13 (`tools/step13_oracle.py`, `tools/diff/T169.py`): a line
+/// `week human1 human2 k1..k176 s1..s176` (`k<c>` the club's calendar kind at the byte step 13
+/// reads, `s<c>` its stale flag byte) answers the 176 flag bytes.
+pub fn diff(input: &str) -> Option<String> {
+    let v: Vec<u8> = input
+        .split_whitespace()
+        .map(|t| t.parse().ok())
+        .collect::<Option<_>>()?;
+    if v.len() != 3 + 2 * CLUBS {
+        return None;
+    }
+    let mut w = blank_world();
+    let week = v[0];
+    w.set_u8(Region::State, 0, week);
+    w.set_u8(Region::HumanClubs, 0, v[1]);
+    w.set_u8(Region::HumanClubs, 1, v[2]);
+    for c in 0..CLUBS {
+        let at = 174 * c + 3 * usize::from(week);
+        if at < Region::Clubs174.size() {
+            w.set_u8(Region::Clubs174, at, v[3 + c]);
+        }
+        w.set_u8(Region::Clubs62, 62 * c + RECORD62_FLAG, v[3 + CLUBS + c]);
+    }
+    step13_flags(&mut w);
+    let out: Vec<String> = (0..CLUBS)
+        .map(|c| w.u8(Region::Clubs62, 62 * c + RECORD62_FLAG).to_string())
+        .collect();
+    Some(out.join(" "))
+}
