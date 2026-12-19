@@ -7,7 +7,7 @@
 //! (`Unported`) or `OK`. The image after each week goes to `DIR/week-<n>.1-0`.
 use onenil_campaign::guest::GuestWorld;
 use onenil_campaign::world::League;
-use onenil_season::{advance, GameRng, Inputs};
+use onenil_season::{advance, guest_rng, Inputs};
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -25,7 +25,7 @@ fn main() {
         i += 2;
     }
     let mut world = GuestWorld::load(save, league).expect("a world");
-    let mut rng = GameRng::engine();
+    let mut rng = guest_rng();
     rng.attach_trace();
     for n in 1..=weeks {
         println!("W {n}");
