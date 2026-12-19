@@ -303,3 +303,19 @@ One line per task: `- [T<nn>](T<nn>.md): <title> (#<issue>).`
 - [T210 Gate G: the season with Watch match on, byte for byte](T210.md) (#347; [playable season](../playable-season.md), gate G).
 
 - [T212 Gate N: a new game byte for byte, and its first weeks](T212.md) (#348; [playable season](../playable-season.md), gate N).
+
+- [T213 The kit colours of a shown match (`0AB9:88DA`, F276)](T213.md) (issue to open; [playable season](../playable-season.md), gate G; [watched coverage](../watched-coverage.md)).
+
+- [T216 The managed side of a watched match: home, away, none](T216.md) (issue to open; [playable season](../playable-season.md), gate G; [watched coverage](../watched-coverage.md)).
+
+- [T219 Extra time and the penalty shoot-out in the watched match (F276)](T219.md) (issue to open; [playable season](../playable-season.md), gate G; [watched coverage](../watched-coverage.md)).
+
+- [T222 Conformance of the geometry, entity, queue and leaf routines (F260-F262, F278, F281, F283, F284, F287)](T222.md) (issue to open; [playable season](../playable-season.md), gate G; [watched coverage](../watched-coverage.md)).
+
+- [T225 Conformance of the action chain (F263-F267, F269, F270, F272, F273, F290, F293)](T225.md) (issue to open; [playable season](../playable-season.md), gate G; [watched coverage](../watched-coverage.md)).
+
+- [T228 Conformance of the clock chain, the phases and the roster (F268, F274, F277, F279, F282)](T228.md) (issue to open; [playable season](../playable-season.md), gate G; [watched coverage](../watched-coverage.md)).
+
+- [T231 The screens' projections beyond the captured clubs, names and formations](T231.md) (issue to open; [playable season](../playable-season.md), gate G; [watched coverage](../watched-coverage.md)).
+
+- [T234 The library and runtime callees the watched path reaches](T234.md) (issue to open; [playable season](../playable-season.md), gate G; [watched coverage](../watched-coverage.md)).
