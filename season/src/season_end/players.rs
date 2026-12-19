@@ -21,16 +21,42 @@ pub const CONTRACT: &str = "06E8:30CB";
 
 const CLUB_RECORD: usize = 62;
 const CLUBS: usize = 176;
-/// `DS:1312` (21, 24): the base of a new player's age, by `kp` (1 for a goalkeeper). [confirmed: F188 item 4]
-const AGE_BASE: [u8; 2] = [21, 24];
-/// `DS:12CE` (26, 29): the base of a new player's rating byte. [confirmed: F187 item 2.5]
-const RATING_BASE: [u8; 2] = [26, 29];
-/// `DS:1313`: the contract terms. [confirmed: F187 item 2.9]
-const TERMS: [u8; 5] = [24, 58, 116, 174, 232];
-/// `DS:12E3`: the 21 name classes (`DS:12E2[0]` = 21). [confirmed: F188 item 2]
-const NAME_CLASS: [u8; 21] = [
-    65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 82, 83, 84, 86, 87,
-];
+/// [designed: T237, CLAUDE.md rule 17] The data-segment tables of this part, read from the player's own
+/// `1-0.EXE` (`GuestWorld::ds`); none is copied here. `DS:1312` the base of a new player's age by `kp`
+/// (1 for a goalkeeper) [confirmed: F188 item 4]; `DS:12CE` the base of a new player's rating byte
+/// [confirmed: F187 item 2.5]; `DS:1313` the five contract terms [confirmed: F187 item 2.9]; `DS:12E3` the
+/// 21 name classes (`DS:12E2[0]` = 21) [confirmed: F188 item 2].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Tables {
+    age_base: [u8; 2],
+    rating_base: [u8; 2],
+    terms: [u8; 5],
+    name_class: [u8; 21],
+}
+
+impl Tables {
+    fn read_with<'a>(ds: impl Fn(usize, usize) -> Option<&'a [u8]>) -> Option<Self> {
+        Some(Self {
+            age_base: ds(0x1312, 2)?.try_into().ok()?,
+            rating_base: ds(0x12CE, 2)?.try_into().ok()?,
+            terms: ds(0x1313, 5)?.try_into().ok()?,
+            name_class: ds(0x12E3, 21)?.try_into().ok()?,
+        })
+    }
+
+    /// The tables of the world's attached executable.
+    pub fn read(world: &GuestWorld) -> Result<Self, Unported> {
+        Self::read_with(|o, n| world.ds(o, n)).ok_or(Unported(
+            "DS:1312 tables of 06E8:3123 (no 1-0.EXE attached, or a short one)",
+        ))
+    }
+
+    /// The tables of an executable (a synthetic one in the tests).
+    pub fn from_exe(exe: &onenil_campaign::exe::Exe) -> Option<Self> {
+        Self::read_with(|o, n| exe.ds(o, n))
+    }
+}
+
 /// The staff entry the stray decrement lands on (F176 item 3): entry 315, byte +0.
 const STRAY: usize = 4 * 315;
 
@@ -59,9 +85,17 @@ pub enum List {
 pub struct Players<'a> {
     pub world: &'a mut GuestWorld,
     pub rng: &'a mut GameRng,
+    /// The data-segment tables of the world's executable.
+    pub tables: Tables,
 }
 
-impl Players<'_> {
+impl<'a> Players<'a> {
+    /// The season end's players over a world; it needs its `1-0.EXE` attached (`GuestWorld::with_exe`).
+    pub fn new(world: &'a mut GuestWorld, rng: &'a mut GameRng) -> Result<Self, Unported> {
+        let tables = Tables::read(world)?;
+        Ok(Self { world, rng, tables })
+    }
+
     fn draw(&mut self, n: u16, site: &'static str) -> u16 {
         self.rng.draw(self.world.image_mut(), n, site)
     }
@@ -173,15 +207,15 @@ impl Players<'_> {
     fn contract(&mut self, id: u16) {
         let (age, r) = (i32::from(self.p8(id, 1)), i32::from(self.p8(id, 2)));
         let t = if age > r + 2 {
-            TERMS[1]
+            self.tables.terms[1]
         } else if age < 0x16 {
-            TERMS[self.draw(2, "1B55:65C4") as usize + 2]
+            self.tables.terms[self.draw(2, "1B55:65C4") as usize + 2]
         } else if age < 0x19 {
-            TERMS[self.draw(3, "1B55:65FF") as usize + 1]
+            self.tables.terms[self.draw(3, "1B55:65FF") as usize + 1]
         } else if age <= r || age == r + 1 {
-            TERMS[self.draw(2, "1B55:664E") as usize + 1]
+            self.tables.terms[self.draw(2, "1B55:664E") as usize + 1]
         } else {
-            TERMS[self.draw(4, "1B55:667D") as usize]
+            self.tables.terms[self.draw(4, "1B55:667D") as usize]
         };
         let rating = self.p8(id, 4);
         self.set_p15(id, 0xD, 0);
@@ -226,7 +260,7 @@ impl Players<'_> {
     /// `1B55:6170(club, slot, position)` (F188): a new player in the club's slot; returns his id.
     pub fn refill(&mut self, club: u8, slot: usize, position: u8) -> Result<u16, Unported> {
         let id = self.free_id(club)?;
-        let class = NAME_CLASS[self.draw(21, "1B55:5E6B") as usize - 1];
+        let class = self.tables.name_class[self.draw(21, "1B55:5E6B") as usize - 1];
         self.world.set_u8(Region::Initials, usize::from(id), class);
         self.clear_player(id);
         self.set_word(List::Club(club), slot, id);
@@ -238,12 +272,14 @@ impl Players<'_> {
         let a = self.draw(3, "1B55:6211") as u8;
         let b = self.draw(2, "1B55:6219") as u8;
         let kp = usize::from(self.p8(id, 7) == 0);
-        let age = AGE_BASE[kp].wrapping_add(b).wrapping_sub(a);
+        let age = self.tables.age_base[kp].wrapping_add(b).wrapping_sub(a);
         self.set_p8(id, 1, age);
         // 535B
         let ra = self.draw(3, "1B55:5378") as u8;
         let rb = self.draw(3, "1B55:5380") as u8;
-        let mut r = RATING_BASE[kp].wrapping_add(rb).wrapping_sub(ra);
+        let mut r = self.tables.rating_base[kp]
+            .wrapping_add(rb)
+            .wrapping_sub(ra);
         while i32::from(r) + 6 < i32::from(age) {
             r = r.wrapping_add(1);
         }
@@ -362,7 +398,7 @@ impl Players<'_> {
 /// The season end's ageing (`06E8:32E3`, called by the new season's state head `01EF:2CD1`, week.md step 10).
 /// It stops with `Unported("06E8:30CB")`, before changing anything, when a human club's player would reach the contract decision.
 pub fn run(world: &mut GuestWorld, rng: &mut GameRng, _inputs: &Inputs) -> Result<(), Unported> {
-    let mut players = Players { world, rng };
+    let mut players = Players::new(world, rng)?;
     if players.reaches_any_contract() {
         return Err(Unported(CONTRACT));
     }
@@ -373,6 +409,29 @@ fn fnv(bytes: &[u8]) -> u32 {
     bytes.iter().fold(0x811C_9DC5u32, |h, &b| {
         (h ^ u32::from(b)).wrapping_mul(0x0100_0193)
     })
+}
+
+/// [designed: T237] The differential reads the data-segment bytes from the player's own `1-0.EXE` in
+/// `.cache` (`ONENIL_EXE` overrides); without it the differential answers nothing.
+fn diff_exe() -> Option<&'static onenil_campaign::exe::Exe> {
+    use std::sync::OnceLock;
+    static EXE: OnceLock<Option<onenil_campaign::exe::Exe>> = OnceLock::new();
+    EXE.get_or_init(|| {
+        let path = std::env::var_os("ONENIL_EXE")
+            .map(std::path::PathBuf::from)
+            .or_else(|| {
+                // beside the crate, or (a copy of the crate under a temporary directory) from the cwd up
+                let here = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+                let cwd = std::env::current_dir().ok()?;
+                [here]
+                    .into_iter()
+                    .chain(cwd.ancestors().map(std::path::Path::to_path_buf))
+                    .map(|d| d.join(".cache/One-Nil96/1-0.EXE"))
+                    .find(|p| p.exists())
+            })?;
+        onenil_campaign::exe::Exe::load(path).ok()
+    })
+    .as_ref()
 }
 
 /// The rule differential's entry (`tools/diff_rules.py`, T168; the spec is `tools/diff/T194.py`).
@@ -429,6 +488,7 @@ pub fn diff(input: &str) -> Option<String> {
     let mut players = Players {
         world: &mut w,
         rng: &mut rng,
+        tables: Tables::from_exe(diff_exe()?)?,
     };
     if human && players.reaches_contract(List::Club(club)) {
         return Some("unported".into());
