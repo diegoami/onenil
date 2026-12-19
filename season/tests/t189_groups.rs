@@ -8,6 +8,55 @@ use onenil_season::week::european_groups::{
 };
 use onenil_season::{guest_rng, Inputs, Unported};
 
+/// [designed: T237] The data-segment bytes these scenarios read, stated here: the venue nibbles and prizes `European` reads, the
+/// six weeks of the group matches, and a made-up numbering of the twelve ordered pairs of a group (two matches a number, each club
+/// once a number: the rule F197 item 3 states, not the original's numbers); the original's tables are not copied.
+fn pair_number(i: usize, j: usize) -> u8 {
+    let order = [
+        (0, 1),
+        (2, 3),
+        (1, 0),
+        (3, 2),
+        (0, 2),
+        (1, 3),
+        (2, 0),
+        (3, 1),
+        (0, 3),
+        (1, 2),
+        (3, 0),
+        (2, 1),
+    ];
+    order
+        .iter()
+        .position(|&p| p == (i, j))
+        .map_or(0, |k| 1 + (k / 2) as u8)
+}
+
+fn exe() -> onenil_campaign::exe::Exe {
+    let numbers: Vec<u8> = (0..4)
+        .flat_map(|i| (0..4).map(move |j| pair_number(i, j)))
+        .collect();
+    onenil_campaign::exe::Exe::synthetic(&[
+        (0x113C, &[1, 2]),
+        (0x113E, &[0, 2]),
+        (0x108A + 12, &[100, 0, 75, 0, 75, 0]),
+        (0x032C, &numbers),
+        (0xA25C, &[27, 33, 39, 43, 48, 53]),
+        // the schedule's kind of the group weeks (5) and of week 22 (6)
+        (onenil_season::week::SCHEDULE_AT + 27, &[5]),
+        (onenil_season::week::SCHEDULE_AT + 33, &[5]),
+        (onenil_season::week::SCHEDULE_AT + 39, &[5]),
+        (onenil_season::week::SCHEDULE_AT + 43, &[5]),
+        (onenil_season::week::SCHEDULE_AT + 48, &[5]),
+        (onenil_season::week::SCHEDULE_AT + 53, &[5]),
+        (onenil_season::week::SCHEDULE_AT + 20, &[6]),
+        (onenil_season::week::SCHEDULE_AT + 22, &[6]),
+        (onenil_season::week::SCHEDULE_AT + 57, &[0]),
+        (onenil_season::week::SCHEDULE_AT + 10, &[0]),
+        (onenil_season::week::SCHEDULE_AT + 5, &[0]),
+    ])
+}
+
 fn world() -> GuestWorld {
     let mut save = vec![0u8; SAVE_SIZE];
     save[0] = 9;
@@ -16,7 +65,9 @@ fn world() -> GuestWorld {
     let mut data = vec![0u8; 16_299 + n + 1 + 7_844 + 3_921 * 2 + 176 * 2 + 528 + 3_920 * 2];
     data[..3].copy_from_slice(&save[..3]);
     data[4..6].copy_from_slice(&(n as u16).to_le_bytes());
-    let mut w = GuestWorld::load(save, League::new(data).unwrap()).unwrap();
+    let mut w = GuestWorld::load(save, League::new(data).unwrap())
+        .unwrap()
+        .with_exe(std::sync::Arc::new(exe()));
     for i in 0..176 {
         w.set_u8(Region::TableOrder, i, i as u8 + 1);
     }
@@ -75,11 +126,7 @@ fn the_group_draw_shuffles_the_winners_and_writes_the_twenty_four_matches() {
         let r = l.random(i as u32) as usize;
         order.swap(r - 1, i - 1);
     }
-    group_draw(&mut European {
-        world: &mut w,
-        rng: &mut guest_rng(),
-    })
-    .unwrap();
+    group_draw(&mut European::new(&mut w, &mut guest_rng()).unwrap()).unwrap();
     assert_eq!(&w.region(Region::Dca6)[..8], &order);
     assert_eq!(&w.region(Region::Dcae)[..8], &[1, 2, 3, 4, 5, 6, 7, 8]);
     assert_eq!(w.u16(Region::Seed, 0), l.0);
@@ -106,14 +153,15 @@ fn the_group_draw_shuffles_the_winners_and_writes_the_twenty_four_matches() {
             }
         }
     }
-    // DS:0327's first row: the first club hosts the third in week 27 (match 1), the second in week 48 (match 5), the fourth in week 53 (match 6)
+    // the made-up numbering's first row: the first club hosts the second in match 1 (week 27), the third in match 3 (week 39), the
+    // fourth in match 5 (week 48)
     assert_eq!(
         [
             cal(&w, order[0], 27)[1],
-            cal(&w, order[0], 48)[1],
-            cal(&w, order[0], 53)[1]
+            cal(&w, order[0], 39)[1],
+            cal(&w, order[0], 48)[1]
         ],
-        [order[2], order[1], order[3]]
+        [order[1], order[2], order[3]]
     );
     for &c in &order {
         assert_eq!(w.u8(Region::Clubs62, 62 * (usize::from(c) - 1) + 0x34), 4);
@@ -125,10 +173,7 @@ fn the_group_draw_needs_eight_winners() {
     let mut w = world();
     let before = w.image().to_vec();
     assert_eq!(
-        group_draw(&mut European {
-            world: &mut w,
-            rng: &mut guest_rng()
-        }),
+        group_draw(&mut European::new(&mut w, &mut guest_rng()).unwrap()),
         Err(Unported("06E8:120B"))
     );
     assert_eq!(w.image(), &before[..]);
@@ -183,11 +228,7 @@ fn the_final_pairs_the_group_winners_and_pays_twice_the_points() {
     for (i, p) in [3u8, 1, 2, 4, 6, 5, 7, 8].into_iter().enumerate() {
         w.set_u8(Region::Dcae, i, p);
     }
-    final_draw(&mut European {
-        world: &mut w,
-        rng: &mut guest_rng(),
-    })
-    .unwrap();
+    final_draw(&mut European::new(&mut w, &mut guest_rng()).unwrap()).unwrap();
     assert_eq!((w.u8(Region::State, 9), w.u8(Region::State, 10)), (13, 16));
     assert_eq!(
         (cal(&w, 13, 57), cal(&w, 16, 57)),
@@ -207,10 +248,7 @@ fn the_final_pairs_the_group_winners_and_pays_twice_the_points() {
     let mut w = world();
     let before = w.image().to_vec();
     assert_eq!(
-        final_draw(&mut European {
-            world: &mut w,
-            rng: &mut guest_rng()
-        }),
+        final_draw(&mut European::new(&mut w, &mut guest_rng()).unwrap()),
         Err(Unported("06E8:117C"))
     );
     assert_eq!(w.image(), &before[..]);
@@ -219,8 +257,12 @@ fn the_final_pairs_the_group_winners_and_pays_twice_the_points() {
 /// The week handler's group parts: the draw in week 22, the sort in the group weeks (kind 5 above 22, below 57), the final in week 53; `4A8F(0x1B, 1)` of T188 reaches the draw too.
 #[test]
 fn the_weeks_run_their_group_parts() {
-    assert!([27u8, 33, 39, 43, 48, 53].iter().all(|&k| is_group_week(k)));
-    assert!(![20u8, 22, 57, 10, 5].iter().any(|&k| is_group_week(k)));
+    assert!([27u8, 33, 39, 43, 48, 53]
+        .iter()
+        .all(|&k| is_group_week(&world(), k)));
+    assert!(![20u8, 22, 57, 10, 5]
+        .iter()
+        .any(|&k| is_group_week(&world(), k)));
     let mut w = world();
     second_round(&mut w);
     w.set_u8(Region::State, 0, 22);
@@ -279,7 +321,11 @@ fn corpus(root: &std::path::Path) -> Vec<(String, GuestWorld)> {
         for f in files {
             let data = std::fs::read(&f).unwrap();
             if data[..3] == save[..3] {
+                // rule 17: the tables are read from the player's own 1-0.EXE
+                let exe = onenil_campaign::exe::Exe::load(root.join("One-Nil96").join("1-0.EXE"))
+                    .unwrap();
                 if let Ok(w) = GuestWorld::load(save.clone(), League::new(data).unwrap()) {
+                    let w = w.with_exe(std::sync::Arc::new(exe));
                     out.push((dir.file_name().unwrap().to_string_lossy().into_owned(), w));
                 }
                 break;

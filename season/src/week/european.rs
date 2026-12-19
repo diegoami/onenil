@@ -17,20 +17,61 @@ pub const OWNER: &str = "T188";
 pub const ROUTINE: &str = "01EF:4A8F";
 
 const CLUB_RECORD: usize = 62;
-/// `DS:113C` and `DS:113E` (1, 2 and 0, 2): the venue nibbles of the two clubs of a pair, by `single` (F197 item 4). [confirmed: F197]
-const VENUE_FIRST: [u8; 2] = [1, 2];
-const VENUE_SECOND: [u8; 2] = [0, 2];
-/// `DS:108A`: the human prize by the competition kind, in thousands (word table, kinds 0 ..= 9). [confirmed: `1B55:353D`; read here, not in F198]
-const PRIZE: [u16; 10] = [8, 13105, 53, 25, 40, 0, 100, 75, 75, 16643];
+/// [designed: T237, CLAUDE.md rule 17] The data-segment tables of this part, read from the player's own
+/// `1-0.EXE` (`GuestWorld::ds`); none is copied here. `DS:113C` and `DS:113E` the venue nibbles of the two
+/// clubs of a pair, by `single` (F197 item 4); `DS:108A` the human prize by the competition kind, in
+/// thousands (word table, kinds 0 ..= 9; [confirmed: `1B55:353D`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Tables {
+    venue_first: [u8; 2],
+    venue_second: [u8; 2],
+    prize: [u16; 10],
+}
+
+impl Tables {
+    fn read_with<'a>(ds: impl Fn(usize, usize) -> Option<&'a [u8]>) -> Option<Self> {
+        let words = ds(0x108A, 20)?;
+        let mut prize = [0u16; 10];
+        for (k, p) in prize.iter_mut().enumerate() {
+            *p = u16::from_le_bytes([words[2 * k], words[2 * k + 1]]);
+        }
+        Some(Self {
+            venue_first: ds(0x113C, 2)?.try_into().ok()?,
+            venue_second: ds(0x113E, 2)?.try_into().ok()?,
+            prize,
+        })
+    }
+
+    /// The tables of the world's attached executable.
+    pub fn read(world: &GuestWorld) -> Result<Self, Unported> {
+        Self::read_with(|o, n| world.ds(o, n)).ok_or(Unported(
+            "DS:108A tables of 1B55:3B99 (no 1-0.EXE attached, or a short one)",
+        ))
+    }
+
+    /// The tables of an executable (a synthetic one in the tests).
+    pub fn from_exe(exe: &onenil_campaign::exe::Exe) -> Option<Self> {
+        Self::read_with(|o, n| exe.ds(o, n))
+    }
+}
+
 const MANAGER_RECORD: usize = 0x5E;
 
 /// The European cups on the guest world, with the game's random stream.
 pub struct European<'a> {
     pub world: &'a mut GuestWorld,
     pub rng: &'a mut GameRng,
+    /// The data-segment tables of the world's executable.
+    pub tables: Tables,
 }
 
-impl European<'_> {
+impl<'a> European<'a> {
+    /// The European cups over a world; it needs its `1-0.EXE` attached (`GuestWorld::with_exe`).
+    pub fn new(world: &'a mut GuestWorld, rng: &'a mut GameRng) -> Result<Self, Unported> {
+        let tables = Tables::read(world)?;
+        Ok(Self { world, rng, tables })
+    }
+
     fn cal(&self, club: u8, week: u8, k: usize) -> u8 {
         self.world.u8(
             Region::Clubs174,
@@ -120,10 +161,20 @@ impl European<'_> {
         );
         self.set_cal(a, week, 1, b);
         self.set_cal(a, week, 0, kind);
-        self.set_cal(a, week, 2, (flag << 4).wrapping_add(VENUE_FIRST[single]));
+        self.set_cal(
+            a,
+            week,
+            2,
+            (flag << 4).wrapping_add(self.tables.venue_first[single]),
+        );
         self.set_cal(b, week, 1, a);
         self.set_cal(b, week, 0, kind);
-        self.set_cal(b, week, 2, (flag << 4).wrapping_add(VENUE_SECOND[single]));
+        self.set_cal(
+            b,
+            week,
+            2,
+            (flag << 4).wrapping_add(self.tables.venue_second[single]),
+        );
     }
 
     /// `1B55:4A8F(club, v)`: the ratings of the club's first two staff entries rise by `v`, clamped to 1 ..= 0xB0.
@@ -169,7 +220,7 @@ impl European<'_> {
         if club == 0 || self.cal(club, week, 1) == 0 || self.cal(club, week, 0) != kind {
             return;
         }
-        let amount = u32::from(PRIZE[usize::from(kind).min(9)]).wrapping_mul(1000);
+        let amount = u32::from(self.tables.prize[usize::from(kind).min(9)]).wrapping_mul(1000);
         let at = MANAGER_RECORD * manager - 0x3C;
         let old = self.world.i32(Region::Managers, at) as u32;
         self.world
@@ -341,7 +392,7 @@ pub fn sort_groups(world: &mut GuestWorld) {
 /// 43 -> `4A8F(0x30, 0)`, 53 -> `1384(0x39, 6)`. Week 12 stops (see the module comment) before anything changes; the group draw (22) and the final (53) are T189's `european_groups`.
 pub fn run(world: &mut GuestWorld, rng: &mut GameRng, _inputs: &Inputs) -> Result<(), Unported> {
     let week = world.u8(Region::State, 0);
-    let mut eu = European { world, rng };
+    let mut eu = European::new(world, rng)?;
     match week {
         12 => Err(Unported("1B55:3D6D")),
         22 => eu.after_week(0x1B, true),
@@ -388,6 +439,29 @@ fn fnv(bytes: &[u8]) -> u32 {
     bytes.iter().fold(0x811C_9DC5u32, |h, &b| {
         (h ^ u32::from(b)).wrapping_mul(0x0100_0193)
     })
+}
+
+/// [designed: T237] The differential reads the data-segment bytes from the player's own `1-0.EXE` in
+/// `.cache` (`ONENIL_EXE` overrides); without it the differential answers nothing.
+fn diff_exe() -> Option<&'static onenil_campaign::exe::Exe> {
+    use std::sync::OnceLock;
+    static EXE: OnceLock<Option<onenil_campaign::exe::Exe>> = OnceLock::new();
+    EXE.get_or_init(|| {
+        let path = std::env::var_os("ONENIL_EXE")
+            .map(std::path::PathBuf::from)
+            .or_else(|| {
+                // beside the crate, or (a copy of the crate under a temporary directory) from the cwd up
+                let here = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+                let cwd = std::env::current_dir().ok()?;
+                [here]
+                    .into_iter()
+                    .chain(cwd.ancestors().map(std::path::Path::to_path_buf))
+                    .map(|d| d.join(".cache/One-Nil96/1-0.EXE"))
+                    .find(|p| p.exists())
+            })?;
+        onenil_campaign::exe::Exe::load(path).ok()
+    })
+    .as_ref()
 }
 
 /// The clubs the differential's world holds.
@@ -446,6 +520,7 @@ pub fn diff(input: &str) -> Option<String> {
     European {
         world: &mut w,
         rng: &mut rng,
+        tables: Tables::from_exe(diff_exe()?)?,
     }
     .round(kind, week)
     .ok()?;

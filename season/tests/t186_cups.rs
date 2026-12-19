@@ -5,6 +5,36 @@ use onenil_campaign::world::{League, SAVE_SIZE};
 use onenil_season::week::cups::{next_round, run, won, Cups};
 use onenil_season::{guest_rng, Inputs, Unported};
 
+/// [designed: T237] The data-segment bytes these scenarios read, stated here: the venue nibbles of a pair and the
+/// prizes of the two cup kinds read by `34B1` and the schedule's cup weeks; the original's tables are not copied.
+fn exe() -> onenil_campaign::exe::Exe {
+    // the competition kind of the cup weeks the scenarios visit (`DS:A26A + week`); the others read as no cup
+    let kinds: Vec<(usize, Vec<u8>)> = [
+        (8, 3),
+        (14, 3),
+        (18, 3),
+        (23, 4),
+        (25, 3),
+        (29, 4),
+        (31, 3),
+        (35, 4),
+        (37, 3),
+        (41, 4),
+        (46, 4),
+        (51, 4),
+    ]
+    .iter()
+    .map(|&(week, kind)| (onenil_season::week::SCHEDULE_AT + week, vec![kind]))
+    .collect();
+    let mut spans: Vec<(usize, &[u8])> = vec![
+        (0x113C, &[1, 2]),
+        (0x113E, &[0, 2]),
+        (0x108A + 6, &[25, 0, 40, 0]),
+    ];
+    spans.extend(kinds.iter().map(|(o, b)| (*o, b.as_slice())));
+    onenil_campaign::exe::Exe::synthetic(&spans)
+}
+
 /// A world whose league file gives club `c` the country `country(c)`; the game's country is 9; the list is `1 ..= 176`.
 fn world(country: impl Fn(usize) -> u8) -> GuestWorld {
     let mut save = vec![0u8; SAVE_SIZE];
@@ -17,7 +47,9 @@ fn world(country: impl Fn(usize) -> u8) -> GuestWorld {
     for c in 0..176 {
         data[2_934 + c] = country(c + 1);
     }
-    let mut w = GuestWorld::load(save, League::new(data).unwrap()).unwrap();
+    let mut w = GuestWorld::load(save, League::new(data).unwrap())
+        .unwrap()
+        .with_exe(std::sync::Arc::new(exe()));
     for i in 0..176 {
         w.set_u8(Region::TableOrder, i, i as u8 + 1);
     }
@@ -270,7 +302,11 @@ fn corpus(root: &std::path::Path) -> Vec<(String, GuestWorld)> {
         for f in files {
             let data = std::fs::read(&f).unwrap();
             if data[..3] == save[..3] {
+                // rule 17: the tables are read from the player's own 1-0.EXE
+                let exe = onenil_campaign::exe::Exe::load(root.join("One-Nil96").join("1-0.EXE"))
+                    .unwrap();
                 if let Ok(w) = GuestWorld::load(save.clone(), League::new(data).unwrap()) {
+                    let w = w.with_exe(std::sync::Arc::new(exe));
                     out.push((dir.file_name().unwrap().to_string_lossy().into_owned(), w));
                 }
                 break;

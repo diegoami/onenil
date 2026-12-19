@@ -13,10 +13,18 @@ pub const OWNER: &str = "T189";
 /// The routine the first call reaches.
 pub const ROUTINE: &str = "06E8:117C";
 
-/// `DS:0327[4 i + j]` (i, j = 1 ..= 4): the match number of the home club i against j in a group (0 on the diagonal). [confirmed: F197 item 3]
-const MATCH: [[u8; 4]; 4] = [[0, 5, 1, 6], [2, 0, 3, 4], [4, 6, 0, 2], [3, 1, 5, 0]];
-/// `DS:A25B[1 ..= 6]`: the week of a group match number. [confirmed: F197 item 3]
-const WEEKS: [u8; 6] = [27, 33, 39, 43, 48, 53];
+/// [designed: T237, CLAUDE.md rule 17] `DS:0327[4 i + j]` (i, j = 1 ..= 4): the match number of the home club i
+/// against j in a group (0 on the diagonal), and `DS:A25B[1 ..= 6]`: the week of a group match number
+/// [confirmed: F197 item 3], read from the player's own `1-0.EXE`: the 16 match numbers (row by row) and the
+/// six weeks.
+fn group_tables(w: &GuestWorld) -> Result<(&[u8], &[u8]), Unported> {
+    match (w.ds(0x032C, 16), w.ds(0xA25C, 6)) {
+        (Some(m), Some(k)) => Ok((m, k)),
+        _ => Err(Unported(
+            "DS:0327 tables of 06E8:117C (no 1-0.EXE attached, or a short one)",
+        )),
+    }
+}
 
 fn dca6(w: &GuestWorld, i: usize) -> u8 {
     w.u8(Region::Dca6, i - 1)
@@ -57,12 +65,17 @@ pub fn group_draw(eu: &mut European) -> Result<(), Unported> {
         eu.world.set_u8(Region::Dca6, usize::from(r) - 1, b);
         eu.world.set_u8(Region::Dca6, usize::from(i) - 1, a);
     }
-    for (i, row) in MATCH.iter().enumerate() {
-        for (j, &m) in row.iter().enumerate() {
+    let (matches, weeks) = group_tables(eu.world)?;
+    let (matches, weeks) = (matches.to_vec(), weeks.to_vec());
+    for i in 0..4 {
+        for j in 0..4 {
+            let m = matches[4 * i + j];
             if m == 0 {
                 continue;
             }
-            let week = WEEKS[usize::from(m) - 1];
+            let week = *weeks
+                .get(usize::from(m) - 1)
+                .ok_or(Unported("DS:A25B (a match number above 6)"))?;
             let (a, b) = (dca6(eu.world, i + 1), dca6(eu.world, j + 1));
             eu.write_pair(0, 6, week, a, b);
             let (a, b) = (dca6(eu.world, i + 5), dca6(eu.world, j + 5));
@@ -161,25 +174,50 @@ pub fn group_result(world: &mut GuestWorld, home: u8, week: u8) -> Result<(), Un
 }
 
 /// `1B55:1798(week)`: a European week of the group stage (kind 5, above week 22 and below 57: the weeks 27, 33, 39, 43, 48 and 53).
-pub fn is_group_week(week: u8) -> bool {
-    *super::SCHEDULE.get(usize::from(week)).unwrap_or(&0) == 5 && week > 0x16 && week < 0x39
+pub fn is_group_week(world: &GuestWorld, week: u8) -> bool {
+    super::schedule_kind(world, week) == Some(5) && week > 0x16 && week < 0x39
 }
 
 /// The group parts of a week: the sort of the group table in the group weeks (`4ACD`), the group draw in week 22 (inside `01EF:4A8F(0x1B, 1)`) and the final's draw in week 53.
 pub fn run(world: &mut GuestWorld, rng: &mut GameRng, _inputs: &Inputs) -> Result<(), Unported> {
     let week = world.u8(Region::State, 0);
     match week {
-        22 => group_draw(&mut European { world, rng }),
-        w if is_group_week(w) => {
+        22 => group_draw(&mut European::new(world, rng)?),
+        w if is_group_week(world, w) => {
             // `4ACD` sorts the table at the end of the matchday (step 3); the final's draw (step 4, week 53) reads the sorted order
             sort_groups(world);
             if w == 53 {
-                return final_draw(&mut European { world, rng });
+                return final_draw(&mut European::new(world, rng)?);
             }
             Ok(())
         }
         _ => Ok(()),
     }
+}
+
+/// [designed: T237] The differential reads the data-segment bytes from the player's own `1-0.EXE` in
+/// `.cache` (`ONENIL_EXE` overrides); without it the differential answers nothing.
+fn diff_exe() -> Option<std::sync::Arc<onenil_campaign::exe::Exe>> {
+    use std::sync::OnceLock;
+    static EXE: OnceLock<Option<std::sync::Arc<onenil_campaign::exe::Exe>>> = OnceLock::new();
+    EXE.get_or_init(|| {
+        let path = std::env::var_os("ONENIL_EXE")
+            .map(std::path::PathBuf::from)
+            .or_else(|| {
+                // beside the crate, or (a copy of the crate under a temporary directory) from the cwd up
+                let here = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+                let cwd = std::env::current_dir().ok()?;
+                [here]
+                    .into_iter()
+                    .chain(cwd.ancestors().map(std::path::Path::to_path_buf))
+                    .map(|d| d.join(".cache/One-Nil96/1-0.EXE"))
+                    .find(|p| p.exists())
+            })?;
+        onenil_campaign::exe::Exe::load(path)
+            .ok()
+            .map(std::sync::Arc::new)
+    })
+    .clone()
 }
 
 /// The rule differential's entry (`tools/diff_rules.py`, T168; the spec is `tools/diff/T189.py`): `draw|final <hex>` run `06E8:1384(0x1B, 6)` and `06E8:1384(0x39, 6)` on T188's blob
@@ -201,22 +239,14 @@ pub fn diff(input: &str) -> Option<String> {
         .map(|i| u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).ok())
         .collect::<Option<_>>()?;
     let k = crate::week::european::DIFF_BLOB;
-    let mut w = crate::week::european::diff_world(&b[..k])?;
+    let mut w = crate::week::european::diff_world(&b[..k])?.with_exe(diff_exe()?);
     w.region_mut(Region::Dca6)[..8].copy_from_slice(&b[k..k + 8]);
     w.region_mut(Region::Dcae)[..8].copy_from_slice(&b[k + 8..k + 16]);
     w.region_mut(Region::Dcb6)[..96].copy_from_slice(&b[k + 16..]);
     let mut rng = crate::guest_rng();
     match op {
-        "draw" => group_draw(&mut European {
-            world: &mut w,
-            rng: &mut rng,
-        })
-        .ok()?,
-        "final" => final_draw(&mut European {
-            world: &mut w,
-            rng: &mut rng,
-        })
-        .ok()?,
+        "draw" => group_draw(&mut European::new(&mut w, &mut rng).ok()?).ok()?,
+        "final" => final_draw(&mut European::new(&mut w, &mut rng).ok()?).ok()?,
         "result" => group_result(&mut w, club, week).ok()?,
         _ => return None,
     }
