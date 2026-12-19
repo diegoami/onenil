@@ -7,7 +7,7 @@ next product target is **one season of One-Nil 96 played natively from the playe
 the weekly loop (fixtures, results, tables, injuries and form, transfers and contracts,
 finances, cups) and the season's end, each step the original's general rule (CLAUDE.md rule 16),
 checked against runs of the original. This page sets its gates, the dependency graph and the
-task list T166-T212.
+task list T166-T212. Milestone issue: [#303](https://github.com/diegoami/onenil/issues/303); one issue per task.
 
 ## Where onenil stands (2026-12-19, `main` at `c202e1ae`)
 

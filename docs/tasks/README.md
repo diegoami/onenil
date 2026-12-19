@@ -214,92 +214,92 @@ One line per task: `- [T<nn>](T<nn>.md): <title> (#<issue>).`
 
 - [T165 A player's 96 save replaces the seeded campaign state](T165.md) (#299).
 
-- [T166 The guest world: a save and its league as one mutable image, written back byte for byte](T166.md) (backlog: [playable season](../playable-season.md), gate A).
+- [T166 The guest world: a save and its league as one mutable image, written back byte for byte](T166.md) (#304; [playable season](../playable-season.md), gate A).
 
-- [T167 One game RNG stream on the image, with a draw trace](T167.md) (backlog: [playable season](../playable-season.md), gate A).
+- [T167 One game RNG stream on the image, with a draw trace](T167.md) (#305; [playable season](../playable-season.md), gate A).
 
-- [T168 The week oracle bridge: the original's week images and draw traces beside the native week](T168.md) (backlog: [playable season](../playable-season.md), gate A).
+- [T168 The week oracle bridge: the original's week images and draw traces beside the native week](T168.md) (#306; [playable season](../playable-season.md), gate A).
 
-- [T169 The week advance in order: 01EF:4D08 as a pipeline of named steps, in a new season crate](T169.md) (backlog: [playable season](../playable-season.md), gate A).
+- [T169 The week advance in order: 01EF:4D08 as a pipeline of named steps, in a new season crate](T169.md) (#307; [playable season](../playable-season.md), gate A).
 
-- [T170 The matchday: the fixture list and its three passes (0AB9:EAB6, 1B55:421A)](T170.md) (backlog: [playable season](../playable-season.md), gate B).
+- [T170 The matchday: the fixture list and its three passes (0AB9:EAB6, 1B55:421A)](T170.md) (#308; [playable season](../playable-season.md), gate B).
 
-- [T171 The computer's fixtures: eight chances of D983 and the result (0AB9:E8F3)](T171.md) (backlog: [playable season](../playable-season.md), gate B).
+- [T171 The computer's fixtures: eight chances of D983 and the result (0AB9:E8F3)](T171.md) (#309; [playable season](../playable-season.md), gate B).
 
-- [T172 The computer's eleven: selection by group, the squad order and the formation's roles](T172.md) (backlog: [playable season](../playable-season.md), gate B).
+- [T172 The computer's eleven: selection by group, the squad order and the formation's roles](T172.md) (#310; [playable season](../playable-season.md), gate B).
 
-- [T173 Match preparation from the world (0AB9:E5EF), replacing the captured admissions](T173.md) (backlog: [playable season](../playable-season.md), gate B).
+- [T173 Match preparation from the world (0AB9:E5EF), replacing the captured admissions](T173.md) (#311; [playable season](../playable-season.md), gate B).
 
-- [T174 The human's match with Watch match off from a native preparation, and its result (E1F2, E679)](T174.md) (backlog: [playable season](../playable-season.md), gate B).
+- [T174 The human's match with Watch match off from a native preparation, and its result (E1F2, E679)](T174.md) (#312; [playable season](../playable-season.md), gate B).
 
-- [T175 After the result: the squad pass and the human squads (1998:1897, 16B1, 15FA)](T175.md) (backlog: [playable season](../playable-season.md), gate B).
+- [T175 After the result: the squad pass and the human squads (1998:1897, 16B1, 15FA)](T175.md) (#313; [playable season](../playable-season.md), gate B).
 
-- [T176 The weekly statement: staff, wages, sundries, interest and the funds (06E8:067E)](T176.md) (backlog: [playable season](../playable-season.md), gate B).
+- [T176 The weekly statement: staff, wages, sundries, interest and the funds (06E8:067E)](T176.md) (#314; [playable season](../playable-season.md), gate B).
 
-- [T177 Match income: TV, radio, sponsorship, ground, gate and attendance, cup appearance money](T177.md) (backlog: [playable season](../playable-season.md), gate B).
+- [T177 Match income: TV, radio, sponsorship, ground, gate and attendance, cup appearance money](T177.md) (#315; [playable season](../playable-season.md), gate B).
 
-- [T178 The computer clubs' contracts and the week's sale list (01EF:01B2, 01EF:0000)](T178.md) (backlog: [playable season](../playable-season.md), gate B).
+- [T178 The computer clubs' contracts and the week's sale list (01EF:01B2, 01EF:0000)](T178.md) (#316; [playable season](../playable-season.md), gate B).
 
-- [T179 The computer clubs' market: buyers, arrivals and best-player records (06E8:3A1D, 2BA1)](T179.md) (backlog: [playable season](../playable-season.md), gate B).
+- [T179 The computer clubs' market: buyers, arrivals and best-player records (06E8:3A1D, 2BA1)](T179.md) (#317; [playable season](../playable-season.md), gate B).
 
-- [T180 New and replacement players: the seller's replacement, the slot refill, a new player's draws](T180.md) (backlog: [playable season](../playable-season.md), gate B).
+- [T180 New and replacement players: the seller's replacement, the slot refill, a new player's draws](T180.md) (#318; [playable season](../playable-season.md), gate B).
 
-- [T181 The managers' weekly checks: debt, the board and job offers (1B55:36B5, 378A; 01EF:29CE, 3A66)](T181.md) (backlog: [playable season](../playable-season.md), gate B).
+- [T181 The managers' weekly checks: debt, the board and job offers (1B55:36B5, 378A; 01EF:29CE, 3A66)](T181.md) (#319; [playable season](../playable-season.md), gate B).
 
-- [T182 Gate B: the shipped save's first four weeks, byte for byte](T182.md) (backlog: [playable season](../playable-season.md), gate B).
+- [T182 Gate B: the shipped save's first four weeks, byte for byte](T182.md) (#320; [playable season](../playable-season.md), gate B).
 
-- [T183 The league's round end: table, places, form and statistics from the world (01EF:4450)](T183.md) (backlog: [playable season](../playable-season.md), gate C).
+- [T183 The league's round end: table, places, form and statistics from the world (01EF:4450)](T183.md) (#321; [playable season](../playable-season.md), gate C).
 
-- [T184 The league matchday's tail and the staff ratings after a result (0AB9:9840; F199, F223)](T184.md) (backlog: [playable season](../playable-season.md), gate C).
+- [T184 The league matchday's tail and the staff ratings after a result (0AB9:9840; F199, F223)](T184.md) (#322; [playable season](../playable-season.md), gate C).
 
-- [T185 Who may play: eligibility, suspensions and international duty (1B55:4F89, 6E74)](T185.md) (backlog: [playable season](../playable-season.md), gate C).
+- [T185 Who may play: eligibility, suspensions and international duty (1B55:4F89, 6E74)](T185.md) (#323; [playable season](../playable-season.md), gate C).
 
-- [T186 The domestic cups: draws, rounds, the decider and the payments (06E8:106A, 0AD1; 1B55:4B1C)](T186.md) (backlog: [playable season](../playable-season.md), gate C).
+- [T186 The domestic cups: draws, rounds, the decider and the payments (06E8:106A, 0AD1; 1B55:4B1C)](T186.md) (#324; [playable season](../playable-season.md), gate C).
 
-- [T187 Gate C: the first league weeks byte for byte (weeks 5-9)](T187.md) (backlog: [playable season](../playable-season.md), gate C).
+- [T187 Gate C: the first league weeks byte for byte (weeks 5-9)](T187.md) (#325; [playable season](../playable-season.md), gate C).
 
-- [T188 The European cups: two-legged ties and the rounds (01EF:4A8F, 06E8:1384)](T188.md) (backlog: [playable season](../playable-season.md), gate D).
+- [T188 The European cups: two-legged ties and the rounds (01EF:4A8F, 06E8:1384)](T188.md) (#326; [playable season](../playable-season.md), gate D).
 
-- [T189 The European Cup's groups and its final](T189.md) (backlog: [playable season](../playable-season.md), gate D).
+- [T189 The European Cup's groups and its final](T189.md) (#327; [playable season](../playable-season.md), gate D).
 
-- [T190 The manager of the month and the staff exchange (1B55:7164, 01EF:37A6)](T190.md) (backlog: [playable season](../playable-season.md), gate D).
+- [T190 The manager of the month and the staff exchange (1B55:7164, 01EF:37A6)](T190.md) (#328; [playable season](../playable-season.md), gate D).
 
-- [T191 The human's contracts in the week: renewals, the signing fee, releases (F207)](T191.md) (backlog: [playable season](../playable-season.md), gate D).
+- [T191 The human's contracts in the week: renewals, the signing fee, releases (F207)](T191.md) (#329; [playable season](../playable-season.md), gate D).
 
-- [T192 The human's transfers: bids, purchases, sales and the log (F208, F209)](T192.md) (backlog: [playable season](../playable-season.md), gate D).
+- [T192 The human's transfers: bids, purchases, sales and the log (F208, F209)](T192.md) (#330; [playable season](../playable-season.md), gate D).
 
-- [T193 Gate D: the season's weeks 10-56 byte for byte](T193.md) (backlog: [playable season](../playable-season.md), gate D).
+- [T193 Gate D: the season's weeks 10-56 byte for byte](T193.md) (#331; [playable season](../playable-season.md), gate D).
 
-- [T194 The season end: the players (ageing, retirement, fitness reset, the squad order)](T194.md) (backlog: [playable season](../playable-season.md), gate E).
+- [T194 The season end: the players (ageing, retirement, fitness reset, the squad order)](T194.md) (#332; [playable season](../playable-season.md), gate E).
 
-- [T195 The season end: the clubs (ratings, levels, ranks, promotion and relegation)](T195.md) (backlog: [playable season](../playable-season.md), gate E).
+- [T195 The season end: the clubs (ratings, levels, ranks, promotion and relegation)](T195.md) (#333; [playable season](../playable-season.md), gate E).
 
-- [T196 The new season's head: the calendar, the cup entries and the European seeds (01EF:2CD1)](T196.md) (backlog: [playable season](../playable-season.md), gate E).
+- [T196 The new season's head: the calendar, the cup entries and the European seeds (01EF:2CD1)](T196.md) (#334; [playable season](../playable-season.md), gate E).
 
-- [T197 The season's record and its saves: the history block, the question, the autosave](T197.md) (backlog: [playable season](../playable-season.md), gate E).
+- [T197 The season's record and its saves: the history block, the question, the autosave](T197.md) (#335; [playable season](../playable-season.md), gate E).
 
-- [T198 Gate E: the season end byte for byte, and the next season starts](T198.md) (backlog: [playable season](../playable-season.md), gate E).
+- [T198 Gate E: the season end byte for byte, and the next season starts](T198.md) (#336; [playable season](../playable-season.md), gate E).
 
-- [T199 The world plays in the window: PLAY NEXT GAME runs the native week](T199.md) (backlog: [playable season](../playable-season.md), gate F).
+- [T199 The world plays in the window: PLAY NEXT GAME runs the native week](T199.md) (#337; [playable season](../playable-season.md), gate F).
 
-- [T200 The week's screens from the world: fixtures, results, statement, transfer news, main panels](T200.md) (backlog: [playable season](../playable-season.md), gate F).
+- [T200 The week's screens from the world: fixtures, results, statement, transfer news, main panels](T200.md) (#338; [playable season](../playable-season.md), gate F).
 
-- [T201 The cup screens from the world (F216, F256-F259)](T201.md) (backlog: [playable season](../playable-season.md), gate F).
+- [T201 The cup screens from the world (F216, F256-F259)](T201.md) (#339; [playable season](../playable-season.md), gate F).
 
-- [T202 The human's decisions in the window: the eleven, the contract screen, the bid](T202.md) (backlog: [playable season](../playable-season.md), gate F).
+- [T202 The human's decisions in the window: the eleven, the contract screen, the bid](T202.md) (#340; [playable season](../playable-season.md), gate F).
 
-- [T203 The season's end in the window: the question, the seasonal save, the history viewer](T203.md) (backlog: [playable season](../playable-season.md), gate F).
+- [T203 The season's end in the window: the question, the seasonal save, the history viewer](T203.md) (#341; [playable season](../playable-season.md), gate F).
 
-- [T204 Gate F: a season played in the window, and the milestone review](T204.md) (backlog: [playable season](../playable-season.md), gate F).
+- [T204 Gate F: a season played in the window, and the milestone review](T204.md) (#342; [playable season](../playable-season.md), gate F).
 
-- [T205 The watched match from any state: a coverage map of archaeology F260-F293 against the engine](T205.md) (backlog: [playable season](../playable-season.md), gate G).
+- [T205 The watched match from any state: a coverage map of archaeology F260-F293 against the engine](T205.md) (#343; [playable season](../playable-season.md), gate G).
 
-- [T206 The new game's world: the builder after the prompts (1B55:0BA1)](T206.md) (backlog: [playable season](../playable-season.md), gate N).
+- [T206 The new game's world: the builder after the prompts (1B55:0BA1)](T206.md) (#344; [playable season](../playable-season.md), gate N).
 
-- [T207 The watched match from a native preparation (Watch match on, any fixture)](T207.md) (backlog: [playable season](../playable-season.md), gate G).
+- [T207 The watched match from a native preparation (Watch match on, any fixture)](T207.md) (#345; [playable season](../playable-season.md), gate G).
 
-- [T209 The new-game prompts and the club choice in the window (F233-F238, 0006:07A1)](T209.md) (backlog: [playable season](../playable-season.md), gate N).
+- [T209 The new-game prompts and the club choice in the window (F233-F238, 0006:07A1)](T209.md) (#346; [playable season](../playable-season.md), gate N).
 
-- [T210 Gate G: the season with Watch match on, byte for byte](T210.md) (backlog: [playable season](../playable-season.md), gate G).
+- [T210 Gate G: the season with Watch match on, byte for byte](T210.md) (#347; [playable season](../playable-season.md), gate G).
 
-- [T212 Gate N: a new game byte for byte, and its first weeks](T212.md) (backlog: [playable season](../playable-season.md), gate N).
+- [T212 Gate N: a new game byte for byte, and its first weeks](T212.md) (#348; [playable season](../playable-season.md), gate N).
