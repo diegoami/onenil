@@ -1,5 +1,5 @@
 {
- "note": "[designed: T240] Every region of the data segment where the native machine differs from the original's start state (the oracle's T04-load state with a save laid over it), with what it is, its writer and the archaeology prerequisite. Bounds only: no original byte. Checked by tools/machine_check.py.",
+ "note": "[designed: T240] Every region of the data segment where the native machine differs from the original's start state (the oracle's T04-load state with a save laid over it), with what it is, its writer and the archaeology prerequisite. Bounds only: no original byte. Checked by tools/machine_check.py. A rule that reads any listed region must stop and report (Unported) until its writer is ported; it never fills the cell from the oracle's dump.",
  "regions": [
   {
    "from": "0020",
@@ -43,7 +43,7 @@
    "class": "runtime state",
    "what": "the cells around the RNG seed word A51C (the seed itself is the save's R38 and matches); words 3F44 / 7E80 / 9FFF ... are written once at start",
    "writer": "the Pascal runtime's start (24BC) ",
-   "prerequisite": "archaeology: name the writer in the start-up path (0000:0000 -> 1B55:7BDE, 1B55:0CF2, the unit inits of 24BC and 232A); no ported rule reads it yet, so a port that does takes this first",
+   "prerequisite": "A20 (archaeology, to open): the boot path's writes of this cell (start-up 0000:0000 -> 1B55:7BDE, 1B55:0CF2, the unit inits of 24BC and 232A). A rule that reads it stops and reports until its writer is ported",
    "bytes": 67
   },
   {
@@ -52,7 +52,7 @@
    "class": "unattributed scalars",
    "what": "dwords the start writes (B800 is the text video segment)",
    "writer": "start-up",
-   "prerequisite": "archaeology: name the writer in the start-up path (0000:0000 -> 1B55:7BDE, 1B55:0CF2, the unit inits of 24BC and 232A); no ported rule reads it yet, so a port that does takes this first",
+   "prerequisite": "A20 (archaeology, to open): the boot path's writes of this cell (start-up 0000:0000 -> 1B55:7BDE, 1B55:0CF2, the unit inits of 24BC and 232A). A rule that reads it stops and reports until its writer is ported",
    "bytes": 17
   },
   {
@@ -61,7 +61,7 @@
    "class": "unattributed scalars",
    "what": "one word",
    "writer": "start-up",
-   "prerequisite": "archaeology: name the writer in the start-up path (0000:0000 -> 1B55:7BDE, 1B55:0CF2, the unit inits of 24BC and 232A); no ported rule reads it yet, so a port that does takes this first",
+   "prerequisite": "A20 (archaeology, to open): the boot path's writes of this cell (start-up 0000:0000 -> 1B55:7BDE, 1B55:0CF2, the unit inits of 24BC and 232A). A rule that reads it stops and reports until its writer is ported",
    "bytes": 2
   },
   {
@@ -70,7 +70,7 @@
    "class": "unattributed scalars",
    "what": "seven bytes",
    "writer": "start-up",
-   "prerequisite": "archaeology: name the writer in the start-up path (0000:0000 -> 1B55:7BDE, 1B55:0CF2, the unit inits of 24BC and 232A); no ported rule reads it yet, so a port that does takes this first",
+   "prerequisite": "A20 (archaeology, to open): the boot path's writes of this cell (start-up 0000:0000 -> 1B55:7BDE, 1B55:0CF2, the unit inits of 24BC and 232A). A rule that reads it stops and reports until its writer is ported",
    "bytes": 7
   },
   {
@@ -124,7 +124,7 @@
    "class": "unattributed scalars",
    "what": "ten bytes among the pointer cells",
    "writer": "start-up",
-   "prerequisite": "archaeology: name the writer in the start-up path (0000:0000 -> 1B55:7BDE, 1B55:0CF2, the unit inits of 24BC and 232A); no ported rule reads it yet, so a port that does takes this first",
+   "prerequisite": "A20 (archaeology, to open): the boot path's writes of this cell (start-up 0000:0000 -> 1B55:7BDE, 1B55:0CF2, the unit inits of 24BC and 232A). A rule that reads it stops and reports until its writer is ported",
    "bytes": 10
   },
   {
@@ -133,7 +133,7 @@
    "class": "runtime state",
    "what": "a copyright string and the start's scalars",
    "writer": "start-up",
-   "prerequisite": "archaeology: name the writer in the start-up path (0000:0000 -> 1B55:7BDE, 1B55:0CF2, the unit inits of 24BC and 232A); no ported rule reads it yet, so a port that does takes this first",
+   "prerequisite": "A20 (archaeology, to open): the boot path's writes of this cell (start-up 0000:0000 -> 1B55:7BDE, 1B55:0CF2, the unit inits of 24BC and 232A). A rule that reads it stops and reports until its writer is ported",
    "bytes": 63
   },
   {
@@ -196,7 +196,7 @@
    "class": "unattributed scalars",
    "what": "ten bytes",
    "writer": "start-up",
-   "prerequisite": "archaeology: name the writer in the start-up path (0000:0000 -> 1B55:7BDE, 1B55:0CF2, the unit inits of 24BC and 232A); no ported rule reads it yet, so a port that does takes this first",
+   "prerequisite": "A20 (archaeology, to open): the boot path's writes of this cell (start-up 0000:0000 -> 1B55:7BDE, 1B55:0CF2, the unit inits of 24BC and 232A). A rule that reads it stops and reports until its writer is ported",
    "bytes": 10
   },
   {
