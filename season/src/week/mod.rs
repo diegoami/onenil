@@ -104,34 +104,15 @@ pub const STEPS: [Step; 13] = [
     step(13, "next week's flags", "01EF:4F00-4F7D", true, "T169"),
 ];
 
-/// [confirmed: `seg_01EF_07.asm` 4D2D, the DS dump at `A26A`] The season schedule: the competition
-/// kind of each week 0..=58 (0 league, 1 friendly, 3 League Cup, 4 FA Cup, 5 European, 10 an end).
-pub const SCHEDULE: [u8; 59] = schedule();
+/// [confirmed: `seg_01EF_07.asm` 4D2D, `static/1-0-exe/week.md`] The season schedule is the byte at
+/// `DS:A26A + week` of the data segment, one competition kind per week 0..=58 (0 league, 1 friendly,
+/// 3 League Cup, 4 FA Cup, 5 European, 10 an end). [designed: owner, 2026-12-19, CLAUDE.md rule 17]
+/// It is read from the player's own `1-0.EXE` (`GuestWorld::ds`); no copy of it is embedded.
+pub const SCHEDULE_AT: usize = 0xA26A;
 
-const fn schedule() -> [u8; 59] {
-    let mut s = [0u8; 59];
-    s[0] = 10;
-    s[58] = 10;
-    let mut w = 1;
-    while w <= 4 {
-        s[w] = 1;
-        w += 1;
-    }
-    let lc = [8, 14, 18, 25, 31, 37];
-    let fa = [23, 29, 35, 41, 46, 51];
-    let eu = [10, 12, 20, 22, 27, 33, 39, 43, 48, 53, 57];
-    let mut i = 0;
-    while i < 6 {
-        s[lc[i]] = 3;
-        s[fa[i]] = 4;
-        i += 1;
-    }
-    let mut i = 0;
-    while i < 11 {
-        s[eu[i]] = 5;
-        i += 1;
-    }
-    s
+/// The competition kind of `week`, read from the executable's data segment.
+pub fn schedule_kind(world: &GuestWorld, week: u8) -> Option<u8> {
+    world.ds(SCHEDULE_AT + usize::from(week), 1).map(|b| b[0])
 }
 
 const STATE_WEEK: usize = 0;
@@ -144,18 +125,19 @@ const RECORD62_FLAG: usize = 0x3A;
 
 /// Step 1 [confirmed: 4D16-4D53]: game state +4 := 1, the week byte incremented, and on a league
 /// week (schedule byte 0) the 20 bytes at +0x30 and +0x44 cleared. Returns the new week.
-pub fn step1_week(world: &mut GuestWorld) -> u8 {
+pub fn step1_week(world: &mut GuestWorld) -> Result<u8, Unported> {
+    let next = world.u8(Region::State, STATE_WEEK).wrapping_add(1);
+    // the original indexes the table with the byte; past its 59 entries it reads the data after it
+    let kind = schedule_kind(world, next).ok_or(Unported("DS:A26A (no 1-0.EXE attached)"))?;
     world.set_u8(Region::State, STATE_FLAG, 1);
-    world.add_u8(Region::State, STATE_WEEK, 1);
-    let week = world.u8(Region::State, STATE_WEEK);
-    // the original indexes the table with the byte; past its 59 entries it reads other data
-    let kind = SCHEDULE.get(usize::from(week)).copied().unwrap_or(0xFF);
+    world.set_u8(Region::State, STATE_WEEK, next);
+    let week = next;
     if kind == 0 {
         for at in [CLEAR_A, CLEAR_B] {
             world.region_mut(Region::State)[at..at + CLEAR_LEN].fill(0);
         }
     }
-    week
+    Ok(week)
 }
 
 /// Step 13 [confirmed: 4F00-4F7D]: for every club, byte 0x3A of its 62-byte record := 1 for a
@@ -189,7 +171,7 @@ pub fn advance(
     inputs: &Inputs,
 ) -> Result<WeekReport, Unported> {
     let mut report = WeekReport::default();
-    let week = step1_week(world);
+    let week = step1_week(world)?;
     report.week = week;
     report.steps_run.push(1);
     matchday::run(world, rng, inputs)?;
