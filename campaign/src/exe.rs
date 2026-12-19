@@ -249,6 +249,21 @@ impl Exe {
         Self::from_packed(&data).map_err(|error| format!("{}: {error}", path.display()))
     }
 
+    /// [designed: T237 follow-up] The player's `1-0.EXE` for tools and differentials: the path in the
+    /// environment variable `ONENIL_EXE`, else `One-Nil96/1-0.EXE` under `.cache` found from the crate's
+    /// parent or from the current directory upwards. None when there is none (rule 14: nothing is kept in git).
+    pub fn find_cached() -> Option<PathBuf> {
+        if let Some(path) = std::env::var_os("ONENIL_EXE") {
+            return Some(PathBuf::from(path));
+        }
+        let here = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let cwd = std::env::current_dir().ok()?;
+        std::iter::once(here)
+            .chain(cwd.ancestors().map(Path::to_path_buf))
+            .map(|d| d.join(".cache/One-Nil96/1-0.EXE"))
+            .find(|p| p.exists())
+    }
+
     /// The player's `1-0.EXE` beside a file of the same game (the save, the league file), found
     /// case-insensitively as the league file is.
     pub fn find_beside(file: impl AsRef<Path>) -> Option<PathBuf> {
