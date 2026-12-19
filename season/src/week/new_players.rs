@@ -1,19 +1,452 @@
-//! [designed: T169] Stub for new and replacement players. Owner: T180. Until that task lands this
-//! returns `Unported("06E8:2BA1")`; the port edits only this file.
+//! [designed: T180] New and replacement players. Owner: T180.
+//!
+//! [confirmed: archaeology F187, `runs/T189`] a new player's draws (`1B55:56E7`, `5516`) and the contract
+//! (`6557`); [confirmed: F188, `runs/T191`] the slot refill (`1B55:6170`: the first empty id of the club's
+//! three id blocks, `5E5C`, `5C2F`); [confirmed: F189, `runs/T192`] a leaving player's squad slot
+//! (`06E8:2DC6`: refill or close, `2D45`, the closing-up); [confirmed: F172 item 2] `5284`.
+//! Shared by the market (T179), the season end (T194) and the human sales (T192).
+//!
+//! [derived: listing `1B55:53FB`, `4E0C`, `53C6`, `232A:00D5`] the position bits of byte `+0xA` that a
+//! refilled or generated player gets; F178 names them unread, the listing is short and pure.
+//!
+//! [designed] The tables the rules read are the executable's data segment, read through
+//! `GuestWorld::ds` (T237, rule 17): [`Tables::from_world`]. The differential builds synthetic ones.
 use crate::{GameRng, Inputs, Unported};
-use onenil_campaign::guest::GuestWorld;
+use onenil_campaign::guest::{GuestWorld, Region};
 
 /// The task that ports this file.
 pub const OWNER: &str = "T180";
 /// The routine the first call reaches.
 pub const ROUTINE: &str = "06E8:2BA1";
 
+/// [designed] The functions of this file are called by the market, the season end and the sales; the
+/// week advance has no step of its own for them, so the step answers its stub's stop.
 pub fn run(_world: &mut GuestWorld, _rng: &mut GameRng, _inputs: &Inputs) -> Result<(), Unported> {
     Err(Unported(ROUTINE))
 }
 
-/// The rule differential's entry (`tools/diff_rules.py`, T168): the port that replaces this stub
-/// answers one payload line with one result line.
-pub fn diff(_input: &str) -> Option<String> {
-    None
+/// The tables the rules of this file read (`DS` offsets in the comments).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Tables {
+    /// `DS:1313`: the contract terms (5).
+    pub term: [u8; 5],
+    /// `DS:1312`: a new player's age base, field player then goalkeeper (2).
+    pub age_base: [u8; 2],
+    /// `DS:12CE`: the rating base (2).
+    pub rating_base: [u8; 2],
+    /// `DS:12DE`: the zero-age base (2).
+    pub zero_age_base: [u8; 2],
+    /// `DS:12CF`: the divisor of `5516`, by position 1..=13 (index 0 unused) (14).
+    pub position_divisor: [u8; 14],
+    /// `DS:12E2`: the name classes: the count, then the values (22).
+    pub names: [u8; 22],
+    /// `DS:0370`: the goalkeepers a club of a level must keep (8).
+    pub quota: [u8; 8],
+    /// `DS:9404`: the formation rows, 14 bytes each (rows 0..=40).
+    pub rows: Vec<u8>,
+    /// `DS:0D84`: the slot to column map for slots 14..=20 (index by slot, 21).
+    pub slot_column: [u8; 21],
+}
+
+impl Tables {
+    /// Read the tables from the executable attached to the world; `None` without one.
+    pub fn from_world(world: &GuestWorld) -> Option<Self> {
+        let take = |at, len| world.ds(at, len);
+        let mut t = Self {
+            term: [0; 5],
+            age_base: [0; 2],
+            rating_base: [0; 2],
+            zero_age_base: [0; 2],
+            position_divisor: [0; 14],
+            names: [0; 22],
+            quota: [0; 8],
+            rows: take(0x9404, 14 * 41)?.to_vec(),
+            slot_column: [0; 21],
+        };
+        t.term.copy_from_slice(take(0x1313, 5)?);
+        t.age_base.copy_from_slice(take(0x1312, 2)?);
+        t.rating_base.copy_from_slice(take(0x12CE, 2)?);
+        t.zero_age_base.copy_from_slice(take(0x12DE, 2)?);
+        t.position_divisor.copy_from_slice(take(0x12CF, 14)?);
+        t.names.copy_from_slice(take(0x12E2, 22)?);
+        t.quota.copy_from_slice(take(0x370, 8)?);
+        t.slot_column.copy_from_slice(take(0x0D84, 21)?);
+        Some(t)
+    }
+
+    /// [confirmed: F187 item 2.2] the position byte of slot `k` (1..=20) of a club of formation `row`.
+    pub fn position(&self, row: usize, k: usize) -> u8 {
+        let column = if k < 14 {
+            k
+        } else {
+            usize::from(self.slot_column[k])
+        };
+        self.rows[14 * row + column]
+    }
+}
+
+fn p8(id: usize, field: usize) -> usize {
+    8 * id + field
+}
+
+fn p15(id: usize, field: usize) -> usize {
+    15 * id + field
+}
+
+fn rec(club: usize, at: usize) -> usize {
+    62 * (club - 1) + at
+}
+
+/// [confirmed: F172 item 2, `1B55:5284`] the rating after the age penalty, from age `a`, `r` and base `b`.
+pub fn rating_after_age(a: u8, r: u8, b: u8) -> u8 {
+    let (a, r) = (i32::from(a), i32::from(r));
+    if r <= a && a <= r + 3 {
+        return b;
+    }
+    let t = if a > r + 3 {
+        (a - (r + 3)).min(15)
+    } else {
+        ((r - a) >> 1).min(15)
+    };
+    ((u32::from(b) * (16 - t as u32)) >> 4) as u8
+}
+
+/// [confirmed: F187 item 2.9, `1B55:6557` 65B0-669C] the contract term by the age against `r`.
+pub fn contract_term(
+    rng: &mut GameRng,
+    image: &mut (impl onenil_engine::rng::SeedImage + ?Sized),
+    t: &Tables,
+    age: u8,
+    r: u8,
+) -> u8 {
+    let (a, r) = (u16::from(age), u16::from(r));
+    let term = |i: u16| t.term[usize::from(i)];
+    if a > r + 2 {
+        term(1)
+    } else if a < 22 {
+        term(rng.draw(image, 2, "1B55:66A0") + 2)
+    } else if a < 25 {
+        term(rng.draw(image, 3, "1B55:66A0") + 1)
+    } else if a <= r || a == r + 1 {
+        term(rng.draw(image, 2, "1B55:66A0") + 1)
+    } else {
+        term(rng.draw(image, 4, "1B55:66A0"))
+    }
+}
+
+/// [confirmed: F187 item 5, `1B55:535B`] the rating window: `base + rb - ra`, raised to `age - 6`.
+fn rating_window(
+    rng: &mut GameRng,
+    image: &mut (impl onenil_engine::rng::SeedImage + ?Sized),
+    t: &Tables,
+    kp: usize,
+    age: u8,
+) -> u8 {
+    let ra = rng.draw(image, 3, "1B55:53A0") as i32;
+    let rb = rng.draw(image, 3, "1B55:53A0") as i32;
+    let mut r = i32::from(t.rating_base[kp]) + rb - ra;
+    while r + 6 < i32::from(age) {
+        r += 1;
+    }
+    r as u8
+}
+
+/// [confirmed: F187 item 2.9, `1B55:6507`] the contract written into the player's records: `p15[0xC]`
+/// the term, `p15[0xD] := 0`, `p15[9] := p8[4]`, bit 0 of `p15[0xB]` by `p8[4] > 0xB4`.
+fn write_contract(world: &mut GuestWorld, id: usize, term: u8) {
+    let rating = world.u8(Region::Players8, p8(id, 4));
+    world.set_u8(Region::Players15, p15(id, 0xC), term);
+    world.set_u8(Region::Players15, p15(id, 0xD), 0);
+    world.set_u8(Region::Players15, p15(id, 9), rating);
+    let bits = world.u8(Region::Players15, p15(id, 0xB));
+    let bits = if rating > 0xB4 { bits | 1 } else { bits & !1 };
+    world.set_u8(Region::Players15, p15(id, 0xB), bits);
+}
+
+/// [confirmed: F187 item 2.9, `1B55:6557`] a new contract for a player: the term by his age against `p8[2]`.
+pub fn renew_contract(world: &mut GuestWorld, rng: &mut GameRng, t: &Tables, id: usize) {
+    let age = world.u8(Region::Players8, p8(id, 1));
+    let r = world.u8(Region::Players8, p8(id, 2));
+    let term = contract_term(rng, world.image_mut(), t, age, r);
+    write_contract(world, id, term);
+}
+
+/// [derived: listing `1B55:4E0C`] the position-bit class of a player.
+fn class_4e0c(world: &GuestWorld, id: usize) -> u8 {
+    let age = world.u8(Region::Players8, p8(id, 1));
+    let b5 = world.u8(Region::Players8, p8(id, 5));
+    if age < 0x12 {
+        (i32::from(b5) - 1 - 3 * (0x12 - i32::from(age))).max(0) as u8
+    } else {
+        let odd = world.u8(Region::Players8, p8(id, 3)) & 1;
+        b5.wrapping_sub(odd)
+    }
+}
+
+/// [derived: listing `1B55:53FB`, `53C6`, `232A:00D5`/`00F8`] the position bits of `p15[0xA]`.
+pub fn position_bits(world: &mut GuestWorld, id: usize) {
+    let at = p15(id, 0xA);
+    let mut bits = world.u8(Region::Players15, at);
+    if class_4e0c(world, id) < 4 {
+        bits = (bits | 1 << 7) & !(1 << 3); // 53C6: set bit 8, clear bit 4
+    }
+    match world.u8(Region::Players8, p8(id, 6)) {
+        0 | 1 | 3 | 4 => bits |= 1 << 4 | 1,
+        2 => bits |= 1 << 4 | 1 << 5 | 1 << 1,
+        _ => {}
+    }
+    world.set_u8(Region::Players15, at, bits);
+}
+
+/// [confirmed: F188 item 1, `1B55:5B7E`] the first empty record of the club's three id blocks, else
+/// `random(0xDC0) - 1` scanning up (wrapping to 1 above 0xDC0); a draw of 1 gives id 0.
+pub fn free_id(world: &mut GuestWorld, rng: &mut GameRng, club: usize) -> usize {
+    let blocks = [0x3B, 0x3C, 0x3D].map(|f| usize::from(world.u8(Region::Clubs62, rec(club, f))));
+    for b in blocks.into_iter().filter(|&b| b >= 1) {
+        for k in 1..=20 {
+            let id = 20 * (b - 1) + k;
+            if world.u8(Region::Players8, p8(id, 0)) == 0 {
+                return id;
+            }
+        }
+    }
+    let start = usize::from(rng.draw(world.image_mut(), 0xDC0, "1B55:5BFB")) - 1;
+    let mut id = start;
+    while world.u8(Region::Players8, p8(id, 0)) != 0 {
+        id += 1;
+        if id > 0xDC0 {
+            id = 1;
+        }
+    }
+    id
+}
+
+/// [confirmed: F188, `1B55:6170`] a new player for `slot` (1..=20) of `club`, of `position`; the draws come
+/// from the game's running stream in the order of the finding.
+pub fn refill(
+    world: &mut GuestWorld,
+    rng: &mut GameRng,
+    t: &Tables,
+    club: usize,
+    slot: usize,
+    position: u8,
+) -> usize {
+    let id = free_id(world, rng, club);
+    // 5E5C: the name class
+    let count = u16::from(t.names[0]);
+    let class = t.names[usize::from(rng.draw(world.image_mut(), count, "1B55:617F"))];
+    world.set_u8(Region::Initials, id, class);
+    // 61A0-61D2: clear both records, place the id
+    world.region_mut(Region::Players8)[p8(id, 0)..p8(id, 8)].fill(0);
+    world.region_mut(Region::Players15)[p15(id, 0)..p15(id, 15)].fill(0);
+    world.set_u16(Region::Clubs62, rec(club, 2 * slot - 2), id as u16);
+    // 61E8-6258: the 8-byte record
+    let kp = usize::from(position == 0);
+    world.set_u8(Region::Players8, p8(id, 0), club as u8);
+    world.set_u8(Region::Players8, p8(id, 7), position);
+    world.set_u8(Region::Players8, p8(id, 6), position);
+    let d5 = rng.draw(world.image_mut(), 16, "1B55:61F8") as u8;
+    world.set_u8(Region::Players8, p8(id, 5), d5);
+    let a = rng.draw(world.image_mut(), 3, "1B55:6210") as i32;
+    let b = rng.draw(world.image_mut(), 2, "1B55:6220") as i32;
+    let age = (i32::from(t.age_base[kp]) + b - a) as u8;
+    world.set_u8(Region::Players8, p8(id, 1), age);
+    let r = rating_window(rng, world.image_mut(), t, kp, age);
+    world.set_u8(Region::Players8, p8(id, 2), r);
+    let rank = world.u8(Region::Clubs62, rec(club, 0x33));
+    let base = 0xB0u8.wrapping_sub(rank).wrapping_add(0x50);
+    world.set_u8(Region::Players8, p8(id, 3), base);
+    world.set_u8(Region::Players8, p8(id, 4), rating_after_age(age, r, base));
+    // 5C2F: fitness and its copies
+    let f6 = rng.draw(world.image_mut(), 32, "1B55:5C47") as u8;
+    world.set_u8(Region::Players15, p15(id, 6), f6);
+    let f7 = (rng.draw(world.image_mut(), 16, "1B55:5C5B") + 8) as u8;
+    world.set_u8(Region::Players15, p15(id, 7), f7);
+    world.set_u8(Region::Players15, p15(id, 8), f7);
+    renew_contract(world, rng, t, id);
+    position_bits(world, id);
+    id
+}
+
+/// [confirmed: F189 item 3, `06E8:2D45`] does the club need a goalkeeper: the quota of its level is
+/// above the nonzero slots whose player's byte `+7` is 0.
+pub fn needs_goalkeeper(world: &GuestWorld, t: &Tables, club: usize) -> bool {
+    let keepers = (0..20)
+        .filter(|&k| {
+            let id = usize::from(world.u16(Region::Clubs62, rec(club, 2 * k)));
+            id != 0 && world.u8(Region::Players8, p8(id, 7)) == 0
+        })
+        .count();
+    let level = usize::from(world.u8(Region::Clubs62, rec(club, 0x37)));
+    usize::from(t.quota[level.min(7)]) > keepers
+}
+
+/// [confirmed: F189 item 4, `06E8:2DC6` 2E43-2FA9] the squad closes over the leaver's slot (1-based).
+/// `picked` is what `0AB9:9882` returns for a starter (0: the last filled slot from 12 up); the promoted
+/// player takes the leaver's byte `+6` (`leaver_p6`). `None` when a starter has no substitute.
+pub fn close_squad(
+    world: &mut GuestWorld,
+    club: usize,
+    slot: usize,
+    picked: usize,
+    leaver_p6: u8,
+) -> Option<()> {
+    let size = usize::from(world.u8(Region::Clubs62, rec(club, 0x32)));
+    let mut w: Vec<u16> = (0..20)
+        .map(|k| world.u16(Region::Clubs62, rec(club, 2 * k)))
+        .collect();
+    w[slot - 1] = 0;
+    let mut p = slot;
+    if slot <= 11 {
+        p = picked;
+        if p == 0 {
+            for k in 12..=size {
+                if w[k - 1] != 0 {
+                    p = k;
+                }
+            }
+        }
+        if p == 0 {
+            return None;
+        }
+        let promoted = usize::from(w[p - 1]);
+        world.set_u8(Region::Players8, p8(promoted, 6), leaver_p6);
+        w.swap(slot - 1, p - 1);
+    }
+    if p > 11 && size > p {
+        for k in p - 1..size - 1 {
+            w[k] = w[k + 1];
+        }
+    }
+    w[size - 1] = 0;
+    for (k, word) in w.iter().enumerate() {
+        world.set_u16(Region::Clubs62, rec(club, 2 * k), *word);
+    }
+    world.set_u8(Region::Clubs62, rec(club, 0x32), (size - 1) as u8);
+    Some(())
+}
+
+/// [confirmed: F189, `06E8:2DC6`] a player has left `club`: a new player takes his slot (a squad under 14,
+/// or a goalkeeper the club needs), or the squad closes up. A starter's closing needs `0AB9:9882`'s pick
+/// (F189: `4E81` unread), which the week does not port here: that case stops as `Unported`.
+pub fn leave(
+    world: &mut GuestWorld,
+    rng: &mut GameRng,
+    t: &Tables,
+    club: usize,
+    id: usize,
+) -> Result<(), Unported> {
+    let Some(slot) =
+        (1..=20).find(|&k| usize::from(world.u16(Region::Clubs62, rec(club, 2 * k - 2))) == id)
+    else {
+        return Ok(());
+    };
+    let p6 = world.u8(Region::Players8, p8(id, 6));
+    world.set_u16(Region::Clubs62, rec(club, 2 * slot - 2), 0);
+    let size = world.u8(Region::Clubs62, rec(club, 0x32));
+    let replace = size < 14 || (p6 == 0 && needs_goalkeeper(world, t, club));
+    if replace {
+        refill(world, rng, t, club, slot, p6);
+        return Ok(());
+    }
+    if slot <= 11 {
+        // the stop leaves the squad as it was
+        world.set_u16(Region::Clubs62, rec(club, 2 * slot - 2), id as u16);
+        return Err(Unported("0AB9:9882"));
+    }
+    close_squad(world, club, slot, 0, p6);
+    Ok(())
+}
+
+/// One new game player's draws (`1B55:56E7` after the seed, then `5516`), as the finding orders them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Generated {
+    pub d5: u8,
+    pub age: u8,
+    pub r: u8,
+    pub rating: u8,
+    pub d6: u8,
+    pub flagged: bool,
+    pub term: u8,
+    pub contract: u8,
+    pub fitness: u8,
+    pub w: u16,
+    pub v: u16,
+}
+
+/// [confirmed: F187 item 2.1-2.12, `runs/T189` `generate`, `words_5516`] the draws of one player of id
+/// `id`, keeper flag `kp`, on a squad of `n`; the generator is seeded with the id twice.
+#[allow(clippy::too_many_arguments)]
+pub fn generate(
+    rng: &mut GameRng,
+    image: &mut (impl onenil_engine::rng::SeedImage + ?Sized),
+    t: &Tables,
+    id: u16,
+    kp: usize,
+    age: u8,
+    base: u8,
+    n: u16,
+    position: u8,
+) -> Generated {
+    rng.set_seed(image, id);
+    let d5 = rng.draw(image, 16, "1B55:57BE") as u8;
+    let mut age = age;
+    if age == 0 {
+        let r1 = rng.draw(image, 7, "1B55:57DB") as i32;
+        let r2 = rng.draw(image, 7, "1B55:57EE") as i32;
+        age = (r1 + i32::from(t.zero_age_base[kp]) - r2) as u8;
+    }
+    let r = rating_window(rng, image, t, kp, age);
+    let rating = rating_after_age(age, r, base);
+    let d6 = rng.draw(image, 32, "1B55:589E") as u8;
+    let flagged = rng.draw(image, n, "1B55:58AC") == 1;
+    let term = if flagged {
+        0
+    } else {
+        contract_term(rng, image, t, age, r)
+    };
+    let contract = term.wrapping_sub(rng.draw(image, 0x39, "1B55:5901") as u8);
+    let fitness = if u16::from(age) > u16::from(r) + 4 {
+        rng.draw(image, 25, "1B55:54D6") as u8
+    } else {
+        rng.draw(image, 32, "1B55:54D6") as u8
+    };
+    // 5516: seeded again
+    rng.set_seed(image, id);
+    let mut w: u32 = 0;
+    for _ in 20..=u32::from(age) {
+        if rng.draw(image, 2, "1B55:5583") == 1 {
+            w += u32::from(rng.draw(image, 32, "1B55:5570"));
+        }
+    }
+    let w = w as u16;
+    let mut v = 0u16;
+    if w > 0 {
+        if position == 0 {
+            let a = rng.draw(image, w >> 1, "1B55:55D7");
+            let b = rng.draw(image, w, "1B55:55C0");
+            v = w.wrapping_add(b).wrapping_sub(a);
+        } else {
+            let q = w / u16::from(t.position_divisor[usize::from(position)]);
+            let a = rng.draw(image, q / 2, "1B55:5610");
+            let b = rng.draw(image, q, "1B55:561A");
+            let q = b.wrapping_add(q).wrapping_sub(a);
+            if q > 0 && q < 0x8000 {
+                v = q;
+            }
+        }
+    }
+    Generated {
+        d5,
+        age,
+        r,
+        rating,
+        d6,
+        flagged,
+        term,
+        contract,
+        fitness,
+        w,
+        v,
+    }
 }
