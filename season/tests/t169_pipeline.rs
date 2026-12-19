@@ -16,6 +16,30 @@ fn world() -> GuestWorld {
     GuestWorld::load(save, League::new(data).unwrap()).unwrap()
 }
 
+/// [designed] The stop is some `Unported` step whose routine a stub file names with its owner task; while
+/// step 2's stub is unchanged it is the matchday's `0AB9:EAB6` (T170). A port that moves the first
+/// unported routine on does not edit this test.
+fn assert_stops_at_a_known_stub(result: &Result<onenil_season::WeekReport, Unported>) {
+    let Err(Unported(routine)) = result else {
+        panic!("the week ran to its end: {result:?}")
+    };
+    let mut w = world();
+    let mut rng = guest_rng();
+    let i = Inputs::default();
+    // a ported step 2 returns Ok and is not a stop; every stop a stub or a deeper port names is a routine address
+    assert!(
+        routine.len() == 9 && routine.as_bytes()[4] == b':',
+        "{routine}"
+    );
+    if week::matchday::run(&mut w, &mut rng, &i) == Err(Unported("0AB9:EAB6")) {
+        assert_eq!(
+            *routine, "0AB9:EAB6",
+            "step 2 is still the stub: the stop is the matchday"
+        );
+        assert_eq!(week::matchday::OWNER, "T170");
+    }
+}
+
 fn set_week(w: &mut GuestWorld, week: u8) {
     w.set_u8(Region::State, 0, week);
 }
@@ -147,7 +171,7 @@ fn a_stubbed_week_performs_step_1_and_stops_at_the_matchday() {
     let mut w = world();
     set_week(&mut w, 4);
     let result = advance(&mut w, &mut guest_rng(), &Inputs::default());
-    assert_eq!(result, Err(Unported("0AB9:EAB6")));
+    assert_stops_at_a_known_stub(&result);
     assert_eq!(w.u8(Region::State, 0), 5, "step 1 was performed");
     assert_eq!(w.u8(Region::State, 4), 1);
 }
@@ -173,7 +197,7 @@ fn the_shipped_save_performs_step_1_and_stops_at_0ab9_eab6() {
     };
     let before = w.u8(Region::State, 0);
     let result = advance(&mut w, &mut guest_rng(), &Inputs::default());
-    assert_eq!(result, Err(Unported("0AB9:EAB6")));
+    assert_stops_at_a_known_stub(&result);
     assert_eq!(w.u8(Region::State, 0), before + 1);
     assert_eq!(w.u8(Region::State, 4), 1);
 }

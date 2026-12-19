@@ -1,0 +1,622 @@
+{
+ "note": "[designed: T168] task -> its stub modules, the routines it owns (a draw belongs to the innermost routine of its call chain that a task owns), and the fields it writes (block label, offset, length: the compare's --fields). `ranges` are [segment, entry, next routine's entry) from archaeology's week-graph.tsv at the pin: the routine a return address lies in.",
+ "tasks": {
+  "T169": {
+   "stubs": [
+    "week"
+   ],
+   "routines": [
+    "01EF:4D08"
+   ],
+   "ranges": [
+    [
+     "01EF",
+     "4D08",
+     "4D09"
+    ]
+   ],
+   "fields": [
+    [
+     "R32",
+     0,
+     1
+    ],
+    [
+     "R32",
+     4,
+     1
+    ],
+    [
+     "R32",
+     48,
+     20
+    ],
+    [
+     "R32",
+     68,
+     20
+    ],
+    [
+     "R28",
+     58,
+     1
+    ]
+   ]
+  },
+  "T170": {
+   "stubs": [
+    "week::matchday"
+   ],
+   "routines": [
+    "0AB9:EAB6",
+    "1998:1B99",
+    "0AB9:E479",
+    "1B55:421A"
+   ],
+   "ranges": [
+    [
+     "0AB9",
+     "EAB6",
+     "ECD9"
+    ],
+    [
+     "1998",
+     "1B99",
+     "1B9A"
+    ],
+    [
+     "0AB9",
+     "E479",
+     "E4CA"
+    ],
+    [
+     "1B55",
+     "421A",
+     "42D7"
+    ]
+   ]
+  },
+  "T171": {
+   "stubs": [
+    "week::headless"
+   ],
+   "routines": [
+    "0AB9:E8F3"
+   ],
+   "ranges": [
+    [
+     "0AB9",
+     "E8F3",
+     "EAB6"
+    ]
+   ]
+  },
+  "T172": {
+   "stubs": [
+    "week::computer_team"
+   ],
+   "routines": [
+    "0AB9:9CAC",
+    "1998:0C7A",
+    "1B55:7777"
+   ],
+   "ranges": [
+    [
+     "0AB9",
+     "9CAC",
+     "9EF3"
+    ],
+    [
+     "1998",
+     "0C7A",
+     "0D79"
+    ],
+    [
+     "1B55",
+     "7777",
+     "7826"
+    ]
+   ]
+  },
+  "T173": {
+   "stubs": [
+    "week::prepare"
+   ],
+   "routines": [
+    "0AB9:E5EF",
+    "0AB9:9EF3"
+   ],
+   "ranges": [
+    [
+     "0AB9",
+     "E5EF",
+     "E679"
+    ],
+    [
+     "0AB9",
+     "9EF3",
+     "9F6E"
+    ]
+   ]
+  },
+  "T174": {
+   "stubs": [
+    "week::result",
+    "week::shown"
+   ],
+   "routines": [
+    "0AB9:E679",
+    "0AB9:E1F2"
+   ],
+   "ranges": [
+    [
+     "0AB9",
+     "E679",
+     "E87A"
+    ],
+    [
+     "0AB9",
+     "E1F2",
+     "E479"
+    ]
+   ]
+  },
+  "T175": {
+   "stubs": [
+    "week::human_squads",
+    "week::squad_pass"
+   ],
+   "routines": [
+    "1998:15FA",
+    "1998:16B1",
+    "1998:1897",
+    "0AB9:ED56"
+   ],
+   "ranges": [
+    [
+     "1998",
+     "15FA",
+     "16B1"
+    ],
+    [
+     "1998",
+     "16B1",
+     "186C"
+    ],
+    [
+     "1998",
+     "1897",
+     "1B99"
+    ],
+    [
+     "0AB9",
+     "ED56",
+     "ED57"
+    ]
+   ]
+  },
+  "T176": {
+   "stubs": [
+    "week::finance"
+   ],
+   "routines": [
+    "06E8:067E"
+   ],
+   "ranges": [
+    [
+     "06E8",
+     "067E",
+     "08A3"
+    ]
+   ]
+  },
+  "T177": {
+   "stubs": [
+    "week::income"
+   ],
+   "routines": [
+    "06E8:0D36"
+   ],
+   "ranges": [
+    [
+     "06E8",
+     "0D36",
+     "0DCC"
+    ]
+   ]
+  },
+  "T178": {
+   "stubs": [
+    "week::contracts"
+   ],
+   "routines": [
+    "01EF:01B2",
+    "01EF:0000"
+   ],
+   "ranges": [
+    [
+     "01EF",
+     "01B2",
+     "03BD"
+    ],
+    [
+     "01EF",
+     "0000",
+     "01B2"
+    ]
+   ]
+  },
+  "T179": {
+   "stubs": [
+    "week::market"
+   ],
+   "routines": [
+    "06E8:3A1D"
+   ],
+   "ranges": [
+    [
+     "06E8",
+     "3A1D",
+     "3B6B"
+    ]
+   ]
+  },
+  "T180": {
+   "stubs": [
+    "week::new_players"
+   ],
+   "routines": [
+    "06E8:2BA1"
+   ],
+   "ranges": [
+    [
+     "06E8",
+     "2BA1",
+     "2CEA"
+    ]
+   ]
+  },
+  "T181": {
+   "stubs": [
+    "week::managers"
+   ],
+   "routines": [
+    "1B55:36B5",
+    "1B55:378A",
+    "01EF:29CE",
+    "01EF:3A66"
+   ],
+   "ranges": [
+    [
+     "1B55",
+     "36B5",
+     "3714"
+    ],
+    [
+     "1B55",
+     "378A",
+     "3875"
+    ],
+    [
+     "01EF",
+     "29CE",
+     "2AB4"
+    ],
+    [
+     "01EF",
+     "3A66",
+     "3DD9"
+    ]
+   ]
+  },
+  "T183": {
+   "stubs": [
+    "week::league_round"
+   ],
+   "routines": [
+    "01EF:4ACD",
+    "01EF:4450",
+    "01EF:4227"
+   ],
+   "ranges": [
+    [
+     "01EF",
+     "4ACD",
+     "4D08"
+    ],
+    [
+     "01EF",
+     "4450",
+     "44D1"
+    ],
+    [
+     "01EF",
+     "4227",
+     "4305"
+    ]
+   ]
+  },
+  "T184": {
+   "stubs": [
+    "week::league_tail",
+    "week::staff_ratings"
+   ],
+   "routines": [
+    "0AB9:E87A",
+    "0AB9:9840"
+   ],
+   "ranges": [
+    [
+     "0AB9",
+     "E87A",
+     "E8F3"
+    ],
+    [
+     "0AB9",
+     "9840",
+     "9882"
+    ]
+   ]
+  },
+  "T185": {
+   "stubs": [
+    "week::duty",
+    "week::eligibility"
+   ],
+   "routines": [
+    "1B55:6E74",
+    "1B55:4F89"
+   ],
+   "ranges": [
+    [
+     "1B55",
+     "6E74",
+     "6EDF"
+    ],
+    [
+     "1B55",
+     "4F89",
+     "500B"
+    ]
+   ]
+  },
+  "T186": {
+   "stubs": [
+    "week::cups"
+   ],
+   "routines": [
+    "06E8:106A",
+    "06E8:0AD1",
+    "1B55:4B1C",
+    "1B55:1735"
+   ],
+   "ranges": [
+    [
+     "06E8",
+     "106A",
+     "1081"
+    ],
+    [
+     "06E8",
+     "0AD1",
+     "0C23"
+    ],
+    [
+     "1B55",
+     "4B1C",
+     "4B4A"
+    ],
+    [
+     "1B55",
+     "1735",
+     "1798"
+    ]
+   ]
+  },
+  "T188": {
+   "stubs": [
+    "week::european"
+   ],
+   "routines": [
+    "01EF:4A8F",
+    "06E8:1384"
+   ],
+   "ranges": [
+    [
+     "01EF",
+     "4A8F",
+     "4ACD"
+    ],
+    [
+     "06E8",
+     "1384",
+     "14E6"
+    ]
+   ]
+  },
+  "T189": {
+   "stubs": [
+    "week::european_groups"
+   ],
+   "routines": [
+    "06E8:117C"
+   ],
+   "ranges": [
+    [
+     "06E8",
+     "117C",
+     "120B"
+    ]
+   ]
+  },
+  "T190": {
+   "stubs": [
+    "week::awards"
+   ],
+   "routines": [
+    "1B55:7164",
+    "01EF:37A6"
+   ],
+   "ranges": [
+    [
+     "1B55",
+     "7164",
+     "724A"
+    ],
+    [
+     "01EF",
+     "37A6",
+     "38C0"
+    ]
+   ]
+  },
+  "T191": {
+   "stubs": [
+    "week::human_contracts"
+   ],
+   "routines": [
+    "06E8:3082"
+   ],
+   "ranges": [
+    [
+     "06E8",
+     "3082",
+     "30CB"
+    ]
+   ]
+  },
+  "T192": {
+   "stubs": [
+    "transfers"
+   ],
+   "routines": [
+    "1B55:36EA"
+   ],
+   "ranges": [
+    [
+     "1B55",
+     "36EA",
+     "3714"
+    ]
+   ]
+  },
+  "T194": {
+   "stubs": [
+    "season_end::players"
+   ],
+   "routines": [
+    "06E8:30CB",
+    "1B55:6170",
+    "1B55:54A6",
+    "1B55:5284"
+   ],
+   "ranges": [
+    [
+     "06E8",
+     "30CB",
+     "3123"
+    ],
+    [
+     "1B55",
+     "6170",
+     "6284"
+    ],
+    [
+     "1B55",
+     "54A6",
+     "5516"
+    ],
+    [
+     "1B55",
+     "5284",
+     "535B"
+    ]
+   ]
+  },
+  "T195": {
+   "stubs": [
+    "season_end::clubs"
+   ],
+   "routines": [
+    "01EF:25FD",
+    "01EF:22CE",
+    "1B55:6B5A"
+   ],
+   "ranges": [
+    [
+     "01EF",
+     "25FD",
+     "27E1"
+    ],
+    [
+     "01EF",
+     "22CE",
+     "232F"
+    ],
+    [
+     "1B55",
+     "6B5A",
+     "6C6B"
+    ]
+   ]
+  },
+  "T196": {
+   "stubs": [
+    "season_end::head"
+   ],
+   "routines": [
+    "01EF:2CD1"
+   ],
+   "ranges": [
+    [
+     "01EF",
+     "2CD1",
+     "2D98"
+    ]
+   ]
+  },
+  "T197": {
+   "stubs": [
+    "season_end::history"
+   ],
+   "routines": [
+    "1B55:7991"
+   ],
+   "ranges": [
+    [
+     "1B55",
+     "7991",
+     "7A5D"
+    ]
+   ]
+  },
+  "T206": {
+   "stubs": [
+    "new_game"
+   ],
+   "routines": [
+    "1B55:0BA1",
+    "01EF:3CB1"
+   ],
+   "ranges": [
+    [
+     "1B55",
+     "0BA1",
+     "0C3A"
+    ],
+    [
+     "01EF",
+     "3CB1",
+     "3DD9"
+    ]
+   ]
+  },
+  "T207": {
+   "stubs": [
+    "week::watched"
+   ],
+   "routines": [],
+   "ranges": []
+  }
+ }
+}
