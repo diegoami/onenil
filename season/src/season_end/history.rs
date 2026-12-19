@@ -15,10 +15,21 @@ pub const ROUTINE: &str = "06E8:26C3";
 
 const RECORD: usize = 0x3B;
 const CLUBS: usize = 176;
-/// `DS:035A`: the first list position of the five divisions. [confirmed: F182 item 3]
-const STARTS: [usize; 5] = [1, 17, 33, 49, 65];
-/// `DS:A23C`: the code of a club's level in the history record. [confirmed: F182 item 5]
-const LEVEL_CODE: [u8; 8] = [14, 3, 2, 12, 6, 5, 4, 0];
+/// [designed: T237, CLAUDE.md rule 17] `DS:035A`: the first list position of the five divisions
+/// [confirmed: F182 item 3], read from the player's own `1-0.EXE`.
+fn starts(w: &GuestWorld) -> Result<[usize; 5], Unported> {
+    let bytes = w.ds(0x035A, 5).ok_or(NO_EXE)?;
+    Ok(std::array::from_fn(|k| usize::from(bytes[k])))
+}
+
+/// [designed: T237] `DS:A23C`: the code of a club's level in the history record [confirmed: F182 item 5],
+/// read from the player's own `1-0.EXE`.
+fn level_codes(w: &GuestWorld) -> Result<&[u8], Unported> {
+    w.ds(0xA23C, 8).ok_or(NO_EXE)
+}
+
+const NO_EXE: Unported =
+    Unported("DS:035A, DS:A23C of 06E8:26C3 (no 1-0.EXE attached, or a short one)");
 
 fn list(w: &GuestWorld, i: usize) -> u8 {
     w.u8(Region::TableOrder, i - 1)
@@ -141,7 +152,7 @@ fn cup_finalists(w: &mut GuestWorld) -> Result<(), Unported> {
         for j in 0..2usize {
             let club = w.u8(Region::Dcbc, 2 * m + j - 6);
             let level = usize::from(rec62(w, club, 0x37));
-            let code = *LEVEL_CODE.get(level).ok_or(Unported("06E8:2207"))?;
+            let code = *level_codes(w)?.get(level).ok_or(Unported("06E8:2207"))?;
             w.set_u8(Region::Dcbc, 2 * m + j + 6, code);
         }
     }
@@ -159,8 +170,8 @@ fn cup_finalists(w: &mut GuestWorld) -> Result<(), Unported> {
 }
 
 /// `06E8:246E`: the first three clubs of each of the five divisions (`DS:035A`) into the record's bytes `0x18 + 3k`; the first club's title count `+k`.
-fn champions(w: &mut GuestWorld) {
-    for (k, start) in STARTS.into_iter().enumerate() {
+fn champions(w: &mut GuestWorld) -> Result<(), Unported> {
+    for (k, start) in starts(w)?.into_iter().enumerate() {
         for j in 0..3 {
             let club = list(w, start + j);
             w.set_u8(Region::Dcbc, 0x18 + 3 * k + j, club);
@@ -170,6 +181,7 @@ fn champions(w: &mut GuestWorld) {
             w.add_u8(Region::Clubs46, rec46(first, k), 1);
         }
     }
+    Ok(())
 }
 
 /// `06E8:2593(club, kind)`: the calendar weeks 1 ..= 0x3A of the club with this kind and an opponent.
@@ -250,7 +262,7 @@ pub fn history_record(world: &mut GuestWorld) -> Result<(), Unported> {
     world.set_u16(Region::Dcbc, 0x27, year);
     clubs_best(world);
     cup_finalists(world)?;
-    champions(world);
+    champions(world)?;
     managers_seasons(world);
     for i in 1..=CLUBS {
         let c = list(world, i);
@@ -350,6 +362,31 @@ fn fnv(bytes: &[u8]) -> u32 {
     })
 }
 
+/// [designed: T237] The differential reads the data-segment bytes from the player's own `1-0.EXE` in
+/// `.cache` (`ONENIL_EXE` overrides); without it the differential answers nothing.
+fn diff_exe() -> Option<std::sync::Arc<onenil_campaign::exe::Exe>> {
+    use std::sync::OnceLock;
+    static EXE: OnceLock<Option<std::sync::Arc<onenil_campaign::exe::Exe>>> = OnceLock::new();
+    EXE.get_or_init(|| {
+        let path = std::env::var_os("ONENIL_EXE")
+            .map(std::path::PathBuf::from)
+            .or_else(|| {
+                // beside the crate, or (a copy of the crate under a temporary directory) from the cwd up
+                let here = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+                let cwd = std::env::current_dir().ok()?;
+                [here]
+                    .into_iter()
+                    .chain(cwd.ancestors().map(std::path::Path::to_path_buf))
+                    .map(|d| d.join(".cache/One-Nil96/1-0.EXE"))
+                    .find(|p| p.exists())
+            })?;
+        onenil_campaign::exe::Exe::load(path)
+            .ok()
+            .map(std::sync::Arc::new)
+    })
+    .clone()
+}
+
 /// The clubs whose calendars and score bytes the differential's world holds.
 const NC: usize = 48;
 /// The players whose records it holds (ids 1 ..= 80).
@@ -385,7 +422,9 @@ pub fn diff(input: &str) -> Option<String> {
     let mut data = vec![0u8; 16_299 + pool + 1 + 7_844 + 3_921 * 2 + 176 * 2 + 528 + 3_920 * 2];
     data[..3].copy_from_slice(&save[..3]);
     data[4..6].copy_from_slice(&(pool as u16).to_le_bytes());
-    let mut w = GuestWorld::load(save, League::new(data).ok()?).ok()?;
+    let mut w = GuestWorld::load(save, League::new(data).ok()?)
+        .ok()?
+        .with_exe(diff_exe()?);
     let mut at = 0;
     let mut take = |n: usize| {
         let s = &b[at..at + n];

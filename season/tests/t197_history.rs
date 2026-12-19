@@ -7,6 +7,15 @@ use onenil_season::season_end::history::{
 };
 use onenil_season::{guest_rng, Inputs};
 
+/// [designed: T237] The data-segment bytes the record reads, stated here: the five divisions' first list
+/// positions (F182 item 3) and the level codes of a club (F182 item 5); the original is not copied.
+fn exe() -> onenil_campaign::exe::Exe {
+    onenil_campaign::exe::Exe::synthetic(&[
+        (0x035A, &[1, 17, 33, 49, 65]),
+        (0xA23C, &[14, 3, 2, 12, 6, 5, 4, 0]),
+    ])
+}
+
 fn world() -> GuestWorld {
     let mut save = vec![0u8; SAVE_SIZE];
     save[0] = 9;
@@ -15,7 +24,9 @@ fn world() -> GuestWorld {
     let mut data = vec![0u8; 16_299 + n + 1 + 7_844 + 3_921 * 2 + 176 * 2 + 528 + 3_920 * 2];
     data[..3].copy_from_slice(&save[..3]);
     data[4..6].copy_from_slice(&(n as u16).to_le_bytes());
-    let mut w = GuestWorld::load(save, League::new(data).unwrap()).unwrap();
+    let mut w = GuestWorld::load(save, League::new(data).unwrap())
+        .unwrap()
+        .with_exe(std::sync::Arc::new(exe()));
     for i in 0..176 {
         w.set_u8(Region::TableOrder, i, i as u8 + 1);
     }
@@ -342,7 +353,12 @@ fn load(root: &std::path::Path, save: &std::path::Path) -> Option<GuestWorld> {
     for f in files {
         let data = std::fs::read(&f).unwrap();
         if data[..3] == save[..3] {
-            return GuestWorld::load(save, League::new(data).unwrap()).ok();
+            // rule 17: the tables are read from the player's own 1-0.EXE
+            let exe =
+                onenil_campaign::exe::Exe::load(root.join("One-Nil96").join("1-0.EXE")).ok()?;
+            return GuestWorld::load(save, League::new(data).unwrap())
+                .ok()
+                .map(|w| w.with_exe(std::sync::Arc::new(exe)));
         }
     }
     None
