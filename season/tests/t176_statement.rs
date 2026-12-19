@@ -2,11 +2,13 @@
 //! Synthetic worlds carry no original byte. The witnessed week reads the player's own files at
 //! runtime (`ONENIL_ORIGINALS` or the repository's `.cache`): the save, its league and the two
 //! tables of `1-0.EXE`'s data segment (unpacked here, in memory only: CLAUDE.md rules 14, 17).
+use onenil_campaign::exe::Exe;
 use onenil_campaign::guest::{GuestWorld, Region};
 use onenil_campaign::world::{League, SAVE_SIZE};
 use onenil_season::week::finance::{self, WageTables};
 use onenil_season::{advance, guest_rng, Inputs, Unported};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 const RECORD: usize = 0x5E;
 
@@ -120,11 +122,21 @@ fn a_manager_without_a_club_is_skipped() {
     assert_eq!(field(&w, 0x42), 0);
 }
 
-/// [designed: T176] until T177's rows are declared ported, the pipeline step stops at the first of them.
+/// [designed: T176] until T177's rows are declared ported, the pipeline step stops at the first of them
+/// (and, without an executable attached, at the table it cannot read).
 #[test]
 fn the_pipeline_step_stops_at_the_income_rows_until_t177() {
-    let (tables, mut w) = synthetic();
-    finance::install_tables(tables);
+    let (_, mut w) = synthetic();
+    let r = finance::run(&mut w, &mut guest_rng(), &Inputs::default());
+    assert_eq!(r, Err(Unported("DS:9828 (no 1-0.EXE attached)")));
+    let mut image = vec![0u8; 0xA530];
+    image[0x9828 + 2] = 1;
+    let mut w = w.with_exe(Arc::new(Exe::from_image({
+        let mut full = vec![0u8; 0x28640];
+        full.append(&mut image);
+        full
+    })));
+    assert!(WageTables::from_world(&w).is_some());
     let r = finance::run(&mut w, &mut guest_rng(), &Inputs::default());
     assert_eq!(r, Err(Unported("06E8:0596")));
     // and the whole week still stops at an earlier step, a known stub
@@ -143,81 +155,9 @@ fn originals() -> Option<PathBuf> {
         })
 }
 
-/// LZEXE 0.91 (the public format; archaeology's `tools/static/unlzexe.py`): the load module's image.
-fn unlzexe_image(data: &[u8]) -> Vec<u8> {
-    assert_eq!(&data[0x1C..0x20], b"LZ91");
-    let w = |at: usize| usize::from(u16::from_le_bytes([data[at], data[at + 1]]));
-    let (cparhdr, cs) = (w(8), w(22));
-    let stub = (cs + cparhdr) << 4;
-    let packed_paras = w(stub + 8);
-    let mut pos = (cs - packed_paras + cparhdr) << 4;
-    let next = |pos: &mut usize| {
-        let v = data[*pos];
-        *pos += 1;
-        v
-    };
-    let word = |pos: &mut usize| {
-        let lo = u16::from(data[*pos]);
-        let hi = u16::from(data[*pos + 1]);
-        *pos += 2;
-        lo | hi << 8
-    };
-    let mut bits = word(&mut pos);
-    let mut count = 16;
-    let mut getbit = |pos: &mut usize| {
-        let b = bits & 1;
-        count -= 1;
-        if count == 0 {
-            bits = u16::from(data[*pos]) | u16::from(data[*pos + 1]) << 8;
-            *pos += 2;
-            count = 16;
-        } else {
-            bits >>= 1;
-        }
-        b
-    };
-    let mut out: Vec<u8> = Vec::new();
-    loop {
-        if getbit(&mut pos) == 1 {
-            out.push(next(&mut pos));
-            continue;
-        }
-        let (span, length);
-        if getbit(&mut pos) == 0 {
-            let l = (getbit(&mut pos) << 1) | getbit(&mut pos);
-            length = usize::from(l) + 2;
-            span = 0xFF00 | u16::from(next(&mut pos));
-        } else {
-            let lo = u16::from(next(&mut pos));
-            let hi = u16::from(next(&mut pos));
-            span = lo | (((hi & !7) << 5) | 0xE000);
-            let l = usize::from(hi & 7) + 2;
-            if l == 2 {
-                let extra = next(&mut pos);
-                if extra == 0 {
-                    break;
-                }
-                if extra == 1 {
-                    continue;
-                }
-                length = usize::from(extra) + 1;
-            } else {
-                length = l;
-            }
-        }
-        let back = 0x10000 - usize::from(span);
-        for _ in 0..length {
-            out.push(out[out.len() - back]);
-        }
-    }
-    out
-}
-
 fn witnessed() -> Option<(WageTables, GuestWorld)> {
     let root = originals()?;
-    let exe = std::fs::read(root.join("One-Nil96/1-0.EXE")).unwrap();
-    let image = unlzexe_image(&exe);
-    let tables = WageTables::from_data_segment(&image[0x28640..]).unwrap();
+    let exe = Exe::load(root.join("One-Nil96/1-0.EXE")).unwrap();
     let save = std::fs::read(root.join("One-Nil96/SAVE1.1-0")).unwrap();
     let mut league = None;
     for entry in std::fs::read_dir(root.join("One-Nil96")).unwrap() {
@@ -230,10 +170,10 @@ fn witnessed() -> Option<(WageTables, GuestWorld)> {
             league = Some(League::load(&path).unwrap());
         }
     }
-    Some((
-        tables,
-        GuestWorld::load(save, league.expect("the save's league")).unwrap(),
-    ))
+    let world = GuestWorld::load(save, league.expect("the save's league"))
+        .unwrap()
+        .with_exe(Arc::new(exe));
+    Some((WageTables::from_world(&world).unwrap(), world))
 }
 
 /// [confirmed: F125/T81, `campaign::result::AUTHENTICATED_WEEK_TOTAL_OUT`] the shipped save's first
@@ -246,7 +186,7 @@ fn the_witnessed_plain_week_is_rederived_from_the_shipped_save() {
         eprintln!("skipped: no One-Nil96 files (ONENIL_ORIGINALS or .cache)");
         return;
     };
-    onenil_season::week::step1_week(&mut w);
+    onenil_season::week::step1_week(&mut w).unwrap();
     assert_eq!(w.u8(Region::State, 0), 1);
     let funds_before = field(&w, 0x52);
     assert_eq!(funds_before, 452_000);

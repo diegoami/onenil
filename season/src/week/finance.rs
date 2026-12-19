@@ -13,8 +13,8 @@
 //!
 //! [designed] The two tables the rules read are the executable's own data (the wage table `DS:9828`,
 //! 256 words; the staff role table `DS:02DC`): original bytes, never in git (CLAUDE.md rule 14).
-//! `WageTables` is handed to the step by its caller (the owner's decision of 2026-12-19: read from
-//! the player's own `1-0.EXE` at runtime; the loader is the follow-up the T176 record names).
+//! `WageTables::from_world` reads them through `GuestWorld::ds` from the player's own `1-0.EXE`
+//! (T237, the owner's decision of 2026-12-19); `run_with` takes them as a value.
 use crate::{GameRng, Inputs, Unported};
 use onenil_campaign::guest::{GuestWorld, Region};
 use std::sync::RwLock;
@@ -104,18 +104,18 @@ impl std::fmt::Debug for WageTables {
 }
 
 impl WageTables {
-    /// From the executable's initialised data segment (the bytes at `DS:0000..`, at least `0x9A28`).
-    pub fn from_data_segment(ds: &[u8]) -> Result<Self, String> {
-        if ds.len() < 0x9828 + 512 {
-            return Err("data segment too short for the wage table".into());
-        }
+    /// [designed: T237, rule 17] From the executable attached to the world (`GuestWorld::ds`): the wage
+    /// table at `DS:9828` and the role table at `DS:02DC`. `None` without an executable.
+    pub fn from_world(world: &GuestWorld) -> Option<Self> {
+        let words = world.ds(0x9828, 512)?;
+        let roles = world.ds(0x2DC, 256)?;
         let mut wage_words = [0u16; 256];
         for (i, word) in wage_words.iter_mut().enumerate() {
-            *word = u16::from_le_bytes([ds[0x9828 + 2 * i], ds[0x9828 + 2 * i + 1]]);
+            *word = u16::from_le_bytes([words[2 * i], words[2 * i + 1]]);
         }
         let mut role_cost = [0u8; 256];
-        role_cost.copy_from_slice(&ds[0x2DC..0x2DC + 256]);
-        Ok(Self {
+        role_cost.copy_from_slice(roles);
+        Some(Self {
             wage_words,
             role_cost,
         })
@@ -127,13 +127,6 @@ impl WageTables {
     }
 }
 
-static TABLES: RwLock<Option<WageTables>> = RwLock::new(None);
-
-/// The tables the pipeline's finance step reads; set once by the caller that holds the executable.
-pub fn install_tables(tables: WageTables) {
-    *TABLES.write().unwrap() = Some(tables);
-}
-
 static ROWS_INSTALLED: RwLock<bool> = RwLock::new(false);
 
 /// T177's follow-up declares the income rows ported; until then `run` stops before them.
@@ -142,11 +135,7 @@ pub fn declare_income_rows_ported() {
 }
 
 pub fn run(world: &mut GuestWorld, rng: &mut GameRng, _inputs: &Inputs) -> Result<(), Unported> {
-    let tables = TABLES
-        .read()
-        .unwrap()
-        .clone()
-        .ok_or(Unported("06E8:0030"))?;
+    let tables = WageTables::from_world(world).ok_or(Unported("DS:9828 (no 1-0.EXE attached)"))?;
     if !*ROWS_INSTALLED.read().unwrap() {
         return Err(Unported("06E8:0596"));
     }
