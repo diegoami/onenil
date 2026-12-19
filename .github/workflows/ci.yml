@@ -198,7 +198,11 @@ jobs:
           python3 tools/test_edited_lookup_inputs.py
           python3 tools/test_edited_watched_reference.py
           python3 tools/replay_edited_watched.py --replay
-      - run: python3 tools/check_originals.py
+      - name: No original file type and no data-segment table is tracked
+        run: |
+          python3 tools/check_originals.py --research-root .cache/research
+          python3 tools/check_originals.py --self-test --research-root .cache/research
+          python3 tools/exe_check.py --research-root .cache/research --check
       - run: python3 desktop/faithful/test_capture_lock.py
       - run: python3 desktop/faithful/export_match_names.py --check
       - run: python3 -m pip install Pillow
