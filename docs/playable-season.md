@@ -1,12 +1,13 @@
 # The next product milestone: a playable season
 
-[designed: proposal, 2026-12-19, a planning session; **for the owner to confirm**] After the
+[designed: proposal, 2026-12-19, a planning session; the owner answered O1-O6 the same day
+(last section), and the gates below include those answers] After the
 [first playable](first-playable.md) (one watched match) and the world loader (T164/T165), the
 next product target is **one season of One-Nil 96 played natively from the player's own save**:
 the weekly loop (fixtures, results, tables, injuries and form, transfers and contracts,
 finances, cups) and the season's end, each step the original's general rule (CLAUDE.md rule 16),
 checked against runs of the original. This page sets its gates, the dependency graph and the
-task list T166-T205. Nothing here decides the owner's open questions (last section).
+task list T166-T212.
 
 ## Where onenil stands (2026-12-19, `main` at `c202e1ae`)
 
@@ -36,8 +37,9 @@ F160-F290; F282, F286 and F293 on unmerged branches):
 - **The match engines' routines run as machine code** (F260-F293): the watched engine's
   remaining cluster, still with 151 uncited match routines (`static/1-0-exe/week.md`).
 
-**Every archaeology finding is `proposed`** (none accepted under its rule 10). onenil has always
-ported proposed findings; question O4 asks the owner to confirm that this continues.
+**Every archaeology finding is `proposed`** (none accepted under its rule 10). [designed: owner,
+2026-12-19, O4] onenil goes on porting proposed findings; the differential checks and the oracle's
+byte-for-byte weeks are the independent check, and acceptance in archaeology can follow.
 
 ## The method: the original's week is the acceptance test
 
@@ -56,9 +58,11 @@ original's own order (`01EF:4D08`, archaeology `static/1-0-exe/week.md`) and che
 3. **The image** — each gate ends when whole week images equal the oracle's digests in
    archaeology's T167/T168 records. Records hold digests and counts only (rule 14).
 
-[designed: proposal] The milestone plays with **Watch match off** (the original's own setting;
-the shown match then takes the quick path, F07, F167) and **one human manager**; the watched match
-from any state is Gate G, outside the milestone unless the owner decides otherwise (O2).
+[designed: owner, 2026-12-19, O2, O5, O6] The milestone plays **with Watch match off and on**
+(off: the shown match takes the quick path, F07, F167; on: the watched engine from any state,
+Gate G), with **one human manager** (two-manager paths refuse with a stated reason), from the
+player's save **and from a new game** (Gate N). Gates B-E are reached with Watch off first,
+because their oracle records are Watch-off weeks.
 
 ## The gates
 
@@ -69,11 +73,12 @@ from any state is Gate G, outside the milestone unless the owner decides otherwi
 | **C. The first league weeks** | Weeks 5 and 6-9 (league rounds, League Cup round 1, the week-6 call-up) equal T168's oracle images | T183-T187 |
 | **D. The whole season** | Weeks 10-56 (European rounds and groups, awards, staff exchange, the human's contracts and transfers) equal T168's eight oracle rows | T188-T193 |
 | **E. The season's end** | Weeks 57 and 0 equal T168's post-league30 row; season two's weeks 1-4 play without `Unported` | T194-T198 |
-| **F. The playable shell** | A scripted desktop session plays the season from the shipped save with Watch off, with world-backed week, cup and decision screens; save and reload mid-season reach the same week-58 image; the owner-run milestone review | T199-T204 |
-| G. (stretch, not this milestone) Watched from any state | Watch match on plays any fixture natively | T205 (a coverage map, then its own backlog) |
+| **G. Watch match on** | The shipped save's weeks 1-4 with Watch on equal T160's images `f3aa2e4f…`, `c0c3a6a3…`, `cc464890…`, `7cc8b1ba…` (176,134 / 187,221 / 183,207 / 188,948 draws); every T168 row with Watch on equals the original's run by `week_oracle.py` | T205, T207, the ports T205 lists (T213, T216, …), T210 |
+| **N. A new game** | A new game from `ENGL-95.DAT` with declared answers equals the original's week-0 image, and its weeks 1-4 equal the original's | T206, T209, T212 |
+| **F. The playable shell** | In the faithful prototype: scripted sessions play the season from the shipped save with Watch off and on, and a new game to week 4, with world-backed week, cup, decision and new-game screens; F7 writes the player's `.1-0` byte for byte; save and reload mid-season reach the same week-58 image; the owner-run milestone review | T199-T204, T209 |
 
-Only Gate F is called "a playable season"; A-E are engine-ready steps, as gate 3 of the first
-playable was.
+Only Gate F is called "a playable season"; the others are engine-ready steps, as gate 3 of the
+first playable was. G and N can start once their dependencies merge, in parallel with C-E.
 
 ## The dependency graph
 
@@ -101,7 +106,11 @@ graph LR
   T182 --> T199[T199 world plays in window] --> T200[T200 week screens] --> T201[T201 cup screens]
   T185 & T191 & T192 --> T202[T202 decisions] ; T197 & T199 --> T203[T203 season end in window]
   T198 & T201 & T202 & T203 --> T204{{T204 Gate F}}
-  T174 --> T205[T205 watched coverage]
+  T174 --> T205[T205 watched coverage] --> T207[T207 watched native] --> T210{{T210 Gate G}}
+  T173 --> T207 ; T198 --> T210
+  T166 & T180 & T196 --> T206[T206 new game world] --> T209[T209 new-game prompts] --> T212{{T212 Gate N}}
+  T199 --> T209 ; T182 --> T212
+  T210 & T212 --> T204
 ```
 
 ## The tasks
@@ -150,8 +159,14 @@ it starts. Each task file is in [tasks/](tasks/README.md); each keeps its notes 
 | [T201](tasks/T201.md) cup screens from the world | F | F | M | T200 | F216, F256-F259 | |
 | [T202](tasks/T202.md) the human's decisions | F | F | M | T185, T191, T192 | F160 §3, F207, F208, F254 | |
 | [T203](tasks/T203.md) season end in the window | F | F | M | T197, T199 | F240-F247 | |
-| [T204](tasks/T204.md) **Gate F** a season in the window | F | main | M | T198-T203 | | review |
-| [T205](tasks/T205.md) watched coverage map | G | M | S | T174 | F260-F293 | F282, F293 unmerged |
+| [T204](tasks/T204.md) **Gate F** a season in the window | F | main | M | T198-T203, T210, T212 | | review |
+| [T205](tasks/T205.md) watched coverage map | G | M | S | T174 | F260-F293 | **A8** |
+| [T207](tasks/T207.md) watched match from a native preparation | G | M | M | T173, T205 | F39, F40, F124, F160 | **A8** |
+| T213, T216, … the watched ports T205 lists | G | M | ? | T205 | F260-F293 | **A8** |
+| [T210](tasks/T210.md) **Gate G** Watch on, byte for byte | G | main | L | T207, the ports, T198 | F160 | **A8** |
+| [T206](tasks/T206.md) the new game's world (0BA1) | N | S | M | T166, T180, T196 | F179, F181, F183, F184, F186, F187 | **A9, A11** |
+| [T209](tasks/T209.md) new-game prompts and club choice | N | F | M | T206, T199 | F233-F238 | **A10** |
+| [T212](tasks/T212.md) **Gate N** a new game byte for byte | N | main | M | T206, T209, T182 | | **A9-A11** |
 
 ## Findings still too thin to port: archaeology tasks first
 
@@ -168,7 +183,10 @@ task, not a port (rule 16: "a rule not read yet is an open task, not behaviour")
 | A5 | `06E8:117C` the European final's draw and its payments | T189 | F197 limits |
 | A6 | `1B55:1735`, `1ADA` the finalists; `1B55:6B5A` the list's order at the season end; the tie-break flag's writer | T186, T195, T197 | F182, F185, F186 limits |
 | A7 | the callers of `1B55:36EA`: who makes offers for the human's players | T192's sales | F190, F208 limits |
-| A8 | the watched engine's 151 uncited routines; F282 (the match clock chain) and F293 merged | Gate G | week.md counts; unmerged branches |
+| A8 | the watched engine's 151 uncited routines; F282 (the match clock chain) and F293 merged | Gate G (now in the milestone) | week.md counts; unmerged branches |
+| A9 | `1B55:0BA1` the new-game builder end to end (its order and callees beyond F183's `3CB1` and F187's `56E7`) | T206 | only mentioned in F160, F233, F235, F236 |
+| A10 | `0006:07A1(0)` the club browser in the new-game mode | T209 | F237: "not read here" |
+| A11 | an oracle record of new games: the original's week-0 image for declared prompt answers, and its weeks 1-4 | T206, T212 | no such record exists |
 
 The draw-order questions the findings leave open (F177, F180, F181, F205, F222: "checked for
 their range only") need no archaeology task first: `compare_week.py` settles them against the
@@ -181,11 +199,11 @@ three lanes that touch disjoint files, and the Gate F lane runs after Gate B:
 
 | Lane | Tasks | Its files |
 | --- | --- | --- |
-| main (the main session) | T166-T169, then the gate integrations T182, T187, T193, T198, T204 | `campaign/src/guest.rs`, `engine/src/rng.rs`, `season/` skeleton, `tools/*week*`, `tools/diff_rules.py`, `records/T<gate>/` |
-| M (match day) | T170-T175, T184, T186, T194, T205 | `season/src/week/{matchday,headless,computer_team,prepare,shown,result,squad_pass,human_squads,league_tail,staff_ratings,cups}.rs`, `season/src/season_end/players.rs`, `engine/src/{preparation,quick_match}.rs` |
+| main (the main session) | T166-T169, then the gate integrations T182, T187, T193, T198, T210, T212, T204 | `campaign/src/guest.rs`, `engine/src/rng.rs`, `season/` skeleton, `tools/*week*`, `tools/diff_rules.py`, `records/T<gate>/` |
+| M (match day) | T170-T175, T184, T186, T194, T205, T207, the watched ports | `season/src/week/{matchday,headless,computer_team,prepare,shown,result,squad_pass,human_squads,league_tail,staff_ratings,cups}.rs`, `season/src/season_end/players.rs`, `engine/src/{preparation,quick_match}.rs` |
 | E (money and market) | T176-T181, T190-T192 | `season/src/week/{finance,income,contracts,market,new_players,managers,awards,human_contracts}.rs`, `season/src/transfers.rs` |
-| S (league and season) | T183, T185, T188, T189, T195-T197 | `season/src/week/{league_round,eligibility,duty,european,european_groups}.rs`, `season/src/season_end/{clubs,head,history}.rs` |
-| F (the shell, one session) | T199-T203 | `desktop/faithful/**` |
+| S (league and season) | T183, T185, T188, T189, T195-T197, T206 | `season/src/week/{league_round,eligibility,duty,european,european_groups}.rs`, `season/src/season_end/{clubs,head,history}.rs` |
+| F (the shell, one session) | T199-T203, T209 | `desktop/faithful/**` |
 
 The files that conflict in onenil, and how the backlog keeps them out of the lanes:
 
@@ -195,38 +213,41 @@ The files that conflict in onenil, and how the backlog keeps them out of the lan
 - `.github/workflows/ci.yml`: only T167, T168 and T169 add lines; every later rule check runs
   through `cargo test` (new test files need no line) and `diff_rules.py --all` (a new spec file,
   `tools/diff/T<nn>.py`, needs no line).
-- `docs/tasks/README.md`: this backlog adds all forty lines now; tasks do not edit it.
+- `docs/tasks/README.md`: this backlog adds all its lines now; tasks do not edit it (the watched
+  ports T205 lists add theirs, one session at a time).
 - `docs/campaign-state.md`: tasks write `docs/season/T<nn>.md` instead.
 - `season/Cargo.lock` and `tools/diff/owners.json`: one line or entry per task; on a conflict keep
   both and rerun `cargo test` (the archaeology rule for its CI tail and index).
 - `desktop/faithful/src/controller.rs` and `render.rs`: Gate F only, one session.
 
-**Number blocks.** [designed: proposal, after archaeology `docs/process.md` §6] T166-T205 are
+**Number blocks.** [designed: proposal, after archaeology `docs/process.md` §6] T166-T212 are
 assigned above and are not renumbered. A task a session discovers takes a number from its lane's
-residue, from T206 on: lane M `T mod 3 = 0` (T207, T210, …), lane E `= 1` (T208, T211, …), lane S
-`= 2` (T206, T209, …); the main session and lane F take the next free number of the lane they
-work in. Issue and PR numbers are GitHub's own counter (onenil's is at #302). onenil and
+residue, from T213 on: lane M `T mod 3 = 0` (T213, T216, …; the watched ports first), lane E `= 1`
+(T214, T217, …), lane S `= 2` (T215, T218, …); the main session and lane F take the next free
+number of the lane they work in. (T206-T212 already follow the residues: T207, T210 lane M's
+block; T206, T209, T212 lane S's; T208 and T211 are left free for lane E.) Issue and PR numbers are GitHub's own counter (onenil's is at #302). onenil and
 archaeology share task numbers' shape: always write "archaeology T<nn>" for the other repository.
 
 ## What blocks the first task
 
-Nothing in archaeology: T166 rests on F03/F05/F156/F160, all read. It needs the owner's go-ahead
-on this backlog (O1-O7) and, for its with-originals line, the private cache (`ONENIL_ORIGINALS`,
+Nothing in archaeology: T166 rests on F03/F05/F156/F160, all read. It needs the backlog merged
+and, for its with-originals line, the private cache (`ONENIL_ORIGINALS`,
 `tools/artifacts.py pull` through rclone, which this planning session did not have). A1 and A2
 are the first archaeology prerequisites on the critical path: whether the shipped save's first
-four weeks reach `29CE` or `3A66`'s drawing paths decides whether Gate B waits for them.
+four weeks reach `29CE` or `3A66`'s drawing paths decides whether Gate B waits for them. For the
+milestone as answered, A8 (Gate G) and A9-A11 (Gate N) are the longest archaeology chains: they
+are worth starting in archaeology now, beside Gate A.
 
-## Questions for the owner
+## The owner's answers (2026-12-19)
 
-- **O1** The full-game UI scope of this milestone and the toolkit (#103): does Gate F use the
-  existing faithful prototype's screens, and which screens beyond the weekly loop are in?
-- **O2** Is Watch match off enough for "a playable season" (the proposal), or is the watched match
-  from any state (Gate G) part of it?
-- **O3** How a world session saves: the player's DOS `.1-0` written byte for byte (T166 makes it
-  possible; T165 refused it) or a native file?
-- **O4** Continue porting archaeology findings that are `proposed`, not accepted?
-- **O5** One human manager in this milestone; two managers later?
-- **O6** A new game from a league file (F183, F187, F233-F238) out of this milestone (the
-  proposal: the season starts from the player's save)?
+- **O1** [designed: owner] Gate F builds on the existing faithful prototype, with the season
+  loop's screens; the toolkit decision (#103) stays open and separate.
+- **O2** [designed: owner] **Watch match on is required**: Gate G (the watched match from any
+  state) is part of this milestone.
+- **O3** [designed: owner] A world session saves to the player's DOS `.1-0`, written byte for
+  byte through T166's writer (T199).
+- **O4** [designed: owner] onenil goes on porting archaeology findings that are `proposed`.
+- **O5** [designed: owner] One human manager; two-manager paths refuse with a stated reason.
+- **O6** [designed: owner] **A new game is part of this milestone** (Gate N).
 - **O7** Iteration 2's data source stays the owner's decision when iteration 1 is complete
   (CLAUDE.md rule 17); this backlog does not touch it.

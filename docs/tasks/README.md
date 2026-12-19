@@ -293,3 +293,13 @@ One line per task: `- [T<nn>](T<nn>.md): <title> (#<issue>).`
 - [T204 Gate F: a season played in the window, and the milestone review](T204.md) (backlog: [playable season](../playable-season.md), gate F).
 
 - [T205 The watched match from any state: a coverage map of archaeology F260-F293 against the engine](T205.md) (backlog: [playable season](../playable-season.md), gate G).
+
+- [T206 The new game's world: the builder after the prompts (1B55:0BA1)](T206.md) (backlog: [playable season](../playable-season.md), gate N).
+
+- [T207 The watched match from a native preparation (Watch match on, any fixture)](T207.md) (backlog: [playable season](../playable-season.md), gate G).
+
+- [T209 The new-game prompts and the club choice in the window (F233-F238, 0006:07A1)](T209.md) (backlog: [playable season](../playable-season.md), gate N).
+
+- [T210 Gate G: the season with Watch match on, byte for byte](T210.md) (backlog: [playable season](../playable-season.md), gate G).
+
+- [T212 Gate N: a new game byte for byte, and its first weeks](T212.md) (backlog: [playable season](../playable-season.md), gate N).
