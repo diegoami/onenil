@@ -447,9 +447,3 @@ pub fn diff(input: &str) -> Option<String> {
     all.extend_from_slice(&w.region(Region::Managers)[..188]);
     Some(format!("{} {}", w.u16(Region::Seed, 0), fnv(&all)))
 }
-
-/// The rule differential's entry (`tools/diff_rules.py`, T168): the port that replaces this stub
-/// answers one payload line with one result line.
-pub fn diff(_input: &str) -> Option<String> {
-    None
-}
