@@ -4,7 +4,10 @@
 //! 0x1B0F` (mod 2^16, unsigned `MUL`), stored back before the scaling.
 //! [confirmed: archaeology F175] `random(n) = (s' * n) >> 16 + 1`, an integer in `1 ..= n`, one step
 //! per call whatever `n` is; `n = 0` is the routine's own edge and gives 1 (`mul` by 0, `inc dx`).
-//! The seed is the word at `[DS:DE84]`'s far pointer, `DS:A51C` in the engine's own image.
+//! The seed is the word at `[DS:DE84]`'s far pointer. Two homes, not one:
+//! - the engine's own slice image stores the decoded word at `DS:A51C` (`lib.rs`, F02: `24BC:1F1F`-`1F27`);
+//! - [confirmed: archaeology F167] in a save the seed is the 2-byte block listed as `[DS:DE84] 2`, which
+//!   is what the guest image (T166) connects to, not `A51C`.
 //! [confirmed: archaeology F06/F08] The harness traces every draw by its site.
 
 use crate::native_image::Image;
