@@ -5,6 +5,14 @@ use onenil_campaign::world::{League, SAVE_SIZE};
 use onenil_season::week::matchday::*;
 use onenil_season::{guest_rng, GameRng, Inputs, Unported};
 
+/// [rule 17] The synthetic executable of this test: the schedule bytes of the weeks it uses, as the test states them.
+fn exe() -> onenil_campaign::exe::Exe {
+    let kinds: [(usize, u8); 5] = [(2, 1), (5, 0), (6, 0), (8, 3), (9, 0)];
+    let spans: Vec<(usize, [u8; 1])> = kinds.iter().map(|&(w, k)| (0xA26A + w, [k])).collect();
+    let spans: Vec<(usize, &[u8])> = spans.iter().map(|(o, b)| (*o, &b[..])).collect();
+    onenil_campaign::exe::Exe::synthetic(&spans)
+}
+
 fn world() -> GuestWorld {
     let mut save = vec![0u8; SAVE_SIZE];
     save[0] = 9;
@@ -13,7 +21,9 @@ fn world() -> GuestWorld {
     let mut data = vec![0u8; 16_299 + n + 1 + 7_844 + 3_921 * 2 + 176 * 2 + 528 + 3_920 * 2];
     data[..3].copy_from_slice(&save[..3]);
     data[4..6].copy_from_slice(&(n as u16).to_le_bytes());
-    let mut w = GuestWorld::load(save, League::new(data).unwrap()).unwrap();
+    let mut w = GuestWorld::load(save, League::new(data).unwrap())
+        .unwrap()
+        .with_exe(std::sync::Arc::new(exe()));
     for i in 0..176 {
         w.set_u8(Region::TableOrder, i, i as u8 + 1); // the table in club order
     }

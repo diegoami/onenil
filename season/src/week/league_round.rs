@@ -17,7 +17,7 @@
 //!
 //! [designed] A club id of 0 or above 176 in the table order reads a row of zeros and writes nothing (the
 //! original reads and writes what lies before and after the blocks).
-use crate::week::SCHEDULE;
+use crate::week::schedule_kind;
 use crate::{GameRng, Inputs, Unported};
 use onenil_campaign::guest::{GuestWorld, Region};
 
@@ -260,7 +260,7 @@ pub fn resort(w: &mut GuestWorld) {
 /// the cup or European draw.
 pub fn run(world: &mut GuestWorld, _rng: &mut GameRng, _inputs: &Inputs) -> Result<(), Unported> {
     let week = world.u8(Region::State, 0);
-    let kind = SCHEDULE.get(usize::from(week)).copied().unwrap_or(0xFF);
+    let kind = schedule_kind(world, week).ok_or(Unported("DS:A26A (no 1-0.EXE attached)"))?;
     if kind == 0 {
         resort(world);
         for manager in 1..=world.u8(Region::State, 3) {
