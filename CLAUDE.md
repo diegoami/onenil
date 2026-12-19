@@ -116,6 +116,11 @@ See [the desktop fidelity contract](docs/desktop-fidelity/README.md). The Rust e
     and the league file it names **replaces** the seeded state outright: the world
     (`campaign::world`, T164) is the game's state, not a side source beside the native JSON
     save.
+    [designed: owner, 2026-12-19] Iteration 1 also reads the player's own **`1-0.EXE`** at
+    runtime (unpacked from its LZEXE form in memory, never written out) for the original's
+    initialised data segment and every table in it. No decoded data-segment table is embedded
+    in code or fixtures: such a value is read from the executable through T237's reader, and a
+    test may pin only its digest. Rule 14 is unchanged.
 18. [designed: owner, 2026-12-02] **Three departures, after the faithful game.** (1) Substitution
     rules allowing more substitutions; (2) the centre forward bug fixed (the owner reports that
     he never scores); (3) players on international duty are tired, not absent. Until then the
