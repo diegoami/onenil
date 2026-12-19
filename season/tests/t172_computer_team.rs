@@ -1,17 +1,49 @@
 //! T172: the computer clubs' eleven (F200: `0AB9:9CAC` and its helpers), the squad sort (F170) and the
 //! formation's roles (F178). The scenarios are archaeology's `tests/static/test_computer_selection.py`
 //! ported one by one; the corpus tests read the player's own saves and skip without them.
+use onenil_campaign::exe::Exe;
 use onenil_campaign::guest::{GuestWorld, Region};
 use onenil_campaign::world::League;
 use onenil_season::week::computer_team::*;
 use std::path::{Path, PathBuf};
+
+/// [designed: T237] The tables of a synthetic data segment: the style string, the divisor and the hand
+/// rows as F200's prose states them (row 0: groups 3, 7 and 10 give 0, the others 1; row 1: groups 4,
+/// 8 and 11 give 1, the others 0; the row of an id is `[0, 1, 0][id mod 3]`), plus the few bytes of the
+/// other tables a test reads (`extra`: `(DS offset, bytes)`); no table of the original is copied.
+fn tables(extra: &[(usize, &[u8])]) -> Tables {
+    let mut spans: Vec<(usize, Vec<u8>)> = vec![
+        (0x0D9A, vec![6, 3, 7, 10, 4, 8, 11]),
+        (0x1287, vec![16]),
+        (0x12BA, vec![0, 1, 0]),
+    ];
+    for g in 0..14usize {
+        spans.push((0x129E + g, vec![u8::from(![3, 7, 10].contains(&g))]));
+        spans.push((0x129E + 14 + g, vec![u8::from([4, 8, 11].contains(&g))]));
+    }
+    // the replacement-group rows of the positions the scenarios use: (count, groups...), 8 bytes a row
+    for (position, row) in [
+        (0usize, &[1u8, 0][..]),
+        (1, &[2, 5, 1]),
+        (2, &[1, 2]),
+        (3, &[2, 1, 3]),
+        (7, &[5, 1, 3, 5, 6, 7]),
+    ] {
+        spans.push((0x0BF6 + 8 * position, row.to_vec()));
+    }
+    for (o, b) in extra {
+        spans.push((*o, b.to_vec()));
+    }
+    let refs: Vec<(usize, &[u8])> = spans.iter().map(|(o, b)| (*o, b.as_slice())).collect();
+    Tables::from_exe(&Exe::synthetic(&refs)).unwrap()
+}
 
 /// (id, group, position played, rating, fitness, form, card bits)
 type Row = (u16, u8, u8, u8, u8, u8, u8);
 
 fn mk(rows: &[Row]) -> Squad {
     let mut slots = [0u16; 20];
-    let mut sq = Squad::new([0; 20], rows.len());
+    let mut sq = Squad::new(tables(&[]), [0; 20], rows.len());
     for (i, r) in rows.iter().enumerate() {
         slots[i] = r.0;
         sq.p8.insert(r.0, [0, 0, 0, 0, r.3, 0, r.2, r.1]);
@@ -58,9 +90,10 @@ fn slot(sq: &Squad, k: usize) -> u16 {
 
 #[test]
 fn the_style_index_is_the_one_based_place_in_the_string() {
+    let sq = mk(&[]);
     let got: Vec<usize> = [3, 7, 10, 4, 8, 11, 0, 1, 12]
         .iter()
-        .map(|&p| Squad::style(p))
+        .map(|&p| sq.style(p))
         .collect();
     assert_eq!(got, [1, 2, 3, 4, 5, 6, 0, 0, 0]);
 }
@@ -238,6 +271,7 @@ fn the_replacement_takes_the_first_of_equal_weights() {
         (pid(2400, 0), 4, 1, 100, 100, 0, 0),
     );
     let mut sq = club(&[(5, bad)], &[r1, r2]);
+    sq.tables = tables(&[(0x0DA6 + 14 + 3, &[11, 11])]);
     sq.select();
     assert_eq!(
         (slot(&sq, 5), slot(&sq, 12), slot(&sq, 13)),
@@ -254,6 +288,8 @@ fn the_replacement_weight_of_the_wrong_hand_is_halved() {
         (pid(2401, 1), 5, 1, 100, 100, 0, 0),
     );
     let mut sq = club(&[(5, bad)], &[wrong, right]);
+    // row 3 of the weights: group 2 weighs 12, group 5 weighs 11
+    sq.tables = tables(&[(0x0DA6 + 3 * 14 + 2, &[12]), (0x0DA6 + 3 * 14 + 5, &[11])]);
     sq.select();
     assert_eq!((slot(&sq, 5), slot(&sq, 13)), (right.0, bad.0));
     // position 7 wants hand 0: group 6, hand 1: 13 halved 6; group 12, hand 0: 4; the halved one still wins
@@ -263,6 +299,8 @@ fn the_replacement_weight_of_the_wrong_hand_is_halved() {
         (pid(2401, 1), 12, 1, 100, 100, 0, 0),
     );
     let mut sq = club(&[(5, bad)], &[right, wrong]);
+    // row 7 of the weights: group 6 weighs 13, group 12 weighs 4
+    sq.tables = tables(&[(0x0DA6 + 7 * 14 + 6, &[13]), (0x0DA6 + 7 * 14 + 12, &[4])]);
     assert_eq!((sq.hand(wrong.0), sq.hand(right.0)), (1, 0));
     sq.select();
     assert_eq!(
@@ -428,6 +466,11 @@ fn the_roles_overwrite_the_eleven_in_the_formation_order() {
         .map(|i| (200 + i, 1, 1, 100, 100, 0, 0))
         .collect();
     let mut sq = mk(&rows);
+    // formation 2's row of the roles (14 bytes at 9404 + 14 * 2)
+    sq.tables = tables(&[(
+        0x9404 + 28,
+        &[13, 0, 1, 2, 2, 6, 6, 10, 11, 9, 12, 13, 2, 6],
+    )]);
     sq.set_roles(2).unwrap();
     let roles: Vec<u8> = (1..=11).map(|k| sq.p8(slot(&sq, k))[6]).collect();
     assert_eq!(roles, [0, 1, 2, 2, 6, 6, 10, 11, 9, 12, 13]);
@@ -462,7 +505,11 @@ fn league_for(root: &Path, save: &[u8]) -> League {
 fn world_of(root: &Path, path: &Path) -> GuestWorld {
     let save = std::fs::read(path).unwrap();
     let league = league_for(root, &save);
-    GuestWorld::load(save, league).unwrap()
+    // rule 17: the tables are read from the player's own 1-0.EXE
+    let exe = Exe::load(root.join("One-Nil96").join("1-0.EXE")).unwrap();
+    GuestWorld::load(save, league)
+        .unwrap()
+        .with_exe(std::sync::Arc::new(exe))
 }
 
 fn games(root: &Path) -> Vec<(String, GuestWorld)> {
@@ -522,8 +569,8 @@ fn the_week_four_to_five_window_reproduces_club_by_club() {
         if n < 80 && (club == HUMAN || club == opponent) {
             continue;
         }
-        let sa = load_squad(a, club);
-        let sb = load_squad(b, club);
+        let sa = load_squad(a, club).unwrap();
+        let sb = load_squad(b, club).unwrap();
         let (mut x, mut y) = (sa.slots.to_vec(), sb.slots.to_vec());
         x.sort_unstable();
         y.sort_unstable();
@@ -583,7 +630,7 @@ fn the_formation_byte_and_roles_of_every_computer_club_in_the_season_end_save() 
             continue;
         }
         let a = formation_index(&w, club);
-        let squad = load_squad(&w, club);
+        let squad = load_squad(&w, club).unwrap();
         if squad.slots[..11].contains(&0) {
             continue;
         }
@@ -600,7 +647,7 @@ fn the_formation_byte_and_roles_of_every_computer_club_in_the_season_end_save() 
         }
         assert_eq!(
             w.u8(Region::Clubs62, 62 * (usize::from(club) - 1) + 0x39),
-            formation_byte(a),
+            squad.tables.formation_byte(a),
             "club {club}"
         );
         checked += 1;
@@ -624,4 +671,24 @@ fn a_club_with_players_is_refused_at_the_unread_routine_before_anything_changes(
         Err(TeamError::Unported("1B55:4E0C"))
     );
     assert_eq!(w.image(), &before[..]);
+}
+
+#[test]
+fn without_an_executable_the_tables_are_unported() {
+    let Some(root) = originals() else {
+        eprintln!("skipped: no saves under .cache (rule 14)");
+        return;
+    };
+    let mut w = world_of(&root, &root.join("saves/post-league30/SAVE1.1-0"));
+    let bare = {
+        let path = root.join("saves/post-league30/SAVE1.1-0");
+        let save = std::fs::read(&path).unwrap();
+        GuestWorld::load(save.clone(), league_for(&root, &save)).unwrap()
+    };
+    let mut bare = bare;
+    assert!(matches!(
+        select_club(&mut bare, 1),
+        Err(TeamError::Unported(_))
+    ));
+    assert!(select_club(&mut w, 1).is_ok());
 }

@@ -7,11 +7,9 @@
 //! records of its players) so that archaeology's model can be compared with it state by state; the
 //! guest-world functions at the end load a club into a `Squad` and store it back.
 //!
-//! [designed] The tables below are the decoded constants of the data segment that F200 and F178 cite
-//! (`DS:0D9A`, `1287`, `129E`, `12BA`, `0BF6`, `0DA6`, `93F7` for `A` = 0 ..= 26, `9404`; the formation index `A` of ENGL-95 runs to 26; archaeology
-//! `static/1-0-exe/data`, checked there by `runs/T203/check.py`): numbers of the game's rules, no
-//! file of it. A group or position above 13 reads past a table in the original; here it counts as
-//! no hand, no group and no weight.
+//! [designed: T237, rule 17] The rule tables (`DS:0D9A`, `1287`, `129E`, `12BA`, `0BF6`, `0DA6`, `93F7`,
+//! `9404`; the formation index `A` of ENGL-95 runs to 26) are read from the player's own `1-0.EXE`
+//! (`Tables`, through `GuestWorld::ds`); none is copied here.
 //!
 //! [designed] Not ported, by the finding's own limits: `1B55:4E0C` (the byte `53FB` asks first, read
 //! by no finding), so `prepare_computer_club` refuses a club with a player in it (`Unported`) before it
@@ -27,84 +25,84 @@ pub const ROUTINE: &str = "1B55:4E0C";
 
 /// The groups of a player's byte +7 (0 the goalkeeper) and the positions of byte +6.
 pub const GROUPS: usize = 14;
-/// [confirmed: F200 item 3] `DS:0D9A`: the sided positions; the 1-based place is the style index.
-const STYLE: [u8; 6] = [3, 7, 10, 4, 8, 11];
-/// [confirmed: F200 item 4] `DS:1287`, the goalkeeper's divisor.
-const GOALKEEPER_DIVISOR: i32 = 16;
-/// [confirmed: F200 item 2] `DS:12BA`: the hand row by `id mod 3`.
-const HAND_ROW: [usize; 3] = [0, 1, 0];
+/// [designed: T237, CLAUDE.md rule 17] The rule tables F200 and F178 cite, read from the player's own
+/// `1-0.EXE` through `GuestWorld::ds` (or `Exe::ds` for a test's synthetic one); no copy of them is
+/// kept in this repository. `DS:0D9A` the style string (a count, then the sided positions; the 1-based
+/// place is the style index), `1287` the goalkeeper's divisor, `129E` the hand rows (14 bytes each),
+/// `12BA` the row by `id mod 3`, `0DA6` the 14 x 14 weights, `0BF6` the 14 x 8 replacement groups,
+/// `93F7` the formation byte by `A` (0 ..= 26), `9404` the roles (14 bytes per `A`).
+/// A group or position above 13 reads past a table in the original; here it counts as no hand, no
+/// group and no weight.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Tables {
+    style: Vec<u8>,
+    divisor: i32,
+    hand_rows: [[u8; GROUPS]; 2],
+    hand_row: [usize; 3],
+    replacement_groups: [[u8; 8]; GROUPS],
+    weights: [[u8; GROUPS]; GROUPS],
+    formation_byte: [u8; FORMATIONS],
+    roles: [[u8; GROUPS]; FORMATIONS],
+}
 
-const HAND_ROWS: [[u8; 14]; 2] = [
-    [1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 0, 1, 1, 1],
-    [0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0],
-];
-const REPLACEMENT_GROUPS: [[u8; 8]; 14] = [
-    [1, 0, 0, 0, 0, 0, 0, 0],
-    [2, 5, 1, 0, 0, 0, 0, 0],
-    [1, 2, 0, 0, 0, 0, 0, 0],
-    [2, 1, 3, 0, 0, 0, 0, 0],
-    [2, 1, 4, 0, 0, 0, 0, 0],
-    [7, 1, 3, 4, 7, 8, 6, 5],
-    [4, 7, 8, 5, 6, 0, 0, 0],
-    [5, 1, 3, 5, 6, 7, 0, 0],
-    [5, 1, 4, 5, 6, 8, 0, 0],
-    [4, 13, 10, 11, 9, 0, 0, 0],
-    [5, 3, 7, 9, 13, 10, 0, 0],
-    [5, 4, 8, 9, 13, 11, 0, 0],
-    [1, 12, 0, 0, 0, 0, 0, 0],
-    [5, 12, 10, 11, 9, 13, 0, 0],
-];
-const WEIGHTS: [[u8; 14]; 14] = [
-    [14, 11, 13, 12, 12, 9, 8, 7, 6, 5, 4, 4, 3, 2],
-    [2, 14, 13, 11, 11, 12, 10, 9, 9, 6, 5, 4, 3, 3],
-    [2, 13, 14, 11, 11, 12, 10, 9, 9, 6, 5, 4, 3, 3],
-    [2, 13, 12, 14, 7, 11, 10, 9, 4, 6, 8, 3, 3, 3],
-    [2, 13, 12, 7, 14, 11, 10, 4, 9, 6, 3, 8, 3, 3],
-    [2, 9, 8, 10, 10, 14, 13, 12, 12, 7, 4, 4, 3, 3],
-    [2, 9, 8, 10, 10, 13, 14, 12, 12, 7, 4, 4, 3, 3],
-    [2, 9, 10, 11, 6, 12, 13, 14, 7, 8, 10, 2, 4, 3],
-    [2, 9, 10, 6, 11, 12, 13, 7, 14, 8, 2, 10, 4, 3],
-    [2, 7, 3, 4, 4, 8, 9, 10, 10, 14, 13, 13, 12, 11],
-    [2, 7, 3, 10, 3, 4, 5, 11, 3, 12, 14, 6, 3, 13],
-    [2, 8, 3, 3, 10, 5, 6, 3, 11, 12, 7, 14, 4, 13],
-    [2, 8, 11, 6, 6, 3, 4, 5, 5, 13, 3, 3, 14, 13],
-    [2, 4, 3, 5, 5, 6, 7, 8, 8, 13, 12, 12, 11, 14],
-];
-const FORMATION_BYTE: [u8; 27] = [
-    144, 163, 220, 247, 136, 210, 173, 71, 75, 54, 204, 225, 83, 75, 141, 215, 92, 133, 150, 201,
-    212, 236, 133, 199, 206, 169, 234,
-];
-const ROLES: [[u8; 14]; 27] = [
-    [
-        75, 141, 215, 92, 133, 150, 201, 212, 236, 133, 199, 206, 169, 234,
-    ],
-    [13, 0, 1, 2, 2, 5, 6, 7, 8, 9, 13, 13, 5, 6],
-    [13, 0, 1, 2, 2, 6, 6, 10, 11, 9, 12, 13, 2, 6],
-    [13, 0, 1, 2, 2, 5, 6, 7, 8, 12, 13, 13, 5, 6],
-    [13, 0, 1, 2, 2, 6, 7, 8, 9, 12, 13, 13, 5, 9],
-    [13, 0, 1, 2, 2, 6, 8, 9, 10, 12, 12, 13, 2, 13],
-    [13, 0, 1, 2, 2, 5, 6, 10, 11, 12, 12, 13, 6, 13],
-    [13, 0, 2, 2, 3, 4, 5, 7, 8, 9, 13, 13, 6, 13],
-    [13, 0, 2, 2, 3, 4, 5, 6, 10, 11, 12, 13, 2, 12],
-    [13, 0, 1, 2, 3, 4, 6, 9, 10, 11, 12, 13, 5, 9],
-    [13, 0, 1, 2, 3, 4, 5, 7, 8, 9, 13, 13, 6, 12],
-    [13, 0, 1, 2, 3, 4, 6, 7, 9, 11, 12, 13, 8, 10],
-    [13, 0, 2, 2, 3, 4, 5, 8, 9, 12, 13, 13, 6, 12],
-    [13, 0, 2, 2, 3, 4, 7, 8, 9, 12, 13, 13, 5, 9],
-    [13, 0, 1, 2, 3, 4, 6, 10, 11, 12, 12, 13, 2, 6],
-    [13, 0, 1, 2, 3, 4, 5, 7, 8, 13, 13, 13, 1, 12],
-    [13, 0, 2, 2, 3, 4, 5, 7, 8, 10, 11, 12, 1, 13],
-    [13, 0, 1, 2, 3, 4, 5, 6, 9, 10, 11, 12, 3, 9],
-    [13, 0, 1, 2, 2, 3, 4, 5, 7, 8, 13, 13, 6, 10],
-    [13, 0, 1, 2, 2, 3, 4, 7, 9, 11, 12, 13, 6, 10],
-    [13, 0, 1, 2, 2, 3, 4, 7, 8, 12, 13, 13, 1, 5],
-    [13, 0, 1, 2, 2, 3, 4, 5, 6, 12, 12, 13, 1, 5],
-    [13, 0, 1, 2, 2, 3, 4, 6, 9, 12, 13, 13, 6, 11],
-    [13, 0, 1, 2, 2, 3, 4, 5, 7, 9, 11, 12, 8, 12],
-    [13, 0, 1, 2, 2, 3, 4, 5, 7, 8, 9, 13, 2, 13],
-    [13, 0, 1, 2, 2, 3, 4, 6, 9, 10, 11, 12, 6, 12],
-    [13, 0, 1, 2, 2, 3, 4, 5, 6, 6, 9, 13, 4, 13],
-];
+/// The formation indexes `A` of ENGL-95 (0 ..= 26).
+const FORMATIONS: usize = 27;
+
+impl Tables {
+    /// Read the tables through a span reader (`DS:offset`, length); None when a span is missing.
+    fn read_with<'a>(ds: impl Fn(usize, usize) -> Option<&'a [u8]>) -> Option<Self> {
+        let mut t = Self {
+            style: Vec::new(),
+            divisor: 0,
+            hand_rows: [[0; GROUPS]; 2],
+            hand_row: [0; 3],
+            replacement_groups: [[0; 8]; GROUPS],
+            weights: [[0; GROUPS]; GROUPS],
+            formation_byte: [0; FORMATIONS],
+            roles: [[0; GROUPS]; FORMATIONS],
+        };
+        let count = usize::from(ds(0x0D9A, 1)?[0]);
+        t.style = ds(0x0D9B, count.min(6))?.to_vec();
+        t.divisor = i32::from(ds(0x1287, 1)?[0]);
+        for (r, row) in t.hand_rows.iter_mut().enumerate() {
+            row.copy_from_slice(ds(0x129E + GROUPS * r, GROUPS)?);
+        }
+        for (i, v) in ds(0x12BA, 3)?.iter().enumerate() {
+            t.hand_row[i] = usize::from(*v);
+        }
+        for (r, row) in t.replacement_groups.iter_mut().enumerate() {
+            row.copy_from_slice(ds(0x0BF6 + 8 * r, 8)?);
+        }
+        for (r, row) in t.weights.iter_mut().enumerate() {
+            row.copy_from_slice(ds(0x0DA6 + GROUPS * r, GROUPS)?);
+        }
+        t.formation_byte.copy_from_slice(ds(0x93F7, FORMATIONS)?);
+        for (a, row) in t.roles.iter_mut().enumerate() {
+            row.copy_from_slice(ds(0x9404 + GROUPS * a, GROUPS)?);
+        }
+        Some(t)
+    }
+
+    /// The tables of the world's attached executable.
+    pub fn read(world: &GuestWorld) -> Result<Self, Unported> {
+        Self::read_with(|o, n| world.ds(o, n)).ok_or(Unported(
+            "DS tables of 0AB9:9CAC (no 1-0.EXE attached, or a short one)",
+        ))
+    }
+
+    /// The tables of an executable (a synthetic one in the tests).
+    pub fn from_exe(exe: &onenil_campaign::exe::Exe) -> Option<Self> {
+        Self::read_with(|o, n| exe.ds(o, n))
+    }
+
+    /// [confirmed: F178 item 2] The formation byte `tab[A]` the club record's byte +0x39 takes.
+    pub fn formation_byte(&self, a: u8) -> u8 {
+        self.formation_byte
+            .get(usize::from(a))
+            .copied()
+            .unwrap_or(0)
+    }
+}
 
 /// The 8-byte and 15-byte player records of a squad.
 pub type P8 = [u8; 8];
@@ -119,6 +117,8 @@ pub struct Squad {
     pub n: usize,
     pub p8: BTreeMap<u16, P8>,
     pub p15: BTreeMap<u16, P15>,
+    /// The rule tables of the executable's data segment.
+    pub tables: Tables,
 }
 
 fn sbyte(x: u8) -> i32 {
@@ -126,7 +126,7 @@ fn sbyte(x: u8) -> i32 {
 }
 
 impl Squad {
-    pub fn new(slots: [u16; 20], n: usize) -> Self {
+    pub fn new(tables: Tables, slots: [u16; 20], n: usize) -> Self {
         let mut p8 = BTreeMap::new();
         let mut p15 = BTreeMap::new();
         p8.insert(0, [0; 8]);
@@ -136,6 +136,7 @@ impl Squad {
             n: n.min(20),
             p8,
             p15,
+            tables,
         }
     }
 
@@ -164,8 +165,10 @@ impl Squad {
     /// [confirmed: F200 item 2, `1B55:4E81`] The hand of a player.
     pub fn hand(&self, id: u16) -> u8 {
         let group = usize::from(self.p8(id)[7]);
-        HAND_ROWS[HAND_ROW[usize::from(id) % 3]]
-            .get(group)
+        self.tables
+            .hand_rows
+            .get(self.tables.hand_row[usize::from(id) % 3])
+            .and_then(|row| row.get(group))
             .copied()
             .unwrap_or(0)
     }
@@ -192,7 +195,7 @@ impl Squad {
         if form < 0x20 {
             v += form;
         } else if mode != 0 && a[7] == 0 {
-            v -= v / GOALKEEPER_DIVISOR;
+            v -= v / self.tables.divisor.max(1);
         } else if a[7] == 0 {
             v += 0x10;
         }
@@ -204,8 +207,9 @@ impl Squad {
     }
 
     /// [confirmed: F200 item 4's style index, `DS:0D9A`] The 1-based place of a position, 0 if not sided.
-    pub fn style(position: u8) -> usize {
-        STYLE
+    pub fn style(&self, position: u8) -> usize {
+        self.tables
+            .style
             .iter()
             .position(|&p| p == position)
             .map_or(0, |i| i + 1)
@@ -235,12 +239,12 @@ impl Squad {
     /// of the position's row that holds one (a sided position only takes the wanted hand).
     pub fn find(&self, d: &[usize; GROUPS], s: &[u16; 21], id: u16) -> usize {
         let position = self.p8(id)[6];
-        let Some(row) = REPLACEMENT_GROUPS.get(usize::from(position)) else {
+        let Some(row) = self.tables.replacement_groups.get(usize::from(position)) else {
             return 0;
         };
-        let style = Self::style(position);
+        let style = self.style(position);
         let mut found = 0;
-        for m in 1..=usize::from(row[0]) {
+        for m in 1..=usize::from(row[0]).min(7) {
             let slot = d.get(usize::from(row[m])).copied().unwrap_or(0);
             if slot != 0 && (style == 0 || self.hand(s[slot]) == Self::wanted_hand(style)) {
                 found = slot;
@@ -266,10 +270,10 @@ impl Squad {
     /// [confirmed: F200 item 9, `1B55:500B`] The replacement for a position among slots 12 ..= n: the first
     /// of the largest weight above 0.
     pub fn fallback(&self, s: &[u16; 21], position: u8) -> usize {
-        let Some(weights) = WEIGHTS.get(usize::from(position)) else {
+        let Some(weights) = self.tables.weights.get(usize::from(position)) else {
             return 0;
         };
-        let style = Self::style(position);
+        let style = self.style(position);
         let (mut best, mut best_weight) = (0, 0u8);
         for k in 12..=self.n {
             let id = s[k];
@@ -429,7 +433,11 @@ impl Squad {
     /// [confirmed: F178 item 4, `1998:0D25-0D6C`] Slots 1 ..= 11: byte +6 of the player becomes the role
     /// of the slot in formation `a` (an empty slot writes into record 0, the last one winning).
     pub fn set_roles(&mut self, a: u8) -> Result<(), TeamError> {
-        let row = ROLES.get(usize::from(a)).ok_or(TeamError::Formation(a))?;
+        let row = *self
+            .tables
+            .roles
+            .get(usize::from(a))
+            .ok_or(TeamError::Formation(a))?;
         for slot in 1..=11 {
             let id = self.slots[slot - 1];
             self.p8_mut(id)[6] = row[slot];
@@ -465,13 +473,18 @@ fn record(club: u8) -> usize {
 }
 
 /// Load a club's squad from the guest world.
-pub fn load_squad(world: &GuestWorld, club: u8) -> Squad {
+pub fn load_squad(world: &GuestWorld, club: u8) -> Result<Squad, TeamError> {
+    let tables = Tables::read(world).map_err(|u| TeamError::Unported(u.0))?;
     let base = record(club);
     let mut slots = [0u16; WORDS];
     for (k, slot) in slots.iter_mut().enumerate() {
         *slot = world.u16(Region::Clubs62, base + 2 * k);
     }
-    let mut squad = Squad::new(slots, usize::from(world.u8(Region::Clubs62, base + COUNT)));
+    let mut squad = Squad::new(
+        tables,
+        slots,
+        usize::from(world.u8(Region::Clubs62, base + COUNT)),
+    );
     for &id in slots.iter().filter(|&&id| id != 0) {
         let mut a = [0u8; 8];
         let mut q = [0u8; 15];
@@ -487,7 +500,7 @@ pub fn load_squad(world: &GuestWorld, club: u8) -> Squad {
     for i in 0..8 {
         squad.p8.get_mut(&0).unwrap()[i] = world.u8(Region::Players8, i);
     }
-    squad
+    Ok(squad)
 }
 
 /// Store a squad back: the twenty words and every player's 8-byte record (record 0 too).
@@ -504,27 +517,24 @@ pub fn store_squad(world: &mut GuestWorld, club: u8, squad: &Squad) {
 }
 
 /// `0AB9:9CAC` on one club of the guest world.
-pub fn select_club(world: &mut GuestWorld, club: u8) {
-    let mut squad = load_squad(world, club);
+pub fn select_club(world: &mut GuestWorld, club: u8) -> Result<(), TeamError> {
+    let mut squad = load_squad(world, club)?;
     squad.select();
     store_squad(world, club, &squad);
+    Ok(())
 }
 
 /// `1B55:7777` on one club: the stable sort when the club is a human one (`0E7A`), else the quicksort.
-pub fn sort_club(world: &mut GuestWorld, club: u8) {
+pub fn sort_club(world: &mut GuestWorld, club: u8) -> Result<(), TeamError> {
     let human = is_human(world, club);
-    let mut squad = load_squad(world, club);
+    let mut squad = load_squad(world, club)?;
     squad.sort_first_eleven(human);
     store_squad(world, club, &squad);
+    Ok(())
 }
 
 fn is_human(world: &GuestWorld, club: u8) -> bool {
     club == world.u8(Region::HumanClubs, 0) || club == world.u8(Region::HumanClubs, 1)
-}
-
-/// [confirmed: F178 item 2] The formation byte `tab[A]` the club record's byte +0x39 takes.
-pub fn formation_byte(a: u8) -> u8 {
-    FORMATION_BYTE.get(usize::from(a)).copied().unwrap_or(0)
 }
 
 /// [confirmed: F178 item 2] The league file's `club_block_c` byte of the club: its formation index `A`.
@@ -536,13 +546,14 @@ pub fn formation_index(world: &GuestWorld, club: u8) -> u8 {
 /// formation byte `rec[0x39] := tab[A]` (`0CEE-0D0C`).
 pub fn sort_and_roles(world: &mut GuestWorld, club: u8) -> Result<(), TeamError> {
     let a = formation_index(world, club);
-    let mut squad = load_squad(world, club);
+    let mut squad = load_squad(world, club)?;
     squad.sort_first_eleven(false);
     squad.set_roles(a)?;
     store_squad(world, club, &squad);
-    let tab = FORMATION_BYTE
+    let tab = *squad
+        .tables
+        .formation_byte
         .get(usize::from(a))
-        .copied()
         .ok_or(TeamError::Formation(a))?;
     world.set_u8(Region::Clubs62, record(club) + FORMATION, tab);
     Ok(())
@@ -556,7 +567,7 @@ pub fn prepare_computer_club(world: &mut GuestWorld, club: u8) -> Result<(), Tea
     if is_human(world, club) {
         return Ok(());
     }
-    let squad = load_squad(world, club);
+    let squad = load_squad(world, club)?;
     if squad.slots.iter().any(|&id| id != 0) {
         return Err(TeamError::Unported(ROUTINE));
     }
@@ -568,9 +579,33 @@ pub fn run(_world: &mut GuestWorld, _rng: &mut GameRng, _inputs: &Inputs) -> Res
     Err(Unported(ROUTINE))
 }
 
+/// [designed: T237] The differential reads the tables from the player's own `1-0.EXE` in `.cache`
+/// (`ONENIL_EXE` overrides); without it the differential answers nothing.
+fn diff_tables() -> Option<Tables> {
+    use std::sync::OnceLock;
+    static EXE: OnceLock<Option<onenil_campaign::exe::Exe>> = OnceLock::new();
+    let exe = EXE.get_or_init(|| {
+        let path = std::env::var_os("ONENIL_EXE")
+            .map(std::path::PathBuf::from)
+            .or_else(|| {
+                // beside the crate, or (a copy of the crate under a temporary directory) from the cwd up
+                let here = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+                let cwd = std::env::current_dir().ok()?;
+                [here]
+                    .into_iter()
+                    .chain(cwd.ancestors().map(std::path::Path::to_path_buf))
+                    .map(|d| d.join(".cache/One-Nil96/1-0.EXE"))
+                    .find(|p| p.exists())
+            })?;
+        onenil_campaign::exe::Exe::load(path).ok()
+    });
+    Tables::from_exe(exe.as_ref()?)
+}
+
 /// The rule differential's entry (`tools/diff_rules.py`, T168; the spec is `tools/diff/T172.py`): one
 /// payload line, one answer line. `select`, `roles` and `sort` follow the spec's formats.
 pub fn diff(input: &str) -> Option<String> {
+    let tables = diff_tables()?;
     let mut words = input.split_whitespace();
     let op = words.next()?;
     let nums: Vec<u32> = words
@@ -584,7 +619,7 @@ pub fn diff(input: &str) -> Option<String> {
                 return None;
             }
             let mut slots = [0u16; 20];
-            let mut sq = Squad::new([0; 20], nums[0] as usize);
+            let mut sq = Squad::new(tables, [0; 20], nums[0] as usize);
             for (k, chunk) in nums[1..].chunks(24).enumerate() {
                 let id = chunk[0] as u16;
                 slots[k] = id;
@@ -604,8 +639,8 @@ pub fn diff(input: &str) -> Option<String> {
         // roles A: the formation byte, then the roles of slots 1 ..= 11
         "roles" => {
             let a = *nums.first()? as u8;
-            let row = ROLES.get(usize::from(a))?;
-            let mut out = vec![u32::from(formation_byte(a))];
+            let row = tables.roles.get(usize::from(a))?;
+            let mut out = vec![u32::from(tables.formation_byte(a))];
             out.extend(row[1..=11].iter().map(|&r| u32::from(r)));
             Some(join(out))
         }
@@ -615,7 +650,7 @@ pub fn diff(input: &str) -> Option<String> {
                 return None;
             }
             let mut slots = [0u16; 20];
-            let mut sq = Squad::new([0; 20], 11);
+            let mut sq = Squad::new(tables, [0; 20], 11);
             for (i, &k) in nums[1..].iter().enumerate() {
                 if k != 255 {
                     let id = 101 + i as u16;
