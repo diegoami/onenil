@@ -1,31 +1,25 @@
 //! T169: the week advance as a pipeline (archaeology `week.md` T157, `sub_4D08` 4D08-4F80).
 //! Synthetic images only: no original byte.
-use onenil_campaign::exe::{Exe, DS_PARAGRAPH};
+use onenil_campaign::exe::Exe;
 use onenil_campaign::guest::{GuestWorld, Region};
 use onenil_campaign::world::{League, SAVE_SIZE};
 use onenil_season::week::{self, schedule_kind, SCHEDULE_AT, STEPS};
 use onenil_season::{advance, guest_rng, Inputs, Unported};
 use std::sync::Arc;
 
-/// The kind of each week as week.md lists them (a table of the weeks, not of the bytes).
-fn kind_of(week: usize) -> u8 {
-    match week {
-        0 | 58 => 10,
-        1..=4 => 1,
-        8 | 14 | 18 | 25 | 31 | 37 => 3,
-        23 | 29 | 35 | 41 | 46 | 51 => 4,
-        10 | 12 | 20 | 22 | 27 | 33 | 39 | 43 | 48 | 53 | 57 => 5,
-        _ => 0,
-    }
+/// A synthetic executable whose schedule marks only the weeks a test states: `(week, kind)`.
+fn exe_with(kinds: &[(u8, u8)]) -> Exe {
+    let spans: Vec<(usize, [u8; 1])> = kinds
+        .iter()
+        .map(|&(week, kind)| (SCHEDULE_AT + usize::from(week), [kind]))
+        .collect();
+    let spans: Vec<(usize, &[u8])> = spans.iter().map(|(o, b)| (*o, &b[..])).collect();
+    Exe::synthetic(&spans)
 }
 
-/// A synthetic executable whose data segment holds the schedule at `DS:A26A` (weeks 0..=58).
+/// Weeks 4 (a friendly), 5 (a league week), 7 and 8 (the League Cup).
 fn synthetic_exe() -> Exe {
-    let mut image = vec![0xEEu8; DS_PARAGRAPH * 16 + 0xA530];
-    for week in 0..=58 {
-        image[DS_PARAGRAPH * 16 + SCHEDULE_AT + week] = kind_of(week);
-    }
-    Exe::from_image(image)
+    exe_with(&[(4, 1), (5, 0), (7, 3), (8, 3)])
 }
 
 fn world() -> GuestWorld {
@@ -80,22 +74,16 @@ fn flag(w: &GuestWorld, club: usize) -> u8 {
 #[test]
 fn the_schedule_is_read_from_the_executables_data_segment() {
     let w = world();
-    let count = |kind: u8| {
-        (0..=58u8)
-            .filter(|&k| schedule_kind(&w, k) == Some(kind))
-            .count()
-    };
-    assert_eq!(count(0), 30);
-    assert_eq!(count(1), 4);
-    assert_eq!(count(3), 6);
-    assert_eq!(count(4), 6);
-    assert_eq!(count(5), 11);
-    assert_eq!(count(10), 2);
+    assert_eq!(schedule_kind(&w, 5), Some(0));
+    assert_eq!(schedule_kind(&w, 8), Some(3));
     // a week the executable marks differently follows the executable, not a constant
-    let mut image = synthetic_exe().image().to_vec();
-    image[DS_PARAGRAPH * 16 + SCHEDULE_AT + 8] = 0;
-    let altered = world().with_exe(Arc::new(Exe::from_image(image)));
+    let altered = world().with_exe(Arc::new(exe_with(&[(8, 0)])));
     assert_eq!(schedule_kind(&altered, 8), Some(0));
+    assert_eq!(
+        schedule_kind(&altered, 9),
+        Some(0xEE),
+        "an unmarked byte of the synthetic segment"
+    );
 }
 
 #[test]
@@ -281,16 +269,23 @@ fn the_watched_and_new_game_stubs_name_their_owners() {
 }
 
 #[test]
-fn the_players_exe_holds_week_mds_schedule_at_a26a() {
+fn the_players_exe_holds_the_schedule_at_a26a() {
+    use sha2::{Digest, Sha256};
     let Some(w) = shipped() else {
         eprintln!("skipped: no One-Nil96 originals");
         return;
     };
-    for week in 0..=58u8 {
-        assert_eq!(
-            schedule_kind(&w, week),
-            Some(kind_of(usize::from(week))),
-            "week {week}"
-        );
-    }
+    // [rule 17] the test pins only the digest of the 59 bytes (weeks 0..=58); week.md's table is the reading
+    let table = w.ds(SCHEDULE_AT, 59).unwrap();
+    assert_eq!(
+        format!("{:x}", Sha256::digest(table)),
+        "8f73cee8a35bcc6ce979ec71e19d5ebe1207af09855c091b2b53f6c909e84232"
+    );
+    assert_eq!(
+        (0..=58u8)
+            .filter(|&k| schedule_kind(&w, k) == Some(0))
+            .count(),
+        30,
+        "30 league rounds"
+    );
 }
