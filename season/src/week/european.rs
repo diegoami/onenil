@@ -164,7 +164,7 @@ impl European<'_> {
 
     /// `1B55:34B1(manager, week, kind)`: a human manager whose club is drawn into the round (a calendar entry of the kind with an opponent
     /// in the round's first week) is paid the kind's prize.
-    fn prize(&mut self, manager: usize, week: u8, kind: u8) {
+    pub fn prize(&mut self, manager: usize, week: u8, kind: u8) {
         let club = self.world.u8(Region::HumanClubs, manager - 1);
         if club == 0 || self.cal(club, week, 1) == 0 || self.cal(club, week, 0) != kind {
             return;
