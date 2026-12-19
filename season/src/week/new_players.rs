@@ -6,8 +6,8 @@
 //! (`06E8:2DC6`: refill or close, `2D45`, the closing-up); [confirmed: F172 item 2] `5284`.
 //! Shared by the market (T179), the season end (T194) and the human sales (T192).
 //!
-//! [derived: listing `1B55:53FB`, `4E0C`, `53C6`, `232A:00D5`] the position bits of byte `+0xA` that a
-//! refilled or generated player gets; F178 names them unread, the listing is short and pure.
+//! [designed] `1B55:53FB` (the position bits of byte `+0xA`) calls `1B55:4E0C` first, which no finding reads
+//! (archaeology prerequisite A12): a refill stops as `Unported("1B55:4E0C")` before it changes anything.
 //!
 //! [designed] The tables the rules read are the executable's data segment, read through
 //! `GuestWorld::ds` (T237, rule 17): [`Tables::from_world`]. The differential builds synthetic ones.
@@ -171,33 +171,6 @@ pub fn renew_contract(world: &mut GuestWorld, rng: &mut GameRng, t: &Tables, id:
     write_contract(world, id, term);
 }
 
-/// [derived: listing `1B55:4E0C`] the position-bit class of a player.
-fn class_4e0c(world: &GuestWorld, id: usize) -> u8 {
-    let age = world.u8(Region::Players8, p8(id, 1));
-    let b5 = world.u8(Region::Players8, p8(id, 5));
-    if age < 0x12 {
-        (i32::from(b5) - 1 - 3 * (0x12 - i32::from(age))).max(0) as u8
-    } else {
-        let odd = world.u8(Region::Players8, p8(id, 3)) & 1;
-        b5.wrapping_sub(odd)
-    }
-}
-
-/// [derived: listing `1B55:53FB`, `53C6`, `232A:00D5`/`00F8`] the position bits of `p15[0xA]`.
-pub fn position_bits(world: &mut GuestWorld, id: usize) {
-    let at = p15(id, 0xA);
-    let mut bits = world.u8(Region::Players15, at);
-    if class_4e0c(world, id) < 4 {
-        bits = (bits | 1 << 7) & !(1 << 3); // 53C6: set bit 8, clear bit 4
-    }
-    match world.u8(Region::Players8, p8(id, 6)) {
-        0 | 1 | 3 | 4 => bits |= 1 << 4 | 1,
-        2 => bits |= 1 << 4 | 1 << 5 | 1 << 1,
-        _ => {}
-    }
-    world.set_u8(Region::Players15, at, bits);
-}
-
 /// [confirmed: F188 item 1, `1B55:5B7E`] the first empty record of the club's three id blocks, else
 /// `random(0xDC0) - 1` scanning up (wrapping to 1 above 0xDC0); a draw of 1 gives id 0.
 pub fn free_id(world: &mut GuestWorld, rng: &mut GameRng, club: usize) -> usize {
@@ -225,9 +198,22 @@ pub fn free_id(world: &mut GuestWorld, rng: &mut GameRng, club: usize) -> usize 
     0
 }
 
-/// [confirmed: F188, `1B55:6170`] a new player for `slot` (1..=20) of `club`, of `position`; the draws come
-/// from the game's running stream in the order of the finding.
+/// [confirmed: F188, `1B55:6170`] a new player for `slot` (1..=20) of `club`, of `position`: stops as
+/// `Unported("1B55:4E0C")` before any change, because the routine ends with `53FB`, which calls `4E0C` (unread).
 pub fn refill(
+    _world: &mut GuestWorld,
+    _rng: &mut GameRng,
+    _t: &Tables,
+    _club: usize,
+    _slot: usize,
+    _position: u8,
+) -> Result<usize, Unported> {
+    Err(Unported("1B55:4E0C"))
+}
+
+/// [confirmed: F188 items 1-6] everything of `6170` but its last step `53FB`: the id, the name class, the records and
+/// the contract; the draws come from the game's running stream in the order of the finding.
+pub fn refill_records(
     world: &mut GuestWorld,
     rng: &mut GameRng,
     t: &Tables,
@@ -268,7 +254,6 @@ pub fn refill(
     world.set_u8(Region::Players15, p15(id, 7), f7);
     world.set_u8(Region::Players15, p15(id, 8), f7);
     renew_contract(world, rng, t, id);
-    position_bits(world, id);
     id
 }
 
@@ -356,7 +341,8 @@ pub fn leave(
     let p6 = world.u8(Region::Players8, p8(id, 6));
     world.set_u16(Region::Clubs62, rec(club, 2 * slot - 2), 0);
     if refills(world, t, club, p6) {
-        refill(world, rng, t, club, slot, p6);
+        world.set_u16(Region::Clubs62, rec(club, 2 * slot - 2), id as u16);
+        refill(world, rng, t, club, slot, p6)?;
         return Ok(());
     }
     if slot <= 11 {
