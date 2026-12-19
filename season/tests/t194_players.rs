@@ -6,6 +6,21 @@ use onenil_campaign::world::{League, SAVE_SIZE};
 use onenil_season::season_end::players::{aged_rating, run, List, Players, CONTRACT};
 use onenil_season::{guest_rng, Inputs, Unported};
 
+/// [designed: T237] The data-segment bytes these scenarios read, stated here: the age and rating bases,
+/// five contract terms and a few name classes; no table of the original is copied.
+fn exe() -> onenil_campaign::exe::Exe {
+    // the 21 name classes: the letters A ..= W but Q and U (F188 item 2)
+    let classes: Vec<u8> = (65..=87u8).filter(|c| ![81, 85].contains(c)).collect();
+    let mut table = vec![21u8];
+    table.extend(&classes);
+    onenil_campaign::exe::Exe::synthetic(&[
+        (0x12E2, &table),
+        (0x1312, &[21, 24]),
+        (0x12CE, &[26, 29]),
+        (0x1313, &[24, 58, 116, 174, 232]),
+    ])
+}
+
 fn world() -> GuestWorld {
     let mut save = vec![0u8; SAVE_SIZE];
     save[0] = 9;
@@ -14,7 +29,9 @@ fn world() -> GuestWorld {
     let mut data = vec![0u8; 16_299 + n + 1 + 7_844 + 3_921 * 2 + 176 * 2 + 528 + 3_920 * 2];
     data[..3].copy_from_slice(&save[..3]);
     data[4..6].copy_from_slice(&(n as u16).to_le_bytes());
-    let mut w = GuestWorld::load(save, League::new(data).unwrap()).unwrap();
+    let mut w = GuestWorld::load(save, League::new(data).unwrap())
+        .unwrap()
+        .with_exe(std::sync::Arc::new(exe()));
     for i in 0..176 {
         w.set_u8(Region::TableOrder, i, i as u8 + 1);
     }
@@ -73,12 +90,7 @@ impl Lcg {
 
 fn age_all(w: &mut GuestWorld) {
     let mut rng = guest_rng();
-    Players {
-        world: w,
-        rng: &mut rng,
-    }
-    .age_all()
-    .unwrap();
+    Players::new(w, &mut rng).unwrap().age_all().unwrap();
 }
 
 #[test]
@@ -253,10 +265,7 @@ fn contract_check_is_per_list() {
     player(&mut w, 5, 0, 81, 24, 26, 120, 3);
     w.set_u8(Region::Players15, 15 * 81 + 0xD, 1);
     let mut rng = guest_rng();
-    let p = Players {
-        world: &mut w,
-        rng: &mut rng,
-    };
+    let p = Players::new(&mut w, &mut rng).unwrap();
     assert!(p.reaches_contract(List::Club(5)));
     assert!(!p.reaches_contract(List::Club(6)));
     assert!(p.is_human(5) && !p.is_human(6));
@@ -282,7 +291,12 @@ fn load(root: &std::path::Path, save: &std::path::Path) -> Option<GuestWorld> {
     for f in files {
         let data = std::fs::read(&f).unwrap();
         if data[..3] == save[..3] {
-            return GuestWorld::load(save, League::new(data).unwrap()).ok();
+            // rule 17: the tables are read from the player's own 1-0.EXE
+            let exe =
+                onenil_campaign::exe::Exe::load(root.join("One-Nil96").join("1-0.EXE")).ok()?;
+            return GuestWorld::load(save, League::new(data).unwrap())
+                .ok()
+                .map(|w| w.with_exe(std::sync::Arc::new(exe)));
         }
     }
     None
