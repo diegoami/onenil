@@ -5,7 +5,7 @@
 //!
 //! The draws go through the game's stream, in the listing's order (the draw's `random(n)`, named by its return address).
 //!
-//! Not here: the European Cup's group draw `06E8:120B` (week 22) and final `06E8:117C` (week 53), T189's `european_groups`; `1B55:3D6D(week)`, which the week
+//! The European Cup's group draw `06E8:120B` (week 22) and final `06E8:117C` (week 53) are T189's `european_groups`, called from `round`. Not here: `1B55:3D6D(week)`, which the week
 //! handler's `4A8F` reaches in week 12 (a routine of the human managers' draw screen that draws numbers and writes calendar entries: unread, so week 12
 //! stops with `Unported("1B55:3D6D")` before anything changes); and the draw screens `06E8:1B31` (text and a key, no state).
 use crate::{GameRng, Inputs, Unported};
@@ -194,6 +194,12 @@ impl European<'_> {
     /// last two are noted for the game record, the next round is drawn, the away clubs of the first legs host the second legs, and the human
     /// managers drawn in are paid. Stops, before changing anything, at the routines of T189 and at a round the listing does not reach.
     pub fn round(&mut self, kind: u8, week: u8) -> Result<(), Unported> {
+        if kind == 6 && week == 0x39 {
+            return crate::week::european_groups::final_draw(self);
+        }
+        if kind == 6 && week == 0x1B {
+            return crate::week::european_groups::group_draw(self);
+        }
         let (n, w1, w2) = match week {
             0x14 => (16u16, 0x0A, 0x0C),
             0x1B => (8, 0x14, 0x16),
@@ -202,11 +208,7 @@ impl European<'_> {
             _ => return Err(Unported("06E8:1384")),
         };
         if kind == 6 && week != 0x14 {
-            return Err(Unported(if week == 0x1B {
-                "06E8:120B"
-            } else {
-                "06E8:117C"
-            }));
+            return Err(Unported("06E8:1384"));
         }
         let found = self.survivors(kind, w1, w2);
         if found.len() < usize::from(n) {
@@ -336,18 +338,50 @@ pub fn sort_groups(world: &mut GuestWorld) {
 }
 
 /// The European part of step 4 (`01EF:4DB1`-`4E0A`): by the week just played, 12 -> `4A8F(0x14, 1)`, 22 -> `4A8F(0x1B, 1)`, 33 -> `4A8F(0x27, 0)`,
-/// 43 -> `4A8F(0x30, 0)`, 53 -> `1384(0x39, 6)`. The weeks 12, 22 and 53 stop (see the module comment) before anything changes.
+/// 43 -> `4A8F(0x30, 0)`, 53 -> `1384(0x39, 6)`. Week 12 stops (see the module comment) before anything changes; the group draw (22) and the final (53) are T189's `european_groups`.
 pub fn run(world: &mut GuestWorld, rng: &mut GameRng, _inputs: &Inputs) -> Result<(), Unported> {
     let week = world.u8(Region::State, 0);
     let mut eu = European { world, rng };
     match week {
         12 => Err(Unported("1B55:3D6D")),
-        22 => Err(Unported("06E8:120B")),
+        22 => eu.after_week(0x1B, true),
         33 => eu.after_week(0x27, false),
         43 => eu.after_week(0x30, false),
-        53 => Err(Unported("06E8:117C")),
+        53 => eu.round(6, 0x39),
         _ => Ok(()),
     }
+}
+
+/// The differential's world from its blob (`DIFF_BLOB` bytes), shared with T189's.
+pub fn diff_world(b: &[u8]) -> Option<GuestWorld> {
+    use onenil_campaign::world::{League, SAVE_SIZE};
+    let mut save = vec![0u8; SAVE_SIZE];
+    save[0] = 9;
+    save[1..3].copy_from_slice(&1995u16.to_le_bytes());
+    let pool = 40usize;
+    let mut data = vec![0u8; 16_299 + pool + 1 + 7_844 + 3_921 * 2 + 176 * 2 + 528 + 3_920 * 2];
+    data[..3].copy_from_slice(&save[..3]);
+    data[4..6].copy_from_slice(&(pool as u16).to_le_bytes());
+    let mut w = GuestWorld::load(save, League::new(data).ok()?).ok()?;
+    w.set_u16(Region::Seed, 0, u16::from_le_bytes([b[0], b[1]]));
+    w.set_u8(Region::HumanClubs, 0, b[2]);
+    w.set_u8(Region::HumanClubs, 1, b[3]);
+    w.set_u8(Region::State, 3, b[4]);
+    w.region_mut(Region::State)[..16].copy_from_slice(&b[5..21]);
+    w.set_u8(Region::State, 3, b[4]);
+    let mut at = 21;
+    w.region_mut(Region::TableOrder)[..176].copy_from_slice(&b[at..at + 176]);
+    at += 176;
+    w.region_mut(Region::Clubs62)[..NC * 62].copy_from_slice(&b[at..at + NC * 62]);
+    at += NC * 62;
+    w.region_mut(Region::Clubs174)[..NC * 174].copy_from_slice(&b[at..at + NC * 174]);
+    at += NC * 174;
+    w.region_mut(Region::Clubs58)[..NC * 58].copy_from_slice(&b[at..at + NC * 58]);
+    at += NC * 58;
+    w.region_mut(Region::Dcc8)[..256].copy_from_slice(&b[at..at + 256]);
+    at += 256;
+    w.region_mut(Region::Managers)[..188].copy_from_slice(&b[at..at + 188]);
+    Some(w)
 }
 
 fn fnv(bytes: &[u8]) -> u32 {
@@ -407,32 +441,7 @@ pub fn diff(input: &str) -> Option<String> {
     let b: Vec<u8> = (0..DIFF_BLOB)
         .map(|i| u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).ok())
         .collect::<Option<_>>()?;
-    let mut save = vec![0u8; SAVE_SIZE];
-    save[0] = 9;
-    save[1..3].copy_from_slice(&1995u16.to_le_bytes());
-    let pool = 40usize;
-    let mut data = vec![0u8; 16_299 + pool + 1 + 7_844 + 3_921 * 2 + 176 * 2 + 528 + 3_920 * 2];
-    data[..3].copy_from_slice(&save[..3]);
-    data[4..6].copy_from_slice(&(pool as u16).to_le_bytes());
-    let mut w = GuestWorld::load(save, League::new(data).ok()?).ok()?;
-    w.set_u16(Region::Seed, 0, u16::from_le_bytes([b[0], b[1]]));
-    w.set_u8(Region::HumanClubs, 0, b[2]);
-    w.set_u8(Region::HumanClubs, 1, b[3]);
-    w.set_u8(Region::State, 3, b[4]);
-    w.region_mut(Region::State)[..16].copy_from_slice(&b[5..21]);
-    w.set_u8(Region::State, 3, b[4]);
-    let mut at = 21;
-    w.region_mut(Region::TableOrder)[..176].copy_from_slice(&b[at..at + 176]);
-    at += 176;
-    w.region_mut(Region::Clubs62)[..NC * 62].copy_from_slice(&b[at..at + NC * 62]);
-    at += NC * 62;
-    w.region_mut(Region::Clubs174)[..NC * 174].copy_from_slice(&b[at..at + NC * 174]);
-    at += NC * 174;
-    w.region_mut(Region::Clubs58)[..NC * 58].copy_from_slice(&b[at..at + NC * 58]);
-    at += NC * 58;
-    w.region_mut(Region::Dcc8)[..256].copy_from_slice(&b[at..at + 256]);
-    at += 256;
-    w.region_mut(Region::Managers)[..188].copy_from_slice(&b[at..at + 188]);
+    let mut w = diff_world(&b)?;
     let mut rng = crate::guest_rng();
     European {
         world: &mut w,

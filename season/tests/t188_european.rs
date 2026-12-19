@@ -261,7 +261,7 @@ fn a_drawn_human_club_is_paid_the_prize() {
 /// The routines this task does not reach stop before changing anything (and the week handler's own gates).
 #[test]
 fn the_unread_routines_stop_before_anything_changes() {
-    for (week, routine) in [(12u8, "1B55:3D6D"), (22, "06E8:120B"), (53, "06E8:117C")] {
+    for (week, routine) in [(12u8, "1B55:3D6D")] {
         let mut w = world();
         w.set_u8(Region::State, 0, week);
         let before = w.image().to_vec();
@@ -280,14 +280,14 @@ fn the_unread_routines_stop_before_anything_changes() {
         Err(Unported("06E8:1081"))
     );
     assert_eq!(w.image(), &before[..]);
-    // kind 6 after the second round is the group draw and the final (T189)
+    // kind 6 after the second round is the group draw (T189: stops unless eight clubs qualify) and no other round
     assert_eq!(
         eu(&mut w, &mut guest_rng()).round(6, 27),
         Err(Unported("06E8:120B"))
     );
     assert_eq!(
         eu(&mut w, &mut guest_rng()).round(6, 48),
-        Err(Unported("06E8:117C"))
+        Err(Unported("06E8:1384"))
     );
 }
 
