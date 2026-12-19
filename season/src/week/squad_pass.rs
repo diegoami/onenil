@@ -487,23 +487,12 @@ pub fn run(_world: &mut GuestWorld, _rng: &mut GameRng, _inputs: &Inputs) -> Res
 }
 
 /// [designed: T237] The differential reads the data-segment bytes from the player's own `1-0.EXE` in
-/// `.cache` (`ONENIL_EXE` overrides); without it the differential answers nothing.
+/// `.cache` (`Exe::find_cached`; `ONENIL_EXE` overrides); without it the differential answers nothing.
 fn diff_exe() -> Option<&'static onenil_campaign::exe::Exe> {
     use std::sync::OnceLock;
     static EXE: OnceLock<Option<onenil_campaign::exe::Exe>> = OnceLock::new();
     EXE.get_or_init(|| {
-        let path = std::env::var_os("ONENIL_EXE")
-            .map(std::path::PathBuf::from)
-            .or_else(|| {
-                // beside the crate, or (a copy of the crate under a temporary directory) from the cwd up
-                let here = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-                let cwd = std::env::current_dir().ok()?;
-                [here]
-                    .into_iter()
-                    .chain(cwd.ancestors().map(std::path::Path::to_path_buf))
-                    .map(|d| d.join(".cache/One-Nil96/1-0.EXE"))
-                    .find(|p| p.exists())
-            })?;
+        let path = onenil_campaign::exe::Exe::find_cached()?;
         onenil_campaign::exe::Exe::load(path).ok()
     })
     .as_ref()
