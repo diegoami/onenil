@@ -150,6 +150,11 @@ jobs:
         run: |
           python3 -m pip install unicorn
           python3 tools/step13_oracle.py --research-root .cache/research --check
+      - name: The week's rule differentials and the week comparison
+        run: |
+          python3 tools/diff_rules.py --self-test
+          python3 tools/diff_rules.py --all --research-root .cache/research
+          python3 tools/compare_week.py --self-test
       - name: Check the witnessed Sevilla reference assets
         run: |
           python3 tools/sevilla_reference_inputs.py --research-root .cache/sevilla-source --check
