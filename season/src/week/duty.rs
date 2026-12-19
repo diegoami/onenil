@@ -178,3 +178,9 @@ pub fn diff(input: &str) -> Option<String> {
         _ => None,
     }
 }
+
+/// The rule differential's entry (`tools/diff_rules.py`, T168): the port that replaces this stub
+/// answers one payload line with one result line.
+pub fn diff(_input: &str) -> Option<String> {
+    None
+}

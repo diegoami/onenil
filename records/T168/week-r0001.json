@@ -1,0 +1,42 @@
+{
+ "pin": "0b8565b1b31432bd286cd6d908b0e7c960b02b8e",
+ "setting_after_sha256": "dc70e038770896c1de6d3fc5acf232a92c3fb8fc9b890ccd809516945d0fefea",
+ "source": "One-Nil96/SAVE1.1-0",
+ "source_sha256": "6ef61bcf78af17a78cbbdc50b68839be169552464b4f2ee9eec5ea9b3740bc36",
+ "start_state_sha256": "cf7eb2d04211ba883219dc2418b60410ff0fdd473eeb5d40698288414905779f",
+ "watch": 0,
+ "weeks": [
+  {
+   "draws": 23006,
+   "image_sha256": "c453de8da5236edd9d4c2eca35d95e1f74f37ee2a3ee5f59415f3e38044a285b",
+   "seconds": 63,
+   "trace_sha256": "4c89d5707f427aca1c7db37b8d862a64ea2826a0fe75068d5f1d4b154c6a8de8",
+   "week": 1,
+   "week_byte": 1
+  },
+  {
+   "draws": 22554,
+   "image_sha256": "f087121f45374b3abdf1647351581b33be588ef0e99345b0ea423979068d4858",
+   "seconds": 65,
+   "trace_sha256": "3db163a2c4ac2218441c7c967288bbbdb24f2e8bd07b90c6e7b35fa033846669",
+   "week": 2,
+   "week_byte": 2
+  },
+  {
+   "draws": 22643,
+   "image_sha256": "cff8e924e66d3157fb0f9c8caae2feb11bd204d43a49e3de33f96a2eb86618a6",
+   "seconds": 73,
+   "trace_sha256": "e5ec2dafac8d46c021b71b34557679aed28c8e4387adff3663dadcf04904c715",
+   "week": 3,
+   "week_byte": 3
+  },
+  {
+   "draws": 22695,
+   "image_sha256": "8d326ad475b8904aa153d994ee921b78f22317af1938960d3315c3f15864fbe7",
+   "seconds": 56,
+   "trace_sha256": "9804ee3c99818d3be074fb447c4b258be087d67c76c5d3e44c6ab36d435147d0",
+   "week": 4,
+   "week_byte": 4
+  }
+ ]
+}
