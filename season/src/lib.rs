@@ -10,6 +10,12 @@ pub use week::advance;
 /// The game RNG (T167, `engine/src/rng.rs`).
 pub use onenil_engine::rng::GameRng;
 
+/// [confirmed: F167, F175; `docs/season/T167.md`] The game RNG of a guest world: the seed is the
+/// 2-byte save block `[DS:DE84]` (`Region::Seed`), drawn through `GuestWorld::image_mut()`.
+pub fn guest_rng() -> GameRng {
+    GameRng::at(onenil_campaign::guest::Region::Seed.offset())
+}
+
 /// [designed] The human's declared choices for a week: Watch match, team policy and the answers
 /// to questions. Empty until the ports that read them land.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

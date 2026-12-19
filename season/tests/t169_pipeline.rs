@@ -3,7 +3,7 @@
 use onenil_campaign::guest::{GuestWorld, Region};
 use onenil_campaign::world::{League, SAVE_SIZE};
 use onenil_season::week::{self, SCHEDULE, STEPS};
-use onenil_season::{advance, GameRng, Inputs, Unported};
+use onenil_season::{advance, guest_rng, Inputs, Unported};
 
 fn world() -> GuestWorld {
     let mut save = vec![0u8; SAVE_SIZE];
@@ -146,7 +146,7 @@ fn the_steps_are_thirteen_in_order_and_only_1_and_13_are_ported() {
 fn a_stubbed_week_performs_step_1_and_stops_at_the_matchday() {
     let mut w = world();
     set_week(&mut w, 4);
-    let result = advance(&mut w, &mut GameRng::engine(), &Inputs::default());
+    let result = advance(&mut w, &mut guest_rng(), &Inputs::default());
     assert_eq!(result, Err(Unported("0AB9:EAB6")));
     assert_eq!(w.u8(Region::State, 0), 5, "step 1 was performed");
     assert_eq!(w.u8(Region::State, 4), 1);
@@ -172,8 +172,22 @@ fn the_shipped_save_performs_step_1_and_stops_at_0ab9_eab6() {
         return;
     };
     let before = w.u8(Region::State, 0);
-    let result = advance(&mut w, &mut GameRng::engine(), &Inputs::default());
+    let result = advance(&mut w, &mut guest_rng(), &Inputs::default());
     assert_eq!(result, Err(Unported("0AB9:EAB6")));
     assert_eq!(w.u8(Region::State, 0), before + 1);
     assert_eq!(w.u8(Region::State, 4), 1);
+}
+
+#[test]
+fn the_guest_rng_draws_through_the_seed_block_of_the_image() {
+    let mut w = world();
+    w.set_u16(Region::Seed, 0, 23260);
+    let mut rng = guest_rng();
+    let v = rng.draw(w.image_mut(), 16, "test");
+    assert!((1..=16).contains(&v));
+    assert_ne!(
+        w.u16(Region::Seed, 0),
+        23260,
+        "the seed advanced in the image"
+    );
 }
