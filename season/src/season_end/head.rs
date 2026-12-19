@@ -18,39 +18,83 @@ pub const OWNER: &str = "T196";
 /// The routine the first call reaches.
 pub const ROUTINE: &str = "01EF:2CD1";
 
-/// `DS:1139 ..= 127F` of the original's data segment, by address: the block-swap starts (`+0x00`, `+0x12`), the 16 x 16 round matrix at `DS:1153`, the group offsets at `DS:1263`, the friendly rounds at `DS:126F` (F181).
-const DS_1139: [u8; 327] = [
-    17, 24, 0, 1, 2, 0, 2, 1, 33, 73, 89, 121, 169, 9, 41, 65, 97, 129, 161, 1, 17, 49, 73, 105,
-    137, 17, 49, 41, 105, 137, 129, 25, 57, 33, 113, 145, 137, 33, 41, 65, 97, 121, 153, 0, 7, 1,
-    5, 9, 13, 27, 21, 30, 3, 14, 11, 17, 23, 25, 19, 22, 0, 24, 28, 2, 6, 20, 14, 8, 26, 30, 4, 10,
-    16, 18, 12, 16, 9, 0, 7, 11, 15, 29, 23, 2, 5, 18, 13, 19, 25, 27, 21, 20, 13, 22, 0, 15, 4,
-    18, 27, 6, 24, 26, 2, 8, 29, 16, 10, 24, 17, 26, 30, 0, 8, 22, 1, 10, 28, 4, 6, 12, 3, 20, 14,
-    28, 21, 30, 19, 23, 0, 11, 5, 14, 17, 12, 25, 1, 7, 9, 3, 12, 5, 14, 3, 7, 26, 0, 19, 28, 1,
-    10, 9, 30, 21, 23, 17, 6, 29, 8, 12, 16, 20, 4, 0, 22, 10, 28, 18, 24, 15, 2, 26, 15, 23, 17,
-    21, 25, 29, 13, 7, 0, 19, 1, 27, 3, 9, 11, 5, 18, 11, 20, 9, 13, 2, 16, 25, 4, 0, 22, 15, 6,
-    27, 29, 23, 29, 15, 3, 11, 19, 27, 25, 13, 16, 7, 0, 23, 5, 2, 21, 9, 26, 19, 28, 17, 21, 10,
-    24, 3, 12, 30, 8, 0, 14, 5, 7, 1, 2, 25, 4, 23, 27, 16, 15, 9, 18, 21, 20, 29, 0, 11, 13, 7, 8,
-    1, 10, 14, 18, 22, 6, 30, 24, 12, 17, 20, 26, 0, 4, 28, 10, 3, 12, 1, 5, 24, 8, 17, 26, 14, 6,
-    22, 28, 19, 0, 30, 4, 27, 6, 25, 29, 18, 2, 11, 20, 8, 24, 16, 22, 13, 15, 0, 0, 16, 32, 48,
-    64, 80, 96, 112, 128, 144, 160, 0, 28, 15, 4, 12, 0, 0, 0, 246, 236, 226, 0, 0, 1, 1, 2, 3,
-];
-/// `DS:89FD ..= 8A1C`: the week of league round `r` (index `r`, 1 ..= 30). [confirmed: F181 item 3]
-const LEAGUE_WEEKS: [u8; 32] = [
-    0, 5, 6, 7, 9, 11, 13, 15, 16, 17, 19, 21, 24, 26, 28, 30, 32, 34, 36, 38, 40, 42, 44, 45, 47,
-    49, 50, 52, 54, 55, 56, 4,
-];
+/// [designed: T237, CLAUDE.md rule 17] The data-segment tables of the head, read from the player's own
+/// `1-0.EXE` (`GuestWorld::ds`); none is copied here: `DS:1139 ..= 127F` by address (the block-swap starts
+/// `+0x00` and `+0x12`, the 16 x 16 round matrix at `DS:1153`, the group offsets at `DS:1263`, the friendly
+/// rounds at `DS:126F`; F181), `DS:89FD ..= 8A1C` the week of league round `r` (index `r`, 1 ..= 30;
+/// [confirmed: F181 item 3]) and the schedule `DS:A26A + week` (the calendar's kind of a week).
+#[derive(Clone, Debug)]
+pub struct Tables {
+    block: Vec<u8>,
+    league_weeks: Vec<u8>,
+    schedule: Vec<u8>,
+    european: crate::week::european::Tables,
+    clubs: crate::season_end::clubs::Tables,
+}
 
-fn ds(addr: usize) -> u8 {
-    DS_1139[addr - 0x1139]
+impl Tables {
+    /// The tables of the world's attached executable.
+    pub fn read(world: &GuestWorld) -> Result<Self, Unported> {
+        let none = Unported("DS:1139 tables of 01EF:2CD1 (no 1-0.EXE attached, or a short one)");
+        Ok(Self {
+            block: world.ds(0x1139, 327).ok_or(none)?.to_vec(),
+            league_weeks: world.ds(0x89FD, 32).ok_or(none)?.to_vec(),
+            schedule: world
+                .ds(crate::week::SCHEDULE_AT, 0x3B)
+                .ok_or(none)?
+                .to_vec(),
+            european: crate::week::european::Tables::read(world)?,
+            clubs: crate::season_end::clubs::Tables::read(world)?,
+        })
+    }
+
+    /// The tables of an executable (a synthetic one in the tests).
+    pub fn from_exe(exe: &onenil_campaign::exe::Exe) -> Option<Self> {
+        Some(Self {
+            block: exe.ds(0x1139, 327)?.to_vec(),
+            league_weeks: exe.ds(0x89FD, 32)?.to_vec(),
+            schedule: exe.ds(crate::week::SCHEDULE_AT, 0x3B)?.to_vec(),
+            european: crate::week::european::Tables::from_exe(exe)?,
+            clubs: crate::season_end::clubs::Tables::from_exe(exe)?,
+        })
+    }
+
+    fn ds(&self, addr: usize) -> u8 {
+        self.block[addr - 0x1139]
+    }
 }
 
 /// The new season's head on the guest world, with the game's random stream.
 pub struct Head<'a> {
     pub world: &'a mut GuestWorld,
     pub rng: &'a mut GameRng,
+    /// The data-segment tables of the world's executable.
+    pub tables: Tables,
 }
 
-impl Head<'_> {
+impl<'a> Head<'a> {
+    /// The head over a world; it needs its `1-0.EXE` attached (`GuestWorld::with_exe`).
+    pub fn new(world: &'a mut GuestWorld, rng: &'a mut GameRng) -> Result<Self, Unported> {
+        let tables = Tables::read(world)?;
+        Ok(Self { world, rng, tables })
+    }
+
+    fn european(&mut self) -> European<'_> {
+        European {
+            world: self.world,
+            rng: self.rng,
+            tables: self.tables.european.clone(),
+        }
+    }
+
+    fn clubs(&mut self) -> Clubs<'_> {
+        Clubs {
+            world: self.world,
+            rng: self.rng,
+            tables: self.tables.clubs.clone(),
+        }
+    }
+
     fn list(&self, i: usize) -> u8 {
         self.world.u8(Region::TableOrder, i - 1)
     }
@@ -80,8 +124,8 @@ impl Head<'_> {
         let a = usize::from(self.rng.draw(self.world.image_mut(), 3, "1B55:3C8D"));
         for k in 1..=6 {
             let (x, y) = (
-                usize::from(ds(0x1139 + 6 * a + k)),
-                usize::from(ds(0x114B + 6 * a + k)),
+                usize::from(self.tables.ds(0x1139 + 6 * a + k)),
+                usize::from(self.tables.ds(0x114B + 6 * a + k)),
             );
             for t in 0..8 {
                 let (u, v) = (
@@ -94,16 +138,12 @@ impl Head<'_> {
         }
     }
 
-    fn matrix(i: usize, j: usize) -> u8 {
-        ds(0x1153 + 16 * i + j)
+    fn matrix(&self, i: usize, j: usize) -> u8 {
+        self.tables.ds(0x1153 + 16 * i + j)
     }
 
     fn pair(&mut self, kind: u8, week: u8, a: u8, b: u8) {
-        European {
-            world: self.world,
-            rng: self.rng,
-        }
-        .write_pair(0, kind, week, a, b);
+        self.european().write_pair(0, kind, week, a, b);
     }
 
     /// `1B55:3F0F`: the friendlies of the weeks 1-4: the list in rank order with its blocks swapped, every cell of the round matrix equal to `DS:126F[w]` of each of the eleven
@@ -123,12 +163,13 @@ impl Head<'_> {
         for w in 1..=4u8 {
             for i in 1..=16 {
                 for j in 1..=16 {
-                    if Self::matrix(i, j) == 0 || Self::matrix(i, j) != ds(0x126F + usize::from(w))
+                    if self.matrix(i, j) == 0
+                        || self.matrix(i, j) != self.tables.ds(0x126F + usize::from(w))
                     {
                         continue;
                     }
                     for g in 1..=11 {
-                        let off = usize::from(ds(0x1263 + g));
+                        let off = usize::from(self.tables.ds(0x1263 + g));
                         let (a, b) = (self.list(off + i), self.list(off + j));
                         self.pair(1, w, a, b);
                     }
@@ -145,14 +186,14 @@ impl Head<'_> {
         self.friendlies();
         for i in 1..=16 {
             for j in 1..=16 {
-                let r = usize::from(Self::matrix(i, j));
+                let r = usize::from(self.matrix(i, j));
                 if r == 0 {
                     continue;
                 }
                 for g in 1..=5 {
-                    let off = usize::from(ds(0x1263 + g));
+                    let off = usize::from(self.tables.ds(0x1263 + g));
                     let (a, b) = (self.list(off + i), self.list(off + j));
-                    self.pair(0, LEAGUE_WEEKS[r], a, b);
+                    self.pair(0, self.tables.league_weeks[r], a, b);
                 }
             }
         }
@@ -224,7 +265,7 @@ impl Head<'_> {
                 self.world.set_u8(
                     Region::Clubs174,
                     174 * (c - 1) + 3 * (w - 1),
-                    crate::week::SCHEDULE[w],
+                    self.tables.schedule[w],
                 );
             }
         }
@@ -295,21 +336,13 @@ impl Head<'_> {
         }
         let mut arr: Vec<u8> = cup.slots[..=0x20].to_vec();
         arr.resize(177, 0);
-        European {
-            world: self.world,
-            rng: self.rng,
-        }
-        .draw(0, kind, 10, &mut arr, 0x20);
+        self.european().draw(0, kind, 10, &mut arr, 0x20);
         for i in 1..=0x20usize {
             let c = arr[i];
             let at = 174 * (usize::from(c) - 1) + 3 * 9;
             if self.world.u8(Region::Clubs174, at + 2) & 0xF == 0 {
                 let opponent = self.world.u8(Region::Clubs174, at + 1);
-                European {
-                    world: self.world,
-                    rng: self.rng,
-                }
-                .write_pair(1, kind, 12, c, opponent);
+                self.european().write_pair(1, kind, 12, c, opponent);
             }
         }
         Ok(())
@@ -370,17 +403,9 @@ impl Head<'_> {
         self.world.set_u8(Region::State, 1, season);
         history::history_record(self.world)?;
         self.entrants()?;
-        Clubs {
-            world: self.world,
-            rng: self.rng,
-        }
-        .reorder();
+        self.clubs().reorder();
         self.calendar();
-        Clubs {
-            world: self.world,
-            rng: self.rng,
-        }
-        .levels();
+        self.clubs().levels();
         self.managers_check()?;
         players::run(self.world, self.rng, inputs)?;
         // (the two `06E8:0AD1` draws of the first cup rounds)
@@ -399,10 +424,7 @@ impl Head<'_> {
             self.world
                 .set_u8(Region::Clubs62, 62 * (usize::from(c) - 1) + 0x38, 10);
         }
-        let mut clubs = Clubs {
-            world: self.world,
-            rng: self.rng,
-        };
+        let mut clubs = self.clubs();
         clubs.blend()?;
         clubs.step()?;
         clubs.staff();
@@ -420,7 +442,7 @@ struct Cup {
 
 /// The new season's head (`01EF:2CD1`), called by the season end after the question and the clubs' scores (`25FD`).
 pub fn run(world: &mut GuestWorld, rng: &mut GameRng, inputs: &Inputs) -> Result<(), Unported> {
-    Head { world, rng }.run(inputs)
+    Head::new(world, rng)?.run(inputs)
 }
 
 fn fnv(bytes: &[u8]) -> u32 {
@@ -432,6 +454,31 @@ fn fnv(bytes: &[u8]) -> u32 {
 /// The size of the differential's world blob: seed, the game's country, the two human clubs, the first 16 bytes of the game state, the list, the club countries, the newest history
 /// record, the 176 club records and calendars.
 pub const DIFF_BLOB: usize = 2 + 1 + 2 + 16 + 176 + 176 + 59 + 176 * (62 + 174);
+
+/// [designed: T237] The differential reads the data-segment bytes from the player's own `1-0.EXE` in
+/// `.cache` (`ONENIL_EXE` overrides); without it the differential answers nothing.
+fn diff_exe() -> Option<std::sync::Arc<onenil_campaign::exe::Exe>> {
+    use std::sync::OnceLock;
+    static EXE: OnceLock<Option<std::sync::Arc<onenil_campaign::exe::Exe>>> = OnceLock::new();
+    EXE.get_or_init(|| {
+        let path = std::env::var_os("ONENIL_EXE")
+            .map(std::path::PathBuf::from)
+            .or_else(|| {
+                // beside the crate, or (a copy of the crate under a temporary directory) from the cwd up
+                let here = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+                let cwd = std::env::current_dir().ok()?;
+                [here]
+                    .into_iter()
+                    .chain(cwd.ancestors().map(std::path::Path::to_path_buf))
+                    .map(|d| d.join(".cache/One-Nil96/1-0.EXE"))
+                    .find(|p| p.exists())
+            })?;
+        onenil_campaign::exe::Exe::load(path)
+            .ok()
+            .map(std::sync::Arc::new)
+    })
+    .clone()
+}
 
 /// The rule differential's entry (`tools/diff_rules.py`, T168; the spec is `tools/diff/T196.py`): `calendar <hex>` runs `1B55:4019`, `entrants <hex>` runs `06E8:0E75`; the answer is the
 /// seed and a hash of the list, the club records and the calendars (and the cup tables), or `unported`.
@@ -454,7 +501,9 @@ pub fn diff(input: &str) -> Option<String> {
     data[..3].copy_from_slice(&save[..3]);
     data[4..6].copy_from_slice(&(pool as u16).to_le_bytes());
     data[2_934..2_934 + 176].copy_from_slice(&b[197..373]);
-    let mut w = GuestWorld::load(save, League::new(data).ok()?).ok()?;
+    let mut w = GuestWorld::load(save, League::new(data).ok()?)
+        .ok()?
+        .with_exe(diff_exe()?);
     w.set_u16(Region::Seed, 0, u16::from_le_bytes([b[0], b[1]]));
     w.set_u8(Region::HeaderByte, 0, b[2]);
     w.set_u8(Region::HumanClubs, 0, b[3]);
@@ -480,6 +529,7 @@ pub fn diff(input: &str) -> Option<String> {
         let mut head = Head {
             world: &mut w,
             rng: &mut rng,
+            tables: Tables::from_exe(&*diff_exe()?)?,
         };
         match op {
             "calendar" => head.calendar(),

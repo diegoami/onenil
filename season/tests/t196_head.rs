@@ -6,7 +6,24 @@ use onenil_season::season_end::head::{run, Head};
 use onenil_season::{guest_rng, Inputs, Unported};
 
 /// A world whose league file gives club `c` the country `country(c)`; the game's country is 9; the list is `1 ..= 176`; ranks follow the list.
-fn world(country: impl Fn(usize) -> u8) -> GuestWorld {
+/// [designed: T237, CLAUDE.md rule 17] The head reads the round matrix, the group offsets, the league weeks and the schedule
+/// from the player's own `1-0.EXE`: these scenarios need it whole (a made-up round-robin would not test F181), so they read
+/// it from `.cache` (`ONENIL_ORIGINALS` overrides) and skip without it (rule 14: no byte of it is kept here).
+fn real_exe() -> Option<std::sync::Arc<onenil_campaign::exe::Exe>> {
+    let root = std::env::var_os("ONENIL_ORIGINALS")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../.cache"));
+    let path = root.join("One-Nil96").join("1-0.EXE");
+    if !path.exists() {
+        eprintln!("skipped: no 1-0.EXE under .cache (rule 14)");
+        return None;
+    }
+    onenil_campaign::exe::Exe::load(path)
+        .ok()
+        .map(std::sync::Arc::new)
+}
+
+fn world(country: impl Fn(usize) -> u8) -> Option<GuestWorld> {
     let mut save = vec![0u8; SAVE_SIZE];
     save[0] = 9;
     save[1..3].copy_from_slice(&1995u16.to_le_bytes());
@@ -17,14 +34,16 @@ fn world(country: impl Fn(usize) -> u8) -> GuestWorld {
     for c in 0..176 {
         data[2_934 + c] = country(c + 1);
     }
-    let mut w = GuestWorld::load(save, League::new(data).unwrap()).unwrap();
+    let mut w = GuestWorld::load(save, League::new(data).unwrap())
+        .unwrap()
+        .with_exe(real_exe()?);
     for i in 0..176 {
         w.set_u8(Region::TableOrder, i, i as u8 + 1);
         w.set_u8(Region::Clubs62, 62 * i + 0x33, i as u8 + 1);
         w.set_u8(Region::Clubs62, 62 * i + 0x38, 10);
     }
     w.set_u8(Region::State, 1, 1);
-    w
+    Some(w)
 }
 
 fn cal(w: &GuestWorld, club: usize, week: usize) -> [u8; 3] {
@@ -49,17 +68,18 @@ impl Lcg {
 /// at the week of its round; a club below position 80 has no league entry.
 #[test]
 fn a_sixteen_club_division_has_thirty_league_rounds() {
-    let mut w = world(|_| 9);
+    let Some(mut w) = world(|_| 9) else {
+        return;
+    };
     w.set_u16(Region::Seed, 0, 5);
-    Head {
-        world: &mut w,
-        rng: &mut guest_rng(),
-    }
-    .calendar();
-    let league_weeks: Vec<usize> = vec![
-        5, 6, 7, 9, 11, 13, 15, 16, 17, 19, 21, 24, 26, 28, 30, 32, 34, 36, 38, 40, 42, 44, 45, 47,
-        49, 50, 52, 54, 55, 56,
-    ];
+    Head::new(&mut w, &mut guest_rng()).unwrap().calendar();
+    // the week of league round r: DS:89FD + r, read from the executable
+    let league_weeks: Vec<usize> = w
+        .ds(0x89FD + 1, 30)
+        .unwrap()
+        .iter()
+        .map(|&k| usize::from(k))
+        .collect();
     for group in 0..5usize {
         for c in 1..=16usize {
             let club = 16 * group + c;
@@ -107,15 +127,13 @@ fn a_sixteen_club_division_has_thirty_league_rounds() {
 /// F181 item 2: the friendlies of the weeks 1-4: every club has a kind 1 entry in each of them (176 x 4), the list is unchanged afterwards, one draw `random(3)`.
 #[test]
 fn the_friendlies_fill_the_first_four_weeks_and_leave_the_list() {
-    let mut w = world(|_| 9);
+    let Some(mut w) = world(|_| 9) else {
+        return;
+    };
     w.set_u16(Region::Seed, 0, 99);
     let mut l = Lcg(99);
     l.random(3);
-    Head {
-        world: &mut w,
-        rng: &mut guest_rng(),
-    }
-    .calendar();
+    Head::new(&mut w, &mut guest_rng()).unwrap().calendar();
     for club in 1..=176usize {
         for week in 1..=4usize {
             let e = cal(&w, club, week);
@@ -135,13 +153,11 @@ fn the_friendlies_fill_the_first_four_weeks_and_leave_the_list() {
 
 #[test]
 fn the_human_clubs_are_marked() {
-    let mut w = world(|_| 9);
+    let Some(mut w) = world(|_| 9) else {
+        return;
+    };
     w.set_u8(Region::HumanClubs, 0, 7);
-    Head {
-        world: &mut w,
-        rng: &mut guest_rng(),
-    }
-    .calendar();
+    Head::new(&mut w, &mut guest_rng()).unwrap().calendar();
     assert_eq!(w.u8(Region::Clubs62, 62 * 6 + 0x3A), 1);
     assert_eq!(w.u8(Region::Clubs62, 62 * 8 + 0x3A), 0);
 }
@@ -158,18 +174,18 @@ fn foreign_pool(c: usize) -> u8 {
 /// quota, paired for week 10 with the second legs in week 12; the calendar's default kinds written, the old tables cleared.
 #[test]
 fn the_continental_cups_are_filled_and_drawn() {
-    let mut w = world(foreign_pool);
+    let Some(mut w) = world(foreign_pool) else {
+        return;
+    };
     w.set_u8(Region::State, 1, 1);
     w.set_u16(Region::Seed, 0, 321);
     w.set_u8(Region::Clubs62, 62 * 5 + 0x38, 6); // club 6 has qualified for the European Cup (kind 6) ...
     w.region_mut(Region::Clubs58).fill(7);
     w.region_mut(Region::Dcb6).fill(7);
-    Head {
-        world: &mut w,
-        rng: &mut guest_rng(),
-    }
-    .entrants()
-    .unwrap();
+    Head::new(&mut w, &mut guest_rng())
+        .unwrap()
+        .entrants()
+        .unwrap();
     assert!(
         w.region(Region::Clubs58).iter().all(|&b| b == 0)
             && w.region(Region::Dcb6).iter().all(|&b| b == 0),
@@ -214,14 +230,12 @@ fn the_continental_cups_are_filled_and_drawn() {
 /// F184: the home-country clubs are never drawn from the pool; with too few foreign clubs the original pairs stale bytes: stops.
 #[test]
 fn a_pool_without_enough_foreign_clubs_stops() {
-    let mut w = world(|_| 9);
+    let Some(mut w) = world(|_| 9) else {
+        return;
+    };
     w.set_u8(Region::State, 1, 1);
     assert_eq!(
-        Head {
-            world: &mut w,
-            rng: &mut guest_rng()
-        }
-        .entrants(),
+        Head::new(&mut w, &mut guest_rng()).unwrap().entrants(),
         Err(Unported("06E8:0DCC"))
     );
 }
@@ -229,7 +243,9 @@ fn a_pool_without_enough_foreign_clubs_stops() {
 /// The head's stops: the first season (the new game's players, T206) before anything changes.
 #[test]
 fn the_first_season_stops_before_anything_changes() {
-    let mut w = world(foreign_pool);
+    let Some(mut w) = world(foreign_pool) else {
+        return;
+    };
     w.set_u8(Region::State, 1, 0);
     let before = w.image().to_vec();
     assert_eq!(
@@ -243,7 +259,9 @@ fn the_first_season_stops_before_anything_changes() {
 /// the ratings; a human manager whose club is below the fifth level stops it (`01EF:291E`).
 #[test]
 fn a_new_season_runs_the_head_in_order() {
-    let mut w = world(foreign_pool);
+    let Some(mut w) = world(foreign_pool) else {
+        return;
+    };
     w.set_u8(Region::State, 0, 0x3A);
     w.set_u8(Region::State, 1, 1);
     w.set_u8(Region::State, 3, 0);
@@ -286,7 +304,9 @@ fn a_new_season_runs_the_head_in_order() {
         64
     );
     // a human manager at a club below the fifth level
-    let mut w2 = world(foreign_pool);
+    let Some(mut w2) = world(foreign_pool) else {
+        return;
+    };
     w2.set_u8(Region::State, 1, 1);
     w2.set_u8(Region::State, 3, 1);
     w2.set_u8(Region::HumanClubs, 0, 170);
@@ -325,7 +345,12 @@ fn load(root: &std::path::Path, save: &std::path::Path) -> Option<GuestWorld> {
     for f in files {
         let data = std::fs::read(&f).unwrap();
         if data[..3] == save[..3] {
-            return GuestWorld::load(save, League::new(data).unwrap()).ok();
+            // rule 17: the tables are read from the player's own 1-0.EXE
+            let exe =
+                onenil_campaign::exe::Exe::load(root.join("One-Nil96").join("1-0.EXE")).ok()?;
+            return GuestWorld::load(save, League::new(data).unwrap())
+                .ok()
+                .map(|w| w.with_exe(std::sync::Arc::new(exe)));
         }
     }
     None
@@ -347,18 +372,16 @@ fn the_original_week_zero_calendar_is_the_ports() {
     let mut w = after.clone();
     w.region_mut(Region::Clubs174).fill(0);
     w.set_u16(Region::Seed, 0, seed);
-    Head {
-        world: &mut w,
-        rng: &mut guest_rng(),
-    }
-    .calendar();
-    let league_weeks = [
-        5usize, 6, 7, 9, 11, 13, 15, 16, 17, 19, 21, 24, 26, 28, 30, 32, 34, 36, 38, 40, 42, 44,
-        45, 47, 49, 50, 52, 54, 55, 56,
-    ];
+    Head::new(&mut w, &mut guest_rng()).unwrap().calendar();
+    let league_weeks: Vec<usize> = w
+        .ds(0x89FD + 1, 30)
+        .unwrap()
+        .iter()
+        .map(|&k| usize::from(k))
+        .collect();
     let (mut friendlies, mut league) = (0, 0);
     for club in 1..=176usize {
-        for week in (1..=4usize).chain(league_weeks) {
+        for week in (1..=4usize).chain(league_weeks.iter().copied()) {
             let (mine, theirs) = (cal(&w, club, week), cal(&after, club, week));
             if mine[0] == 0 && mine[1] == 0 {
                 continue; // a club below position 80 has no league entry

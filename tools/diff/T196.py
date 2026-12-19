@@ -14,7 +14,7 @@ from pathlib import Path
 TASK = "T196"
 RULE = "season_end::head"
 # one comparison of the port flipped, for `diff_rules.py --mutate`: a league round is written into the week before (`DS:89FD`)
-MUTATION = ("season/src/season_end/head.rs", "self.pair(0, LEAGUE_WEEKS[r], a, b);", "self.pair(0, LEAGUE_WEEKS[r] - 1, a, b);")
+MUTATION = ("season/src/season_end/head.rs", "self.pair(0, self.tables.league_weeks[r], a, b);", "self.pair(0, self.tables.league_weeks[r] - 1, a, b);")
 
 DS, SS = 0x2864, 0x9000
 SEG = {"recs": 0x4000, "cal": 0x5000, "score": 0x6000, "state": 0x7000, "ctry": 0x8000, "hist": 0xA000, "dcdc": 0xB000, "dcb6": 0xC000, "rows": 0xD000}
