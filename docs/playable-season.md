@@ -106,7 +106,8 @@ graph LR
   T182 --> T199[T199 world plays in window] --> T200[T200 week screens] --> T201[T201 cup screens]
   T185 & T191 & T192 --> T202[T202 decisions] ; T197 & T199 --> T203[T203 season end in window]
   T198 & T201 & T202 & T203 --> T204{{T204 Gate F}}
-  T174 --> T205[T205 watched coverage] --> T207[T207 watched native] --> T210{{T210 Gate G}}
+  T205[T205 watched coverage] --> T207[T207 watched native] --> T210{{T210 Gate G}}
+  T174 --> T207
   T173 --> T207 ; T198 --> T210
   T166 & T180 & T196 --> T206[T206 new game world] --> T209[T209 new-game prompts] --> T212{{T212 Gate N}}
   T199 --> T209 ; T182 --> T212
@@ -160,7 +161,7 @@ it starts. Each task file is in [tasks/](tasks/README.md); each keeps its notes 
 | [T202](tasks/T202.md) the human's decisions | F | F | M | T185, T191, T192 | F160 §3, F207, F208, F254 | |
 | [T203](tasks/T203.md) season end in the window | F | F | M | T197, T199 | F240-F247 | |
 | [T204](tasks/T204.md) **Gate F** a season in the window | F | main | M | T198-T203, T210, T212 | | review |
-| [T205](tasks/T205.md) watched coverage map | G | M | S | T174 | F260-F293 | **A8** |
+| [T205](tasks/T205.md) watched coverage map | G | M | S | none | F260-F293 | **A8** |
 | [T207](tasks/T207.md) watched match from a native preparation | G | M | M | T173, T205 | F39, F40, F124, F160 | **A8** |
 | T213, T216, … the watched ports T205 lists | G | M | ? | T205 | F260-F293 | **A8** |
 | [T210](tasks/T210.md) **Gate G** Watch on, byte for byte | G | main | L | T207, the ports, T198 | F160 | **A8** |
