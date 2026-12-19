@@ -1,11 +1,32 @@
 //! T175: the squad pass after a result and the no-fixture pass (F194, F195; archaeology `runs/T197`,
 //! `runs/T198`). Synthetic worlds carry no original byte; the corpus tests read the player's own saves from
 //! `ONENIL_ORIGINALS` (else `.cache`) and skip without them.
+use onenil_campaign::exe::Exe;
 use onenil_campaign::guest::{GuestWorld, Region};
 use onenil_campaign::world::{League, SAVE_SIZE};
 use onenil_season::week::squad_pass::*;
 use onenil_season::{guest_rng, GameRng, Inputs, Unported};
 use std::path::{Path, PathBuf};
+
+/// [designed: T237] The few bytes of the data segment the pass reads in these scenarios, stated here
+/// (the caps by `age > rating + 3`, a goal's weight and form by position 1); no table is copied.
+fn spans() -> Vec<(usize, Vec<u8>)> {
+    vec![
+        (0x0D72, vec![32, 25]),
+        (0x0D74 + 2, 800u16.to_le_bytes().to_vec()),
+        (0x0D1A + 1, vec![5]),
+    ]
+}
+
+fn exe() -> Exe {
+    let spans = spans();
+    let refs: Vec<(usize, &[u8])> = spans.iter().map(|(o, b)| (*o, b.as_slice())).collect();
+    Exe::synthetic(&refs)
+}
+
+fn tables() -> Tables {
+    Tables::from_exe(&exe()).unwrap()
+}
 
 fn world() -> GuestWorld {
     let mut save = vec![0u8; SAVE_SIZE];
@@ -15,7 +36,9 @@ fn world() -> GuestWorld {
     let mut data = vec![0u8; 16_299 + n + 1 + 7_844 + 3_921 * 2 + 176 * 2 + 528 + 3_920 * 2];
     data[..3].copy_from_slice(&save[..3]);
     data[4..6].copy_from_slice(&(n as u16).to_le_bytes());
-    GuestWorld::load(save, League::new(data).unwrap()).unwrap()
+    GuestWorld::load(save, League::new(data).unwrap())
+        .unwrap()
+        .with_exe(std::sync::Arc::new(exe()))
 }
 
 /// Club `c` gets twenty players `100 c + 1 ..`; each is (age 25, rating byte 25, group 1, fitness 20).
@@ -71,47 +94,61 @@ impl Oracle {
 #[test]
 fn the_clamp_floors_at_one_and_caps_by_age_rating_and_physio() {
     // a young player of his rating: cap 32; a player more than 3 above his rating byte: cap 25
-    assert_eq!(clamp(-5, 18, 25, 0), 1);
-    assert_eq!(clamp(0, 18, 25, 0), 1);
-    assert_eq!(clamp(100, 18, 25, 0), 32);
+    assert_eq!(clamp(&tables(), -5, 18, 25, 0), 1);
+    assert_eq!(clamp(&tables(), 0, 18, 25, 0), 1);
+    assert_eq!(clamp(&tables(), 100, 18, 25, 0), 32);
     assert_eq!(
-        clamp(100, 30, 25, 255),
+        clamp(&tables(), 100, 30, 25, 255),
         25,
         "age 30 > 25 + 3: the second cap"
     );
     // over 19: also 27 + (physio >> 5); physio 0 -> 27, 255 -> 34
-    assert_eq!(clamp(100, 22, 22, 0), 27);
-    assert_eq!(clamp(100, 22, 22, 96), 30);
-    assert_eq!(clamp(100, 22, 22, 255), 32);
-    assert_eq!(clamp(20, 22, 22, 0), 20);
+    assert_eq!(clamp(&tables(), 100, 22, 22, 0), 27);
+    assert_eq!(clamp(&tables(), 100, 22, 22, 96), 30);
+    assert_eq!(clamp(&tables(), 100, 22, 22, 255), 32);
+    assert_eq!(clamp(&tables(), 20, 22, 22, 0), 20);
     // 19 itself is not above 19
-    assert_eq!(clamp(100, 19, 25, 0), 32);
+    assert_eq!(clamp(&tables(), 100, 19, 25, 0), 32);
     // the argument is a byte, signed: 129 is -127
-    assert_eq!(clamp(129, 18, 25, 0), 1);
+    assert_eq!(clamp(&tables(), 129, 18, 25, 0), 1);
 }
 
 #[test]
 fn the_steps_use_the_draws_in_their_signs() {
     // flag != 0: v + r8 - r2 (r2 drawn first)
-    assert_eq!(play_value(20, 18, 25, 0, 2, 8), 26);
-    assert_eq!(play_value(20, 18, 25, 0, 1, 1), 20);
+    assert_eq!(play_value(&tables(), 20, 18, 25, 0, 2, 8), 26);
+    assert_eq!(play_value(&tables(), 20, 18, 25, 0, 1, 1), 20);
     // flag 0: v + r2 - r3 (r3 first), then one more below 25
-    assert_eq!(rest_value(20, 18, 25, 0, 3, 1), 19);
-    assert_eq!(rest_value(24, 18, 25, 0, 1, 1), 25, "below 25 gains one");
-    assert_eq!(rest_value(25, 18, 25, 0, 1, 1), 25, "25 itself does not");
+    assert_eq!(rest_value(&tables(), 20, 18, 25, 0, 3, 1), 19);
+    assert_eq!(
+        rest_value(&tables(), 24, 18, 25, 0, 1, 1),
+        25,
+        "below 25 gains one"
+    );
+    assert_eq!(
+        rest_value(&tables(), 25, 18, 25, 0, 1, 1),
+        25,
+        "25 itself does not"
+    );
 }
 
 #[test]
 fn the_injury_step_lowers_the_counter_to_zero_and_recovers() {
-    assert_eq!(injury_value(20, 5, 18, 25, 0, 1, 8, 1), (13, 4, false));
-    assert_eq!(injury_value(20, 1, 18, 25, 0, 2, 1, 1), (21, 0, true));
     assert_eq!(
-        injury_value(20, 2, 18, 25, 0, 2, 1, 9),
+        injury_value(&tables(), 20, 5, 18, 25, 0, 1, 8, 1),
+        (13, 4, false)
+    );
+    assert_eq!(
+        injury_value(&tables(), 20, 1, 18, 25, 0, 2, 1, 1),
+        (21, 0, true)
+    );
+    assert_eq!(
+        injury_value(&tables(), 20, 2, 18, 25, 0, 2, 1, 9),
         (21, 0, true),
         "the counter does not go below 0"
     );
     assert_eq!(
-        injury_value(3, 4, 18, 25, 0, 1, 8, 1).0,
+        injury_value(&tables(), 3, 4, 18, 25, 0, 1, 8, 1).0,
         1,
         "the fitness floors at 1"
     );
@@ -191,12 +228,10 @@ fn a_played_step_draws_two_then_eight_and_clamps() {
     let mut o = Oracle::of(&w);
     let (r2, r8) = (o.draw(2), o.draw(8));
     let mut rng = guest_rng();
-    Squads {
-        world: &mut w,
-        rng: &mut rng,
-    }
-    .player_step(ids[0], true);
-    let want = play_value(20, 25, 25, 0, r2, r8) as u8;
+    Squads::new(&mut w, &mut rng)
+        .unwrap()
+        .player_step(ids[0], true);
+    let want = play_value(&tables(), 20, 25, 25, 0, r2, r8) as u8;
     assert_eq!(p15(&w, ids[0], 7), want);
     assert_eq!(
         p15(&w, ids[0], 8),
@@ -214,24 +249,21 @@ fn a_rested_step_draws_three_then_two_and_an_injured_player_takes_the_injury_ste
     let mut o = Oracle::of(&w);
     let (r3, r2) = (o.draw(3), o.draw(2));
     let mut rng = guest_rng();
-    Squads {
-        world: &mut w,
-        rng: &mut rng,
-    }
-    .player_step(ids[0], false);
-    assert_eq!(p15(&w, ids[0], 7), rest_value(20, 25, 25, 0, r3, r2) as u8);
+    Squads::new(&mut w, &mut rng)
+        .unwrap()
+        .player_step(ids[0], false);
+    assert_eq!(
+        p15(&w, ids[0], 7),
+        rest_value(&tables(), 20, 25, 25, 0, r3, r2) as u8
+    );
     // injured: +8 = 0, counter 1: the step draws 2, 8, then the counter's draw, and recovers
     let id = ids[1];
     set15(&mut w, id, 8, 0);
     set15(&mut w, id, 0xE, 1);
     let mut o = Oracle::of(&w);
     let (a, b, d) = (o.draw(2), o.draw(8), o.draw(1));
-    Squads {
-        world: &mut w,
-        rng: &mut rng,
-    }
-    .player_step(id, true);
-    let (fitness, counter, recovered) = injury_value(20, 1, 25, 25, 0, a, b, d);
+    Squads::new(&mut w, &mut rng).unwrap().player_step(id, true);
+    let (fitness, counter, recovered) = injury_value(&tables(), 20, 1, 25, 25, 0, a, b, d);
     assert_eq!(
         (p15(&w, id, 7), p15(&w, id, 0xE), recovered),
         (fitness as u8, counter, true)
@@ -249,11 +281,7 @@ fn a_computer_pass_steps_starters_and_reserves_and_resets_the_reserves_position(
     set8(&mut w, ids[12], 6, 6);
     w.set_u16(Region::Seed, 0, 4242);
     let mut rng = guest_rng();
-    Squads {
-        world: &mut w,
-        rng: &mut rng,
-    }
-    .pass_club(2, 0, 0, 1);
+    Squads::new(&mut w, &mut rng).unwrap().pass_club(2, 0, 0, 1);
     assert_eq!(
         p15(&w, ids[11], 0xB) & (1 << 2),
         0,
@@ -279,11 +307,7 @@ fn every_goal_is_dealt_and_the_conceding_keeper_is_credited() {
     set8(&mut w, ids[0], 6, 0);
     w.set_u16(Region::Seed, 0, 99);
     let mut rng = guest_rng();
-    Squads {
-        world: &mut w,
-        rng: &mut rng,
-    }
-    .pass_club(3, 3, 2, 1);
+    Squads::new(&mut w, &mut rng).unwrap().pass_club(3, 3, 2, 1);
     let outfield: u32 = ids[1..11].iter().map(|&id| u32::from(p15(&w, id, 5))).sum();
     assert_eq!(outfield, 3, "all three goals are dealt to the outfield");
     assert_eq!(p15(&w, ids[0], 5), 2, "the keeper concedes two");
@@ -298,11 +322,9 @@ fn no_goals_without_the_gate_or_with_an_unplayed_result() {
         set8(&mut w, ids[0], 7, 0);
         w.set_u16(Region::Seed, 0, 5);
         let mut rng = guest_rng();
-        Squads {
-            world: &mut w,
-            rng: &mut rng,
-        }
-        .pass_club(3, goals, 2, gate);
+        Squads::new(&mut w, &mut rng)
+            .unwrap()
+            .pass_club(3, goals, 2, gate);
         let total: u32 = ids.iter().map(|&id| u32::from(p15(&w, id, 5))).sum();
         assert_eq!(total, 0, "gate {gate}, goals {goals}");
         if goals == 0xFF {
@@ -324,11 +346,7 @@ fn a_human_clubs_players_take_the_rating_step_and_keep_their_position() {
     set8(&mut w, ids[12], 6, 7);
     w.set_u16(Region::Seed, 0, 31337);
     let mut rng = guest_rng();
-    Squads {
-        world: &mut w,
-        rng: &mut rng,
-    }
-    .pass_club(4, 1, 1, 1);
+    Squads::new(&mut w, &mut rng).unwrap().pass_club(4, 1, 1, 1);
     // a played starter: p8[3] grows by one (age < 18), the rating moves one step toward the penalised rating
     assert_eq!(p8(&w, ids[0], 3), 81);
     let target = aged_rating(81, 16, 25);
@@ -357,11 +375,7 @@ fn clubs_without_a_fixture_step_their_injured_players_only() {
     }
     w.set_u16(Region::Seed, 0, 2024);
     let mut rng = guest_rng();
-    Squads {
-        world: &mut w,
-        rng: &mut rng,
-    }
-    .no_fixture_pass();
+    Squads::new(&mut w, &mut rng).unwrap().no_fixture_pass();
     assert_eq!(p15(&w, a[0], 8), p15(&w, a[0], 7), "club 5 recovers");
     assert_eq!(p15(&w, a[0], 0xE), 0);
     assert!(p15(&w, a[1], 0xE) < 120, "the counter ran down");
@@ -391,6 +405,8 @@ fn originals() -> Option<PathBuf> {
 
 fn saves(root: &Path) -> Vec<GuestWorld> {
     let mut out = vec![];
+    // rule 17: the tables are read from the player's own 1-0.EXE
+    let exe = std::sync::Arc::new(Exe::load(root.join("One-Nil96").join("1-0.EXE")).unwrap());
     for entry in std::fs::read_dir(root.join("saves")).unwrap() {
         let path = entry.unwrap().path().join("SAVE1.1-0");
         let Ok(save) = std::fs::read(&path) else {
@@ -406,7 +422,7 @@ fn saves(root: &Path) -> Vec<GuestWorld> {
             let data = std::fs::read(&f).unwrap();
             if data[..3] == save[..3] {
                 if let Ok(w) = GuestWorld::load(save.clone(), League::new(data).unwrap()) {
-                    out.push(w);
+                    out.push(w.with_exe(exe.clone()));
                 }
                 break;
             }
@@ -430,10 +446,7 @@ fn the_pass_keeps_the_saved_games_invariants() {
         let humans = [w.u8(Region::HumanClubs, 0), w.u8(Region::HumanClubs, 1)];
         let mut rng = guest_rng();
         for club in 1..=175u8 {
-            let mut s = Squads {
-                world: &mut w,
-                rng: &mut rng,
-            };
+            let mut s = Squads::new(&mut w, &mut rng).unwrap();
             let human = humans.contains(&club);
             s.pass_club(club, 2, 1, 1);
             clubs_run += 1;
@@ -461,4 +474,14 @@ fn the_pass_keeps_the_saved_games_invariants() {
         }
     }
     assert!(clubs_run >= 175);
+}
+
+#[test]
+fn without_an_executable_the_pass_is_unported() {
+    let save = vec![0u8; SAVE_SIZE];
+    let mut data = vec![0u8; 16_299 + 41 + 7_844 + 3_921 * 2 + 176 * 2 + 528 + 3_920 * 2];
+    data[4..6].copy_from_slice(&40u16.to_le_bytes());
+    let mut w = GuestWorld::load(save, League::new(data).unwrap()).unwrap();
+    let mut rng = guest_rng();
+    assert!(Squads::new(&mut w, &mut rng).is_err());
 }

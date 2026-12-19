@@ -26,14 +26,46 @@ pub const OWNER: &str = "T175";
 /// The routine step 6 reaches first.
 pub const ROUTINE: &str = "1998:16B1";
 
-/// [confirmed: F194 item 1] `DS:0D72`: the fitness cap by `age > rating + 3`.
-const CAPS: [i32; 2] = [32, 25];
-/// [confirmed: F195 item 3] `DS:0D74`: the weight of a goal by position (words).
-const GOAL_WEIGHT: [u16; 16] = [
-    516, 800, 500, 600, 600, 450, 550, 550, 550, 250, 320, 320, 50, 50, 3, 774,
-];
-/// [confirmed: F195 item 3] `DS:0D1A`: the form a goal gives by position.
-const GOAL_FORM: [u8; 16] = [6, 5, 4, 3, 3, 2, 2, 2, 2, 1, 1, 1, 1, 1, 32, 1];
+/// [designed: T237, CLAUDE.md rule 17] The tables the squad pass reads, taken from the player's own
+/// `1-0.EXE` (`GuestWorld::ds`): [confirmed: F194 item 1] `DS:0D72` the fitness cap by `age > rating + 3`
+/// (two bytes); [confirmed: F195 item 3] `DS:0D74` the weight of a goal by position (16 words) and
+/// `DS:0D1A` the form a goal gives by position (16 bytes). None is copied here.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Tables {
+    caps: [i32; 2],
+    goal_weight: [u16; 16],
+    goal_form: [u8; 16],
+}
+
+impl Tables {
+    /// Read the tables through a span reader (`DS:offset`, length); None when a span is missing.
+    fn read_with<'a>(ds: impl Fn(usize, usize) -> Option<&'a [u8]>) -> Option<Self> {
+        let caps = ds(0x0D72, 2)?;
+        let words = ds(0x0D74, 32)?;
+        let mut t = Self {
+            caps: [i32::from(caps[0]), i32::from(caps[1])],
+            goal_weight: [0; 16],
+            goal_form: [0; 16],
+        };
+        for (i, w) in t.goal_weight.iter_mut().enumerate() {
+            *w = u16::from_le_bytes([words[2 * i], words[2 * i + 1]]);
+        }
+        t.goal_form.copy_from_slice(ds(0x0D1A, 16)?);
+        Some(t)
+    }
+
+    /// The tables of the world's attached executable.
+    pub fn read(world: &GuestWorld) -> Result<Self, Unported> {
+        Self::read_with(|o, n| world.ds(o, n)).ok_or(Unported(
+            "DS:0D72 tables of 1998:1897 (no 1-0.EXE attached, or a short one)",
+        ))
+    }
+
+    /// The tables of an executable (a synthetic one in the tests).
+    pub fn from_exe(exe: &onenil_campaign::exe::Exe) -> Option<Self> {
+        Self::read_with(|o, n| exe.ds(o, n))
+    }
+}
 
 /// The set element `n` of `232A:00D5` / `00F8` / `24BC:0259` is the bit `n - 1`.
 const fn bit(n: u8) -> u8 {
@@ -48,9 +80,9 @@ fn sbyte(x: i32) -> i32 {
 
 /// `1998:11EC`: the fitness clamp. The argument is a byte (its low byte, signed); the result is at least 1,
 /// at most `DS:0D72[age > rating + 3]`, and for an age above 19 at most `27 + (physio >> 5)`.
-pub fn clamp(v: i32, age: u8, rating: u8, physio: u8) -> i32 {
+pub fn clamp(t: &Tables, v: i32, age: u8, rating: u8, physio: u8) -> i32 {
     let mut v = sbyte(v).max(1);
-    let cap = CAPS[usize::from(i32::from(age) > i32::from(rating) + 3)];
+    let cap = t.caps[usize::from(i32::from(age) > i32::from(rating) + 3)];
     v = v.min(cap);
     if age > 19 {
         v = v.min(27 + i32::from(physio >> 5));
@@ -59,8 +91,9 @@ pub fn clamp(v: i32, age: u8, rating: u8, physio: u8) -> i32 {
 }
 
 /// `1998:14A5` with a flag other than 0 (14C6-14EE): `v + r8 - r2` clamped; `r2` is drawn first.
-pub fn play_value(v: i8, age: u8, rating: u8, physio: u8, r2: u16, r8: u16) -> i32 {
+pub fn play_value(t: &Tables, v: i8, age: u8, rating: u8, physio: u8, r2: u16, r8: u16) -> i32 {
     clamp(
+        t,
         i32::from(v) + i32::from(r8) - i32::from(r2),
         age,
         rating,
@@ -70,8 +103,9 @@ pub fn play_value(v: i8, age: u8, rating: u8, physio: u8, r2: u16, r8: u16) -> i
 
 /// `1998:14A5` with the flag 0 (14F4-1527): `v + r2 - r3` clamped (`r3` is drawn first), then one more
 /// below 0x19.
-pub fn rest_value(v: i8, age: u8, rating: u8, physio: u8, r3: u16, r2: u16) -> i32 {
+pub fn rest_value(t: &Tables, v: i8, age: u8, rating: u8, physio: u8, r3: u16, r2: u16) -> i32 {
     let v = clamp(
+        t,
         i32::from(v) + i32::from(r2) - i32::from(r3),
         age,
         rating,
@@ -89,6 +123,7 @@ pub fn rest_value(v: i8, age: u8, rating: u8, physio: u8, r3: u16, r2: u16) -> i
 /// whether the counter reached 0 (the recovery).
 #[allow(clippy::too_many_arguments)]
 pub fn injury_value(
+    t: &Tables,
     v: i8,
     injury: u8,
     age: u8,
@@ -99,6 +134,7 @@ pub fn injury_value(
     rd: u16,
 ) -> (i32, u8, bool) {
     let fitness = clamp(
+        t,
         i32::from(v) + i32::from(r2) - i32::from(r8),
         age,
         rating,
@@ -172,9 +208,17 @@ const CLUB_STAFF: usize = 0x2C;
 pub struct Squads<'a> {
     pub world: &'a mut GuestWorld,
     pub rng: &'a mut GameRng,
+    /// The data-segment tables of the world's executable.
+    pub tables: Tables,
 }
 
-impl Squads<'_> {
+impl<'a> Squads<'a> {
+    /// The pass over a world; the world needs its `1-0.EXE` attached (`GuestWorld::with_exe`).
+    pub fn new(world: &'a mut GuestWorld, rng: &'a mut GameRng) -> Result<Self, Unported> {
+        let tables = Tables::read(world)?;
+        Ok(Self { world, rng, tables })
+    }
+
     fn draw(&mut self, n: u16, site: &'static str) -> u16 {
         self.rng.draw(self.world.image_mut(), n, site)
     }
@@ -210,7 +254,13 @@ impl Squads<'_> {
 
     /// `1998:11EC(pid, v)`.
     pub fn clamp_fitness(&self, id: u16, v: i32) -> u8 {
-        clamp(v, self.p8(id, 1), self.p8(id, 2), self.physio(id)) as u8
+        clamp(
+            &self.tables,
+            v,
+            self.p8(id, 1),
+            self.p8(id, 2),
+            self.physio(id),
+        ) as u8
     }
 
     /// `1998:13F9(pid)`: the injured player's step; true when the counter reached 0.
@@ -376,7 +426,7 @@ impl Squads<'_> {
                 continue;
             }
             let position = usize::from(self.p8(id, 6));
-            let weight = GOAL_WEIGHT.get(position).copied().unwrap_or(0);
+            let weight = self.tables.goal_weight.get(position).copied().unwrap_or(0);
             let first_draw = self.draw(weight, "1998:1B3A");
             let second = self.draw(u16::from(self.p8(id, 4)), "1998:1B4A");
             if !scorer_accepts(self.p8(id, 7), first_draw, second) {
@@ -390,7 +440,7 @@ impl Squads<'_> {
                 .wrapping_add(1);
             self.world
                 .set_u16(Region::Players15, 15 * usize::from(id) + 2, word);
-            let add = i32::from(GOAL_FORM.get(position).copied().unwrap_or(0));
+            let add = i32::from(self.tables.goal_form.get(position).copied().unwrap_or(0));
             let form = i32::from(self.p15(id, 6) as i8) + add;
             self.set_p15(id, 6, form_clamp(form));
             remaining -= 1;
@@ -436,12 +486,36 @@ pub fn run(_world: &mut GuestWorld, _rng: &mut GameRng, _inputs: &Inputs) -> Res
     Err(Unported(ROUTINE))
 }
 
+/// [designed: T237] The differential reads the data-segment bytes from the player's own `1-0.EXE` in
+/// `.cache` (`ONENIL_EXE` overrides); without it the differential answers nothing.
+fn diff_exe() -> Option<&'static onenil_campaign::exe::Exe> {
+    use std::sync::OnceLock;
+    static EXE: OnceLock<Option<onenil_campaign::exe::Exe>> = OnceLock::new();
+    EXE.get_or_init(|| {
+        let path = std::env::var_os("ONENIL_EXE")
+            .map(std::path::PathBuf::from)
+            .or_else(|| {
+                // beside the crate, or (a copy of the crate under a temporary directory) from the cwd up
+                let here = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+                let cwd = std::env::current_dir().ok()?;
+                [here]
+                    .into_iter()
+                    .chain(cwd.ancestors().map(std::path::Path::to_path_buf))
+                    .map(|d| d.join(".cache/One-Nil96/1-0.EXE"))
+                    .find(|p| p.exists())
+            })?;
+        onenil_campaign::exe::Exe::load(path).ok()
+    })
+    .as_ref()
+}
+
 /// The rule differential's entry (`tools/diff_rules.py`, T168; the spec is `tools/diff/T175.py`): one payload
 /// line, one answer line, on the arithmetic of F194 and F195 (the shape of archaeology's `runs/T197` and
 /// `runs/T198`): `clamp age rating physio v`, `rest age rating physio v r3 r2`, `play age rating physio v r2 r8`,
 /// `injury v injury age rating physio r2 r8 rd`, `cards b`, `form v`, `reserve position group slot human`,
 /// `scorer group weight_draw rating_draw`.
 pub fn diff(input: &str) -> Option<String> {
+    let t = &Tables::from_exe(diff_exe()?)?;
     let mut words = input.split_whitespace();
     let op = words.next()?;
     let n: Vec<i32> = words
@@ -449,8 +523,9 @@ pub fn diff(input: &str) -> Option<String> {
         .collect::<Option<Vec<i32>>>()?;
     let a = |i: usize| n.get(i).copied();
     let out: Vec<i32> = match (op, n.len()) {
-        ("clamp", 4) => vec![clamp(a(3)?, a(0)? as u8, a(1)? as u8, a(2)? as u8)],
+        ("clamp", 4) => vec![clamp(t, a(3)?, a(0)? as u8, a(1)? as u8, a(2)? as u8)],
         ("rest", 6) => vec![rest_value(
+            t,
             a(3)? as i8,
             a(0)? as u8,
             a(1)? as u8,
@@ -459,6 +534,7 @@ pub fn diff(input: &str) -> Option<String> {
             a(5)? as u16,
         )],
         ("play", 6) => vec![play_value(
+            t,
             a(3)? as i8,
             a(0)? as u8,
             a(1)? as u8,
@@ -468,6 +544,7 @@ pub fn diff(input: &str) -> Option<String> {
         )],
         ("injury", 8) => {
             let (v, c, r) = injury_value(
+                t,
                 a(0)? as i8,
                 a(1)? as u8,
                 a(2)? as u8,
