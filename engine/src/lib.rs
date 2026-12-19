@@ -27,6 +27,7 @@ pub mod quick_reset;
 pub mod ratings;
 pub mod rearrangement;
 pub mod replacement;
+pub mod rng;
 pub mod role_cache;
 pub mod role_pairing;
 pub mod role_scores;
@@ -147,9 +148,8 @@ impl Engine {
         // The recorded seed input was read through the guest's DS:DE84 far pointer;
         // this slice stores that decoded word at its canonical DS:A51C location.
         let before = self.word(SEED);
-        let after = before.wrapping_mul(0x7ABD).wrapping_add(0x1B0F);
-        self.put_word(SEED, after);
-        let value = (((after as u32 * n as u32) >> 16) + 1) as u16;
+        let value = rng::GameRng::engine().draw(&mut self.image, n, site);
+        let after = self.word(SEED);
         draws.push(Draw {
             site: site.to_owned(),
             n,

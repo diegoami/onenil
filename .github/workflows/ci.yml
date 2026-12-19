@@ -126,6 +126,17 @@ jobs:
           persist-credentials: false
       - name: Check the witnessed city skills screen
         run: python3 desktop/faithful/import_city_skills.py --research-root .cache/city-skills-source --check
+      - name: Fetch the evidence listing for the RNG oracle
+        uses: actions/checkout@v4
+        with:
+          repository: diegoami/onenil-archaeology
+          ref: 0b8565b1b31432bd286cd6d908b0e7c960b02b8e
+          path: .cache/rng-source
+          persist-credentials: false
+      - name: Check GameRng against the original's 24BC:0CDC (T167)
+        run: |
+          python3 -m pip install unicorn==2.1.4
+          python3 tools/rng_oracle.py --research-root .cache/rng-source --check
       - run: cargo test --manifest-path campaign/Cargo.toml --locked
       - name: Check the witnessed Sevilla reference assets
         run: |

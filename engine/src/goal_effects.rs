@@ -260,8 +260,8 @@ fn validate(state: &State, request: &GoalEffectRequest) -> Result<(), String> {
         return Err("expected one already-consumed coin draw".into());
     }
     let d = &request.draws[0];
-    let expected_seed = d.seed_before.wrapping_mul(0x7ABD).wrapping_add(0x1B0F);
-    let value = (((u32::from(expected_seed) * 2) >> 16) + 1) as u16;
+    let expected_seed = crate::rng::next_seed(d.seed_before);
+    let value = crate::rng::scale(expected_seed, 2);
     if d.site != "0AB9:5190"
         || d.n != 2
         || d.seed_after != expected_seed
@@ -692,8 +692,8 @@ mod tests {
     }
     pub(super) fn request(coin: u8) -> GoalEffectRequest {
         let before: u16 = if coin == 1 { 0 } else { 1 };
-        let after = before.wrapping_mul(0x7ABD).wrapping_add(0x1B0F);
-        let value = (((after as u32 * 2) >> 16) + 1) as u16;
+        let after = crate::rng::next_seed(before);
+        let value = crate::rng::scale(after, 2);
         GoalEffectRequest {
             event: GoalEvent {
                 minute: 27,
