@@ -123,10 +123,7 @@ impl Cups<'_> {
             arr[i + 1] = c;
         }
         {
-            let mut eu = European {
-                world: self.world,
-                rng: self.rng,
-            };
+            let mut eu = European::new(self.world, self.rng)?;
             if !first {
                 let v = if week == 0x25 || week == 0x33 { 2 } else { 1 };
                 for i in 1..=usize::from(n) {
@@ -139,10 +136,7 @@ impl Cups<'_> {
             self.world.set_u8(Region::State, at, arr[1]);
             self.world.set_u8(Region::State, at + 1, arr[2]);
         }
-        let mut eu = European {
-            world: self.world,
-            rng: self.rng,
-        };
+        let mut eu = European::new(self.world, self.rng)?;
         eu.draw(1, kind, week, &mut arr, n);
         if !first {
             for m in 1..=usize::from(eu.world.u8(Region::State, 3)) {
@@ -156,7 +150,8 @@ impl Cups<'_> {
 /// The cup part of step 4 (`01EF:4D70`-`4DAF`): a week of kind 3 or 4 that is not a final (0x25, 0x33) draws the next round.
 pub fn run(world: &mut GuestWorld, rng: &mut GameRng, _inputs: &Inputs) -> Result<(), Unported> {
     let week = world.u8(Region::State, 0);
-    let kind = *super::SCHEDULE.get(usize::from(week)).unwrap_or(&0);
+    let kind =
+        super::schedule_kind(world, week).ok_or(Unported("DS:A26A (no 1-0.EXE attached)"))?;
     if !(3..=4).contains(&kind) || week == 0x25 || week == 0x33 {
         return Ok(());
     }
@@ -167,6 +162,31 @@ fn fnv(bytes: &[u8]) -> u32 {
     bytes.iter().fold(0x811C_9DC5u32, |h, &b| {
         (h ^ u32::from(b)).wrapping_mul(0x0100_0193)
     })
+}
+
+/// [designed: T237] The differential reads the data-segment bytes from the player's own `1-0.EXE` in
+/// `.cache` (`ONENIL_EXE` overrides); without it the differential answers nothing.
+fn diff_exe() -> Option<std::sync::Arc<onenil_campaign::exe::Exe>> {
+    use std::sync::OnceLock;
+    static EXE: OnceLock<Option<std::sync::Arc<onenil_campaign::exe::Exe>>> = OnceLock::new();
+    EXE.get_or_init(|| {
+        let path = std::env::var_os("ONENIL_EXE")
+            .map(std::path::PathBuf::from)
+            .or_else(|| {
+                // beside the crate, or (a copy of the crate under a temporary directory) from the cwd up
+                let here = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+                let cwd = std::env::current_dir().ok()?;
+                [here]
+                    .into_iter()
+                    .chain(cwd.ancestors().map(std::path::Path::to_path_buf))
+                    .map(|d| d.join(".cache/One-Nil96/1-0.EXE"))
+                    .find(|p| p.exists())
+            })?;
+        onenil_campaign::exe::Exe::load(path)
+            .ok()
+            .map(std::sync::Arc::new)
+    })
+    .clone()
 }
 
 /// The clubs whose calendars and score bytes the differential's world holds.
@@ -200,7 +220,9 @@ pub fn diff(input: &str) -> Option<String> {
     data[..3].copy_from_slice(&save[..3]);
     data[4..6].copy_from_slice(&(pool as u16).to_le_bytes());
     data[2_934..2_934 + 176].copy_from_slice(&b[198..198 + 176]);
-    let mut w = GuestWorld::load(save, League::new(data).ok()?).ok()?;
+    let mut w = GuestWorld::load(save, League::new(data).ok()?)
+        .ok()?
+        .with_exe(diff_exe()?);
     w.set_u16(Region::Seed, 0, u16::from_le_bytes([b[0], b[1]]));
     w.set_u8(Region::HumanClubs, 0, b[2]);
     w.set_u8(Region::HumanClubs, 1, b[3]);
