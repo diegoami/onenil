@@ -1,12 +1,12 @@
 //! [designed: T169] Stub for the human's contracts. Owner: T191. Until that task lands this
-//! returns `Unported("01EF:0000")`; the port edits only this file.
+//! returns `Unported("06E8:3082")`; the port edits only this file.
 use crate::{GameRng, Inputs, Unported};
 use onenil_campaign::guest::GuestWorld;
 
 /// The task that ports this file.
 pub const OWNER: &str = "T191";
 /// The routine the first call reaches.
-pub const ROUTINE: &str = "01EF:0000";
+pub const ROUTINE: &str = "06E8:3082";
 
 pub fn run(_world: &mut GuestWorld, _rng: &mut GameRng, _inputs: &Inputs) -> Result<(), Unported> {
     Err(Unported(ROUTINE))
