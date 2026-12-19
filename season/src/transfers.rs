@@ -317,7 +317,7 @@ pub fn diff(input: &str) -> Option<String> {
             Some(format!("{b} {}", step_bid(&t, b, v[7] as usize)))
         }
         "accept" if v.len() == 2 => Some(u8::from(accepts(v[0] as i32, v[1] as i32)).to_string()),
-        "price" if v.len() == 11 => {
+        "price" if v.len() == 10 => {
             let (code, place, r1, r2, mark) =
                 (v[0] as i32, v[1] as i32, v[2] as i32, v[3] as i32, v[4]);
             let noisy = |c: i32| (c + r1 - r2).clamp(4, 255);
@@ -344,7 +344,7 @@ pub fn diff(input: &str) -> Option<String> {
                 .to_string(),
             )
         }
-        "log" if v.len() == 13 => {
+        "log" if v.len() == 11 => {
             let mut w = crate::week::blank_world();
             w.set_u8(Region::HumanClubs, 0, v[1] as u8);
             for e in 0..v[0] as usize {
