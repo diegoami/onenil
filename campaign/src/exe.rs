@@ -357,10 +357,12 @@ impl Exe {
         Some(Self::from_image(image))
     }
 
-    /// [designed: T237 follow-up] The executable for the rule differentials: the player's own
+    /// [designed: T237 follow-up] **For the rule differentials and tests only, never the game** (rule 17: the
+    /// product path, `load` and `find_beside`, reads the player's own file and nothing else). The executable for
+    /// the rule differentials: the player's own
     /// (`find_cached`), else the data segment rebuilt from the research checkout's listing
     /// (`ONENIL_RESEARCH`, else `.cache/research` from the crate's parent or the current directory up).
-    pub fn cached() -> Option<Self> {
+    pub fn for_differential() -> Option<Self> {
         if let Some(path) = Self::find_cached() {
             if let Ok(exe) = Self::load(path) {
                 return Some(exe);

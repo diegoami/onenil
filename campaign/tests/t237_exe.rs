@@ -310,3 +310,11 @@ fn the_research_listing_equals_the_players_exe() {
     let n = 0xA530;
     assert_eq!(from_listing.ds(0, n), real.ds(0, n));
 }
+
+/// Rule 17: the product loader never falls back to the research listing: without the player's file it refuses.
+#[test]
+fn the_product_loader_refuses_without_the_players_exe() {
+    let nowhere = std::env::temp_dir().join("onenil-no-such-dir/1-0.EXE");
+    assert!(Exe::load(&nowhere).is_err());
+    assert!(Exe::find_beside(nowhere.with_file_name("SAVE1.1-0")).is_none());
+}
