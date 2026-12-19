@@ -146,7 +146,7 @@ fn the_steps_are_thirteen_in_order_and_only_1_and_13_are_ported() {
 fn a_stubbed_week_performs_step_1_and_stops_at_the_matchday() {
     let mut w = world();
     set_week(&mut w, 4);
-    let result = advance(&mut w, &mut GameRng, &Inputs::default());
+    let result = advance(&mut w, &mut GameRng::engine(), &Inputs::default());
     assert_eq!(result, Err(Unported("0AB9:EAB6")));
     assert_eq!(w.u8(Region::State, 0), 5, "step 1 was performed");
     assert_eq!(w.u8(Region::State, 4), 1);
@@ -172,7 +172,7 @@ fn the_shipped_save_performs_step_1_and_stops_at_0ab9_eab6() {
         return;
     };
     let before = w.u8(Region::State, 0);
-    let result = advance(&mut w, &mut GameRng, &Inputs::default());
+    let result = advance(&mut w, &mut GameRng::engine(), &Inputs::default());
     assert_eq!(result, Err(Unported("0AB9:EAB6")));
     assert_eq!(w.u8(Region::State, 0), before + 1);
     assert_eq!(w.u8(Region::State, 4), 1);

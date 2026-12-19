@@ -139,6 +139,17 @@ jobs:
           python3 tools/rng_oracle.py --research-root .cache/rng-source --check
       - run: cargo test --manifest-path campaign/Cargo.toml --locked
       - run: cargo test --manifest-path season/Cargo.toml --locked
+      - name: Fetch the pinned archaeology listings
+        uses: actions/checkout@v4
+        with:
+          repository: diegoami/onenil-archaeology
+          ref: 0b8565b1b31432bd286cd6d908b0e7c960b02b8e
+          path: .cache/research
+          persist-credentials: false
+      - name: Step 13 of the week against the listing run as machine code
+        run: |
+          python3 -m pip install unicorn
+          python3 tools/step13_oracle.py --research-root .cache/research --check
       - name: Check the witnessed Sevilla reference assets
         run: |
           python3 tools/sevilla_reference_inputs.py --research-root .cache/sevilla-source --check
