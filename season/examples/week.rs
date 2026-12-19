@@ -24,7 +24,12 @@ fn main() {
         }
         i += 2;
     }
-    let mut world = GuestWorld::load(save, league).expect("a world");
+    let exe = onenil_campaign::exe::Exe::find_beside(&args[0])
+        .expect("the player's 1-0.EXE beside the save");
+    let exe = onenil_campaign::exe::Exe::load(exe).expect("an unpacked 1-0.EXE");
+    let mut world = GuestWorld::load(save, league)
+        .expect("a world")
+        .with_exe(std::sync::Arc::new(exe));
     let mut rng = guest_rng();
     rng.attach_trace();
     for n in 1..=weeks {
