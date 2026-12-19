@@ -279,6 +279,18 @@ impl Exe {
         }
     }
 
+    /// [designed] A synthetic executable for tests: a data segment of the initialised part's size filled
+    /// with 0xEE, with the given spans written at `DS:offset`. Tests state the few bytes they read; no
+    /// table of the original is needed (rule 17).
+    pub fn synthetic(spans: &[(usize, &[u8])]) -> Self {
+        let mut image = vec![0xEEu8; DS_PARAGRAPH * 16 + 0xA530];
+        for &(offset, bytes) in spans {
+            let at = DS_PARAGRAPH * 16 + offset;
+            image[at..at + bytes.len()].copy_from_slice(bytes);
+        }
+        Self::from_image(image)
+    }
+
     /// The load image: the unpacked file after its MZ header.
     pub fn image(&self) -> &[u8] {
         &self.image
