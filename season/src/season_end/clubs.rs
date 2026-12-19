@@ -15,7 +15,7 @@ use onenil_campaign::guest::{GuestWorld, LeagueRegion, Region};
 /// The task that ports this file.
 pub const OWNER: &str = "T195";
 /// The routine the first call reaches.
-pub const ROUTINE: &str = "01EF:22CE";
+pub const ROUTINE: &str = "01EF:25FD";
 
 const CLUB_RECORD: usize = 62;
 const CLUBS: usize = 176;
@@ -643,4 +643,10 @@ pub fn diff(input: &str) -> Option<String> {
     all.extend_from_slice(&w.region(Region::Names11)[..11 * STAFF]);
     all.extend_from_slice(&w.region(Region::Dcd0)[..STAFF]);
     Some(format!("{} {}", w.u16(Region::Seed, 0), fnv(&all)))
+}
+
+/// The rule differential's entry (`tools/diff_rules.py`, T168): the port that replaces this stub
+/// answers one payload line with one result line.
+pub fn diff(_input: &str) -> Option<String> {
+    None
 }
