@@ -276,6 +276,11 @@ impl GuestWorld {
         &self.image
     }
 
+    /// The whole image, mutable (a game RNG at `Region::Seed.offset()` draws through it).
+    pub fn image_mut(&mut self) -> &mut [u8] {
+        &mut self.image
+    }
+
     /// A block, read-only.
     pub fn region(&self, region: Region) -> &[u8] {
         &self.image[region.range()]

@@ -1,0 +1,208 @@
+//! [confirmed: archaeology `static/1-0-exe/week.md` (T157), `sub_4D08` 4D08-4F80] The week
+//! advance as a pipeline of named steps. Steps 1 and 13 are ported here; every other step calls a
+//! stub file that returns `Unported(<routine>)` and names the task that owns it.
+use crate::{GameRng, Inputs, Unported, WeekReport};
+use onenil_campaign::guest::{GuestWorld, Region};
+
+pub mod awards;
+pub mod computer_team;
+pub mod contracts;
+pub mod cups;
+pub mod duty;
+pub mod eligibility;
+pub mod european;
+pub mod european_groups;
+pub mod finance;
+pub mod headless;
+pub mod human_contracts;
+pub mod human_squads;
+pub mod income;
+pub mod league_round;
+pub mod league_tail;
+pub mod managers;
+pub mod market;
+pub mod matchday;
+pub mod new_players;
+pub mod prepare;
+pub mod result;
+pub mod shown;
+pub mod squad_pass;
+pub mod staff_ratings;
+pub mod watched;
+
+/// A step of `01EF:4D08`: its number in week.md, name, the routine it calls first, whether it is
+/// ported, and the task that owns it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Step {
+    pub number: u8,
+    pub name: &'static str,
+    pub routine: &'static str,
+    pub ported: bool,
+    pub owner: &'static str,
+}
+
+const fn step(
+    number: u8,
+    name: &'static str,
+    routine: &'static str,
+    ported: bool,
+    owner: &'static str,
+) -> Step {
+    Step {
+        number,
+        name,
+        routine,
+        ported,
+        owner,
+    }
+}
+
+/// The thirteen steps in the order the original runs them.
+pub const STEPS: [Step; 13] = [
+    step(1, "the week", "01EF:4D16-4D53", true, "T169"),
+    step(2, "the matchday", matchday::ROUTINE, false, matchday::OWNER),
+    step(
+        3,
+        "after the matchday, by kind",
+        league_round::ROUTINE,
+        false,
+        league_round::OWNER,
+    ),
+    step(4, "draws on fixed weeks", cups::ROUTINE, false, cups::OWNER),
+    step(5, "finance", finance::ROUTINE, false, finance::OWNER),
+    step(
+        6,
+        "the human squads",
+        squad_pass::ROUTINE,
+        false,
+        squad_pass::OWNER,
+    ),
+    step(
+        7,
+        "the computer clubs' transfer market",
+        market::ROUTINE,
+        false,
+        market::OWNER,
+    ),
+    step(8, "debt", managers::ROUTINE, false, managers::OWNER),
+    step(
+        9,
+        "every sixth week: the call-up",
+        duty::ROUTINE,
+        false,
+        duty::OWNER,
+    ),
+    step(
+        10,
+        "the season end and the board",
+        "01EF:29CE",
+        false,
+        managers::OWNER,
+    ),
+    step(11, "jobs", "01EF:3A66", false, managers::OWNER),
+    step(12, "flagged weeks", awards::ROUTINE, false, awards::OWNER),
+    step(13, "next week's flags", "01EF:4F00-4F7D", true, "T169"),
+];
+
+/// [confirmed: `seg_01EF_07.asm` 4D2D, the DS dump at `A26A`] The season schedule: the competition
+/// kind of each week 0..=58 (0 league, 1 friendly, 3 League Cup, 4 FA Cup, 5 European, 10 an end).
+pub const SCHEDULE: [u8; 59] = schedule();
+
+const fn schedule() -> [u8; 59] {
+    let mut s = [0u8; 59];
+    s[0] = 10;
+    s[58] = 10;
+    let mut w = 1;
+    while w <= 4 {
+        s[w] = 1;
+        w += 1;
+    }
+    let lc = [8, 14, 18, 25, 31, 37];
+    let fa = [23, 29, 35, 41, 46, 51];
+    let eu = [10, 12, 20, 22, 27, 33, 39, 43, 48, 53, 57];
+    let mut i = 0;
+    while i < 6 {
+        s[lc[i]] = 3;
+        s[fa[i]] = 4;
+        i += 1;
+    }
+    let mut i = 0;
+    while i < 11 {
+        s[eu[i]] = 5;
+        i += 1;
+    }
+    s
+}
+
+const STATE_WEEK: usize = 0;
+const STATE_FLAG: usize = 4;
+const CLEAR_A: usize = 0x30;
+const CLEAR_B: usize = 0x44;
+const CLEAR_LEN: usize = 20;
+const CLUBS: usize = 176;
+const RECORD62_FLAG: usize = 0x3A;
+
+/// Step 1 [confirmed: 4D16-4D53]: game state +4 := 1, the week byte incremented, and on a league
+/// week (schedule byte 0) the 20 bytes at +0x30 and +0x44 cleared. Returns the new week.
+pub fn step1_week(world: &mut GuestWorld) -> u8 {
+    world.set_u8(Region::State, STATE_FLAG, 1);
+    world.add_u8(Region::State, STATE_WEEK, 1);
+    let week = world.u8(Region::State, STATE_WEEK);
+    // the original indexes the table with the byte; past its 59 entries it reads other data
+    let kind = SCHEDULE.get(usize::from(week)).copied().unwrap_or(0xFF);
+    if kind == 0 {
+        for at in [CLEAR_A, CLEAR_B] {
+            world.region_mut(Region::State)[at..at + CLEAR_LEN].fill(0);
+        }
+    }
+    week
+}
+
+/// Step 13 [confirmed: 4F00-4F7D]: for every club, byte 0x3A of its 62-byte record := 1 for a
+/// human club (`DS:DCBA`, `DS:DCBB`), or when the club's calendar kind for the next week is 3, 4
+/// or 6 and the next week is 37, 51 or 57; else 0.
+/// [designed] a calendar read past the club's 58 weeks takes the following bytes of the region,
+/// and past the region reads 0, as no kind (the original reads other memory there).
+pub fn step13_flags(world: &mut GuestWorld) {
+    let week = world.u8(Region::State, STATE_WEEK);
+    let next = week.wrapping_add(1);
+    let humans = [
+        world.u8(Region::HumanClubs, 0),
+        world.u8(Region::HumanClubs, 1),
+    ];
+    for club in 1..=CLUBS {
+        let flag = if humans.contains(&(club as u8)) {
+            1
+        } else {
+            let at = 174 * (club - 1) + 3 * usize::from(week);
+            let kind = world.region(Region::Clubs174).get(at).copied().unwrap_or(0);
+            u8::from((3..=4).contains(&kind) || kind == 6) & u8::from(matches!(next, 37 | 51 | 57))
+        };
+        world.set_u8(Region::Clubs62, 62 * (club - 1) + RECORD62_FLAG, flag);
+    }
+}
+
+/// `01EF:4D08`: the week advance, step by step. Stops at the first step not ported yet.
+pub fn advance(
+    world: &mut GuestWorld,
+    rng: &mut GameRng,
+    inputs: &Inputs,
+) -> Result<WeekReport, Unported> {
+    let mut report = WeekReport::default();
+    let week = step1_week(world);
+    report.week = week;
+    report.steps_run.push(1);
+    matchday::run(world, rng, inputs)?;
+    // the later steps call their stubs in the original's order once step 2 is ported
+    league_round::run(world, rng, inputs)?;
+    cups::run(world, rng, inputs)?;
+    finance::run(world, rng, inputs)?;
+    squad_pass::run(world, rng, inputs)?;
+    market::run(world, rng, inputs)?;
+    managers::run(world, rng, inputs)?;
+    duty::run(world, rng, inputs)?;
+    awards::run(world, rng, inputs)?;
+    step13_flags(world);
+    report.steps_run.push(13);
+    Ok(report)
+}
