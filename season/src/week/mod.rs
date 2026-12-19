@@ -28,6 +28,7 @@ pub mod result;
 pub mod shown;
 pub mod squad_pass;
 pub mod staff_ratings;
+pub mod watched;
 
 /// A step of `01EF:4D08`: its number in week.md, name, the routine it calls first, whether it is
 /// ported, and the task that owns it.
