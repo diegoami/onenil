@@ -22,7 +22,7 @@
 //!
 //! The matchday's transients are the walk's own (`Report`): the list, `DS:D084`, and the match gate `DS:D6DD`,
 //! which `E5EF` sets and which is an argument and a result here (the week's machine state is T237's).
-use crate::week::SCHEDULE;
+use crate::week::schedule_kind;
 use crate::{GameRng, Inputs, Unported};
 use onenil_campaign::guest::{GuestWorld, Region};
 
@@ -239,7 +239,7 @@ pub fn play_week(
         }
     }
     // the tail
-    let kind = SCHEDULE.get(usize::from(week)).copied().unwrap_or(0xFF);
+    let kind = schedule_kind(world, week).ok_or(Unported("DS:A26A (no 1-0.EXE attached)"))?;
     if kind == 0 {
         hooks.league_events(world, rng)?;
         for place in FIRST_FOREIGN..=CLUBS {
