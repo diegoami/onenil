@@ -3,7 +3,7 @@
 use onenil_campaign::guest::{GuestWorld, Region};
 use onenil_campaign::world::{League, SAVE_SIZE};
 use onenil_season::week::{self, SCHEDULE, STEPS};
-use onenil_season::{advance, GameRng, Inputs, Unported};
+use onenil_season::{advance, guest_rng, Inputs, Unported};
 
 fn world() -> GuestWorld {
     let mut save = vec![0u8; SAVE_SIZE];
@@ -14,6 +14,30 @@ fn world() -> GuestWorld {
     data[..3].copy_from_slice(&save[..3]);
     data[4..6].copy_from_slice(&(n as u16).to_le_bytes());
     GuestWorld::load(save, League::new(data).unwrap()).unwrap()
+}
+
+/// [designed] The stop is some `Unported` step whose routine a stub file names with its owner task; while
+/// step 2's stub is unchanged it is the matchday's `0AB9:EAB6` (T170). A port that moves the first
+/// unported routine on does not edit this test.
+fn assert_stops_at_a_known_stub(result: &Result<onenil_season::WeekReport, Unported>) {
+    let Err(Unported(routine)) = result else {
+        panic!("the week ran to its end: {result:?}")
+    };
+    let mut w = world();
+    let mut rng = guest_rng();
+    let i = Inputs::default();
+    // a ported step 2 returns Ok and is not a stop; every stop a stub or a deeper port names is a routine address
+    assert!(
+        routine.len() == 9 && routine.as_bytes()[4] == b':',
+        "{routine}"
+    );
+    if week::matchday::run(&mut w, &mut rng, &i) == Err(Unported("0AB9:EAB6")) {
+        assert_eq!(
+            *routine, "0AB9:EAB6",
+            "step 2 is still the stub: the stop is the matchday"
+        );
+        assert_eq!(week::matchday::OWNER, "T170");
+    }
 }
 
 fn set_week(w: &mut GuestWorld, week: u8) {
@@ -146,8 +170,8 @@ fn the_steps_are_thirteen_in_order_and_only_1_and_13_are_ported() {
 fn a_stubbed_week_performs_step_1_and_stops_at_the_matchday() {
     let mut w = world();
     set_week(&mut w, 4);
-    let result = advance(&mut w, &mut GameRng::engine(), &Inputs::default());
-    assert_eq!(result, Err(Unported("0AB9:EAB6")));
+    let result = advance(&mut w, &mut guest_rng(), &Inputs::default());
+    assert_stops_at_a_known_stub(&result);
     assert_eq!(w.u8(Region::State, 0), 5, "step 1 was performed");
     assert_eq!(w.u8(Region::State, 4), 1);
 }
@@ -172,8 +196,40 @@ fn the_shipped_save_performs_step_1_and_stops_at_0ab9_eab6() {
         return;
     };
     let before = w.u8(Region::State, 0);
-    let result = advance(&mut w, &mut GameRng::engine(), &Inputs::default());
-    assert_eq!(result, Err(Unported("0AB9:EAB6")));
+    let result = advance(&mut w, &mut guest_rng(), &Inputs::default());
+    assert_stops_at_a_known_stub(&result);
     assert_eq!(w.u8(Region::State, 0), before + 1);
     assert_eq!(w.u8(Region::State, 4), 1);
+}
+
+#[test]
+fn the_guest_rng_draws_through_the_seed_block_of_the_image() {
+    let mut w = world();
+    w.set_u16(Region::Seed, 0, 23260);
+    let mut rng = guest_rng();
+    let v = rng.draw(w.image_mut(), 16, "test");
+    assert!((1..=16).contains(&v));
+    assert_ne!(
+        w.u16(Region::Seed, 0),
+        23260,
+        "the seed advanced in the image"
+    );
+}
+
+#[test]
+fn the_watched_and_new_game_stubs_name_their_owners() {
+    use onenil_season::{new_game, week::watched};
+    let mut w = world();
+    let mut rng = guest_rng();
+    let i = Inputs::default();
+    assert_eq!(
+        watched::run(&mut w, &mut rng, &i),
+        Err(Unported("0AB9:E1F2"))
+    );
+    assert_eq!(watched::OWNER, "T207");
+    assert_eq!(
+        new_game::run(&mut w, &mut rng, &i),
+        Err(Unported("1B55:0BA1"))
+    );
+    assert_eq!(new_game::OWNER, "T206");
 }
