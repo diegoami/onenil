@@ -27,6 +27,7 @@
 //! [confirmed:archaeology `docs/campaign-seed.md`, F159] The typed campaign
 //! and league accessors below use the same fixed records as the original.
 
+use crate::guest::GuestWorld;
 use crate::league_table::Row;
 use sha2::{Digest, Sha256};
 use std::path::Path;
@@ -156,7 +157,7 @@ impl League {
 /// A 96 save read with its league file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct World {
-    save: Vec<u8>,
+    guest: GuestWorld,
     pub league: League,
 }
 
@@ -174,7 +175,8 @@ impl World {
         if save[..HEADER] != league.data[..HEADER] {
             return Err("the league file is not the one the save names".into());
         }
-        Ok(Self { save, league })
+        let guest = GuestWorld::load(save, league.clone())?;
+        Ok(Self { guest, league })
     }
 
     /// Load the player's save and league without changing either file.
@@ -190,11 +192,11 @@ impl World {
 
     /// The original save bytes, retained as the world session's authority.
     pub fn save_bytes(&self) -> &[u8] {
-        &self.save
+        self.guest.image()
     }
 
     pub fn save_sha256(&self) -> String {
-        sha256(&self.save)
+        sha256(self.guest.image())
     }
 
     pub fn league_sha256(&self) -> String {
@@ -202,12 +204,12 @@ impl World {
     }
 
     pub fn week(&self) -> u8 {
-        self.save[R32]
+        self.guest.image()[R32]
     }
 
     /// Game-state byte 4: the active manager slot (1 or 2).
     pub fn manager_slot(&self) -> u8 {
-        self.save[R32 + 4]
+        self.guest.image()[R32 + 4]
     }
 
     /// The active manager's club, or 0 when that manager has no club.
@@ -222,19 +224,19 @@ impl World {
     /// Game-state word `2 * manager + 3`: the manager's name-pool identity.
     pub fn manager_name_id(&self) -> u16 {
         let at = R32 + 2 * usize::from(self.manager_slot()) + 3;
-        u16::from_le_bytes([self.save[at], self.save[at + 1]])
+        u16::from_le_bytes([self.guest.image()[at], self.guest.image()[at + 1]])
     }
 
     /// R44: an eleven-byte Pascal entry. An empty name is a valid loaded value.
     pub fn manager_name(&self) -> String {
         let at = R44 + 11 * usize::from(self.manager_name_id());
-        let len = usize::from(self.save[at]);
-        latin1(&self.save[at + 1..at + 1 + len])
+        let len = usize::from(self.guest.image()[at]);
+        latin1(&self.guest.image()[at + 1..at + 1 + len])
     }
 
     /// Game-state byte 1: the saved season counter.
     pub fn season_counter(&self) -> u8 {
-        self.save[R32 + 1]
+        self.guest.image()[R32 + 1]
     }
 
     /// [confirmed:`docs/campaign-seed.md`] The displayed season is league year
@@ -255,45 +257,45 @@ impl World {
             slot => panic!("invalid active manager slot {slot}"),
         };
         let at = R41 + manager * 94 + 82;
-        i32::from_le_bytes(self.save[at..at + 4].try_into().unwrap())
+        i32::from_le_bytes(self.guest.image()[at..at + 4].try_into().unwrap())
     }
 
     pub fn club_of(&self, player: u16) -> u8 {
-        self.save[R26 + 8 * usize::from(player)]
+        self.guest.image()[R26 + 8 * usize::from(player)]
     }
 
     pub fn age(&self, player: u16) -> u8 {
-        self.save[R26 + 8 * usize::from(player) + 1]
+        self.guest.image()[R26 + 8 * usize::from(player) + 1]
     }
 
     pub fn current_position(&self, player: u16) -> u8 {
-        self.save[R26 + 8 * usize::from(player) + 6]
+        self.guest.image()[R26 + 8 * usize::from(player) + 6]
     }
 
     /// F152's position group; 0 is the goalkeeper. This is also the club position.
     pub fn group(&self, player: u16) -> u8 {
-        self.save[R26 + 8 * usize::from(player) + 7]
+        self.guest.image()[R26 + 8 * usize::from(player) + 7]
     }
 
     /// Goals scored, or for a goalkeeper conceded, in all competitions.
     pub fn count(&self, player: u16) -> u8 {
-        self.save[R27 + 15 * usize::from(player) + 5]
+        self.guest.image()[R27 + 15 * usize::from(player) + 5]
     }
 
     pub fn condition(&self, player: u16) -> i8 {
-        self.save[R27 + 15 * usize::from(player) + 8] as i8
+        self.guest.image()[R27 + 15 * usize::from(player) + 8] as i8
     }
 
     pub fn individual_instructions(&self, player: u16) -> u8 {
-        self.save[R27 + 15 * usize::from(player) + 10]
+        self.guest.image()[R27 + 15 * usize::from(player) + 10]
     }
 
     pub fn status_bits(&self, player: u16) -> u8 {
-        self.save[R27 + 15 * usize::from(player) + 11]
+        self.guest.image()[R27 + 15 * usize::from(player) + 11]
     }
 
     pub fn initial(&self, player: u16) -> char {
-        char::from(self.save[R46 + usize::from(player)])
+        char::from(self.guest.image()[R46 + usize::from(player)])
     }
 
     pub fn surname(&self, player: u16) -> String {
@@ -311,7 +313,12 @@ impl World {
 
     fn words(&self, at: usize) -> Vec<u16> {
         (0..20)
-            .map(|k| u16::from_le_bytes([self.save[at + 2 * k], self.save[at + 2 * k + 1]]))
+            .map(|k| {
+                u16::from_le_bytes([
+                    self.guest.image()[at + 2 * k],
+                    self.guest.image()[at + 2 * k + 1],
+                ])
+            })
             .collect()
     }
 
@@ -321,22 +328,22 @@ impl World {
     }
 
     pub fn division(&self, club: u8) -> u8 {
-        self.save[R28 + 62 * (usize::from(club) - 1) + 0x37]
+        self.guest.image()[R28 + 62 * (usize::from(club) - 1) + 0x37]
     }
 
     /// R28 byte 57: the club's packed team instructions.
     pub fn team_instructions(&self, club: u8) -> u8 {
-        self.save[R28 + 62 * (usize::from(club) - 1) + 57]
+        self.guest.image()[R28 + 62 * (usize::from(club) - 1) + 57]
     }
 
     /// R28 byte 0x36: the club's saved position in its division.
     pub fn position(&self, club: u8) -> u8 {
-        self.save[R28 + 62 * (usize::from(club) - 1) + 0x36]
+        self.guest.image()[R28 + 62 * (usize::from(club) - 1) + 0x36]
     }
 
     /// The human clubs (`DCBA`, `DCBB`); 0 for no second manager.
     pub fn humans(&self) -> (u8, u8) {
-        (self.save[R37], self.save[R37 + 1])
+        (self.guest.image()[R37], self.guest.image()[R37 + 1])
     }
 
     /// The human manager's twenty-word list at game state +0x58 or +0x80.
@@ -346,7 +353,7 @@ impl World {
 
     /// `DS:D7D6`: the 176 clubs in table order, sixteen per division block.
     pub fn table_order(&self) -> &[u8] {
-        &self.save[R33..R33 + usize::from(CLUBS)]
+        &self.guest.image()[R33..R33 + usize::from(CLUBS)]
     }
 
     /// [confirmed:archaeology `docs/campaign-seed.md`] The current week's next
@@ -359,17 +366,17 @@ impl World {
         }
         let slot = week + 1;
         let at = Self::calendar_offset(club, slot)?;
-        let opponent = self.save[at + 1];
+        let opponent = self.guest.image()[at + 1];
         if opponent == 0 || opponent > CLUBS {
             return None;
         }
         let reverse = Self::calendar_offset(opponent, slot)?;
         Some((
             slot,
-            self.save[at],
+            self.guest.image()[at],
             opponent,
-            self.save[at + 2],
-            self.save[reverse + 2],
+            self.guest.image()[at + 2],
+            self.guest.image()[reverse + 2],
         ))
     }
 
@@ -383,8 +390,13 @@ impl World {
     /// R30: `(kind, opponent, venue, status)` for a one-based calendar week.
     pub fn calendar_entry(&self, club: u8, week: u8) -> Option<(u8, u8, u8, u8)> {
         let at = Self::calendar_offset(club, week)?;
-        let flags = self.save[at + 2];
-        Some((self.save[at], self.save[at + 1], flags & 0x0F, flags >> 4))
+        let flags = self.guest.image()[at + 2];
+        Some((
+            self.guest.image()[at],
+            self.guest.image()[at + 1],
+            flags & 0x0F,
+            flags >> 4,
+        ))
     }
 
     /// R31: the listed (home) club's packed score, low nibble its own goals.
@@ -392,38 +404,49 @@ impl World {
         if club == 0 || club > CLUBS || week == 0 || week > WEEKS {
             return None;
         }
-        Some(self.save[R31 + 58 * (usize::from(club) - 1) + usize::from(week) - 1])
+        Some(self.guest.image()[R31 + 58 * (usize::from(club) - 1) + usize::from(week) - 1])
     }
 
     /// R29 decoded into the campaign's existing league-table row shape.
     pub fn league_row(&self, club: u8) -> Row {
         let at = R29 + 12 * (usize::from(club) - 1);
         Row {
-            played: self.save[at],
-            points: self.save[at + 1],
-            home: [self.save[at + 2], self.save[at + 4], self.save[at + 6]],
-            away: [self.save[at + 3], self.save[at + 5], self.save[at + 7]],
-            goals_for: u16::from_le_bytes([self.save[at + 8], self.save[at + 9]]),
-            goals_against: u16::from_le_bytes([self.save[at + 10], self.save[at + 11]]),
+            played: self.guest.image()[at],
+            points: self.guest.image()[at + 1],
+            home: [
+                self.guest.image()[at + 2],
+                self.guest.image()[at + 4],
+                self.guest.image()[at + 6],
+            ],
+            away: [
+                self.guest.image()[at + 3],
+                self.guest.image()[at + 5],
+                self.guest.image()[at + 7],
+            ],
+            goals_for: u16::from_le_bytes([self.guest.image()[at + 8], self.guest.image()[at + 9]]),
+            goals_against: u16::from_le_bytes([
+                self.guest.image()[at + 10],
+                self.guest.image()[at + 11],
+            ]),
         }
     }
 
     /// R50: the points added for a league win.
     pub fn points_per_win(&self) -> u8 {
-        self.save[R50]
+        self.guest.image()[R50]
     }
 
     /// R40, in the form panel's order: consecutive wins, consecutive defeats,
     /// games without a win, games without defeat.
     pub fn form_counters(&self, club: u8) -> [u8; 4] {
         let at = R40 + 46 * (usize::from(club) - 1);
-        [0xD, 0xF, 0x11, 0x13].map(|offset| self.save[at + offset])
+        [0xD, 0xF, 0x11, 0x13].map(|offset| self.guest.image()[at + offset])
     }
 
     /// R40: the four season-best counters, one byte before each current value.
     pub fn form_bests(&self, club: u8) -> [u8; 4] {
         let at = R40 + 46 * (usize::from(club) - 1);
-        [0xC, 0xE, 0x10, 0x12].map(|offset| self.save[at + offset])
+        [0xC, 0xE, 0x10, 0x12].map(|offset| self.guest.image()[at + offset])
     }
 
     /// R32: the division's four saved `(club, count)` form rows.
@@ -431,8 +454,8 @@ impl World {
         let division = usize::from(division);
         [1, 2, 3, 4].map(|row| {
             (
-                self.save[R32 + 0x2F + 4 * division + row],
-                self.save[R32 + 0x43 + 4 * division + row],
+                self.guest.image()[R32 + 0x2F + 4 * division + row],
+                self.guest.image()[R32 + 0x43 + 4 * division + row],
             )
         })
     }
@@ -446,7 +469,7 @@ impl World {
         (1..=WEEKS)
             .filter(|&week| {
                 let at = Self::calendar_offset(club, week).unwrap();
-                self.save[at + 1] != 0 && self.save[at + 2] >> 4 == 4
+                self.guest.image()[at + 1] != 0 && self.guest.image()[at + 2] >> 4 == 4
             })
             .count()
     }
