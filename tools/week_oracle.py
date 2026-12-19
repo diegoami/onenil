@@ -1,0 +1,130 @@
+#!/usr/bin/env python3
+"""T168: the original's weeks from a source save, through archaeology's pinned oracle (F160).
+
+    python3 tools/week_oracle.py --check --source One-Nil96/SAVE1.1-0 --weeks 1-4 --watch 0
+    python3 tools/week_oracle.py --run   --source ... --weeks 1-4 --watch 0 [--record records/T168/<name>.json]
+
+The oracle (`runtime/emul/oracle.py` of onenil-archaeology at the pinned commit) loads the source save
+into the original under its Unicorn harness, sets Watch match through the original's own menu when
+`--watch` is given, and plays the weeks. Week images are written under `.cache/oracle/` (they hold
+original bytes: rule 14); records hold digests, draw counts and the digest of the draw-site trace only (the traces themselves,
+`trace-<n>-<week>.jsonl`, hold draw index, bound, value and call chain: decoded values, kept in `.cache` too).
+`--check` compares the run with archaeology's committed T167 record for the shipped save (image sha256
+and draws per week). Needs ONENIL_ORIGINALS (or `.cache`); takes the capture lock (archaeology rule 18).
+"""
+import argparse
+import fcntl
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+PIN = "0b8565b1b31432bd286cd6d908b0e7c960b02b8e"
+CACHE = Path(os.environ.get("ONENIL_ORIGINALS") or REPO / ".cache")
+WEEK_BYTE = 144042
+
+
+def sha(b):
+    return hashlib.sha256(b).hexdigest()
+
+
+def research_root(arg):
+    root = Path(arg).resolve()
+    head = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    if head != PIN:
+        raise SystemExit(f"week_oracle: the research checkout is at {head or '(not a git checkout)'}, not the pinned {PIN}")
+    return root
+
+
+def link_cache(root):
+    """The oracle looks for the originals under `<research root>/.cache`: point it at ours."""
+    target = root / ".cache"
+    if not target.exists():
+        target.symlink_to(CACHE.resolve())
+    elif target.resolve() != CACHE.resolve():
+        raise SystemExit(f"week_oracle: {target} is not {CACHE}")
+
+
+def parse_weeks(text):
+    lo, _, hi = text.partition("-")
+    return list(range(int(lo), int(hi or lo) + 1))
+
+
+def play(root, source, weeks, watch, out_dir):
+    """Play weeks 1..max(weeks) from `source`; returns one row per week played with its image digest."""
+    sys.path[:0] = [str(root / "runtime/emul"), str(root / "tools/data")]
+    import configuration as cfg
+    import oracle
+    raw = (CACHE / source).read_bytes()
+    o = oracle.Oracle(raw)
+    setting = cfg.set_watch(o, watch) if watch is not None else None
+    rows = []
+    for _ in range(max(weeks)):
+        started = time.monotonic()
+        first = len(o.w.events)
+        image, info = o.week()
+        draws = [e for e in o.w.events[first:] if e["kind"] == "draw"]
+        # the trace: the draw's index, its bound, the value and the call chain of the 24BC:0CDC call
+        trace = [{"i": e["i"], "n": e["n"], "value": e["value"], "site": e["callers"]} for e in draws]
+        trace_digest = sha("".join(f"{t['i']} {t['n']} {t['value']} {' '.join(t['site'])}\n" for t in trace).encode())
+        number = image[WEEK_BYTE]
+        out_dir.mkdir(parents=True, exist_ok=True)
+        (out_dir / f"week-{len(rows) + 1:02d}-{number:02d}.1-0").write_bytes(image)
+        (out_dir / f"trace-{len(rows) + 1:02d}-{number:02d}.jsonl").write_text(
+            "".join(json.dumps(t) + "\n" for t in trace))
+        rows.append({"week": len(rows) + 1, "week_byte": number, "draws": info["draws"],
+                     "image_sha256": info["image_sha256"], "trace_sha256": trace_digest,
+                     "seconds": round(time.monotonic() - started)})
+        print(f"  week {len(rows)}: {info['draws']} draws {info['image_sha256'][:12]} ({rows[-1]['seconds']} s)", flush=True)
+    return {"source": source, "source_sha256": sha(raw), "watch": watch, "pin": PIN,
+            "start_state_sha256": oracle.START,
+            "setting_after_sha256": setting["after_sha256"] if setting else None, "weeks": rows}
+
+
+def expected(root, source, watch):
+    if watch != 0:
+        raise SystemExit("week_oracle: only the Watch-off record (archaeology T167) is checked here")
+    for line in (root / "runs/T167/watch-r0001.jsonl").read_text().splitlines():
+        row = json.loads(line)
+        if row["from"] == source:
+            return {w["week"]: (w["image_sha256"], w["draws"]) for w in row["weeks"]}
+    raise SystemExit(f"week_oracle: archaeology's T167 record has no pair from {source}")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--research-root", default=os.environ.get("ONENIL_RESEARCH", str(REPO / ".cache/research")))
+    ap.add_argument("--source", required=True)
+    ap.add_argument("--weeks", default="1-4")
+    ap.add_argument("--watch", type=int, choices=[0, 1])
+    ap.add_argument("--check", action="store_true")
+    ap.add_argument("--run", action="store_true")
+    ap.add_argument("--record")
+    a = ap.parse_args()
+    if not (CACHE / a.source).is_file():
+        print(f"skipped: {a.source} is not under {CACHE} (ONENIL_ORIGINALS)")
+        return 0
+    root = research_root(a.research_root)
+    link_cache(root)
+    weeks = parse_weeks(a.weeks)
+    lock = open(CACHE / "capture.lock", "w")
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    result = play(root, a.source, weeks, a.watch, CACHE / "oracle" / "T168")
+    if a.record:
+        Path(a.record).write_text(json.dumps(result, indent=1, sort_keys=True) + "\n")
+    if a.check:
+        want = expected(root, a.source, a.watch)
+        bad = [w for w in weeks if (result["weeks"][w - 1]["image_sha256"], result["weeks"][w - 1]["draws"]) != want[w]]
+        if bad:
+            print(f"FAIL: weeks {bad} differ from archaeology's T167 record")
+            return 1
+        print(f"PASS: weeks {weeks[0]}-{weeks[-1]} reproduce archaeology's T167 image digests and draw counts")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
