@@ -147,7 +147,8 @@ fn a_stubbed_week_performs_step_1_and_stops_at_the_matchday() {
     let mut w = world();
     set_week(&mut w, 4);
     let result = advance(&mut w, &mut guest_rng(), &Inputs::default());
-    assert_eq!(result, Err(Unported("0AB9:EAB6")));
+    // T170 ported the matchday: week 5 is a league week with no fixture, so the walk reaches the tail's `9840`
+    assert_eq!(result, Err(Unported("0AB9:9840")));
     assert_eq!(w.u8(Region::State, 0), 5, "step 1 was performed");
     assert_eq!(w.u8(Region::State, 4), 1);
 }
@@ -173,7 +174,8 @@ fn the_shipped_save_performs_step_1_and_stops_at_0ab9_eab6() {
     };
     let before = w.u8(Region::State, 0);
     let result = advance(&mut w, &mut guest_rng(), &Inputs::default());
-    assert_eq!(result, Err(Unported("0AB9:EAB6")));
+    // T170 ported the matchday: the human's friendly of week 1 is flagged and shown, so it stops at `E5EF` (T173)
+    assert_eq!(result, Err(Unported("0AB9:E5EF")));
     assert_eq!(w.u8(Region::State, 0), before + 1);
     assert_eq!(w.u8(Region::State, 4), 1);
 }
