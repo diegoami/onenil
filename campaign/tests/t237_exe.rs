@@ -280,3 +280,33 @@ fn the_players_exe_unpacks_to_archaeologys_pinned_image() {
     assert_eq!(exe.unpacked(), Some((UNPACKED_LEN_96, UNPACKED_SHA256_96)));
     assert_eq!(exe.ds(0, 4).map(|b| b.len()), Some(4));
 }
+
+/// [designed: T237 follow-up] The hex-listing reader: rows, a `*` repeat and the closing offset line.
+#[test]
+fn the_hex_listing_rebuilds_a_data_segment() {
+    let text = "; header\n0000  01 02 03 04  |....|\n*\n0010  09 08  |..|\n0012\n".to_string();
+    let exe = Exe::from_hex_listings(&[text]).unwrap();
+    assert_eq!(exe.ds(0, 4), Some(&[1u8, 2, 3, 4][..]));
+    assert_eq!(
+        exe.ds(4, 4),
+        Some(&[1u8, 2, 3, 4][..]),
+        "the repeat fills the gap"
+    );
+    assert_eq!(exe.ds(0x10, 2), Some(&[9u8, 8][..]));
+    assert!(Exe::from_hex_listings(&["; nothing\n".to_string()]).is_none());
+}
+
+/// The research checkout's listing equals the player's own executable's data segment (skips without either).
+#[test]
+fn the_research_listing_equals_the_players_exe() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../.cache");
+    let (Some(from_listing), Ok(real)) = (
+        Exe::from_research(root.join("research")),
+        Exe::load(root.join("One-Nil96/1-0.EXE")),
+    ) else {
+        eprintln!("skipped: no research checkout or no 1-0.EXE under .cache");
+        return;
+    };
+    let n = 0xA530;
+    assert_eq!(from_listing.ds(0, n), real.ds(0, n));
+}

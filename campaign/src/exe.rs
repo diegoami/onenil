@@ -284,6 +284,99 @@ impl Exe {
             })
     }
 
+    /// [designed: T237 follow-up] An executable whose initialised data segment is rebuilt from
+    /// archaeology's committed listing of it (`static/1-0-exe/data/ds_2864_*.hex` in the research
+    /// checkout): the rule differentials run where the player's own `1-0.EXE` is not (CI). No byte of it is
+    /// kept in this repository.
+    pub fn from_research(root: impl AsRef<Path>) -> Option<Self> {
+        let dir = root.as_ref().join("static/1-0-exe/data");
+        let mut files: Vec<PathBuf> = std::fs::read_dir(dir)
+            .ok()?
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.extension().is_some_and(|x| x == "hex"))
+            .collect();
+        files.sort();
+        let texts: Vec<String> = files
+            .iter()
+            .map(std::fs::read_to_string)
+            .collect::<Result<_, _>>()
+            .ok()?;
+        Self::from_hex_listings(&texts)
+    }
+
+    /// The data segment from the text of archaeology's hex listings (rows `OFFSET  bb bb ..  |text|`, a
+    /// `*` row repeating the one above, `;` comments); the bytes of a gap read as 0.
+    pub fn from_hex_listings(texts: &[String]) -> Option<Self> {
+        let mut ds = vec![0u8; 0xA530];
+        let mut previous: Option<(usize, Vec<u8>)> = None;
+        let mut repeat = false;
+        let mut seen = 0usize;
+        for text in texts {
+            for line in text.lines() {
+                if line.starts_with(';') || line.trim().is_empty() {
+                    continue;
+                }
+                if line.trim() == "*" {
+                    repeat = true;
+                    continue;
+                }
+                let Some((addr, rest)) = line.split_once(' ') else {
+                    continue; // the closing offset line
+                };
+                let at = usize::from_str_radix(addr, 16).ok()?;
+                let hex = rest.split('|').next()?;
+                let row: Vec<u8> = hex
+                    .split_whitespace()
+                    .map(|b| u8::from_str_radix(b, 16).ok())
+                    .collect::<Option<_>>()?;
+                if row.is_empty() {
+                    continue; // the closing offset line
+                }
+                if repeat {
+                    if let Some((from, bytes)) = &previous {
+                        let mut to = from + bytes.len();
+                        while to < at {
+                            let n = bytes.len().min(at - to);
+                            ds.get_mut(to..to + n)?.copy_from_slice(&bytes[..n]);
+                            to += n;
+                        }
+                    }
+                    repeat = false;
+                }
+                ds.get_mut(at..at + row.len())?.copy_from_slice(&row);
+                seen += row.len();
+                previous = Some((at, row));
+            }
+        }
+        if seen == 0 {
+            return None;
+        }
+        let mut image = vec![0u8; DS_PARAGRAPH * 16];
+        image.extend_from_slice(&ds);
+        Some(Self::from_image(image))
+    }
+
+    /// [designed: T237 follow-up] The executable for the rule differentials: the player's own
+    /// (`find_cached`), else the data segment rebuilt from the research checkout's listing
+    /// (`ONENIL_RESEARCH`, else `.cache/research` from the crate's parent or the current directory up).
+    pub fn cached() -> Option<Self> {
+        if let Some(path) = Self::find_cached() {
+            if let Ok(exe) = Self::load(path) {
+                return Some(exe);
+            }
+        }
+        let mut roots: Vec<PathBuf> = std::env::var_os("ONENIL_RESEARCH")
+            .map(PathBuf::from)
+            .into_iter()
+            .collect();
+        roots.push(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.cache/research"));
+        if let Ok(cwd) = std::env::current_dir() {
+            roots.extend(cwd.ancestors().map(|d| d.join(".cache/research")));
+        }
+        roots.iter().find_map(Self::from_research)
+    }
+
     /// [designed] An executable from an already unpacked load image: a synthetic one for the tests
     /// of the rules that read the data segment (no original byte is needed to build one).
     pub fn from_image(image: Vec<u8>) -> Self {

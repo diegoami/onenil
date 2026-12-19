@@ -580,13 +580,12 @@ pub fn run(_world: &mut GuestWorld, _rng: &mut GameRng, _inputs: &Inputs) -> Res
 }
 
 /// [designed: T237] The differential reads the tables from the player's own `1-0.EXE` in `.cache`
-/// (`ONENIL_EXE` overrides); without it the differential answers nothing.
+/// (`ONENIL_EXE` overrides), else from the research checkout's listing of the data segment
+/// (`Exe::cached`); without either it answers nothing.
 fn diff_tables() -> Option<Tables> {
     use std::sync::OnceLock;
     static EXE: OnceLock<Option<onenil_campaign::exe::Exe>> = OnceLock::new();
-    let exe = EXE.get_or_init(|| {
-        onenil_campaign::exe::Exe::load(onenil_campaign::exe::Exe::find_cached()?).ok()
-    });
+    let exe = EXE.get_or_init(onenil_campaign::exe::Exe::cached);
     Tables::from_exe(exe.as_ref()?)
 }
 
