@@ -3086,5 +3086,64 @@
    "verdict": "native-named",
    "findings": "named: F2, F6, F7"
   }
- ]
+ ],
+ "archaeology_main_crossreference": {
+  "source": "the planning session's cross-reference of this record against archaeology main (T367's 90% rule), 2026-12-20; the record's pin stays 0b8565b1",
+  "native_unread_now_read_on_main": {
+   "1998:02DF": [
+    "T329",
+    "T334"
+   ],
+   "1998:0B76": [
+    "T329",
+    "T351"
+   ],
+   "0AB9:C866": [
+    "T341"
+   ],
+   "0AB9:1539": [
+    "T333"
+   ],
+   "0AB9:ABD9": [
+    "T329"
+   ],
+   "0AB9:03E4": [
+    "T337"
+   ],
+   "0AB9:DB68": [
+    "T329"
+   ]
+  },
+  "named_only": {
+   "read_on_main": 43,
+   "covered_by_F269": [
+    "0AB9:3155"
+   ],
+   "on_archaeology_branches_in_the_merge_queue": [
+    "T340",
+    "T344",
+    "T349",
+    "T350",
+    "T354",
+    "T357",
+    "T358",
+    "T361",
+    "T362",
+    "T365",
+    "T366",
+    "T369",
+    "T395"
+   ],
+   "in_progress": [
+    "T370",
+    "T373",
+    "T374",
+    "T377",
+    "T378",
+    "T382",
+    "T393 (6849, 6CCE)"
+   ]
+  },
+  "rule": "cite the read ones; whatever is still only on a branch stays Unported until it merges (rule 12)"
+ }
 }
