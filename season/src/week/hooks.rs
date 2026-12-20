@@ -1,0 +1,26 @@
+//! [designed: T173; lane M owns this file] The matchday's `Hooks` over the machine (`season::machine::Machine`): the routines of
+//! lane M, wired to the data segment's own cells. T173 wires `prepare` (`0AB9:E5EF`); T171 adds `headless_match` (`E8F3`) and T174
+//! `shown_match` (`E1F2`) and `result` (`E679`); the routines still unported keep the trait's default (`Unported` with their address).
+use crate::week::matchday::{Fixture, Hooks};
+use crate::week::prepare;
+use crate::Unported;
+use onenil_campaign::guest::GuestWorld;
+
+/// The hooks over a machine's data segment (its plain cells; the saved blocks are the world's).
+pub struct MachineHooks<'a> {
+    pub ds: &'a mut [u8],
+}
+
+impl Hooks for MachineHooks<'_> {
+    /// `0AB9:E5EF(shown)`: the preparation of the fixture; returns the match gate `DS:D6DD`.
+    fn prepare(
+        &mut self,
+        world: &mut GuestWorld,
+        fixture: &Fixture,
+        shown: bool,
+    ) -> Result<u8, Unported> {
+        let cells = prepare::cells(world, fixture, shown);
+        cells.write(self.ds);
+        Ok(cells.gate)
+    }
+}
