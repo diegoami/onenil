@@ -170,6 +170,13 @@ fn club_value(world: &GuestWorld, club: usize, rating: u8) -> i32 {
     trunc_div(i32::from(rating) + x, 2).wrapping_mul(10_000)
 }
 
+/// [confirmed: F204 item 3, `1B55:364E`] the overdraft facility of a club: twice its value (read by the debt test, T181).
+pub fn overdraft_facility(world: &GuestWorld, club: usize) -> i32 {
+    let chairman = usize::from(club_word(world, club, 0x30));
+    let rating = world.u8(Region::Dcc8, 4 * chairman + 2);
+    club_value(world, club, rating).wrapping_mul(2)
+}
+
 /// The calendar entry (kind, opponent, status byte) of a club's week (`DS:D7CA`, 3 bytes a week).
 fn calendar(world: &GuestWorld, club: usize, week: u8) -> [u8; 3] {
     let at = (club - 1) * 174 + 3 * usize::from(week);
