@@ -487,15 +487,13 @@ pub fn run(_world: &mut GuestWorld, _rng: &mut GameRng, _inputs: &Inputs) -> Res
 }
 
 /// [designed: T237] The differential reads the data-segment bytes from the player's own `1-0.EXE` in
-/// `.cache` (`Exe::find_cached`; `ONENIL_EXE` overrides); without it the differential answers nothing.
+/// `.cache` (`ONENIL_EXE` overrides), else the research checkout's listing of the data segment
+/// (`Exe::for_differential`: differentials and tests only); without either it answers nothing.
 fn diff_exe() -> Option<&'static onenil_campaign::exe::Exe> {
     use std::sync::OnceLock;
     static EXE: OnceLock<Option<onenil_campaign::exe::Exe>> = OnceLock::new();
-    EXE.get_or_init(|| {
-        let path = onenil_campaign::exe::Exe::find_cached()?;
-        onenil_campaign::exe::Exe::load(path).ok()
-    })
-    .as_ref()
+    EXE.get_or_init(onenil_campaign::exe::Exe::for_differential)
+        .as_ref()
 }
 
 /// The rule differential's entry (`tools/diff_rules.py`, T168; the spec is `tools/diff/T175.py`): one payload
