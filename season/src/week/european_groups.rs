@@ -196,28 +196,12 @@ pub fn run(world: &mut GuestWorld, rng: &mut GameRng, _inputs: &Inputs) -> Resul
 }
 
 /// [designed: T237] The differential reads the data-segment bytes from the player's own `1-0.EXE` in
-/// `.cache` (`ONENIL_EXE` overrides); without it the differential answers nothing.
+/// `.cache` (`ONENIL_EXE` overrides), else the research listing (`Exe::for_differential`, differentials and tests only).
 fn diff_exe() -> Option<std::sync::Arc<onenil_campaign::exe::Exe>> {
     use std::sync::OnceLock;
     static EXE: OnceLock<Option<std::sync::Arc<onenil_campaign::exe::Exe>>> = OnceLock::new();
-    EXE.get_or_init(|| {
-        let path = std::env::var_os("ONENIL_EXE")
-            .map(std::path::PathBuf::from)
-            .or_else(|| {
-                // beside the crate, or (a copy of the crate under a temporary directory) from the cwd up
-                let here = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-                let cwd = std::env::current_dir().ok()?;
-                [here]
-                    .into_iter()
-                    .chain(cwd.ancestors().map(std::path::Path::to_path_buf))
-                    .map(|d| d.join(".cache/One-Nil96/1-0.EXE"))
-                    .find(|p| p.exists())
-            })?;
-        onenil_campaign::exe::Exe::load(path)
-            .ok()
-            .map(std::sync::Arc::new)
-    })
-    .clone()
+    EXE.get_or_init(|| onenil_campaign::exe::Exe::for_differential().map(std::sync::Arc::new))
+        .clone()
 }
 
 /// The rule differential's entry (`tools/diff_rules.py`, T168; the spec is `tools/diff/T189.py`): `draw|final <hex>` run `06E8:1384(0x1B, 6)` and `06E8:1384(0x39, 6)` on T188's blob
