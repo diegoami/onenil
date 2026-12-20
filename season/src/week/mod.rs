@@ -28,6 +28,7 @@ pub mod matchday;
 pub mod new_players;
 pub mod prepare;
 pub mod result;
+pub mod scene_codes;
 pub mod scene_fill;
 pub mod shown;
 pub mod squad_pass;
