@@ -94,6 +94,15 @@ pub fn play(
         let c = word(ds, D6E4 + 2 * i) as u8;
         let human = c == world.u8(Region::HumanClubs, 0) || c == world.u8(Region::HumanClubs, 1);
         if !human {
+            // a club byte or a squad word beyond the files is no state the original plays: refuse before reading it
+            let words = |w: &GuestWorld| {
+                (0..20).all(|k| {
+                    usize::from(w.u16(Region::Clubs62, 62 * (usize::from(c) - 1) + 2 * k)) <= 3920
+                })
+            };
+            if !(1..=176).contains(&c) || !words(world) {
+                return Err(Unported("0AB9:9CAC"));
+            }
             computer_team::select_club(world, c).map_err(Unported::from)?;
             return Err(Unported(UNREAD_PREPARATION));
         }
