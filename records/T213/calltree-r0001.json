@@ -1,0 +1,23 @@
+{
+ "task": "T213",
+ "milestone": 1,
+ "pin": "0b8565b1",
+ "routine": "0AB9:88DA (listing seg_0AB9_14.asm 88DA-8972)",
+ "caller": "0AB9:E1F2 at E25A (after the seed 19CA)",
+ "callees": [],
+ "draws": 0,
+ "status": "read",
+ "finding": "F276 item 2 (runs/T281)",
+ "reads": [
+  "DS:D6E4 (home club word)",
+  "DS:D6E6 (away club word)",
+  "DS:DA93 + 3 club (the league file's kit block, DS:DA96 for club 1): bytes 0, 1, 2"
+ ],
+ "writes": [
+  "DS:D0C8",
+  "DS:D0C9",
+  "DS:D0CA",
+  "DS:D0CB"
+ ],
+ "note": "a leaf: no call, no draw; the order of the writes and the three clash tests is the listing's (88DD-8971)"
+}

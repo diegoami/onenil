@@ -17,6 +17,7 @@ pub mod headless;
 pub mod human_contracts;
 pub mod human_squads;
 pub mod income;
+pub mod kit_colours;
 pub mod league_round;
 pub mod league_tail;
 pub mod managers;
