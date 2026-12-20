@@ -1,0 +1,157 @@
+{
+ "task": "T206",
+ "record": "calltree-r0001",
+ "archaeology_pin": "92bdf2fc (main at the time; findings F315, F318 are proposed)",
+ "order": [
+  "0000:0000",
+  "1B55:0CF2 (answer 0)",
+  "232A:0085",
+  "01EF:3CDA -> 24BC:0222, 26C9:0A12, 25FD, 3CB1, 2CD1 (-> 1B55:6284 -> 56E7 per club)",
+  "0006:0B57 -> 0006:07A1, 0006:0AA0, 01EF:27E1 per manager",
+  "0006:1B52"
+ ],
+ "oracle": {
+  "finding": "F318 (T323)",
+  "draws_of_the_build": 61495,
+  "note": "all draws precede the club browser; the sequence digest is equal for every answer; six of the 28 save blocks depend on the answers, 22 on the league file and the draws alone"
+ },
+ "unmapped": "the 3,028-iteration loops of segment 1B55 and the 06E8 calendar draws (F318 item 5) are not yet mapped to routines by archaeology",
+ "nodes": [
+  {
+   "routine": "0000:0000",
+   "role": "program entry: nine initialisations, then 1B55:0CF2; the low byte 0 of its answer is a new game",
+   "finding": "F315 (T320)",
+   "read": "read",
+   "port": "none (the shell)",
+   "note": ""
+  },
+  {
+   "routine": "1B55:0CF2",
+   "role": "the opening question; answer 0 -> new game",
+   "finding": "F236",
+   "read": "read",
+   "port": "T238 (shell)",
+   "note": "branches 0AE5 name prompt (F233), 0730(1) season loader (F234), 0BA1 players box (F235)"
+  },
+  {
+   "routine": "1B55:0BA1",
+   "role": "NOT the builder: the number-of-players box; stores the count at game state +3",
+   "finding": "F235",
+   "read": "read",
+   "port": "T238 (shell)",
+   "note": "T206's stub named this routine; the builder is 01EF:3CDA (F315). The stub's ROUTINE constant is corrected here."
+  },
+  {
+   "routine": "232A:0085",
+   "role": "called by the entry before the builder in a new game",
+   "finding": "F315",
+   "read": "unread",
+   "port": "Unported",
+   "note": "archaeology: not read (stubbed in T320's oracle)"
+  },
+  {
+   "routine": "01EF:3CDA",
+   "role": "the builder: DS:DCBA/DCBB := 0; game +4 := 1, +2 := 7; team +0x38 for places 0x11..0x14; +0x39 for places 1..0xB0; the 0x25-byte block at game +0xA8 moved to +0xCD; then 25FD, 3CB1, 2CD1",
+   "finding": "F315",
+   "read": "read (own writes)",
+   "port": "T206 milestone 'the image'",
+   "note": ""
+  },
+  {
+   "routine": "24BC:0222",
+   "role": "sets the last 8 bytes and bytes 0x18, 0x19, 0x15, 0x04 of the 0x25-byte block",
+   "finding": "F315",
+   "read": "read",
+   "port": "T206",
+   "note": ""
+  },
+  {
+   "routine": "26C9:0A12",
+   "role": "moves the 0x25-byte block to game +0xCD",
+   "finding": "F315",
+   "read": "read",
+   "port": "T206",
+   "note": ""
+  },
+  {
+   "routine": "01EF:25FD",
+   "role": "each club's score and rank into byte +0x33",
+   "finding": "F180",
+   "read": "read",
+   "port": "ported: season_end::clubs (T195) via Clubs::score_and_rank",
+   "note": ""
+  },
+  {
+   "routine": "01EF:3CB1",
+   "role": "the staff table: five kinds of 200 entries, a club each, ratings from the club's rank (via 3B5C)",
+   "finding": "F183 (T185)",
+   "read": "read",
+   "port": "T206 milestone 'the staff table'",
+   "note": ""
+  },
+  {
+   "routine": "01EF:2CD1",
+   "role": "the new-season head: calendar, cups, levels; for a new game it runs 1B55:6284 where a later season runs the ageing pass",
+   "finding": "F171, F181, F184, F186, F179",
+   "read": "read",
+   "port": "ported: season_end::head (T196); 'new game' branch (6284) is T206",
+   "note": ""
+  },
+  {
+   "routine": "1B55:6284",
+   "role": "every club's squad: size by level, ids 20(c-1)+k, then 56E7(c) per club",
+   "finding": "F187 (T189)",
+   "read": "read",
+   "port": "T206 milestone 'the players'",
+   "note": ""
+  },
+  {
+   "routine": "1B55:56E7",
+   "role": "one player's set-up: seed := id, position, draws of byte +5, age window, rating, contract and value",
+   "finding": "F187",
+   "read": "read",
+   "port": "T206 milestone 'the players'",
+   "note": "reads age and base rating before 56E7: do not invent their source (task hazard)"
+  },
+  {
+   "routine": "0006:0B57",
+   "role": "the loop over the human managers",
+   "finding": "F315",
+   "read": "read (order only)",
+   "port": "T206 milestone 'the image' (Unported at the browser)",
+   "note": ""
+  },
+  {
+   "routine": "0006:07A1",
+   "role": "the club browser, mode 0: gives the club into DS:DCB9+m; club 0 ends the program",
+   "finding": "A10 (archaeology T324)",
+   "read": "unread",
+   "port": "Unported",
+   "note": "no draw is made by the browser (F318 item 5)"
+  },
+  {
+   "routine": "0006:0AA0",
+   "role": "called with the club's staff word per manager",
+   "finding": "F315",
+   "read": "unread",
+   "port": "Unported",
+   "note": ""
+  },
+  {
+   "routine": "01EF:27E1",
+   "role": "per manager: the job application's move of the manager",
+   "finding": "F255",
+   "read": "read",
+   "port": "T206 or lane S to confirm",
+   "note": ""
+  },
+  {
+   "routine": "0006:1B52",
+   "role": "the weekly loop after the builder",
+   "finding": "F315",
+   "read": "read (as a call)",
+   "port": "the week advance",
+   "note": ""
+  }
+ ]
+}
