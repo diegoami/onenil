@@ -95,3 +95,34 @@ fn the_pipeline_step_by_itself_still_stops_at_the_routine() {
         Err(Unported("0AB9:E5EF"))
     );
 }
+
+/// With the machine's hooks the week gets past `E5EF`: the shipped save's week 1 now stops at the shown match (`E1F2`, T174).
+/// Reads the player's own files from `.cache` and skips without them (rule 14).
+#[test]
+fn the_machines_week_one_gets_past_the_preparation() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../.cache/One-Nil96");
+    let (Ok(save), Ok(exe)) = (
+        std::fs::read(root.join("SAVE1.1-0")),
+        Exe::load(root.join("1-0.EXE")),
+    ) else {
+        eprintln!("skipped: no originals under .cache (rule 14)");
+        return;
+    };
+    let mut files: Vec<_> = std::fs::read_dir(&root)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.extension().is_some_and(|x| x.eq_ignore_ascii_case("dat")))
+        .collect();
+    files.sort();
+    let league = files
+        .iter()
+        .map(|f| std::fs::read(f).unwrap())
+        .find(|d| d[..3] == save[..3])
+        .expect("the league file the save names");
+    let mut m = Machine::load(Arc::new(exe), League::new(league).unwrap(), save).unwrap();
+    assert_eq!(
+        m.advance(&mut guest_rng(), &Inputs::default()),
+        Err(Unported("0AB9:E1F2"))
+    );
+    assert_eq!(m.u8(GATE), 0, "week 1 is a friendly: the gate is closed");
+}

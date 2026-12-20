@@ -40,18 +40,50 @@ fn entry(world: &GuestWorld, club: u8, week: u8) -> [u8; 3] {
     std::array::from_fn(|k| world.u8(Region::Clubs174, at + k))
 }
 
-/// `0AB9:E5EF(frame, shown)` for one listed fixture.
-pub fn prepare(machine: &mut Machine, fixture: &Fixture, shown: bool) -> Prepared {
-    let [kind, opponent, venue] = entry(&machine.world, fixture.club, fixture.week);
-    let gate = u8::from(!matches!(kind, 1 | 2 | 9));
-    machine.set_u8(GATE, gate);
-    machine.set_u16(D086, 0);
-    machine.set_u16(CLUB, u16::from(fixture.club));
-    machine.set_u16(OPPONENT, u16::from(opponent));
-    machine.set_u8(HOME, u8::from(venue & 0xF == 1));
-    Prepared {
-        gate,
+/// The cells `E5EF` writes, computed from the world's calendar.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Cells {
+    pub gate: u8,
+    pub club: u8,
+    pub opponent: u8,
+    pub home: u8,
+    pub shown: u8,
+}
+
+impl Cells {
+    /// Write them on a data segment held as bytes (`GATE`, `D086`, `CLUB`, `OPPONENT`, `HOME`).
+    pub fn write(&self, ds: &mut [u8]) {
+        ds[GATE] = self.gate;
+        ds[D086..D086 + 2].copy_from_slice(&0u16.to_le_bytes());
+        ds[CLUB..CLUB + 2].copy_from_slice(&u16::from(self.club).to_le_bytes());
+        ds[OPPONENT..OPPONENT + 2].copy_from_slice(&u16::from(self.opponent).to_le_bytes());
+        ds[HOME] = self.home;
+    }
+}
+
+/// `0AB9:E5EF(frame, shown)`'s effect for one listed fixture, from the world's calendar.
+pub fn cells(world: &GuestWorld, fixture: &Fixture, shown: bool) -> Cells {
+    let [kind, opponent, venue] = entry(world, fixture.club, fixture.week);
+    Cells {
+        gate: u8::from(!matches!(kind, 1 | 2 | 9)),
+        club: fixture.club,
+        opponent,
+        home: u8::from(venue & 0xF == 1),
         shown: u8::from(shown),
+    }
+}
+
+/// `0AB9:E5EF(frame, shown)` for one listed fixture, on the machine.
+pub fn prepare(machine: &mut Machine, fixture: &Fixture, shown: bool) -> Prepared {
+    let c = cells(&machine.world, fixture, shown);
+    machine.set_u8(GATE, c.gate);
+    machine.set_u16(D086, 0);
+    machine.set_u16(CLUB, u16::from(c.club));
+    machine.set_u16(OPPONENT, u16::from(c.opponent));
+    machine.set_u8(HOME, c.home);
+    Prepared {
+        gate: c.gate,
+        shown: c.shown,
     }
 }
 
