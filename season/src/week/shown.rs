@@ -10,10 +10,10 @@
 //!    (F375: the club reset, with `53FB`) and `A23C(i)` (F338: the strategy flags);
 //! 7. `E2C2-E2CC`: `D142`, `D0CC`, `D0CE` := 0; `E2D1` `0AB9:86E9` (F321 item 3), as far as its callees are read: `D0C0`/`D0C2` the pointer 0x17 on, `0380` := 0, the five fills
 //!    (`A530` 0x27D8 bytes 0xFF, `D0D2`, `D0E6`, `D1C0`, `D1C4`), the coin `24BC:0D3F` (`DS:D0AD`, one `random(2)` at `0AB9:8750`), `D0A0`, `D0A1`, `D1C8`, `D1CA` := 0; then
-//!    `1998:09E9` (no finding read: `Unported`).
+//!    `1998:09E9` and `0987` (F261 item 3: the entities' initial words at `CF46`, `CF3C`, `CF56`), then the 22 calls of `0AB9:8663` (unread as a whole: `Unported`).
 //!
 //! [designed: T174] `D1D0..D3` hold the platform's interrupt vector, which this rebuild does not model: they are written with the value the week oracle's harness answers (`F000:CBE0`). A shown match that reaches a
-//! callee no finding reads stops there with `Unported(addr)`: here `1998:09E9`, `0987` and `8663` (called by `86E9`); `1B55:284E` and the match proper `E008` follow.
+//! callee no finding reads stops there with `Unported(addr)`: here `0AB9:8663` (called 22 times by `86E9`); `1B55:284E` and the match proper `E008` follow.
 use crate::week::computer_team;
 use crate::week::kit_colours::kit_colours_ds;
 use crate::week::matchday::Fixture;
@@ -177,7 +177,30 @@ fn match_start(world: &mut GuestWorld, ds: &mut [u8], rng: &mut GameRng) -> Resu
     ds[0xD0A1] = 0;
     ds[0xD1C8] = 0;
     ds[0xD1CA] = 0;
-    Err(Unported("1998:09E9"))
+    entity_words_09e9(ds, 0xCF46);
+    entity_words_0987(ds, 0xCF3C);
+    entity_words_0987(ds, 0xCF56);
+    // the 22 calls `8663(i, CCEF + 0x19 i)`: F161 reads only its `D6E0` part, the routine as a whole is unread
+    Err(Unported("0AB9:8663"))
+}
+
+/// `1998:0987(rec)` (F261 item 3): word `+0` := the word `DS:0D32`, word `+2` := word `+0`, byte `+6` := 0.
+fn entity_words_0987(ds: &mut [u8], rec: usize) {
+    let w = word(ds, 0x0D32);
+    set_word(ds, rec, w);
+    set_word(ds, rec + 2, w);
+    ds[rec + 6] = 0;
+}
+
+/// `1998:09E9(rec)` (F261 item 3): word `+0xB` := 0, word `+4` := 0x0F07 (the tile), bytes `+0xD`, `+0xE` := 0, word `+0` := the word `DS:0D2E`, word `+2` := word `+0`.
+fn entity_words_09e9(ds: &mut [u8], rec: usize) {
+    set_word(ds, rec + 0xB, 0);
+    set_word(ds, rec + 4, 0x0F07);
+    ds[rec + 0xD] = 0;
+    ds[rec + 0xE] = 0;
+    let w = word(ds, 0x0D2E);
+    set_word(ds, rec, w);
+    set_word(ds, rec + 2, w);
 }
 
 /// The pipeline's step by itself: the shown match is played through the machine's hooks.

@@ -91,8 +91,8 @@ fn word(ds: &[u8], at: usize) -> u16 {
 fn the_prologue_sets_the_cells_seeds_the_match_and_fills_255_bytes() {
     let mut m = world(44);
     let (r, ds) = run(&mut m);
-    // both clubs are human: the loop passes; `86E9` runs as far as its callees are read and stops at `1998:09E9`
-    assert_eq!(r, Err(Unported("1998:09E9")));
+    // both clubs are human: the loop passes; `86E9` runs as far as its callees are read and stops at `0AB9:8663`
+    assert_eq!(r, Err(Unported("0AB9:8663")));
     assert_eq!(
         (word(&ds, 0xD6E6), word(&ds, 0xD6E4), ds[0x0D2A], ds[0x0D29]),
         (130, 44, 1, 1)
@@ -149,8 +149,8 @@ fn a_computer_club_is_selected_reset_and_strategised_then_the_match_starts_with_
     let mut m = world(0);
     computer_squad(&mut m, [0, 1, 2, 2, 3, 3, 4, 3, 3, 3, 3]);
     let (r, ds) = run(&mut m);
-    // `86E9` then needs `1998:09E9`, which no finding reads
-    assert_eq!(r, Err(Unported("1998:09E9")));
+    // `86E9` then needs `0AB9:8663`, which no finding reads whole
+    assert_eq!(r, Err(Unported("0AB9:8663")));
     // `9EF3` cleared byte +0xA, then `53FB` set its bits by the class: 0, 1, 3, 4: 0x10 + 0x01; 2: 0x10 + 0x20 + 0x02 (hardness 70: no 0x80)
     let bits = |k: u16| {
         m.world
