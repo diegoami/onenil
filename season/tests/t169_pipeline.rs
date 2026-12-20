@@ -263,7 +263,7 @@ fn the_watched_and_new_game_stubs_name_their_owners() {
     assert_eq!(watched::OWNER, "T207");
     assert_eq!(
         new_game::run(&mut w, &mut rng, &i),
-        Err(Unported("1B55:0BA1"))
+        Err(Unported("01EF:3CDA"))
     );
     assert_eq!(new_game::OWNER, "T206");
 }
