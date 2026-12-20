@@ -21,15 +21,19 @@ pub mod income;
 pub mod kit_colours;
 pub mod league_round;
 pub mod league_tail;
+pub mod lineup_sort;
 pub mod managers;
 pub mod market;
 pub mod matchday;
 pub mod new_players;
 pub mod prepare;
 pub mod result;
+pub mod scene_codes;
+pub mod scene_fill;
 pub mod shown;
 pub mod squad_pass;
 pub mod staff_ratings;
+pub mod team_setup;
 pub mod watched;
 
 /// A step of `01EF:4D08`: its number in week.md, name, the routine it calls first, whether it is
