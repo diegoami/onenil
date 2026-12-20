@@ -260,9 +260,19 @@ pub fn play_week(
 
 /// Step 2 of the week: `0AB9:EAB6` on the week the world holds, with the ported routines and the other
 /// tasks' hooks unported. It stops at the first of those.
-pub fn run(world: &mut GuestWorld, rng: &mut GameRng, _inputs: &Inputs) -> Result<(), Unported> {
+pub fn run(world: &mut GuestWorld, rng: &mut GameRng, inputs: &Inputs) -> Result<(), Unported> {
+    run_with(world, rng, inputs, &mut Native)
+}
+
+/// [designed: T173] Step 2 with the hooks given (the machine's, `hooks::MachineHooks`).
+pub fn run_with(
+    world: &mut GuestWorld,
+    rng: &mut GameRng,
+    _inputs: &Inputs,
+    hooks: &mut dyn Hooks,
+) -> Result<(), Unported> {
     let week = world.u8(Region::State, 0);
-    play_week(world, rng, week, 0, &mut Native).map(|_| ())
+    play_week(world, rng, week, 0, hooks).map(|_| ())
 }
 
 /// The rule differential's entry (`tools/diff_rules.py`, T168; the spec is `tools/diff/T170.py`): the walk on a
