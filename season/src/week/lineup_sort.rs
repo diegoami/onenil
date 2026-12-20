@@ -3,11 +3,12 @@
 //! 2. a key per slot 1..11: `p8[6]` of its player, 14 when he is not available;
 //! 3. a selection sort of the slots by the key (unsigned): for `i` = 1..10, `j` = `i`+1..11, `key[j] < key[i]` swaps the squad words, the keys, the scene entries `DS:CCEF + 25 (DS:0D56[s] + slot)`, the
 //!    score words `DS:D146 + 0x28 s + 2 slot` and the flag bytes `DS:D197 + 0x14 s + slot` of `i` and `j`, and `DS:D09F`, `DS:D0A0` follow the swapped entry;
-//! 4. `8599(index, entry)` for the 11 entries of the side (no finding reads it whole: `Unported("0AB9:8599")`, F386 stubs it); after the second side `10B9` (F382), `03BB`, `1539`, `3155`, `21D7` and `DS:CD14`,
-//!    `DS:CE27` := 0 (not ported, for the same reason).
+//! 4. `8599(index, entry)` for the 11 entries of the side (`scene_fill`, F334); after the second side `10B9` (F382: its frame string is not stated, `Unported`), `03BB`, `1539`, `3155`, `21D7` and `DS:CD14`,
+//!    `DS:CE27` := 0 (not ported).
 //!
 //! [designed] The long division is the runtime's `26C9:0A67`: an unsigned 32-bit division, the sum being at most 11 * 255.
 use crate::week::eligibility::cannot_play;
+use crate::week::scene_fill::scene_fill;
 use crate::Unported;
 use onenil_campaign::guest::{GuestWorld, Region};
 
@@ -90,6 +91,9 @@ pub fn lineup_sort(world: &mut GuestWorld, ds: &mut [u8]) -> Result<(), Unported
                 }
             }
         }
+        for k in base + 1..=base + 11 {
+            scene_fill(world, ds, SCENE + ENTRY_LEN * k, k as u8)?;
+        }
     }
-    Err(Unported("0AB9:8599"))
+    Err(Unported("0AB9:10B9"))
 }
