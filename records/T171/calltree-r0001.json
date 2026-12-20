@@ -1,0 +1,81 @@
+{
+ "task": "T171",
+ "milestone": 1,
+ "pin": "0b8565b1",
+ "source": "One-Nil96/SAVE1.1-0, week 1, Watch match off",
+ "routine": "0AB9:E8F3 (165 listing lines E8F3-EAB3)",
+ "first_entry_draw": 6004,
+ "draws_between_E1F2_and_E8F3": "draws 6000-6003 are the squad passes (1998:1897 via 193A/E81E) of E679's first match; E8F3's first draw is 6004 (D9BD via E964)",
+ "ds_cells": "D086/D087 (the goals), the byte's score store at D7CE + 58c + w - 0x3B and the opponent's calendar byte 2 (status nibble 8) when a decider is needed; D674-D680 by 50EB",
+ "callees": [
+  {
+   "callee": "1B55:50EB",
+   "site": "E947, E95A",
+   "role": "the four values of each side (listed club side 0 with flag = home; opponent side 1, flag 0) from the 11 first-team players' values (4B4A), the bonus (4A37), the class table DS:12BE; DS:D674-D680",
+   "first_draw": null,
+   "draws": 0,
+   "status": "read",
+   "finding": "F09 items 1-3 (12,614 player values and 1,128 sides' values reproduced); items 4F89/4F05 'read in the decompile only', their results recorded",
+   "read": true,
+   "note": "4B4A/4A37/4F89/4F05 are its callees: 4F89 and 4F05 are ported in T172 (computer_team: unavailable, mismatch); the +16 branch, the clamps, the halving and the divisor 64 are not exercised by the six weeks"
+  },
+  {
+   "callee": "0AB9:D983(8)",
+   "site": "E961 (returns E964)",
+   "role": "eight chances for each side: three contests, three won make a goal (DS:D086 + s += 1)",
+   "first_draw": 6004,
+   "draws": 4834,
+   "status": "read",
+   "finding": "F07 item 2 (the contests and sites), F196 item 2",
+   "read": true,
+   "note": "4,834 draws at 0AB9:E964 over the week-1 trace's E8F3 calls (~151 matches); 6 sites D9BD/D9CC/D9E4/D9F3/DA0B/DA1A"
+  },
+  {
+   "callee": "232A:01C5",
+   "site": "E9D6, EA3B",
+   "role": "the score byte store (low nibble D086, high D087)",
+   "first_draw": null,
+   "draws": 0,
+   "status": "read",
+   "finding": "F196 item 4, F216 (01C5-0200)",
+   "read": true
+  },
+  {
+   "callee": "0AB9:D904",
+   "site": "EA06, EA55",
+   "role": "does the match need a decider? kinds 3,4 (any week), kind 6 week 0x39, kind 7 week 0x30: 17C2 (level score); other kinds: 1B55:1A1C(c, 1998:022B(w), w)",
+   "first_draw": null,
+   "draws": 0,
+   "status": "partly read",
+   "finding": "F196 item 5: 17C2 read, 022B read; 1A1C 'Not read' (adds the two legs' nibbles with 17F9 and compares what 19CD picks)",
+   "read": false,
+   "note": "the unread part is the two-legged test for kinds other than 3, 4 (and 6/7 finals): the friendlies and the league never need a decider (status nibble must be 1 and then ... ) - to be checked in M2"
+  },
+  {
+   "callee": "0AB9:D983(3)",
+   "site": "EA12 (returns EA15)",
+   "role": "three more chances when a decider is needed",
+   "first_draw": null,
+   "draws": 0,
+   "status": "read",
+   "finding": "F196 item 5",
+   "read": true
+  },
+  {
+   "callee": "24BC:0D1C(2)",
+   "site": "EA5E (returns EA63)",
+   "role": "random(2) picks which club wins a level decider (status nibble 8)",
+   "first_draw": null,
+   "draws": 0,
+   "status": "read",
+   "finding": "F196 item 5 (EA5C-EAAE)",
+   "read": true,
+   "note": "no draw in the week-1 trace's E8F3 range: the friendlies and league matches are never level-decided"
+  }
+ ],
+ "unread_by_a_finding": [
+  "1B55:1A1C (the two-legged decider test; D904 for kinds other than 3, 4, 6/7 finals)",
+  "1B55:4F89 and 4F05 (what they test is 'read in the decompile only'; ported in T172 from F200)"
+ ],
+ "verdict": "E8F3 is read as a whole by F196 (items 1-5); only the two-legged decider test (1A1C) is unread. The week-1 friendly and the league matches never reach it, so E8F3 can be ported with an Unported stop at 1A1C."
+}

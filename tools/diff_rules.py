@@ -65,8 +65,9 @@ def compare(label, rule, exe, oracle_answers, payloads):
     port = run_port(exe, rule, payloads)
     bad = [i for i, (a, b) in enumerate(zip(port, oracle_answers)) if a != b]
     if port and all(a == NEEDS_PORT for a in port):
-        print(f"SKIP {label}: the port is still a stub")
-        return None
+        # a spec exists only for a ported rule: a port that answers `unported` is a broken check, never a skip
+        print(f"FAIL {label}: the port answers `unported` on every state (a spec without a working port)")
+        return False
     if bad:
         print(f"FAIL {label}: {len(bad)} of {len(payloads)} states differ (first: state {bad[0]})")
         return False
@@ -75,7 +76,7 @@ def compare(label, rule, exe, oracle_answers, payloads):
 
 
 def run_spec(spec, research_root, exe, n, seed, label=None):
-    payloads = spec.states(n, seed)
+    payloads = spec.states(n, seed, research_root) if getattr(spec, "NEEDS_ROOT", False) else spec.states(n, seed)
     return compare(label or spec.TASK, spec.RULE, exe, spec.oracle(research_root, payloads), payloads)
 
 
