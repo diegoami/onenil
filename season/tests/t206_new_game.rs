@@ -79,3 +79,79 @@ fn the_kind_one_ratings_are_32_lower() {
         assert!((46..=108).contains(&r0), "kind 0 rating {r0}");
     }
 }
+
+/// A synthetic executable with the tables a new game's players read: no original byte, values of the test's own.
+fn exe() -> onenil_campaign::exe::Exe {
+    let rows: Vec<u8> = (0..14 * 32).map(|i| (i % 14) as u8).collect();
+    let slots: Vec<u8> = (0..21).map(|i| (i % 13 + 1) as u8).collect();
+    onenil_campaign::exe::Exe::synthetic(&[
+        (0xA262, &[17, 16, 15, 14, 13, 12, 16]),
+        (0x9404, &rows),
+        (0x0D84, &slots),
+        (0x0DA4, &[1]),
+        (0x12CE, &[22, 23]),
+        (0x12CF, &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]),
+        (0x12DE, &[20, 21]),
+        (0x12E3, &[1; 21]),
+        (0x1312, &[20, 1, 2, 3, 4, 5]),
+    ])
+}
+
+fn world_with_exe(level: u8) -> GuestWorld {
+    let mut w = world(|c| (c % 176 + 1) as u8).with_exe(std::sync::Arc::new(exe()));
+    for club in 0..176 {
+        w.set_u8(Region::Clubs62, 62 * club + 0x37, level);
+    }
+    for id in 1..=3520usize {
+        w.set_u8(Region::Players8, 8 * id + 1, 24);
+        w.set_u8(Region::Players8, 8 * id + 3, 120);
+    }
+    w
+}
+
+/// The ids are 20 (c - 1) + k, the squad size follows the club's level, each player knows his club, and the seed is the
+/// last player's id until his words are drawn.
+#[test]
+fn a_new_games_players_have_ids_by_club_and_slot() {
+    let mut w = world_with_exe(3);
+    let mut rng = guest_rng();
+    new_game::players(&mut w, &mut rng).unwrap();
+    for club in 1..=176usize {
+        assert_eq!(w.u8(Region::Clubs62, 62 * (club - 1) + 0x32), 14);
+        for k in 1..=14usize {
+            let id = 20 * (club - 1) + k;
+            assert_eq!(
+                usize::from(w.u16(Region::Clubs62, 62 * (club - 1) + 2 * (k - 1))),
+                id
+            );
+            assert_eq!(usize::from(w.u8(Region::Players8, 8 * id)), club);
+        }
+        assert_eq!(
+            w.u16(Region::Clubs62, 62 * (club - 1) + 2 * 16),
+            0,
+            "no seventeenth word"
+        );
+    }
+}
+
+/// The base rating is read from the world; with none and `DS:0DA4` clear the original reads `[DS:D78F]`, which nothing
+/// here writes: the build stops there instead of inventing it.
+#[test]
+fn a_player_without_a_base_rating_stops_at_the_unwritten_byte() {
+    let mut w = world_with_exe(0);
+    w.set_u8(Region::Players8, 8 + 3, 0);
+    let flag_clear = onenil_campaign::exe::Exe::synthetic(&[
+        (0xA262, &[17, 16, 15, 14, 13, 12, 16]),
+        (0x9404, &vec![0u8; 14 * 32]),
+        (0x0D84, &[1u8; 21]),
+        (0x0DA4, &[0]),
+        (0x12CE, &[22, 23]),
+        (0x12CF, &[1; 14]),
+        (0x12DE, &[20, 21]),
+        (0x12E3, &[1; 21]),
+        (0x1312, &[20, 1, 2, 3, 4, 5]),
+    ]);
+    let mut w = w.with_exe(std::sync::Arc::new(flag_clear));
+    let stop = new_game::players(&mut w, &mut guest_rng());
+    assert_eq!(stop, Err(onenil_season::Unported("DS:D78F")));
+}
