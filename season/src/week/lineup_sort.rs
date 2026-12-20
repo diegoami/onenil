@@ -97,3 +97,94 @@ pub fn lineup_sort(world: &mut GuestWorld, ds: &mut [u8]) -> Result<(), Unported
     }
     Err(Unported("0AB9:10B9"))
 }
+
+/// The rule differential's entry (`tools/diff_rules.py`; the spec is `tools/diff/T174.py`): `sort`, 22 ids (club 3's squad slots 1 ..= 11, club 9's), 22 players (8 + 15 bytes), 4 staff
+/// bytes (the entries 5 ..= 8), the cells `D09F`, `D0A0` and the filler of the scene entries, `D146` and `D197`; the answer is the two squads, then the cells and tables as hex. The stop at
+/// `10B9` is the answer's end, as the oracle stubs `10B9` and what follows.
+pub fn diff(input: &str) -> Option<String> {
+    use crate::machine::Machine;
+    use onenil_campaign::world::{League, SAVE_SIZE};
+    let mut words = input.split_whitespace();
+    if words.next()? != "sort" {
+        return None;
+    }
+    let n: Vec<u32> = words
+        .map(|w| w.parse().ok())
+        .collect::<Option<Vec<u32>>>()?;
+    if n.len() != 22 + 22 * 23 + 4 + 2 + 25 * 23 + 80 + 40 {
+        return None;
+    }
+    let mut save = vec![0u8; SAVE_SIZE];
+    save[0] = 9;
+    save[1..3].copy_from_slice(&1995u16.to_le_bytes());
+    let pool = 40usize;
+    let mut data = vec![0u8; 16_299 + pool + 1 + 7_844 + 3_921 * 2 + 176 * 2 + 528 + 3_920 * 2];
+    data[..3].copy_from_slice(&save[..3]);
+    data[4..6].copy_from_slice(&(pool as u16).to_le_bytes());
+    let exe = std::sync::Arc::new(onenil_campaign::exe::Exe::for_differential()?);
+    let mut m = Machine::load(exe, League::new(data).ok()?, save).ok()?;
+    let ids = &n[..22];
+    for (k, &id) in ids.iter().enumerate() {
+        let rec = &n[22 + 23 * k..22 + 23 * k + 23];
+        for (i, &b) in rec[..8].iter().enumerate() {
+            m.world
+                .set_u8(Region::Players8, 8 * id as usize + i, b as u8);
+        }
+        for (i, &b) in rec[8..].iter().enumerate() {
+            m.world
+                .set_u8(Region::Players15, 15 * id as usize + i, b as u8);
+        }
+    }
+    for (club, first, entries) in [(3usize, 0usize, (5u16, 6u16)), (9, 11, (7, 8))] {
+        let at = 62 * (club - 1);
+        for k in 0..11 {
+            m.world
+                .set_u16(Region::Clubs62, at + 2 * k, ids[first + k] as u16);
+        }
+        m.world.set_u16(Region::Clubs62, at + 0x28, entries.0);
+        m.world.set_u16(Region::Clubs62, at + 0x2A, entries.1);
+    }
+    let rest = &n[22 + 22 * 23..];
+    for (e, b2) in [5usize, 6, 7, 8].into_iter().zip(&rest[..4]) {
+        m.world.set_u8(Region::Dcc8, 4 * e + 2, *b2 as u8);
+    }
+    let mut ds = m.ds_image();
+    ds[D6E4] = 3;
+    ds[D6E4 + 1] = 0;
+    ds[D6E4 + 2] = 9;
+    ds[D6E4 + 3] = 0;
+    ds[0xD09F] = rest[4] as u8;
+    ds[0xD0A0] = rest[5] as u8;
+    let fill: Vec<u8> = rest[6..].iter().map(|&b| b as u8).collect();
+    ds[SCENE..SCENE + 25 * 23].copy_from_slice(&fill[..25 * 23]);
+    ds[0xD146..0xD146 + 80].copy_from_slice(&fill[25 * 23..25 * 23 + 80]);
+    ds[0xD197..0xD197 + 40].copy_from_slice(&fill[25 * 23 + 80..]);
+    match lineup_sort(&mut m.world, &mut ds) {
+        Err(Unported("0AB9:10B9")) => {}
+        _ => return None,
+    }
+    let mut out: Vec<String> = Vec::new();
+    for club in [3usize, 9] {
+        for k in 0..11 {
+            out.push(
+                m.world
+                    .u16(Region::Clubs62, 62 * (club - 1) + 2 * k)
+                    .to_string(),
+            );
+        }
+    }
+    let mut line = out.join(" ");
+    for (lo, len) in [
+        (0xD09Fusize, 2usize),
+        (0xD12A, 4),
+        (0xD146, 80),
+        (0xD197, 40),
+        (SCENE, 25 * 23),
+    ] {
+        line.push(' ');
+        for b in &ds[lo..lo + len] {
+            line.push_str(&format!("{b:02x}"));
+        }
+    }
+    Some(line)
+}
