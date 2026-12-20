@@ -416,22 +416,8 @@ fn fnv(bytes: &[u8]) -> u32 {
 fn diff_exe() -> Option<&'static onenil_campaign::exe::Exe> {
     use std::sync::OnceLock;
     static EXE: OnceLock<Option<onenil_campaign::exe::Exe>> = OnceLock::new();
-    EXE.get_or_init(|| {
-        let path = std::env::var_os("ONENIL_EXE")
-            .map(std::path::PathBuf::from)
-            .or_else(|| {
-                // beside the crate, or (a copy of the crate under a temporary directory) from the cwd up
-                let here = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-                let cwd = std::env::current_dir().ok()?;
-                [here]
-                    .into_iter()
-                    .chain(cwd.ancestors().map(std::path::Path::to_path_buf))
-                    .map(|d| d.join(".cache/One-Nil96/1-0.EXE"))
-                    .find(|p| p.exists())
-            })?;
-        onenil_campaign::exe::Exe::load(path).ok()
-    })
-    .as_ref()
+    EXE.get_or_init(onenil_campaign::exe::Exe::for_differential)
+        .as_ref()
 }
 
 /// The rule differential's entry (`tools/diff_rules.py`, T168; the spec is `tools/diff/T194.py`).
