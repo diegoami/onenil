@@ -1,6 +1,9 @@
 //! [designed: T169] Stub for the new-game builder. Owner: T206. Until that task lands this
 //! returns `Unported("01EF:3CDA")` (F315: `1B55:0BA1` is the number-of-players box, not the builder); the port edits only this file.
+use crate::season_end::clubs::Clubs;
+use crate::season_end::head::Head;
 use crate::season_end::players::Players;
+use crate::week::cups::Cups;
 use crate::{GameRng, Inputs, Unported};
 use onenil_campaign::guest::{GuestWorld, LeagueRegion, Region};
 
@@ -192,6 +195,76 @@ fn words_5516(p: &mut Players, id: u16, divisors: &[u8]) -> Result<(), Unported>
         }
     }
     Ok(())
+}
+
+/// `01EF:3CDA`'s own writes (F315 item 2) [confirmed: `seg_01EF_06.asm` 3CDA-3DCB]: the human clubs `DS:DCBA` and `DCBB` are 0;
+/// the game state's byte +4 is 1 and +2 is 7; for the list places `i` = 0x11 ..= 0x14 the club's byte +0x38 is `DS:[0x2A1 + i]`;
+/// for the places 1 ..= 0xB0 its byte +0x39 is `DS:[0x93F7 + f]` with `f` the club's formation byte; the 0x25-byte block at the
+/// state's +0xA8 gets its last 8 bytes (+0xC5) and the bytes +0x18, +0x19, +0x15 and +0x04 set to 1 (`24BC:0222`), and is
+/// moved to +0xCD (`26C9:0A12`). The tables come from the player's `1-0.EXE`.
+pub fn builder_writes(world: &mut GuestWorld) -> Result<(), Unported> {
+    let none = Unported("DS:02A1 / DS:93F7 (no 1-0.EXE attached, or a short one)");
+    world.set_u8(Region::HumanClubs, 0, 0);
+    world.set_u8(Region::HumanClubs, 1, 0);
+    world.set_u8(Region::State, 4, 1);
+    world.set_u8(Region::State, 2, 7);
+    for i in 0x11..=0x14usize {
+        let club = usize::from(world.u8(Region::TableOrder, i - 1));
+        let v = world.ds(0x2A1 + i, 1).ok_or(none)?[0];
+        world.set_u8(Region::Clubs62, RECORD * (club - 1) + 0x38, v);
+    }
+    for i in 1..=0xB0usize {
+        let club = usize::from(world.u8(Region::TableOrder, i - 1));
+        let f = usize::from(world.league_region(LeagueRegion::ClubBlockC)[club - 1]);
+        let v = world.ds(0x93F7 + f, 1).ok_or(none)?[0];
+        world.set_u8(Region::Clubs62, RECORD * (club - 1) + 0x39, v);
+    }
+    for k in 0x1D..0x1D + 8 {
+        world.set_u8(Region::State, 0xA8 + k, 1);
+    }
+    for k in [0x18, 0x19, 0x15, 0x04] {
+        world.set_u8(Region::State, 0xA8 + k, 1);
+    }
+    let block: Vec<u8> = world.region(Region::State)[0xA8..0xA8 + 0x25].to_vec();
+    world.region_mut(Region::State)[0xCD..0xCD + 0x25].copy_from_slice(&block);
+    Ok(())
+}
+
+/// The new game's build: `01EF:3CDA`'s own writes, `25FD` (the clubs' scores and ranks), `3CB1` (the staff table) and
+/// `2CD1` of the first season (F171: the week 0, the season counter 1, the entrants, the calendar, the levels, the players
+/// `1B55:6284` where later seasons age them, the first cup rounds, the places' byte +0x38, the blend and the club links);
+/// it stops where the manager loop `0006:0B57` starts (the club browser `0006:07A1`, `0006:0AA0`: archaeology A10, not read).
+/// [designed] `Randomize` (`26C9:181A`, the DOS clock) is an outside input: the caller sets the seed word before the call
+/// (the build's draws before it use the program's start seed) and `randomize` is the seed `Randomize` leaves; the original's
+/// start seed is not read (archaeology A11), so the caller states it.
+pub fn build(world: &mut GuestWorld, rng: &mut GameRng, randomize: u16) -> Result<(), Unported> {
+    builder_writes(world)?;
+    Clubs::new(world, rng)?.score_and_rank();
+    staff_table(world, rng);
+    world.set_u8(Region::State, 0, 0);
+    let season = world.u8(Region::State, 1).wrapping_add(1);
+    world.set_u8(Region::State, 1, season);
+    if season != 1 {
+        return Err(Unported("the build of a game past its first season"));
+    }
+    rng.set_seed(world.image_mut(), randomize);
+    {
+        let mut head = Head::new(world, rng)?;
+        head.entrants()?;
+        head.calendar();
+    }
+    Clubs::new(world, rng)?.levels();
+    players(world, rng)?;
+    Cups { world, rng }.round(8, 3)?;
+    Cups { world, rng }.round(0x17, 4)?;
+    for i in 1..=CLUBS {
+        let club = usize::from(world.u8(Region::TableOrder, i - 1));
+        world.set_u8(Region::Clubs62, RECORD * (club - 1) + 0x38, 10);
+    }
+    let mut clubs = Clubs::new(world, rng)?;
+    clubs.blend()?;
+    clubs.links()?;
+    Err(Unported("0006:07A1"))
 }
 
 pub fn run(_world: &mut GuestWorld, _rng: &mut GameRng, _inputs: &Inputs) -> Result<(), Unported> {

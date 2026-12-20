@@ -155,3 +155,37 @@ fn a_player_without_a_base_rating_stops_at_the_unwritten_byte() {
     let stop = new_game::players(&mut w, &mut guest_rng());
     assert_eq!(stop, Err(onenil_season::Unported("DS:D78F")));
 }
+
+/// The builder's own writes: the human clubs cleared, the state's bytes, the places' bytes from the executable's tables and
+/// the 0x25-byte block copied from +0xA8 to +0xCD.
+#[test]
+fn the_builders_own_writes() {
+    let mut spans: Vec<(usize, Vec<u8>)> = vec![(0x2A1 + 0x11, vec![71, 72, 73, 74])];
+    spans.push((0x93F7, (0..40).map(|i| 100 + i as u8).collect()));
+    let refs: Vec<(usize, &[u8])> = spans.iter().map(|(o, b)| (*o, b.as_slice())).collect();
+    let mut w = world(|_| 1).with_exe(std::sync::Arc::new(onenil_campaign::exe::Exe::synthetic(
+        &refs,
+    )));
+    for i in 0..176usize {
+        w.set_u8(Region::TableOrder, i, (176 - i) as u8);
+    }
+    w.set_u8(Region::HumanClubs, 0, 9);
+    w.set_u8(Region::State, 0xA8 + 3, 55);
+    new_game::builder_writes(&mut w).unwrap();
+    assert_eq!(w.u8(Region::HumanClubs, 0), 0);
+    assert_eq!(w.u8(Region::State, 4), 1);
+    assert_eq!(w.u8(Region::State, 2), 7);
+    // place 0x11 holds club 176 - 16 = 160
+    assert_eq!(w.u8(Region::Clubs62, 62 * 159 + 0x38), 71);
+    assert_eq!(w.u8(Region::Clubs62, 62 * 156 + 0x38), 74);
+    assert_eq!(
+        w.u8(Region::Clubs62, 62 * 175 + 0x39),
+        100,
+        "formation byte 0 of the empty league block"
+    );
+    for k in [0x18usize, 0x19, 0x15, 0x04, 0x1D, 0x24] {
+        assert_eq!(w.u8(Region::State, 0xA8 + k), 1);
+        assert_eq!(w.u8(Region::State, 0xCD + k), 1, "copied to +0xCD");
+    }
+    assert_eq!(w.u8(Region::State, 0xCD + 3), 55);
+}
