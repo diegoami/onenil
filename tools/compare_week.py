@@ -89,7 +89,7 @@ def compare(native, oracle, fields=None):
     for k in range(max(len(nd), len(od))):
         a = nd[k] if k < len(nd) else None
         b = od[k] if k < len(od) else None
-        if a is None or b is None or a[1] != b[1] or a[2] != b[2] or a[3] != b[3][0]:
+        if a is None or b is None or a[1] != b[1] or a[2] != b[2] or a[3] not in b[3]:
             chain = b[3] if b else []
             return {"kind": "draw", "index": k, "bound": b[1] if b else None, "value": b[2] if b else None,
                     "site": chain, "native": a, "site_owner": owner_of_site(chain),
@@ -163,6 +163,11 @@ def self_test():
     assert d and d["kind"] == "draw" and d["index"] == 0 and d["site"] == chain, d
     assert d["owner"] == "T170" and d["site_owner"] == "T174" and d["stopped_at"] == "0AB9:EAB6", d
     print(describe(1, d))
+    # a native draw names its caller's return address, which is an element of the oracle's chain (24BC:0D12 is the generator itself)
+    ok = {"draws": [(0, 16, 7, "0AB9:1A01")], "stop": None, "image": None}
+    assert compare(ok, {"draws": [(0, 16, 7, chain)], "image": None}) is None
+    wrong = {"draws": [(0, 16, 7, "0AB9:FFFF")], "stop": None, "image": None}
+    assert compare(wrong, {"draws": [(0, 16, 7, chain)], "image": None})["index"] == 0
     # equal draws, then a stop: the stop is the divergence, and it names its owner
     same = {"draws": [(0, 16, 7, chain[0])], "stop": "0AB9:EAB6", "image": None}
     d = compare(same, {"draws": [(0, 16, 7, chain)], "image": None})
