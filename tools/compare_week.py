@@ -192,6 +192,9 @@ def main():
     ap.add_argument("--weeks", default="1-4")
     ap.add_argument("--owner")
     ap.add_argument("--fields")
+    ap.add_argument("--watch", type=int, choices=[0, 1], default=0,
+                    help="Watch match of the oracle's run (the traces on disk are tools/week_oracle.py's; 0 is what T167 pinned)")
+    ap.add_argument("--record", help="write the first divergence (or the equal weeks) as a record, e.g. records/T182/first-divergence-r0001.json")
     a = ap.parse_args()
     if a.self_test:
         return self_test()
@@ -204,16 +207,24 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     native = run_native(a.source, weeks, out)
     fields = OWNERS[a.fields]["fields"] if a.fields else None
-    worst = None
+    worst, rows = None, []
     for w in weeks:
         if w > len(native):
             print(f"week {w}: not reached (the native week stopped earlier)")
+            rows.append({"week": w, "reached": False})
             break
-        d = compare(native[w - 1], load_oracle(w), fields)
+        o = load_oracle(w)
+        d = compare(native[w - 1], o, fields)
         print(describe(w, d))
+        rows.append({"week": w, "reached": True, "native_draws": len(native[w - 1]["draws"]),
+                     "oracle_draws": len(o["draws"]), "divergence": d and {k: v for k, v in d.items() if k != "image"}})
         if d is not None:
             worst = worst or d
             break
+    if a.record:
+        out = Path(a.record)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps({"source": a.source, "watch": a.watch, "weeks": rows}, indent=1, default=str) + "\n")
     if a.owner:
         return 1 if worst and worst["owner"] == a.owner else 0
     return 1 if worst else 0
