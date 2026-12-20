@@ -96,20 +96,20 @@ impl<'a> Players<'a> {
         Ok(Self { world, rng, tables })
     }
 
-    fn draw(&mut self, n: u16, site: &'static str) -> u16 {
+    pub(crate) fn draw(&mut self, n: u16, site: &'static str) -> u16 {
         self.rng.draw(self.world.image_mut(), n, site)
     }
-    fn p8(&self, id: u16, k: usize) -> u8 {
+    pub(crate) fn p8(&self, id: u16, k: usize) -> u8 {
         self.world.u8(Region::Players8, 8 * usize::from(id) + k)
     }
-    fn set_p8(&mut self, id: u16, k: usize, v: u8) {
+    pub(crate) fn set_p8(&mut self, id: u16, k: usize, v: u8) {
         self.world
             .set_u8(Region::Players8, 8 * usize::from(id) + k, v);
     }
-    fn p15(&self, id: u16, k: usize) -> u8 {
+    pub(crate) fn p15(&self, id: u16, k: usize) -> u8 {
         self.world.u8(Region::Players15, 15 * usize::from(id) + k)
     }
-    fn set_p15(&mut self, id: u16, k: usize, v: u8) {
+    pub(crate) fn set_p15(&mut self, id: u16, k: usize, v: u8) {
         self.world
             .set_u8(Region::Players15, 15 * usize::from(id) + k, v);
     }
@@ -157,7 +157,7 @@ impl<'a> Players<'a> {
     }
 
     /// `1B55:5284(id)`: `p8[4]` from `p8[3]`, the age and `p8[2]`.
-    fn age_penalty(&mut self, id: u16) {
+    pub(crate) fn age_penalty(&mut self, id: u16) {
         let v = aged_rating(self.p8(id, 3), self.p8(id, 1), self.p8(id, 2));
         self.set_p8(id, 4, v);
     }
@@ -190,7 +190,7 @@ impl<'a> Players<'a> {
     }
 
     /// `1B55:53FB(id)` (F178): the bits of `p15[0xA]` from the position byte `p8[6]`; no draw.
-    fn role_bits(&mut self, id: u16) {
+    pub(crate) fn role_bits(&mut self, id: u16) {
         let mut b = self.p15(id, 0xA);
         if self.hardness(id) < 4 {
             b = (b | 0x80) & !0x08; // 53C6: bit 8 set, bit 4 cleared
@@ -204,7 +204,7 @@ impl<'a> Players<'a> {
     }
 
     /// `1B55:6557(id)` with `6507`: the contract term from the age against the rating byte (F187 item 2.9).
-    fn contract(&mut self, id: u16) {
+    pub(crate) fn contract(&mut self, id: u16) {
         let (age, r) = (i32::from(self.p8(id, 1)), i32::from(self.p8(id, 2)));
         let t = if age > r + 2 {
             self.tables.terms[1]

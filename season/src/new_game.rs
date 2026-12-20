@@ -1,7 +1,8 @@
 //! [designed: T169] Stub for the new-game builder. Owner: T206. Until that task lands this
 //! returns `Unported("01EF:3CDA")` (F315: `1B55:0BA1` is the number-of-players box, not the builder); the port edits only this file.
+use crate::season_end::players::Players;
 use crate::{GameRng, Inputs, Unported};
-use onenil_campaign::guest::{GuestWorld, Region};
+use onenil_campaign::guest::{GuestWorld, LeagueRegion, Region};
 
 /// The task that ports this file.
 pub const OWNER: &str = "T206";
@@ -55,6 +56,144 @@ pub fn staff_table(world: &mut GuestWorld, rng: &mut GameRng) {
     }
 }
 
+/// The squad size by division level `DS:A262 + level` [confirmed: F187 item 1, `1B55:62B2`], the formation rows `DS:9404`
+/// (14 bytes a row), the slot map `DS:0D84`, the bases `DS:12DE` (age) and `DS:12CE` (rating), the divisors `DS:12CF`
+/// and the flag `DS:0DA4` are read from the player's own `1-0.EXE` (CLAUDE.md rule 17); none is copied here.
+fn table(world: &GuestWorld, at: usize, n: usize, what: &'static str) -> Result<Vec<u8>, Unported> {
+    world.ds(at, n).map(<[u8]>::to_vec).ok_or(Unported(what))
+}
+
+/// `1B55:6284` with `56E7` and `5516` (F187): every club's squad of a new game. For the clubs `c` = 1 ..= 176 the squad size
+/// is `DS:A262[level]`, the words are the ids `20 * (c - 1) + k`, and each player is set up by `56E7`, each seeded by his id.
+/// [confirmed: F187] The age `p8[1]` and the base rating `p8[3]` of a player exist before `56E7` (the original reads them,
+/// and draws an age only when the byte is 0): they are read from the world's player records. [designed] Where the base
+/// rating is 0 and `DS:0DA4` is 0 the original reads `[DS:D78F]`, a byte past the executable's initialised data that nothing
+/// ported writes: the routine stops there (`Unported("DS:D78F")`) rather than invent it.
+pub fn players(world: &mut GuestWorld, rng: &mut GameRng) -> Result<(), Unported> {
+    let mut p = Players::new(world, rng)?;
+    let sizes = table(p.world, 0xA262, 7, "DS:A262 (no 1-0.EXE attached)")?;
+    let rows = table(p.world, 0x9404, 14 * 32, "DS:9404 formation rows")?;
+    let slots = table(p.world, 0x0D84, 21, "DS:0D84 slot map")?;
+    let age_base = table(p.world, 0x12DE, 2, "DS:12DE age bases")?;
+    let rating_base = table(p.world, 0x12CE, 2, "DS:12CE rating bases")?;
+    let divisors = table(p.world, 0x12CF, 14, "DS:12CF divisors")?;
+    let flag = table(p.world, 0x0DA4, 1, "DS:0DA4")?[0];
+    for club in 1..=CLUBS {
+        let rec = RECORD * (club - 1);
+        let level = usize::from(p.world.u8(Region::Clubs62, rec + 0x37));
+        let size = *sizes.get(level).ok_or(Unported("DS:A262 past the table"))?;
+        p.world.set_u8(Region::Clubs62, rec + 0x32, size);
+        for k in 1..=usize::from(size) {
+            let id = (20 * (club - 1) + k) as u16;
+            p.world.set_u16(Region::Clubs62, rec + 2 * (k - 1), id);
+        }
+        for k in 1..=usize::from(size) {
+            let id = (20 * (club - 1) + k) as u16;
+            // 574A: the seed is the player's id; 5753: his club
+            p.world.set_u16(Region::Seed, 0, id);
+            p.set_p8(id, 0, club as u8);
+            let formation = usize::from(p.world.league_region(LeagueRegion::ClubBlockC)[club - 1]);
+            let slot = if k < 14 { k } else { usize::from(slots[k]) };
+            let position = *rows
+                .get(14 * formation + slot)
+                .ok_or(Unported("DS:9404 past the rows"))?;
+            p.set_p8(id, 7, position);
+            p.set_p8(id, 6, position);
+            let v = p.draw(16, "1B55:57BB") as u8;
+            p.set_p8(id, 5, v);
+            let kp = usize::from(position == 0);
+            if p.p8(id, 1) == 0 {
+                let r1 = p.draw(7, "1B55:57D0") as u8;
+                let r2 = p.draw(7, "1B55:57D8") as u8;
+                p.set_p8(id, 1, age_base[kp].wrapping_sub(r2).wrapping_add(r1));
+            }
+            // 535B
+            let age = p.p8(id, 1);
+            let ra = p.draw(3, "1B55:5378") as u8;
+            let rb = p.draw(3, "1B55:5380") as u8;
+            let mut r = rating_base[kp].wrapping_add(rb).wrapping_sub(ra);
+            while i32::from(r) + 6 < i32::from(age) {
+                r = r.wrapping_add(1);
+            }
+            p.set_p8(id, 2, r);
+            if flag != 0 {
+                let rank = p.world.u8(Region::Clubs62, rec + 0x33);
+                p.set_p8(id, 3, 0xB0u8.wrapping_sub(rank).wrapping_add(0x50));
+            } else if p.p8(id, 3) == 0 {
+                return Err(Unported("DS:D78F"));
+            }
+            p.age_penalty(id);
+            let rating = p.p8(id, 4);
+            p.set_p15(id, 9, rating);
+            let v = p.draw(32, "1B55:5887") as u8;
+            p.set_p15(id, 6, v);
+            if p.rng
+                .chance(p.world.image_mut(), u16::from(size), "1B55:58B1")
+            {
+                p.set_p15(id, 0xD, 2);
+            } else {
+                p.contract(id);
+            }
+            let v = p.draw(57, "1B55:58EA") as u8;
+            let c = p.p15(id, 0xC).wrapping_sub(v);
+            p.set_p15(id, 0xC, c);
+            if p.p8(id, 4) > 0xB4 {
+                let bits = p.p15(id, 0xB);
+                p.set_p15(id, 0xB, bits | 1);
+            }
+            p.role_bits(id);
+            p.fitness_reset(id);
+            words_5516(&mut p, id, &divisors)?;
+        }
+    }
+    Ok(())
+}
+
+/// `1B55:5516(id)` (F187 item 2.12): the seed is the id again; the word `p15[0..1]` is the sum of a `random(32)` for each
+/// age from 20 to the player's age whose `random(2)` is 1, and `p15[2..3]` follows from it.
+fn words_5516(p: &mut Players, id: u16, divisors: &[u8]) -> Result<(), Unported> {
+    p.world.set_u16(Region::Seed, 0, id);
+    p.set_p15(id, 0, 0);
+    p.set_p15(id, 1, 0);
+    p.set_p15(id, 2, 0);
+    p.set_p15(id, 3, 0);
+    let age = u16::from(p.p8(id, 1));
+    let mut w: u16 = 0;
+    if age >= 20 {
+        for _ in 20..=age {
+            if p.rng.coin(p.world.image_mut(), "1B55:5575") {
+                w = w.wrapping_add(p.draw(32, "1B55:5580"));
+            }
+        }
+    }
+    p.world.set_u16(Region::Players15, 15 * usize::from(id), w);
+    if w == 0 {
+        return Ok(());
+    }
+    let position = usize::from(p.p8(id, 7));
+    if position == 0 {
+        let a1 = p.draw(w >> 1, "1B55:55B2");
+        let a2 = p.draw(w, "1B55:55C0");
+        let v = w.wrapping_add(a2).wrapping_sub(a1);
+        p.world
+            .set_u16(Region::Players15, 15 * usize::from(id) + 2, v);
+    } else {
+        let div = *divisors
+            .get(position)
+            .filter(|d| **d != 0)
+            .ok_or(Unported("DS:12CF divisor"))?;
+        let q = w / u16::from(div);
+        let a1 = p.draw(((q as i16) / 2) as u16, "1B55:560C");
+        let a2 = p.draw(q, "1B55:5615");
+        let v = (q.wrapping_add(a2).wrapping_sub(a1)) as i16;
+        if v > 0 {
+            p.world
+                .set_u16(Region::Players15, 15 * usize::from(id) + 2, v as u16);
+        }
+    }
+    Ok(())
+}
+
 pub fn run(_world: &mut GuestWorld, _rng: &mut GameRng, _inputs: &Inputs) -> Result<(), Unported> {
     Err(Unported(ROUTINE))
 }
@@ -69,37 +208,85 @@ fn fnv(bytes: &[u8]) -> u32 {
     })
 }
 
-/// The rule differential's entry (`tools/diff_rules.py`, T168; the spec is `tools/diff/T206.py`): `staff <hex of the
-/// blob>` runs `01EF:3CB1` (seed, the 176 club records, the staff table); the answer is the seed and a 32-bit FNV-1a of
-/// the club records and the table afterwards.
+/// The blob of the `players` op: seed (2), per club its level, rank and formation byte, per id its age and base rating.
+const PLAYER_IDS: usize = 20 * CLUBS;
+const PLAYERS_BLOB: usize = 2 + 3 * CLUBS + 2 * PLAYER_IDS;
+
+/// [designed: T237] The differential reads the data-segment tables from the player's own `1-0.EXE` in `.cache`
+/// (`ONENIL_EXE` overrides), else the research listing (`Exe::for_differential`, differentials and tests only).
+fn diff_exe() -> Option<std::sync::Arc<onenil_campaign::exe::Exe>> {
+    use std::sync::OnceLock;
+    static EXE: OnceLock<Option<std::sync::Arc<onenil_campaign::exe::Exe>>> = OnceLock::new();
+    EXE.get_or_init(|| onenil_campaign::exe::Exe::for_differential().map(std::sync::Arc::new))
+        .clone()
+}
+
+fn unhex(hex: &str, n: usize) -> Option<Vec<u8>> {
+    if hex.len() != 2 * n {
+        return None;
+    }
+    (0..n)
+        .map(|i| u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).ok())
+        .collect()
+}
+
+/// The rule differential's entry (`tools/diff_rules.py`, T168; the spec is `tools/diff/T206.py`): `staff <hex>` runs
+/// `01EF:3CB1` (seed, the 176 club records, the staff table), `players <hex>` runs `1B55:6284` (seed, per club level, rank
+/// and formation byte, per id age and base rating); the answer is the seed and a 32-bit FNV-1a of what the routine may write.
 pub fn diff(input: &str) -> Option<String> {
     use onenil_campaign::world::{League, SAVE_SIZE};
     let mut words = input.split_whitespace();
-    if words.next()? != "staff" {
-        return None;
-    }
+    let op = words.next()?;
     let hex = words.next()?;
-    if hex.len() != 2 * DIFF_BLOB {
-        return None;
-    }
-    let b: Vec<u8> = (0..DIFF_BLOB)
-        .map(|i| u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).ok())
-        .collect::<Option<_>>()?;
+    let pool = 40usize;
     let mut save = vec![0u8; SAVE_SIZE];
     save[0] = 9;
     save[1..3].copy_from_slice(&1995u16.to_le_bytes());
-    let pool = 40usize;
     let mut data = vec![0u8; 16_299 + pool + 1 + 7_844 + 3_921 * 2 + 176 * 2 + 528 + 3_920 * 2];
     data[..3].copy_from_slice(&save[..3]);
     data[4..6].copy_from_slice(&(pool as u16).to_le_bytes());
-    let mut w = GuestWorld::load(save, League::new(data).ok()?).ok()?;
-    w.set_u16(Region::Seed, 0, u16::from_le_bytes([b[0], b[1]]));
-    let recs = 2 + CLUBS * RECORD;
-    w.region_mut(Region::Clubs62)[..CLUBS * RECORD].copy_from_slice(&b[2..recs]);
-    w.region_mut(Region::Dcc8)[..4 * DIFF_STAFF].copy_from_slice(&b[recs..]);
-    let mut rng = crate::guest_rng();
-    staff_table(&mut w, &mut rng);
-    let mut all = w.region(Region::Clubs62)[..CLUBS * RECORD].to_vec();
-    all.extend_from_slice(&w.region(Region::Dcc8)[..4 * DIFF_STAFF]);
-    Some(format!("{} {}", w.u16(Region::Seed, 0), fnv(&all)))
+    match op {
+        "staff" => {
+            let b = unhex(hex, DIFF_BLOB)?;
+            let mut w = GuestWorld::load(save, League::new(data).ok()?).ok()?;
+            w.set_u16(Region::Seed, 0, u16::from_le_bytes([b[0], b[1]]));
+            let recs = 2 + CLUBS * RECORD;
+            w.region_mut(Region::Clubs62)[..CLUBS * RECORD].copy_from_slice(&b[2..recs]);
+            w.region_mut(Region::Dcc8)[..4 * DIFF_STAFF].copy_from_slice(&b[recs..]);
+            let mut rng = crate::guest_rng();
+            staff_table(&mut w, &mut rng);
+            let mut all = w.region(Region::Clubs62)[..CLUBS * RECORD].to_vec();
+            all.extend_from_slice(&w.region(Region::Dcc8)[..4 * DIFF_STAFF]);
+            Some(format!("{} {}", w.u16(Region::Seed, 0), fnv(&all)))
+        }
+        "players" => {
+            let b = unhex(hex, PLAYERS_BLOB)?;
+            let formation_at = 16_299 + pool + 1 + 7_844 + 3_921 * 2;
+            for c in 0..CLUBS {
+                data[formation_at + c] = b[2 + 3 * c + 2];
+            }
+            let mut w = GuestWorld::load(save, League::new(data).ok()?)
+                .ok()?
+                .with_exe(diff_exe()?);
+            for c in 0..CLUBS {
+                w.set_u8(Region::Clubs62, RECORD * c + 0x37, b[2 + 3 * c]);
+                w.set_u8(Region::Clubs62, RECORD * c + 0x33, b[2 + 3 * c + 1]);
+            }
+            let ids = 2 + 3 * CLUBS;
+            for id in 1..=PLAYER_IDS {
+                let at = ids + 2 * (id - 1);
+                w.set_u8(Region::Players8, 8 * id + 1, b[at]);
+                w.set_u8(Region::Players8, 8 * id + 3, b[at + 1]);
+            }
+            let mut rng = crate::guest_rng();
+            if players(&mut w, &mut rng).is_err() {
+                return Some("unported".into());
+            }
+            let mut all = w.region(Region::Clubs62)[..CLUBS * RECORD].to_vec();
+            all.extend_from_slice(&w.region(Region::Players8)[..8 * (PLAYER_IDS + 1)]);
+            all.extend_from_slice(&w.region(Region::Players15)[..15 * (PLAYER_IDS + 1)]);
+            Some(format!("{} {}", w.u16(Region::Seed, 0), fnv(&all)))
+        }
+        _ => None,
+    }
 }
