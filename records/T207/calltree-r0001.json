@@ -1,0 +1,3090 @@
+{
+ "task": "T207",
+ "milestone": 1,
+ "pin": "0b8565b1",
+ "source": "One-Nil96/SAVE1.1-0, week 1, Watch match on",
+ "method": "the call closure of 0AB9:E1F2 in archaeology's calls.tsv (direct calls), annotated with tools/watched_coverage.py's map (T205); no draw trace: the oracle's Watch-on week (176,134 draws, F160) did not finish within 25 minutes here, so first draws per callee are not recorded (the Watch-off trace of T174's record covers E1F2's prologue)",
+ "closure_size": 495,
+ "by_segment": {
+  "0AB9": 258,
+  "26C9": 44,
+  "24BC": 43,
+  "232A": 31,
+  "1B55": 80,
+  "1998": 35,
+  "26B8": 4
+ },
+ "by_verdict": {
+  "native-read (partial)": 1,
+  "other segment (library: 1B55/232A/24BC/26C9/26B8)": 202,
+  "native-read": 193,
+  "adapter": 10,
+  "behind-adapter": 10,
+  "native-unread": 7,
+  "native-named": 65,
+  "native-named (partial)": 1,
+  "other-lane T172": 5,
+  "gap-read": 1
+ },
+ "not_read_by_a_findings_rule": {
+  "native-unread (the engine has it, no finding reads it)": [
+   "1998:02DF",
+   "1998:0B76",
+   "0AB9:C866",
+   "0AB9:1539",
+   "0AB9:ABD9",
+   "0AB9:DB68",
+   "0AB9:03E4"
+  ],
+  "gap-read (a finding reads it, the engine has none)": [
+   "0AB9:88DA (T213, done: kit colours)"
+  ],
+  "named_only (a finding names it, states no listing range)": [
+   "0AB9:E008",
+   "0AB9:D5D6",
+   "0AB9:D1DD",
+   "0AB9:AEB8",
+   "0AB9:8663",
+   "0AB9:8599",
+   "0AB9:0000",
+   "0AB9:67D0",
+   "0AB9:164F",
+   "0AB9:3155",
+   "0AB9:B6BD",
+   "0AB9:1455",
+   "0AB9:1AE2",
+   "0AB9:9F6E",
+   "0AB9:13B8",
+   "0AB9:10B9",
+   "0AB9:1000",
+   "0AB9:C4CD",
+   "0AB9:BAF6",
+   "0AB9:BBE2",
+   "0AB9:B271",
+   "0AB9:A0A4",
+   "0AB9:C3C6",
+   "0AB9:9FD0",
+   "0AB9:B42E",
+   "0AB9:8434",
+   "0AB9:DA41",
+   "1998:0A16",
+   "0AB9:0B53",
+   "0AB9:7423",
+   "0AB9:1E14",
+   "0AB9:6E28",
+   "1998:093F",
+   "0AB9:6B2F",
+   "0AB9:A94B",
+   "0AB9:A8A0",
+   "0AB9:6A7A",
+   "0AB9:19A0",
+   "0AB9:53D7",
+   "0AB9:52B6",
+   "0AB9:A4F2",
+   "0AB9:A34D",
+   "0AB9:A23C",
+   "0AB9:5083",
+   "1998:0134",
+   "1998:0100",
+   "0AB9:293A",
+   "0AB9:1A4C",
+   "0AB9:4EAA",
+   "0AB9:6CCE",
+   "0AB9:6849",
+   "1998:1394",
+   "0AB9:6489",
+   "0AB9:6305",
+   "0AB9:6589",
+   "0AB9:6549",
+   "0AB9:63E3",
+   "0AB9:7EF0",
+   "0AB9:7C3F",
+   "0AB9:DD02",
+   "0AB9:DBC6",
+   "0AB9:7D86",
+   "0AB9:0577",
+   "0AB9:B570",
+   "0AB9:86E9",
+   "0AB9:19CA"
+  ]
+ },
+ "other_lane": [
+  "0AB9:9EF3",
+  "0AB9:9CAC",
+  "0AB9:9B42",
+  "0AB9:9A67",
+  "0AB9:99C4"
+ ],
+ "routines": [
+  {
+   "routine": "0AB9:E1F2",
+   "engine": "hand-partial",
+   "verdict": "native-read (partial)",
+   "findings": "F2"
+  },
+  {
+   "routine": "26C9:0A12",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "24BC:0222",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "232A:026C",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "24BC:0243",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:4F89",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "24BC:0259",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:284E",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "26C9:0A67",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "26C9:0A2A",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "232A:076D",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "24BC:0D01",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "24BC:0CDC",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:2735",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "24BC:04FA",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:2700",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:0E7A",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1998:0C7A",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F178"
+  },
+  {
+   "routine": "1B55:7777",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:7688",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "24BC:0203",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:7541",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1998:0C23",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F178"
+  },
+  {
+   "routine": "1B55:53FB",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "232A:00D5",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:53C6",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "232A:00F8",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:4E0C",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "24BC:04C0",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1998:045C",
+   "engine": "adapter:statistics_display",
+   "verdict": "adapter",
+   "findings": "named: F16, F178, F279"
+  },
+  {
+   "routine": "26C9:0C6F",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "26C9:0BD2",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "232A:099B",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "24BC:0C17",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "24BC:0C58",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "24BC:098F",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "26B8:00B2",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "24BC:08C0",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "24BC:01C2",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "232A:0869",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "24BC:126D",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "24BC:066F",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "26C9:0B53",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "24BC:05C8",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "24BC:02B2",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "24BC:1CEC",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "24BC:1C96",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "24BC:1BE8",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "24BC:1B97",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "24BC:1B83",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "24BC:034B",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "24BC:0277",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "24BC:00E4",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "26C9:0B6D",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "24BC:0534",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "24BC:0098",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "24BC:0598",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "24BC:0568",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "24BC:0702",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "24BC:0637",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "232A:11E3",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "24BC:116A",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "26B8:00A7",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "232A:06E5",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "26C9:1986",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "232A:0795",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "26C9:0E1F",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "232A:0555",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "26C9:0BFE",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "232A:041B",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "232A:07C9",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "26C9:190A",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "26C9:1827",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "26C9:1843",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "232A:052F",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "24BC:0000",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "232A:039D",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "232A:030C",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "24BC:0294",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "232A:0283",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:724A",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:5C6E",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:44DC",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1998:03DB",
+   "engine": "behind",
+   "verdict": "behind-adapter",
+   "findings": "bare offset in: F176, F284"
+  },
+  {
+   "routine": "1998:039A",
+   "engine": "behind",
+   "verdict": "behind-adapter",
+   "findings": "bare offset in: F246, F284"
+  },
+  {
+   "routine": "1B55:1542",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "232A:01E3",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1998:022B",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F196"
+  },
+  {
+   "routine": "1998:0338",
+   "engine": "behind",
+   "verdict": "behind-adapter",
+   "findings": "bare offset in: F193, F202, F284"
+  },
+  {
+   "routine": "1998:02DF",
+   "engine": "generated",
+   "verdict": "native-unread",
+   "findings": "-"
+  },
+  {
+   "routine": "1998:0273",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F268"
+  },
+  {
+   "routine": "1998:00CD",
+   "engine": "adapter:restore_presentation_clock",
+   "verdict": "adapter",
+   "findings": "named: F6, F178"
+  },
+  {
+   "routine": "1998:00AB",
+   "engine": "behind",
+   "verdict": "behind-adapter",
+   "findings": "bare offset in: F249, F284"
+  },
+  {
+   "routine": "1998:0096",
+   "engine": "behind",
+   "verdict": "behind-adapter",
+   "findings": "bare offset in: F284"
+  },
+  {
+   "routine": "1998:0058",
+   "engine": "behind",
+   "verdict": "behind-adapter",
+   "findings": "named: F284"
+  },
+  {
+   "routine": "26B8:0094",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1998:00BA",
+   "engine": "presentation",
+   "verdict": "adapter",
+   "findings": "named: F6"
+  },
+  {
+   "routine": "1998:0085",
+   "engine": "behind",
+   "verdict": "behind-adapter",
+   "findings": "F268"
+  },
+  {
+   "routine": "26B8:007C",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "0AB9:E008",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "named: F2"
+  },
+  {
+   "routine": "232A:022E",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "232A:01C5",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1998:186C",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F195"
+  },
+  {
+   "routine": "0AB9:D904",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F196"
+  },
+  {
+   "routine": "1B55:1A1C",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:19CD",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:17F9",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:17C2",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "0AB9:D5D6",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "bare offset in: F22, F276, F279"
+  },
+  {
+   "routine": "26C9:0DAA",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "26C9:0D94",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "232A:0F8B",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "232A:0EC4",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "24BC:048C",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "24BC:042B",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "232A:0E60",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "232A:0203",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:4759",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:3108",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:142B",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:1334",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:0EE3",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:0EA2",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "0AB9:D29E",
+   "engine": "adapter:validate_menu_lineup",
+   "verdict": "adapter",
+   "findings": "-"
+  },
+  {
+   "routine": "232A:0098",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "0AB9:D1DD",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "named: F254"
+  },
+  {
+   "routine": "0AB9:CBF0",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F250"
+  },
+  {
+   "routine": "1B55:66EE",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:5E79",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "24BC:0D1C",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:5E5C",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:5CFB",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:5CA9",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:5C2F",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:5B3C",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:5A60",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:59C1",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:5975",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:535B",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:5284",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:4E81",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:1B8E",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1998:0B76",
+   "engine": "generated",
+   "verdict": "native-unread",
+   "findings": "-"
+  },
+  {
+   "routine": "0AB9:C866",
+   "engine": "generated",
+   "verdict": "native-unread",
+   "findings": "-"
+  },
+  {
+   "routine": "0AB9:AEB8",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "named: F161"
+  },
+  {
+   "routine": "0AB9:ADD0",
+   "engine": "adapter:replacement_announcement",
+   "verdict": "adapter",
+   "findings": "bare offset in: F25, F279"
+  },
+  {
+   "routine": "24BC:19A6",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "0AB9:8663",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "named: F161"
+  },
+  {
+   "routine": "0AB9:8599",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "bare offset in: F25, F26, F279"
+  },
+  {
+   "routine": "1B55:4F05",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:4A37",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "0AB9:1E9F",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F260"
+  },
+  {
+   "routine": "0AB9:1CBB",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F260"
+  },
+  {
+   "routine": "0AB9:0000",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "named: F2, F30, F284"
+  },
+  {
+   "routine": "0AB9:67D0",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "bare offset in: F14, F279"
+  },
+  {
+   "routine": "24BC:03D9",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "0AB9:164F",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "named: F28"
+  },
+  {
+   "routine": "0AB9:3155",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "named: F34"
+  },
+  {
+   "routine": "0AB9:21D7",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F260"
+  },
+  {
+   "routine": "0AB9:1ECC",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F260"
+  },
+  {
+   "routine": "0AB9:1CA1",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F260"
+  },
+  {
+   "routine": "0AB9:1539",
+   "engine": "generated",
+   "verdict": "native-unread",
+   "findings": "-"
+  },
+  {
+   "routine": "1B55:4EBF",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "0AB9:B6BD",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "bare offset in: F263, F279"
+  },
+  {
+   "routine": "1B55:1FF1",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "0AB9:95B3",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F212"
+  },
+  {
+   "routine": "1B55:478C",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "0AB9:8D6F",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F212"
+  },
+  {
+   "routine": "1B55:4DC2",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:4D0C",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:4C4A",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:4B4A",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:485D",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:483C",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:0F95",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "26C9:0C9C",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "26C9:0B91",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1998:0B9E",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F213"
+  },
+  {
+   "routine": "1B55:5634",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "0AB9:8B0B",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F213"
+  },
+  {
+   "routine": "0AB9:8A62",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F213"
+  },
+  {
+   "routine": "0AB9:8A0F",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F213"
+  },
+  {
+   "routine": "0AB9:8973",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F213"
+  },
+  {
+   "routine": "0AB9:577F",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F284"
+  },
+  {
+   "routine": "0AB9:1455",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "named: F33"
+  },
+  {
+   "routine": "0AB9:1AE2",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "named: F262, F264, F266, F269 ..."
+  },
+  {
+   "routine": "0AB9:9F6E",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "bare offset in: F17, F32, F33"
+  },
+  {
+   "routine": "0AB9:13B8",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "named: F32"
+  },
+  {
+   "routine": "0AB9:10B9",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "named: F29, F230, F268, F283"
+  },
+  {
+   "routine": "0AB9:1000",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "named: F29"
+  },
+  {
+   "routine": "0AB9:03BB",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F287"
+  },
+  {
+   "routine": "0AB9:033E",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F281"
+  },
+  {
+   "routine": "0AB9:1CD6",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F260"
+  },
+  {
+   "routine": "0AB9:0143",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F281"
+  },
+  {
+   "routine": "0AB9:02D7",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F287"
+  },
+  {
+   "routine": "0AB9:0207",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F287"
+  },
+  {
+   "routine": "0AB9:0F94",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F287"
+  },
+  {
+   "routine": "0AB9:0F42",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F287"
+  },
+  {
+   "routine": "0AB9:0E45",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F287"
+  },
+  {
+   "routine": "0AB9:0D7E",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F287"
+  },
+  {
+   "routine": "0AB9:09BD",
+   "engine": "adapter:commentary_display",
+   "verdict": "adapter",
+   "findings": "named: F287"
+  },
+  {
+   "routine": "0AB9:C4CD",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "named: F2"
+  },
+  {
+   "routine": "0AB9:C4B3",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F268"
+  },
+  {
+   "routine": "0AB9:C358",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F268"
+  },
+  {
+   "routine": "1B55:36B5",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:3673",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:364E",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:35F5",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:265B",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "0AB9:C0A3",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F207"
+  },
+  {
+   "routine": "1B55:6507",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:49D7",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1998:0D79",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F207"
+  },
+  {
+   "routine": "0AB9:C056",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F274"
+  },
+  {
+   "routine": "0AB9:BEA4",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F207"
+  },
+  {
+   "routine": "1B55:3875",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "0AB9:BAF6",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "bare offset in: F207"
+  },
+  {
+   "routine": "1B55:7B19",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "0AB9:BD5B",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F207"
+  },
+  {
+   "routine": "0AB9:BBE2",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "named: F289*"
+  },
+  {
+   "routine": "0AB9:BBA8",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F274"
+  },
+  {
+   "routine": "0AB9:BB79",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F274"
+  },
+  {
+   "routine": "0AB9:B271",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "bare offset in: F268, F279"
+  },
+  {
+   "routine": "232A:011D",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "0AB9:B0F5",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F283"
+  },
+  {
+   "routine": "0AB9:AC52",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F268"
+  },
+  {
+   "routine": "0AB9:ABD9",
+   "engine": "generated",
+   "verdict": "native-unread",
+   "findings": "-"
+  },
+  {
+   "routine": "0AB9:A0A4",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "named: F191, F207"
+  },
+  {
+   "routine": "1B55:67BD",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:678A",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:6447",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:6350",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:6308",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "0AB9:C3C6",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "named: F163"
+  },
+  {
+   "routine": "0AB9:AC87",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F254"
+  },
+  {
+   "routine": "0AB9:9FD0",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "named: F277"
+  },
+  {
+   "routine": "0AB9:95D1",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F276"
+  },
+  {
+   "routine": "0AB9:AD43",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F254"
+  },
+  {
+   "routine": "0AB9:9702",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F277"
+  },
+  {
+   "routine": "1B55:345A",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:3323",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:321F",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:50EB",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:101E",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:311E",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:10AF",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:2EFA",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:357B",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:0F3B",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:1F46",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:1E90",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1B55:1D7E",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "0AB9:966F",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F230"
+  },
+  {
+   "routine": "232A:0144",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "0AB9:B42E",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "bare offset in: F268, F279"
+  },
+  {
+   "routine": "0AB9:8434",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "named: F2"
+  },
+  {
+   "routine": "0AB9:DA41",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "bare offset in: F279"
+  },
+  {
+   "routine": "24BC:005A",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "0AB9:8354",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F276"
+  },
+  {
+   "routine": "0AB9:7A02",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F282*"
+  },
+  {
+   "routine": "1998:0A16",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "bare offset in: F242, F282*, F284"
+  },
+  {
+   "routine": "1998:0B3F",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F261"
+  },
+  {
+   "routine": "0AB9:79ED",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F273"
+  },
+  {
+   "routine": "1998:00D6",
+   "engine": "adapter:sound_delay",
+   "verdict": "adapter",
+   "findings": "named: F2, F6, F267, F279 ..."
+  },
+  {
+   "routine": "0AB9:78B7",
+   "engine": "adapter:neutral_watch_input",
+   "verdict": "adapter",
+   "findings": "bare offset in: F16, F20, F21, F22 ..."
+  },
+  {
+   "routine": "26C9:0116",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "26C9:05C6",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "26C9:0602",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "26C9:0232",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "26C9:0218",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "26C9:021F",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "26C9:022A",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "26C9:01FE",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "26C9:020A",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "26C9:01F0",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "232A:0256",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "0AB9:DB68",
+   "engine": "hand",
+   "verdict": "native-unread",
+   "findings": "-"
+  },
+  {
+   "routine": "0AB9:0B53",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "named: F2"
+  },
+  {
+   "routine": "232A:0507",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "232A:04A1",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "0AB9:7423",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "bare offset in: F278, F279, F281, F282*"
+  },
+  {
+   "routine": "1998:084B",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F261"
+  },
+  {
+   "routine": "1998:081B",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F261"
+  },
+  {
+   "routine": "1998:01E0",
+   "engine": "adapter:sound_burst",
+   "verdict": "adapter",
+   "findings": "named: F263, F267"
+  },
+  {
+   "routine": "232A:0240",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1998:015A",
+   "engine": "behind",
+   "verdict": "behind-adapter",
+   "findings": "named: F284, F287"
+  },
+  {
+   "routine": "26C9:1545",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "26C9:1736",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "26C9:1078",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "26C9:0FB5",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "26C9:1258",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "26C9:121C",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "26C9:117B",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "26C9:0FB1",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "26C9:149C",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "26C9:171D",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "26C9:1312",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "26C9:12F8",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "26C9:12EC",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "26C9:12DE",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "26C9:12D8",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "26C9:12C6",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "0AB9:6DC0",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F279"
+  },
+  {
+   "routine": "0AB9:6D83",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F278"
+  },
+  {
+   "routine": "0AB9:1E14",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "named: F278"
+  },
+  {
+   "routine": "0AB9:6935",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F281"
+  },
+  {
+   "routine": "0AB9:770E",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F281"
+  },
+  {
+   "routine": "24BC:0402",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "1998:087B",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F261"
+  },
+  {
+   "routine": "0AB9:6E28",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "named: F281"
+  },
+  {
+   "routine": "0AB9:20F5",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F260"
+  },
+  {
+   "routine": "0AB9:20C5",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F260"
+  },
+  {
+   "routine": "0AB9:1F0C",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F260"
+  },
+  {
+   "routine": "0AB9:1A38",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F262"
+  },
+  {
+   "routine": "1998:093F",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "named: F12, F262, F284"
+  },
+  {
+   "routine": "0AB9:5B21",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F263"
+  },
+  {
+   "routine": "0AB9:5AB6",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F263"
+  },
+  {
+   "routine": "0AB9:6B2F",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "bare offset in: F16, F20, F21, F22 ..."
+  },
+  {
+   "routine": "0AB9:A94B",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "bare offset in: F19, F22, F23, F200"
+  },
+  {
+   "routine": "1B55:500B",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "0AB9:A8A0",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "named: F23"
+  },
+  {
+   "routine": "0AB9:A837",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F279"
+  },
+  {
+   "routine": "0AB9:A7BB",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F268"
+  },
+  {
+   "routine": "0AB9:A741",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F268"
+  },
+  {
+   "routine": "0AB9:A613",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F268"
+  },
+  {
+   "routine": "0AB9:A5BE",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F268"
+  },
+  {
+   "routine": "0AB9:9882",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F200"
+  },
+  {
+   "routine": "0AB9:6A7A",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "bare offset in: F22, F279"
+  },
+  {
+   "routine": "0AB9:5996",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F263"
+  },
+  {
+   "routine": "0AB9:1DB7",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F284"
+  },
+  {
+   "routine": "0AB9:1D89",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F284"
+  },
+  {
+   "routine": "0AB9:5902",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F263"
+  },
+  {
+   "routine": "0AB9:57E3",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F263"
+  },
+  {
+   "routine": "0AB9:215D",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F260"
+  },
+  {
+   "routine": "0AB9:1F33",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F260"
+  },
+  {
+   "routine": "0AB9:1D3A",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F284"
+  },
+  {
+   "routine": "0AB9:1C7E",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F260"
+  },
+  {
+   "routine": "0AB9:19A0",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "named: F284"
+  },
+  {
+   "routine": "0AB9:5A81",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F263"
+  },
+  {
+   "routine": "0AB9:207F",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F260"
+  },
+  {
+   "routine": "0AB9:1DE2",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F284"
+  },
+  {
+   "routine": "0AB9:1A18",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F284"
+  },
+  {
+   "routine": "0AB9:5A06",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F263"
+  },
+  {
+   "routine": "0AB9:59B7",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F263"
+  },
+  {
+   "routine": "0AB9:55EF",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F273"
+  },
+  {
+   "routine": "0AB9:54E2",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F273"
+  },
+  {
+   "routine": "0AB9:53D7",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "named: F156"
+  },
+  {
+   "routine": "24BC:0D3F",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "0AB9:52B6",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "bare offset in: F16, F20"
+  },
+  {
+   "routine": "0AB9:A4F2",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "bare offset in: F20"
+  },
+  {
+   "routine": "0AB9:A464",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F279"
+  },
+  {
+   "routine": "0AB9:A3D6",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F279"
+  },
+  {
+   "routine": "0AB9:A34D",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "named: F7"
+  },
+  {
+   "routine": "0AB9:A23C",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "bare offset in: F20, F200, F246, F279"
+  },
+  {
+   "routine": "0AB9:5267",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F284"
+  },
+  {
+   "routine": "0AB9:4F95",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F287"
+  },
+  {
+   "routine": "0AB9:1F5E",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F260"
+  },
+  {
+   "routine": "0AB9:1E4E",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F260"
+  },
+  {
+   "routine": "0AB9:5083",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "named: F7, F195"
+  },
+  {
+   "routine": "0AB9:2CB4",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F284"
+  },
+  {
+   "routine": "0AB9:1E28",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F284"
+  },
+  {
+   "routine": "0AB9:537C",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F270"
+  },
+  {
+   "routine": "0AB9:72BB",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F282*"
+  },
+  {
+   "routine": "0AB9:70D5",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F278"
+  },
+  {
+   "routine": "0AB9:6F98",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F278"
+  },
+  {
+   "routine": "0AB9:1F99",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F260"
+  },
+  {
+   "routine": "0AB9:6F6E",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F278"
+  },
+  {
+   "routine": "0AB9:60CA",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F282*"
+  },
+  {
+   "routine": "0AB9:5FAB",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F273"
+  },
+  {
+   "routine": "0AB9:2CCD",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F269"
+  },
+  {
+   "routine": "0AB9:2625",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F266"
+  },
+  {
+   "routine": "1998:0134",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "named: F266, F269, F272, F290"
+  },
+  {
+   "routine": "1998:0100",
+   "engine": "partial",
+   "verdict": "native-named (partial)",
+   "findings": "named: F261"
+  },
+  {
+   "routine": "0AB9:2505",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F265"
+  },
+  {
+   "routine": "0AB9:2304",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F260"
+  },
+  {
+   "routine": "0AB9:2029",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F260"
+  },
+  {
+   "routine": "0AB9:1BD6",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F262"
+  },
+  {
+   "routine": "0AB9:1CEC",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F262"
+  },
+  {
+   "routine": "0AB9:24EB",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F265"
+  },
+  {
+   "routine": "0AB9:293A",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "named: F265"
+  },
+  {
+   "routine": "0AB9:2327",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F265"
+  },
+  {
+   "routine": "0AB9:1FD3",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F260"
+  },
+  {
+   "routine": "0AB9:1A4C",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "named: F264, F265"
+  },
+  {
+   "routine": "0AB9:3977",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F272"
+  },
+  {
+   "routine": "0AB9:3846",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F264"
+  },
+  {
+   "routine": "0AB9:3663",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F264"
+  },
+  {
+   "routine": "0AB9:3399",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F262"
+  },
+  {
+   "routine": "0AB9:32DA",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F262"
+  },
+  {
+   "routine": "0AB9:3098",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F262"
+  },
+  {
+   "routine": "0AB9:1E71",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F260"
+  },
+  {
+   "routine": "0AB9:325F",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F264"
+  },
+  {
+   "routine": "0AB9:5EB3",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F267"
+  },
+  {
+   "routine": "0AB9:5E09",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F267"
+  },
+  {
+   "routine": "0AB9:1C1E",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F284"
+  },
+  {
+   "routine": "0AB9:5DA3",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F267"
+  },
+  {
+   "routine": "0AB9:5D1F",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F267"
+  },
+  {
+   "routine": "0AB9:5CC4",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F263"
+  },
+  {
+   "routine": "0AB9:2BC6",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F266"
+  },
+  {
+   "routine": "0AB9:5CA1",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F267"
+  },
+  {
+   "routine": "0AB9:5C48",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F267"
+  },
+  {
+   "routine": "0AB9:2E53",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F266"
+  },
+  {
+   "routine": "0AB9:3B21",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F262"
+  },
+  {
+   "routine": "0AB9:2DB4",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F262"
+  },
+  {
+   "routine": "0AB9:2129",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F260"
+  },
+  {
+   "routine": "0AB9:5BC2",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F267"
+  },
+  {
+   "routine": "0AB9:5B52",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F267"
+  },
+  {
+   "routine": "0AB9:2C3D",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F266"
+  },
+  {
+   "routine": "0AB9:5728",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F267"
+  },
+  {
+   "routine": "0AB9:56EE",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F267"
+  },
+  {
+   "routine": "0AB9:561E",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F267"
+  },
+  {
+   "routine": "0AB9:4EAA",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "named: F284"
+  },
+  {
+   "routine": "0AB9:4E5C",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F270"
+  },
+  {
+   "routine": "0AB9:4613",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F270"
+  },
+  {
+   "routine": "0AB9:448C",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F293*"
+  },
+  {
+   "routine": "0AB9:4DFF",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F273"
+  },
+  {
+   "routine": "0AB9:4BE5",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F293*"
+  },
+  {
+   "routine": "0AB9:4B6B",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F270"
+  },
+  {
+   "routine": "0AB9:4B4C",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F263"
+  },
+  {
+   "routine": "0AB9:4B14",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F284"
+  },
+  {
+   "routine": "0AB9:4AB1",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F290"
+  },
+  {
+   "routine": "0AB9:3070",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F269"
+  },
+  {
+   "routine": "0AB9:2FAA",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F269"
+  },
+  {
+   "routine": "0AB9:2EFE",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F269"
+  },
+  {
+   "routine": "0AB9:2EEA",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F269"
+  },
+  {
+   "routine": "0AB9:2ED4",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F269"
+  },
+  {
+   "routine": "0AB9:47F1",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F273"
+  },
+  {
+   "routine": "0AB9:6CCE",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "bare offset in: F270, F273, F278, F279 ..."
+  },
+  {
+   "routine": "0AB9:69B8",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F279"
+  },
+  {
+   "routine": "0AB9:6849",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "bare offset in: F19, F279"
+  },
+  {
+   "routine": "1998:1394",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "named: F194"
+  },
+  {
+   "routine": "0AB9:6489",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "bare offset in: F279"
+  },
+  {
+   "routine": "0AB9:6305",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "bare offset in: F279"
+  },
+  {
+   "routine": "0AB9:6589",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "bare offset in: F19, F279"
+  },
+  {
+   "routine": "1998:09A3",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F261"
+  },
+  {
+   "routine": "0AB9:6549",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "bare offset in: F279"
+  },
+  {
+   "routine": "0AB9:63E3",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "bare offset in: F19, F279"
+  },
+  {
+   "routine": "0AB9:5A56",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F263"
+  },
+  {
+   "routine": "0AB9:4794",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F270"
+  },
+  {
+   "routine": "0AB9:474B",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F263"
+  },
+  {
+   "routine": "0AB9:3B5A",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F262"
+  },
+  {
+   "routine": "0AB9:1FB6",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F260"
+  },
+  {
+   "routine": "0AB9:4416",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F270"
+  },
+  {
+   "routine": "0AB9:43D2",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F263"
+  },
+  {
+   "routine": "0AB9:4267",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F290"
+  },
+  {
+   "routine": "0AB9:4218",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F270"
+  },
+  {
+   "routine": "0AB9:40C3",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F290"
+  },
+  {
+   "routine": "0AB9:4180",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F270"
+  },
+  {
+   "routine": "0AB9:3102",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F269"
+  },
+  {
+   "routine": "0AB9:406A",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F263"
+  },
+  {
+   "routine": "0AB9:3D66",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F272"
+  },
+  {
+   "routine": "0AB9:3D37",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F262"
+  },
+  {
+   "routine": "0AB9:3BCF",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F272"
+  },
+  {
+   "routine": "0AB9:35F8",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F272"
+  },
+  {
+   "routine": "0AB9:350C",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F264"
+  },
+  {
+   "routine": "0AB9:340D",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F264"
+  },
+  {
+   "routine": "0AB9:2C84",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F266"
+  },
+  {
+   "routine": "0AB9:46D4",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F270"
+  },
+  {
+   "routine": "0AB9:4665",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F270"
+  },
+  {
+   "routine": "0AB9:00D6",
+   "engine": "adapter:clock_display",
+   "verdict": "adapter",
+   "findings": "named: F276"
+  },
+  {
+   "routine": "0AB9:0060",
+   "engine": "behind",
+   "verdict": "behind-adapter",
+   "findings": "F268"
+  },
+  {
+   "routine": "0AB9:0020",
+   "engine": "behind",
+   "verdict": "behind-adapter",
+   "findings": "F268"
+  },
+  {
+   "routine": "0AB9:8256",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F276"
+  },
+  {
+   "routine": "0AB9:7EF0",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "named: F276"
+  },
+  {
+   "routine": "232A:0783",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "24BC:0C81",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "0AB9:7EBE",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F276"
+  },
+  {
+   "routine": "0AB9:7C3F",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "named: F7"
+  },
+  {
+   "routine": "0AB9:DD02",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "named: F7, F156"
+  },
+  {
+   "routine": "0AB9:DBC6",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "bare offset in: F16, F17, F18, F19 ..."
+  },
+  {
+   "routine": "0AB9:D983",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F196"
+  },
+  {
+   "routine": "0AB9:7B7B",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F279"
+  },
+  {
+   "routine": "0AB9:760C",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F278"
+  },
+  {
+   "routine": "0AB9:75E5",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F278"
+  },
+  {
+   "routine": "0AB9:759A",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F278"
+  },
+  {
+   "routine": "0AB9:7E73",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F276"
+  },
+  {
+   "routine": "0AB9:7DD3",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F279"
+  },
+  {
+   "routine": "0AB9:7D86",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "bare offset in: F7"
+  },
+  {
+   "routine": "0AB9:7D53",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F279"
+  },
+  {
+   "routine": "0AB9:7CD4",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F273"
+  },
+  {
+   "routine": "0AB9:0577",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "named: F2"
+  },
+  {
+   "routine": "26C9:0C81",
+   "engine": null,
+   "verdict": "other segment (library: 1B55/232A/24BC/26C9/26B8)",
+   "findings": null
+  },
+  {
+   "routine": "0AB9:03E4",
+   "engine": "generated",
+   "verdict": "native-unread",
+   "findings": "-"
+  },
+  {
+   "routine": "0AB9:B570",
+   "engine": "generated",
+   "verdict": "native-named",
+   "findings": "named: F178"
+  },
+  {
+   "routine": "1998:0DAE",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F195"
+  },
+  {
+   "routine": "0AB9:B52C",
+   "engine": "generated",
+   "verdict": "native-read",
+   "findings": "F268"
+  },
+  {
+   "routine": "0AB9:9EF3",
+   "engine": "none",
+   "verdict": "other-lane T172",
+   "findings": "named: F200"
+  },
+  {
+   "routine": "0AB9:9CAC",
+   "engine": "none",
+   "verdict": "other-lane T172",
+   "findings": "F200"
+  },
+  {
+   "routine": "0AB9:9B42",
+   "engine": "none",
+   "verdict": "other-lane T172",
+   "findings": "F200"
+  },
+  {
+   "routine": "0AB9:9A67",
+   "engine": "none",
+   "verdict": "other-lane T172",
+   "findings": "F200"
+  },
+  {
+   "routine": "0AB9:99C4",
+   "engine": "none",
+   "verdict": "other-lane T172",
+   "findings": "F200"
+  },
+  {
+   "routine": "0AB9:88DA",
+   "engine": "none",
+   "verdict": "gap-read",
+   "findings": "F276"
+  },
+  {
+   "routine": "0AB9:86E9",
+   "engine": "hand",
+   "verdict": "native-named",
+   "findings": "named: F7"
+  },
+  {
+   "routine": "1998:09E9",
+   "engine": "hand",
+   "verdict": "native-read",
+   "findings": "F261"
+  },
+  {
+   "routine": "1998:0987",
+   "engine": "hand",
+   "verdict": "native-read",
+   "findings": "F261"
+  },
+  {
+   "routine": "0AB9:19CA",
+   "engine": "hand",
+   "verdict": "native-named",
+   "findings": "named: F2, F6, F7"
+  }
+ ]
+}
