@@ -9,7 +9,7 @@
 //!
 //! Rows that are not this task's (`0596` sponsorship, `0278` TV and radio, `04DB` ground
 //! maintenance, `051B` the season-end hand-out: T177) run through a hook between the staff row and
-//! `0380`, in the original's order; until a hook is installed the step stops at `Unported("06E8:0596")`.
+//! `0380`, in the original's order; `run` passes `income::weekly_rows` (T177).
 //!
 //! [designed] The two tables the rules read are the executable's own data (the wage table `DS:9828`,
 //! 256 words; the staff role table `DS:02DC`): original bytes, never in git (CLAUDE.md rule 14).
@@ -17,7 +17,6 @@
 //! (T237, the owner's decision of 2026-12-19); `run_with` takes them as a value.
 use crate::{GameRng, Inputs, Unported};
 use onenil_campaign::guest::{GuestWorld, Region};
-use std::sync::RwLock;
 
 /// The task that ports this file.
 pub const OWNER: &str = "T176";
@@ -127,19 +126,9 @@ impl WageTables {
     }
 }
 
-static ROWS_INSTALLED: RwLock<bool> = RwLock::new(false);
-
-/// T177's follow-up declares the income rows ported; until then `run` stops before them.
-pub fn declare_income_rows_ported() {
-    *ROWS_INSTALLED.write().unwrap() = true;
-}
-
 pub fn run(world: &mut GuestWorld, rng: &mut GameRng, _inputs: &Inputs) -> Result<(), Unported> {
     let tables = WageTables::from_world(world).ok_or(Unported("DS:9828 (no 1-0.EXE attached)"))?;
-    if !*ROWS_INSTALLED.read().unwrap() {
-        return Err(Unported("06E8:0596"));
-    }
-    run_with(world, rng, &tables, &mut |_, _, _| Ok(()))
+    run_with(world, rng, &tables, &mut super::income::weekly_rows)
 }
 
 fn dword(world: &GuestWorld, m: usize, field: usize) -> i32 {

@@ -168,7 +168,7 @@ it starts. Each task file is in [tasks/](tasks/README.md); each keeps its notes 
 | [T207](tasks/T207.md) watched match from a native preparation | G | M | M | T173, T205 | F39, F40, F124, F160 | **A8** |
 | T213, T216, … the watched ports T205 lists | G | M | ? | T205 | F260-F293 | **A8** |
 | [T210](tasks/T210.md) **Gate G** Watch on, byte for byte | G | main | L | T207, the ports, T198 | F160 | **A8** |
-| [T206](tasks/T206.md) the new game's world (0BA1) | N | S | M | T166, T180, T196 | F179, F181, F183, F184, F186, F187 | **A9, A11** |
+| [T206](tasks/T206.md) the new game's world (01EF:3CDA) | N | S | M | T166, T180, T196 | F179, F181, F183, F184, F186, F187 | **A9, A11** |
 | [T209](tasks/T209.md) new-game prompts and club choice | N | F | M | T206, T199 | F233-F238 | **A10** |
 | [T212](tasks/T212.md) **Gate N** a new game byte for byte | N | main | M | T206, T209, T182 | | **A9-A11** |
 
@@ -188,7 +188,7 @@ task, not a port (rule 16: "a rule not read yet is an open task, not behaviour")
 | A6 | `1B55:1735`, `1ADA` the finalists; `1B55:6B5A` the list's order at the season end; the tie-break flag's writer | T186, T195, T197 | F182, F185, F186 limits |
 | A7 | the callers of `1B55:36EA`: who makes offers for the human's players | T192's sales | F190, F208 limits |
 | A8 | the watched engine's 151 uncited routines; F282 (the match clock chain) and F293 merged | Gate G (now in the milestone) | week.md counts; unmerged branches |
-| A9 | `1B55:0BA1` the new-game builder end to end (its order and callees beyond F183's `3CB1` and F187's `56E7`) | T206 | only mentioned in F160, F233, F235, F236 |
+| A9 | the new-game builder `01EF:3CDA` end to end (corrected 2026-12-20: F315 places `1B55:0BA1` as F235's players box): its unread callees `232A:0085`, `0006:0AA0`, and the routines behind F318's 3,028-iteration loops | T206 | F315 (proposed); F318 unmapped |
 | A10 | `0006:07A1(0)` the club browser in the new-game mode | T209 | F237: "not read here" |
 | A11 | an oracle record of new games: the original's week-0 image for declared prompt answers, and its weeks 1-4 | T206, T212 | no such record exists |
 
