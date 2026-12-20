@@ -124,7 +124,10 @@ impl Machine {
     /// One week of the original (`01EF:4D08`), the machine carried: what a week leaves in the segment is
     /// there for the next one.
     pub fn advance(&mut self, rng: &mut GameRng, inputs: &Inputs) -> Result<WeekReport, Unported> {
-        let mut hooks = crate::week::hooks::MachineHooks { ds: &mut self.ds };
+        let mut hooks = crate::week::hooks::MachineHooks {
+            ds: &mut self.ds,
+            shown: false,
+        };
         crate::week::advance_with(&mut self.world, rng, inputs, &mut hooks)
     }
 }

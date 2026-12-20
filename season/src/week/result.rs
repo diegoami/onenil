@@ -1,15 +1,18 @@
-//! [confirmed: archaeology F196 item 4, F159, F158; F268 items 9-10 (`E532`, `E4CA`); F223 (`1998:1126`)] `0AB9:E679`, the result of a
-//! fixture, read from `seg_0AB9_21.asm` E679-E877 and `seg_1998_02.asm` 1126-11E9, as far as findings read it:
+//! [confirmed: archaeology F196 item 4, F159, F158; F268 items 9-10 (`E532`, `E4CA`); F223, F296 (`1998:1126`, T184's `staff_ratings::result`); the listing
+//! `seg_0AB9_21.asm` E679-E877] `0AB9:E679`, the result of a fixture, in the listing's order:
 //! 1. the score byte of the listed club (`232A:01C5`: the low nibble its goals `DS:D086`, the high nibble the opponent's `DS:D087`);
 //! 2. the played mark (E6D7-E73C: `matchday::mark_played`);
-//! 3. `E532(club)`: the club's best win and worst defeat record (F268 item 10, with `E4CA`, item 9), when the gate `DS:D6DD` is not 0;
-//! 4. `1998:1126(club, opponent)`: the staff moves of the result (F223 items 3-4), when the gate is not 0.
+//! 3. `E532(club)`: the club's best win and worst defeat (F268 items 9-10 with `E4CA`), when the gate `DS:D6DD` is not 0;
+//! 4. `1998:1126(club, opponent)`: T184's `staff_ratings::result` (the staff moves and the player side), with the cells `D0C4`, `D6E4`, `D6E6`, `D075`, `D146`;
+//! 5. `24BC:0203(D086, D087, 1)` swaps the two goal bytes; the opponent's mirror score byte; `E532(opponent)`;
+//! 6. `[frame - 6]` := 0xFFFF for a shown match (its `E5EF` flag), else the word `D086`; `1998:1897(club, [-5], [-6])` and `1897(opponent, [-6], [-5])`
+//!    (T175's `Squads::pass_club`, the gate `D6DD`): a shown match passes 255 goals each way;
+//! 7. kind 0: `1B55:2301(week, club)` (T183's league result); kind 6 in a group week (`1B55:1798`): `1B55:24C3` (T189's group result).
 //!
-//! [designed: T174] `1126` ends in the player-side update, `0F06` (or `10CA` for a flagged club with `DS:D075` = 0), which no finding reads
-//! (F223 item 5): the result stops there with `Unported("1998:0F06")` / `Unported("1998:10CA")` after the moves, so everything E679 does
-//! after `1126` (the opponent's mirror score byte, the squad passes `1998:1897`, the league and group tables) is not reached here; those
-//! parts are ported already (T175, T183, T189) and wire in behind it when the player side is read.
-use crate::week::matchday::{flagged, mark_played, Fixture};
+//! [designed: T174] Every cell it reads or writes is outside `tools/diff/machine_regions.json`'s differing regions.
+use crate::week::matchday::{mark_played, Fixture};
+use crate::week::staff_ratings::{self, MatchCells};
+use crate::week::{european_groups, league_round, squad_pass};
 use crate::{GameRng, Inputs, Unported};
 use onenil_campaign::guest::{GuestWorld, Region};
 
@@ -19,6 +22,13 @@ pub const OWNER: &str = "T174";
 pub const ROUTINE: &str = "0AB9:E679";
 /// `DS:D075`: the byte that picks `10CA` over `0F06` for a flagged club.
 pub const D075: usize = 0xD075;
+/// `DS:D0C4` (and `D0C5`), `DS:D146` (the word table of the match's scores), `DS:D086` (the goals), `DS:D6DD` (the gate).
+pub const D0C4: usize = 0xD0C4;
+pub const D146: usize = 0xD146;
+pub const GOALS: usize = 0xD086;
+pub const GATE: usize = 0xD6DD;
+const D6E4: usize = 0xD6E4;
+const D6E6: usize = 0xD6E6;
 
 fn cal(world: &GuestWorld, club: u8, week: u8, k: usize) -> u8 {
     world.u8(
@@ -71,92 +81,74 @@ fn best_and_worst(world: &mut GuestWorld, club: u8, week: u8, d086: u8, d087: u8
             d086.wrapping_add(d087.wrapping_mul(16)),
         );
         world.set_u8(Region::Clubs46, ptr, b);
-        world.set_u8(
-            Region::Clubs46,
-            ptr + 1,
-            // the record of club `b` at `D7C2 + 0x3E b - 7`: its byte +0x37 (the level)
-            world.u8(Region::Clubs62, (62 * usize::from(b)).wrapping_sub(7)),
-        );
+        // the record of club `b` at `D7C2 + 0x3E b - 7`: its byte +0x37 (the level)
+        let level = world.u8(Region::Clubs62, (62 * usize::from(b)).wrapping_sub(7));
+        world.set_u8(Region::Clubs46, ptr + 1, level);
     }
 }
 
-/// `1B55:265B(club)` (F204 item 2): `0xB1 - rec[0x33] + 0x10 - place`, the place the record's byte `+0x36` or, at 0, byte 5 of the first player.
-fn value(world: &GuestWorld, club: u8) -> i32 {
-    let at = 62 * (usize::from(club) - 1);
-    let place = match world.u8(Region::Clubs62, at + 0x36) {
-        0 => {
-            let first = usize::from(world.u16(Region::Clubs62, at));
-            world.u8(Region::Players8, 8 * first + 5)
-        }
-        p => p,
-    };
-    0xB1 - i32::from(world.u8(Region::Clubs62, at + 0x33)) + 0x10 - i32::from(place)
+fn word(ds: &[u8], at: usize) -> u16 {
+    u16::from_le_bytes([ds[at], ds[at + 1]])
 }
 
-/// `1B55:4A8F(club, move)` (F186): the ratings of the club's first two staff entries become `clamp(rating + move, 1, 0xB0)`.
-fn staff_move(world: &mut GuestWorld, club: u8, by: i32) {
-    let at = 62 * (usize::from(club) - 1);
-    for k in 0..2 {
-        let entry = usize::from(world.u16(Region::Clubs62, at + 0x28 + 2 * k));
-        if entry != 0 {
-            let r = (i32::from(world.u8(Region::Dcc8, 4 * entry + 2)) + by).clamp(1, 0xB0);
-            world.set_u8(Region::Dcc8, 4 * entry + 2, r as u8);
-        }
+/// The cells `1126`'s player side reads, from the data segment.
+fn match_cells(ds: &[u8]) -> MatchCells {
+    MatchCells {
+        scores: std::array::from_fn(|k| word(ds, D146 + 2 * k) as i16),
+        flags: [ds[D0C4], ds[D0C4 + 1]],
+        teams: [word(ds, D6E4), word(ds, D6E6)],
+        d075: ds[D075],
     }
 }
 
-/// `1998:1126(club, opponent)` as far as read (F223): the two staff moves when the gate is open, then the player-side update, unread.
-fn staff_moves(
+/// `0AB9:E679` for one fixture. `ds` is the machine's data segment (the match's goals, the gate and the cells `1126` reads); `shown` is the flag `E5EF` left
+/// in the caller's frame.
+pub fn post(
     world: &mut GuestWorld,
-    club: u8,
-    opponent: u8,
-    d086: u8,
-    d087: u8,
-    gate: u8,
-    d075: u8,
+    rng: &mut GameRng,
+    ds: &mut [u8],
+    fixture: &Fixture,
+    shown: bool,
 ) -> Result<(), Unported> {
-    let m = i32::from(d086.abs_diff(d087));
-    let trunc = |x: i32| x / 32; // `idiv` truncates toward 0, as Rust's `/`
-    let mut home = trunc(value(world, opponent) - value(world, club));
-    home += if d086 > d087 { m } else { -2 * m };
-    let mut away = trunc(value(world, club) - value(world, opponent));
-    away += if d087 > d086 { 2 * m } else { -m };
-    if gate != 0 {
-        staff_move(world, club, home);
-        staff_move(world, opponent, away);
-    }
-    Err(Unported(if flagged(world, club, opponent) && d075 == 0 {
-        "1998:10CA"
-    } else {
-        "1998:0F06"
-    }))
-}
-
-/// What the match left in `DS:D086`/`D087` (the listed club's goals, the opponent's) and the gate `DS:D6DD`, `DS:D075`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Played {
-    pub d086: u8,
-    pub d087: u8,
-    pub gate: u8,
-    pub d075: u8,
-}
-
-/// `0AB9:E679` for one fixture, as far as findings read it.
-pub fn post(world: &mut GuestWorld, fixture: &Fixture, played: &Played) -> Result<(), Unported> {
     let (club, week) = (fixture.club, fixture.week);
     let opponent = cal(world, club, week, 1);
-    set_score(world, club, week, played.d086, played.d087);
+    let gate = ds[GATE];
+    let (d086, d087) = (ds[GOALS], ds[GOALS + 1]);
+    set_score(world, club, week, d086, d087);
     mark_played(world, week, club);
-    best_and_worst(world, club, week, played.d086, played.d087, played.gate);
-    staff_moves(
+    best_and_worst(world, club, week, d086, d087, gate);
+    staff_ratings::result(
         world,
+        rng,
+        &match_cells(ds),
         club,
         opponent,
-        played.d086,
-        played.d087,
-        played.gate,
-        played.d075,
-    )
+        (d086, d087),
+        gate,
+    );
+    // `24BC:0203` swaps the two goal bytes; the opponent's mirror byte
+    ds.swap(GOALS, GOALS + 1);
+    let (d086, d087) = (ds[GOALS], ds[GOALS + 1]);
+    set_score(world, opponent, week, d086, d087);
+    best_and_worst(world, opponent, week, d086, d087, gate);
+    // `[frame - 6]`: 0xFFFF for a shown match, else the word `D086` (low byte the opponent's goals, high byte the listed club's)
+    let [low, high] = if shown {
+        [0xFF, 0xFF]
+    } else {
+        [ds[GOALS], ds[GOALS + 1]]
+    };
+    {
+        let mut squads = squad_pass::Squads::new(world, rng)?;
+        squads.pass_club(club, u16::from(high), u16::from(low), gate);
+        squads.pass_club(opponent, u16::from(low), u16::from(high), gate);
+    }
+    let kind = cal(world, club, week, 0);
+    if kind == 0 {
+        league_round::result(world, week, club);
+    } else if kind == 6 && european_groups::is_group_week(world, week) {
+        european_groups::group_result(world, club, week)?;
+    }
+    Ok(())
 }
 
 /// The pipeline's step by itself: the result of a fixture needs the match's goals, which the hooks carry.
@@ -164,8 +156,7 @@ pub fn run(_world: &mut GuestWorld, _rng: &mut GameRng, _inputs: &Inputs) -> Res
     Err(Unported(ROUTINE))
 }
 
-/// The rule differential's entry (`tools/diff_rules.py`, T168): none yet (the prefix of E679 is covered by the unit tests; its
-/// differential waits for the player-side update to be read, F223 item 5).
+/// The rule differential's entry (`tools/diff_rules.py`, T168): none yet (its pieces carry their own: `1126` T184, `1897` T175, `2301` T183, `24C3` T189).
 pub fn diff(_input: &str) -> Option<String> {
     None
 }
