@@ -5,7 +5,7 @@ use onenil_campaign::guest::Region;
 use onenil_campaign::world::{League, SAVE_SIZE};
 use onenil_season::machine::Machine;
 use onenil_season::week::matchday::Fixture;
-use onenil_season::week::shown::{play, ROUTINE, UNREAD_PREPARATION};
+use onenil_season::week::shown::{play, ROUTINE};
 use onenil_season::{guest_rng, Unported};
 use std::sync::Arc;
 
@@ -91,8 +91,8 @@ fn word(ds: &[u8], at: usize) -> u16 {
 fn the_prologue_sets_the_cells_seeds_the_match_and_fills_255_bytes() {
     let mut m = world(44);
     let (r, ds) = run(&mut m);
-    // both clubs are human: the loop passes and the next unread callee is `86E9`
-    assert_eq!(r, Err(Unported("0AB9:86E9")));
+    // both clubs are human: the loop passes; `86E9` runs as far as its callees are read and stops at `1998:09E9`
+    assert_eq!(r, Err(Unported("1998:09E9")));
     assert_eq!(
         (word(&ds, 0xD6E6), word(&ds, 0xD6E4), ds[0x0D2A], ds[0x0D29]),
         (130, 44, 1, 1)
@@ -101,6 +101,7 @@ fn the_prologue_sets_the_cells_seeds_the_match_and_fills_255_bytes() {
     let mut l = Lcg(4 + 58 * 2);
     let fill: Vec<u8> = (0..255).map(|_| (l.random(16) - 1) as u8).collect();
     assert_eq!(&ds[0xCF72..0xCF72 + 255], &fill[..]);
+    l.random(2); // `86E9`'s coin comes after the 255 draws
     assert_eq!(m.world.u16(Region::Seed, 0), l.0);
     assert_eq!(word(&ds, 0xD072), 130);
     assert_eq!(
@@ -125,12 +126,50 @@ fn a_status_nibble_other_than_1_and_a_venue_other_than_1_clear_the_flags() {
     assert_eq!((ds[0x0D2A], ds[0x0D29]), (0, 0));
 }
 
+/// A computer club 44 with a squad: ids 4401 ..= 4411, groups 1, the classes `class[k]` (p8[6]), age 25 (so `4E0C` = p8[5] - (p8[3] & 1) = 70 - 0).
+fn computer_squad(m: &mut Machine, classes: [u8; 11]) {
+    for (k, &class) in classes.iter().enumerate() {
+        let id = 4401 - 4401 + 100 + k as u16;
+        m.world.set_u16(Region::Clubs62, 62 * 43 + 2 * k, id);
+        for (i, v) in [44u8, 25, 25, 0, 70, 70, class, 1].iter().enumerate() {
+            m.world
+                .set_u8(Region::Players8, 8 * usize::from(id) + i, *v);
+        }
+        m.world
+            .set_u8(Region::Players15, 15 * usize::from(id) + 0xA, 0xFF); // stale: the reset clears it
+        m.world
+            .set_u8(Region::Players15, 15 * usize::from(id) + 8, 100);
+    }
+    m.world.set_u8(Region::Clubs62, 62 * 43 + 0x32, 11);
+}
+
 #[test]
-fn a_computer_club_gets_its_eleven_and_then_stops_at_the_unread_routine() {
-    // club 44 is a computer club: `9CAC` runs, then `9EF3` (no finding reads it) stops the match
+fn a_computer_club_is_selected_reset_and_strategised_then_the_match_starts_with_its_coin() {
+    // club 44 is a computer club (the other manager's club is 0): `9CAC`, `9EF3` (F375), `A23C` (F338), `86E9`'s coin
     let mut m = world(0);
-    let (r, _) = run(&mut m);
-    assert_eq!(r, Err(Unported(UNREAD_PREPARATION)));
+    computer_squad(&mut m, [0, 1, 2, 2, 3, 3, 4, 3, 3, 3, 3]);
+    let (r, ds) = run(&mut m);
+    // `86E9` then needs `1998:09E9`, which no finding reads
+    assert_eq!(r, Err(Unported("1998:09E9")));
+    // `9EF3` cleared byte +0xA, then `53FB` set its bits by the class: 0, 1, 3, 4: 0x10 + 0x01; 2: 0x10 + 0x20 + 0x02 (hardness 70: no 0x80)
+    let bits = |k: u16| {
+        m.world
+            .u8(Region::Players15, 15 * usize::from(100 + k) + 0xA)
+    };
+    assert_eq!(
+        [bits(0), bits(1), bits(2), bits(6)],
+        [0x11, 0x11, 0x32, 0x11]
+    );
+    // `86E9`: the five fills and the coin (one `random(2)` after the 255 draws of `19CA`)
+    assert!(ds[0xA530..0xA530 + 0x27D8].iter().all(|&b| b == 0xFF));
+    let mut l = Lcg(4 + 58 * 2);
+    for _ in 0..255 {
+        l.random(16);
+    }
+    let coin = l.random(2) == 1;
+    assert_eq!(ds[0xD0AD], u8::from(coin));
+    assert_eq!(m.world.u16(Region::Seed, 0), l.0);
+    assert_eq!(&ds[0xD0CC..0xD0D0], &[0, 0, 0, 0]);
 }
 
 #[test]
