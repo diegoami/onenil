@@ -10,6 +10,7 @@ fn rules() -> Vec<(&'static str, Rule)> {
     vec![
         ("week", onenil_season::week::diff),
         ("season_end::clubs", onenil_season::season_end::clubs::diff),
+        ("new_game", onenil_season::new_game::diff),
         ("season_end::head", onenil_season::season_end::head::diff),
         (
             "season_end::history",
@@ -45,6 +46,7 @@ fn rules() -> Vec<(&'static str, Rule)> {
             onenil_season::week::human_squads::diff,
         ),
         ("week::income", onenil_season::week::income::diff),
+        ("week::kit_colours", onenil_season::week::kit_colours::diff),
         (
             "week::league_round",
             onenil_season::week::league_round::diff,

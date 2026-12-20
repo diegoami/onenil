@@ -1,0 +1,256 @@
+{
+ "task": "T174",
+ "milestone": 1,
+ "pin": "0b8565b1",
+ "source": "One-Nil96/SAVE1.1-0, week 1, Watch match off",
+ "note": "The 'read' flag means a finding reads the routine's rule, not a map or a mention. '119CA' in the task text is 0AB9:19CA (the near call at E24C, listing 'call 0x119ca' is a 17-bit display of 0x19CA).",
+ "routine": "0AB9:E1F2 (253 listing lines E1F2-E478)",
+ "draws_inside_E1F2": {
+  "0AB9:E24F": {
+   "first": 0,
+   "count": 255,
+   "via": "0AB9:19CA <- 1A01 (n=16)"
+  },
+  "0AB9:E2D4": {
+   "first": 255,
+   "count": 1,
+   "via": "1B55:284E"
+  }
+ },
+ "draws_after": "the next draws (1,940 per site of 1998:14D0 / 14D8 via 193A, 1,472 of 0AB9:D9BD / D9CC via DD7C, ...) are in the match proper (E008 and callees) and E8F3; the oracle's site chain is capped at four return addresses, so the E1F2 frame is not in their chains",
+ "ds_written_before_first_draw": {
+  "method": "week_oracle.py --dump at DS@0AB9:E1F2 versus DS@232A:076D (the first RNG-stub hit is draw 0)",
+  "cells": [
+   {
+    "from": "0D2A",
+    "to": "0D2A",
+    "bytes": 1
+   },
+   {
+    "from": "A51C",
+    "to": "A51D",
+    "bytes": 2,
+    "what": "the RNG seed word (19CA seeds it)"
+   },
+   {
+    "from": "D1D0",
+    "to": "D1D3",
+    "bytes": 4
+   }
+  ]
+ },
+ "callees": [
+  {
+   "callee": "1998:00BA",
+   "site": "E1F6",
+   "role": "installs the timer (INT 1Ch) for the match clock",
+   "first_draw": null,
+   "draws": 0,
+   "status": "mapped only",
+   "finding": "F06 (the timer; harness view), F02 item (E1F2 calls 00BA/00CD/045C/0C7A)",
+   "read": false
+  },
+  {
+   "callee": "0AB9:19CA",
+   "site": "E24C",
+   "role": "seeds the match: RandSeed low word := b0 + 58*b1 of the record, then 255 draws of random(16) (fill loop at 1A01)",
+   "first_draw": 0,
+   "draws": 255,
+   "status": "read",
+   "finding": "F02 item 6 (seed rule); the 255-draw fill: F06, T205",
+   "read": true,
+   "note": "rule read in F02 item 6; the draw fill's bound/site read from the trace (n=16, site 24BC:0D12<232A:0779<0AB9:1A01<0AB9:E24F)"
+  },
+  {
+   "callee": "0AB9:88DA",
+   "site": "E25A",
+   "role": "the kit colours (home := D6E4, away := D6E6; the clash rule)",
+   "first_draw": null,
+   "draws": 0,
+   "status": "read",
+   "finding": "F276 item 2",
+   "read": true
+  },
+  {
+   "callee": "232A:026C",
+   "site": "E266",
+   "role": "Pascal runtime call (unmapped use here)",
+   "first_draw": null,
+   "draws": 0,
+   "status": "mentioned only",
+   "finding": "F268 (a mention)",
+   "read": false
+  },
+  {
+   "callee": "24BC:0222",
+   "site": "E274",
+   "role": "clears a block (the loader's fill)",
+   "first_draw": null,
+   "draws": 0,
+   "status": "read as a runtime helper",
+   "finding": "F05, F171, F188 (use as 'zero/fill the record')",
+   "read": true
+  },
+  {
+   "callee": "1B55:0E7A",
+   "site": "E28E",
+   "role": "the club is a human manager's",
+   "first_draw": null,
+   "draws": 0,
+   "status": "read",
+   "finding": "F158, F172",
+   "read": true
+  },
+  {
+   "callee": "0AB9:9CAC",
+   "site": "E2A3",
+   "role": "the computer club's eleven",
+   "first_draw": null,
+   "draws": 0,
+   "status": "read, ported (T172)",
+   "finding": "F200",
+   "read": true
+  },
+  {
+   "callee": "0AB9:9EF3",
+   "site": "E2B2",
+   "role": "zeroes p15[0xA] and calls 53FB",
+   "first_draw": null,
+   "draws": 0,
+   "status": "unread",
+   "finding": "F200: 'Not read here: 0AB9:9EF3'",
+   "read": false
+  },
+  {
+   "callee": "0AB9:A23C",
+   "site": "E2B9",
+   "role": "a selection helper (opposite first, own second)",
+   "first_draw": null,
+   "draws": 0,
+   "status": "partly read",
+   "finding": "F20 (the getter order), F200 'Not read here: A23C'",
+   "read": false
+  },
+  {
+   "callee": "0AB9:86E9",
+   "site": "E2D1",
+   "role": "counted among the match's callees (1 draw in F07)",
+   "first_draw": null,
+   "draws": null,
+   "status": "mentioned only",
+   "finding": "F07 (a count)",
+   "read": false
+  },
+  {
+   "callee": "1B55:284E",
+   "site": "E2D4",
+   "role": "the attendance (two draws, support of both clubs; D6E8:D6EA)",
+   "first_draw": 255,
+   "draws": 1,
+   "status": "read",
+   "finding": "F205 item 3",
+   "read": true,
+   "note": "the trace's draw 255 (site 0AB9:E2D4) is one draw; F205 says two draws per support, to be reconciled in M2"
+  },
+  {
+   "callee": "0AB9:DA41",
+   "site": "E2D9",
+   "role": "a screen/setup routine of the match (listed in F279's table of screens)",
+   "first_draw": null,
+   "draws": null,
+   "status": "unread",
+   "finding": "F279 (a table row, no rule)",
+   "read": false
+  },
+  {
+   "callee": "24BC:0222",
+   "site": "E2EA",
+   "role": "as above",
+   "first_draw": null,
+   "draws": 0,
+   "status": "read as a runtime helper",
+   "finding": "F05, F171",
+   "read": true
+  },
+  {
+   "callee": "0AB9:D5D6",
+   "site": "E300",
+   "role": "an editor boundary of the substitutions (F22: not reached)",
+   "first_draw": null,
+   "draws": null,
+   "status": "unread",
+   "finding": "F22 ('No D5D6 editor boundary is reached'), F279 (table)",
+   "read": false
+  },
+  {
+   "callee": "26C9:0A12",
+   "site": "E312 E326 E444",
+   "role": "copies the 4,000-byte text buffer to the screen",
+   "first_draw": null,
+   "draws": 0,
+   "status": "read (presentation)",
+   "finding": "F218-F221 (the copy)",
+   "read": true
+  },
+  {
+   "callee": "0AB9:DB68",
+   "site": "E42E",
+   "role": "unknown",
+   "first_draw": null,
+   "draws": null,
+   "status": "unread",
+   "finding": "none",
+   "read": false
+  },
+  {
+   "callee": "0AB9:E008",
+   "site": "E432",
+   "role": "the match proper: E008 -> 7D86 -> 7C3F -> DD02 (F07); the commentary print 0577, the shoot-out 8434",
+   "first_draw": null,
+   "draws": null,
+   "status": "mapped only",
+   "finding": "F07, F02, F268 (a mention)",
+   "read": false
+  },
+  {
+   "callee": "1998:045C",
+   "site": "E459",
+   "role": "a 1998 helper after the match (1, 0)",
+   "first_draw": null,
+   "draws": null,
+   "status": "mapped only",
+   "finding": "F16, F178 (order)",
+   "read": false
+  },
+  {
+   "callee": "0AB9:B570",
+   "site": "E45E",
+   "role": "a set-up helper (F178: after 045C and B570, before 00CD)",
+   "first_draw": null,
+   "draws": null,
+   "status": "mapped only",
+   "finding": "F178 (order)",
+   "read": false
+  },
+  {
+   "callee": "1998:0C7A",
+   "site": "E461",
+   "role": "the match preparation: sort, roles, formation byte",
+   "first_draw": null,
+   "draws": 0,
+   "status": "read, ported (T172 functions)",
+   "finding": "F178, F170",
+   "read": true
+  },
+  {
+   "callee": "1998:00CD",
+   "site": "E470",
+   "role": "restores the timer vector",
+   "first_draw": null,
+   "draws": 0,
+   "status": "mapped only",
+   "finding": "F06, F178 (order)",
+   "read": false
+  }
+ ]
+}
