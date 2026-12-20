@@ -154,7 +154,7 @@ fn club_word(world: &GuestWorld, club: usize, at: usize) -> u16 {
 
 /// [confirmed: F204 item 1-2] `1B55:265B(club)`: the club record's byte `+0x36`, else byte 5 of the
 /// 8-byte player entry of the club's first word.
-fn place_term(world: &GuestWorld, club: usize) -> i32 {
+pub fn place_term(world: &GuestWorld, club: usize) -> i32 {
     let place = world.u8(Region::Clubs62, 62 * (club - 1) + 0x36);
     if place != 0 {
         return i32::from(place);
