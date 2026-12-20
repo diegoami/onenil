@@ -238,9 +238,9 @@ pub fn run(_world: &mut GuestWorld, _rng: &mut GameRng, _inputs: &Inputs) -> Res
 }
 
 const BASE: usize = 5 + 176 * 7 + 4 * 1001;
-/// The player side's part of the blob: the seed (2), the two clubs' 20 slots of 6 bytes (word, `p8[0]`, `p8[7]`, `p15[6]`, `p15[0xB]`),
+/// The player side's part of the blob: the seed (2), the two clubs' byte `+0x3A` (2), the two clubs' 20 slots of 6 bytes (word, `p8[0]`, `p8[7]`, `p15[6]`, `p15[0xB]`),
 /// the cells (`D0C4` 2, `D6E4`/`D6E6` 4, `D075` 1, `D146` 41 words).
-const BLOB: usize = BASE + 2 + 2 * 20 * 6 + 2 + 4 + 1 + 82;
+const BLOB: usize = BASE + 2 + 2 + 2 * 20 * 6 + 2 + 4 + 1 + 82;
 
 fn fnv(bytes: &[u8]) -> u32 {
     bytes.iter().fold(0x811C_9DC5u32, |h, &b| {
@@ -293,7 +293,17 @@ pub fn diff(input: &str) -> Option<String> {
     }
     w.region_mut(Region::Dcc8)[..4 * 1001].copy_from_slice(&b[5 + 176 * 7..BASE]);
     w.set_u16(Region::Seed, 0, u16::from_le_bytes([b[BASE], b[BASE + 1]]));
-    let mut at = BASE + 2;
+    w.set_u8(
+        Region::Clubs62,
+        CLUB_RECORD * (usize::from(b[3]) - 1) + 0x3A,
+        b[BASE + 2],
+    );
+    w.set_u8(
+        Region::Clubs62,
+        CLUB_RECORD * (usize::from(b[4]) - 1) + 0x3A,
+        b[BASE + 3],
+    );
+    let mut at = BASE + 4;
     for club in [b[3], b[4]] {
         for k in 0..20usize {
             let word = u16::from_le_bytes([b[at], b[at + 1]]);

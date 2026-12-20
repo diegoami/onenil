@@ -8,7 +8,7 @@ archaeology's committed listing bytes under Unicorn; only the generator `232A:07
   answer: the seed and a 32-bit FNV-1a of the 15-byte player records afterwards
   ratings <hex of the blob>  `1998:1126` with `10CA`, `0F06`, `0F7E`, `0E25`, `0DD5`, `0DAE`, `1B55:265B`, `4A8F`, `1998:1B99`, `24BC:0259`;
                              blob: gate(1) goals D086 D087, home, away, per club rank, place, words +0x28 and +0x2A, the 5th byte of its first
-                             player (7 bytes x 176), the staff table (1001 x 4), the seed (2), the two clubs' 20 slots (word, p8[0], p8[7],
+                             player (7 bytes x 176), the staff table (1001 x 4), the seed (2), the two clubs' byte +0x3A (2), the two clubs' 20 slots (word, p8[0], p8[7],
                              p15[6], p15[0xB]), the cells D0C4/D0C5, D6E4, D6E6, D075 and the 41 words of D146;
                              answer: the seed and a 32-bit FNV-1a of the staff table and the 15-byte records afterwards
 """
@@ -43,6 +43,7 @@ def ratings_state(rng):
     for k in range(1001):
         staff[4 * k + 2] = rng.choice([1, 0xB0, rng.randrange(256), rng.randrange(1, 0xB1), rng.randrange(1, 0xB1)])
     ext = bytearray(rng.randrange(65536).to_bytes(2, "little"))
+    ext += bytes([rng.choice([0, 1, 0x3A]), rng.choice([0, 0, 1])])        # byte +0x3A of the home and the away club
     teams = [clubs[0], clubs[1], rng.randrange(1, 177)]
     for club in clubs:
         for k in range(1, 21):
@@ -147,7 +148,8 @@ class Machine:
             recs[62 * c:62 * c + 2] = first.to_bytes(2, "little")
             p8[8 * first + 5] = b[r + 6]
         p15 = bytearray(15 * (IDS + 1))
-        at = base + 2
+        recs[62 * (home - 1) + 0x3A], recs[62 * (away - 1) + 0x3A] = b[base + 2], b[base + 3]
+        at = base + 4
         for club in (home, away):
             for k in range(20):
                 word = int.from_bytes(b[at:at + 2], "little")
