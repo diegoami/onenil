@@ -1,0 +1,38 @@
+{
+ "source": "One-Nil96/SAVE1.1-0",
+ "pin": "0b8565b1b31432bd286cd6d908b0e7c960b02b8e",
+ "writes_before_first_draw": [
+  {
+   "cs_ip": "12DC:19ED",
+   "address": "DS:A51C",
+   "size": 2,
+   "value": 59,
+   "before": "dc5a012b",
+   "stack": [
+    "00CB",
+    "003A",
+    "3EC6",
+    "3EC6",
+    "E24F",
+    "0101"
+   ],
+   "draws": 0
+  },
+  {
+   "cs_ip": "2CDF:0CF1",
+   "address": "DS:A51C",
+   "size": 2,
+   "value": 25758,
+   "before": "3b00012b",
+   "stack": [
+    "0101",
+    "3E9C",
+    "0D12",
+    "2CDF",
+    "0010",
+    "A51C"
+   ],
+   "draws": 0
+  }
+ ]
+}
