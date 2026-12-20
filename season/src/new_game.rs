@@ -59,8 +59,47 @@ pub fn run(_world: &mut GuestWorld, _rng: &mut GameRng, _inputs: &Inputs) -> Res
     Err(Unported(ROUTINE))
 }
 
-/// The rule differential's entry (`tools/diff_rules.py`, T168): the port that replaces this stub
-/// answers one payload line with one result line.
-pub fn diff(_input: &str) -> Option<String> {
-    None
+/// The records the differential's blob holds: the 176 club records and the staff table's 1,001 entries.
+const DIFF_STAFF: usize = 1 + KINDS * ENTRIES;
+const DIFF_BLOB: usize = 2 + CLUBS * RECORD + 4 * DIFF_STAFF;
+
+fn fnv(bytes: &[u8]) -> u32 {
+    bytes.iter().fold(0x811C_9DC5u32, |h, &b| {
+        (h ^ u32::from(b)).wrapping_mul(0x0100_0193)
+    })
+}
+
+/// The rule differential's entry (`tools/diff_rules.py`, T168; the spec is `tools/diff/T206.py`): `staff <hex of the
+/// blob>` runs `01EF:3CB1` (seed, the 176 club records, the staff table); the answer is the seed and a 32-bit FNV-1a of
+/// the club records and the table afterwards.
+pub fn diff(input: &str) -> Option<String> {
+    use onenil_campaign::world::{League, SAVE_SIZE};
+    let mut words = input.split_whitespace();
+    if words.next()? != "staff" {
+        return None;
+    }
+    let hex = words.next()?;
+    if hex.len() != 2 * DIFF_BLOB {
+        return None;
+    }
+    let b: Vec<u8> = (0..DIFF_BLOB)
+        .map(|i| u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).ok())
+        .collect::<Option<_>>()?;
+    let mut save = vec![0u8; SAVE_SIZE];
+    save[0] = 9;
+    save[1..3].copy_from_slice(&1995u16.to_le_bytes());
+    let pool = 40usize;
+    let mut data = vec![0u8; 16_299 + pool + 1 + 7_844 + 3_921 * 2 + 176 * 2 + 528 + 3_920 * 2];
+    data[..3].copy_from_slice(&save[..3]);
+    data[4..6].copy_from_slice(&(pool as u16).to_le_bytes());
+    let mut w = GuestWorld::load(save, League::new(data).ok()?).ok()?;
+    w.set_u16(Region::Seed, 0, u16::from_le_bytes([b[0], b[1]]));
+    let recs = 2 + CLUBS * RECORD;
+    w.region_mut(Region::Clubs62)[..CLUBS * RECORD].copy_from_slice(&b[2..recs]);
+    w.region_mut(Region::Dcc8)[..4 * DIFF_STAFF].copy_from_slice(&b[recs..]);
+    let mut rng = crate::guest_rng();
+    staff_table(&mut w, &mut rng);
+    let mut all = w.region(Region::Clubs62)[..CLUBS * RECORD].to_vec();
+    all.extend_from_slice(&w.region(Region::Dcc8)[..4 * DIFF_STAFF]);
+    Some(format!("{} {}", w.u16(Region::Seed, 0), fnv(&all)))
 }
