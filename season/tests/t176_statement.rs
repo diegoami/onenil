@@ -122,7 +122,7 @@ fn a_manager_without_a_club_is_skipped() {
     assert_eq!(field(&w, 0x42), 0);
 }
 
-/// [designed: T176] until T177's rows are declared ported, the pipeline step stops at the first of them
+/// [designed: T176, T177] the pipeline step needs the executable's tables, then runs T177's rows as the hook
 /// (and, without an executable attached, at the table it cannot read).
 #[test]
 fn the_pipeline_step_stops_at_the_income_rows_until_t177() {
@@ -138,7 +138,7 @@ fn the_pipeline_step_stops_at_the_income_rows_until_t177() {
     })));
     assert!(WageTables::from_world(&w).is_some());
     let r = finance::run(&mut w, &mut guest_rng(), &Inputs::default());
-    assert_eq!(r, Err(Unported("06E8:0596")));
+    assert_eq!(r, Ok(()));
     // and the whole week still stops at an earlier step, a known stub
     let r = advance(&mut w, &mut guest_rng(), &Inputs::default());
     assert!(r.is_err());
