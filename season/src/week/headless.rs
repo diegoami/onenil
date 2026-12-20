@@ -196,8 +196,8 @@ pub fn play(
     if !needs_decider(world, club, week)? {
         return Ok(());
     }
-    // `24BC:0D1C(2)` is the runtime's 0-based Random: the draw's value 2 is its 1
-    let first = rng.draw(world.image_mut(), 2, "0AB9:EA63") == 2;
+    // `24BC:0D1C(2)` is `Random(2) = 1` (it tests the draw's value against 1: listing 0D2D)
+    let first = rng.draw(world.image_mut(), 2, "0AB9:EA63") == 1;
     let winner = if first { club } else { opponent };
     let at = 174 * (usize::from(winner) - 1) + 3 * (usize::from(week) - 1) + 2;
     let b = world.u8(Region::Clubs174, at);
@@ -210,7 +210,91 @@ pub fn run(_world: &mut GuestWorld, _rng: &mut GameRng, _inputs: &Inputs) -> Res
     Err(Unported(ROUTINE))
 }
 
-/// The rule differential's entry (`tools/diff_rules.py`, T168): the spec is `tools/diff/T171.py` (to come).
-pub fn diff(_input: &str) -> Option<String> {
-    None
+/// The rule differential's entry (`tools/diff_rules.py`; the spec is `tools/diff/T171.py`): `match seed week kind byteA byteB levelA levelB
+/// staff(4)` and 22 players (8 + 15 bytes): club 3 (players 1 ..= 11) plays club 9 (players 21 ..= 31) in the week; the answer is the goals, the eight
+/// values `D674 ..`, the score byte of club 3, the two calendar bytes and the seed, or `unported` at the unread two-legged test.
+pub fn diff(input: &str) -> Option<String> {
+    use crate::machine::Machine;
+    use onenil_campaign::world::{League, SAVE_SIZE};
+    let mut words = input.split_whitespace();
+    if words.next()? != "match" {
+        return None;
+    }
+    let n: Vec<u32> = words
+        .map(|w| w.parse().ok())
+        .collect::<Option<Vec<u32>>>()?;
+    if n.len() != 11 + 22 * 23 {
+        return None;
+    }
+    let (seed, week, kind) = (n[0] as u16, n[1] as u8, n[2] as u8);
+    let (byte_a, byte_b, level_a, level_b) = (n[3] as u8, n[4] as u8, n[5] as u8, n[6] as u8);
+    let mut save = vec![0u8; SAVE_SIZE];
+    save[0] = 9;
+    save[1..3].copy_from_slice(&1995u16.to_le_bytes());
+    let pool = 40usize;
+    let mut data = vec![0u8; 16_299 + pool + 1 + 7_844 + 3_921 * 2 + 176 * 2 + 528 + 3_920 * 2];
+    data[..3].copy_from_slice(&save[..3]);
+    data[4..6].copy_from_slice(&(pool as u16).to_le_bytes());
+    let exe = std::sync::Arc::new(onenil_campaign::exe::Exe::for_differential()?);
+    let mut m = Machine::load(exe, League::new(data).ok()?, save).ok()?;
+    m.set_u16(0xA51C, seed);
+    let ids: Vec<u16> = (1..=11).chain(21..=31).collect();
+    for (k, &id) in ids.iter().enumerate() {
+        let rec = &n[11 + 23 * k..11 + 23 * k + 23];
+        for (i, &b) in rec[..8].iter().enumerate() {
+            m.world
+                .set_u8(Region::Players8, 8 * usize::from(id) + i, b as u8);
+        }
+        for (i, &b) in rec[8..].iter().enumerate() {
+            m.world
+                .set_u8(Region::Players15, 15 * usize::from(id) + i, b as u8);
+        }
+    }
+    for (club, first, entries, level, byte, opp) in [
+        (3u8, 1u16, (5u16, 6u16), level_a, byte_a, 9u8),
+        (9, 21, (7, 8), level_b, byte_b, 3),
+    ] {
+        let at = 62 * (usize::from(club) - 1);
+        for k in 0..11u16 {
+            m.world
+                .set_u16(Region::Clubs62, at + 2 * usize::from(k), first + k);
+        }
+        m.world.set_u16(Region::Clubs62, at + 0x28, entries.0);
+        m.world.set_u16(Region::Clubs62, at + 0x2A, entries.1);
+        m.world.set_u8(Region::Clubs62, at + 0x37, level);
+        let cal = 174 * (usize::from(club) - 1) + 3 * (usize::from(week) - 1);
+        m.world.set_u8(Region::Clubs174, cal, kind);
+        m.world.set_u8(Region::Clubs174, cal + 1, opp);
+        m.world.set_u8(Region::Clubs174, cal + 2, byte);
+    }
+    for (e, b2) in [5usize, 6, 7, 8].into_iter().zip(&n[7..11]) {
+        m.world.set_u8(Region::Dcc8, 4 * e + 2, *b2 as u8);
+    }
+    let mut ds = m.ds_image();
+    ds[0xD4FB + 1] = 3;
+    let fixture = Fixture {
+        index: 1,
+        club: 3,
+        opponent: 9,
+        week,
+    };
+    let mut rng = crate::guest_rng();
+    match play(&mut m.world, &mut ds, &mut rng, &fixture) {
+        Ok(()) => {}
+        Err(Unported(DECIDER)) => return Some("unported".into()),
+        Err(_) => return None,
+    }
+    let mut out: Vec<u32> = vec![u32::from(ds[GOALS]), u32::from(ds[GOALS + 1])];
+    out.extend((0..8).map(|k| u32::from(word(&ds, VALUES + 2 * k))));
+    out.push(u32::from(
+        m.world.u8(Region::Clubs58, 58 * 2 + usize::from(week) - 1),
+    ));
+    for c in [3usize, 9] {
+        out.push(u32::from(m.world.u8(
+            Region::Clubs174,
+            174 * (c - 1) + 3 * (usize::from(week) - 1) + 2,
+        )));
+    }
+    out.push(u32::from(m.world.u16(Region::Seed, 0)));
+    Some(out.iter().map(u32::to_string).collect::<Vec<_>>().join(" "))
 }
