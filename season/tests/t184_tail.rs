@@ -132,3 +132,45 @@ fn the_value_gap_is_truncated_toward_zero_over_32() {
     assert_eq!(rating(&w, 90, 0), 100 + 2, "the weaker club gains the term");
     assert_eq!(rating(&w, 1, 0), 100 - 2);
 }
+
+/// F296: the player side. In a flagged match (`10CA`) a player's rating byte `+6` moves by the class of his offered value plus the
+/// step of `0DD5`; in an ordinary one (`0F06`) by two draws and the step. Both clamp to 1 ..= 32.
+#[test]
+fn the_player_side_steps_the_rating_bytes() {
+    use onenil_season::week::staff_ratings::MatchCells;
+    let mut w = staff_world(100);
+    for id in 1..=3520usize {
+        w.set_u8(Region::Players15, 15 * id + 6, 12); // a step of +1 (below 0x10)
+        w.set_u8(Region::Players8, 8 * id, 99); // a team that is neither side of the cells
+        w.set_u8(Region::Players8, 8 * id + 7, 1);
+    }
+    // the home club 40 and the away club 41 hold ids 20 (c - 1) + 1 ..= 11 in their slots 1 ..= 11 (the world's own)
+    w.set_u8(Region::Clubs62, 62 * 39 + 0x3A, 1); // a flagged match: 10CA
+    let mut cells = MatchCells::default();
+    cells.teams = [7, 8];
+    // the 'other' team 99 is side 0: scores[position]; class of 80 + 0x37 - 0x37 = 80 is +1
+    for position in 1..=20 {
+        cells.scores[position] = 80 + 0x37;
+    }
+    let mut rng = guest_rng();
+    staff_ratings::result(&mut w, &mut rng, &cells, 40, 41, (1, 0), 1);
+    assert_eq!(rng.draw_count(), 0, "10CA draws nothing");
+    let home_first = 20 * 39 + 1;
+    assert_eq!(
+        w.u8(Region::Players15, 15 * home_first + 6),
+        12 + 1 + 1,
+        "class +1, step +1"
+    );
+    // an ordinary match (0F06): draws, two per player of the first eleven of each club
+    let mut w = staff_world(100);
+    for id in 1..=3520usize {
+        w.set_u8(Region::Players15, 15 * id + 6, 30);
+    }
+    let mut rng = guest_rng();
+    staff_ratings::result(&mut w, &mut rng, &MatchCells::default(), 40, 41, (0, 0), 1);
+    assert_eq!(rng.draw_count(), 2 * 2 * 11);
+    for id in 20 * 39 + 1..=20 * 39 + 11 {
+        let r = w.u8(Region::Players15, 15 * id + 6);
+        assert!((1..=32).contains(&r), "rating {r} clamped");
+    }
+}
