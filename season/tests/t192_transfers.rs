@@ -3,8 +3,8 @@ use onenil_campaign::exe::Exe;
 use onenil_campaign::guest::{GuestWorld, Region};
 use onenil_season::guest_rng;
 use onenil_season::transfers::{
-    accepts, asking_price, default_bid, diff_tables, purchase, sale, squad_is_full, step_bid,
-    transfer_value, value, Tables, BID_MAX, ENTRY,
+    accepts, answer, asking_price, default_bid, diff_tables, purchase, sale, squad_is_full,
+    step_bid, transfer_value, value, Tables, BID_MAX, ENTRY,
 };
 use onenil_season::week::blank_world;
 use onenil_season::week::finance::WageTables;
@@ -286,4 +286,22 @@ fn the_witnessed_gould_purchase() {
         370_000,
         "Players bought 370,000"
     );
+}
+
+/// [derived: F355 C10, rule 12] the human's bid is not answered: the price rule as read contradicts the witnessed Gould purchase, so the answer stops
+/// naming `01EF:0B1F` and F208 item 2, before any change or draw.
+#[test]
+fn the_clubs_answer_to_a_bid_stops() {
+    let (mut w, t) = (world(), diff_tables());
+    let before = w.image().to_vec();
+    let mut rng = guest_rng();
+    rng.attach_trace();
+    let stop = answer(&mut w, &mut rng, &t, 1, 62, 370_000).unwrap_err();
+    assert!(
+        stop.0.contains("01EF:0B1F") && stop.0.contains("F208 item 2"),
+        "{}",
+        stop.0
+    );
+    assert!(w.image() == &before[..], "no change");
+    assert_eq!(rng.take_trace().unwrap().len(), 0, "no draw");
 }
