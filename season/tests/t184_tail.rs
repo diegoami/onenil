@@ -174,3 +174,19 @@ fn the_player_side_steps_the_rating_bytes() {
         assert!((1..=32).contains(&r), "rating {r} clamped");
     }
 }
+
+/// The cup tail `0AB9:E87A` stays `Unported` (F317 item 1): it walks the list `DS:D4FC + i` of `DS:D686` entries, runtime cells of the
+/// data segment that the save does not hold; it writes no byte itself, so the stop changes nothing.
+#[test]
+fn the_cup_tail_stays_unported_and_changes_nothing() {
+    use onenil_season::{Inputs, Unported};
+    let mut w = world();
+    let before = w.image().to_vec();
+    let mut rng = guest_rng();
+    assert_eq!(
+        league_tail::run(&mut w, &mut rng, &Inputs::default()),
+        Err(Unported("0AB9:E87A"))
+    );
+    assert_eq!(w.image(), &before[..]);
+    assert_eq!(rng.draw_count(), 0);
+}
