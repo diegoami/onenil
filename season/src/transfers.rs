@@ -179,6 +179,23 @@ pub fn accepts(bid: i32, price: i32) -> bool {
     bid >= price
 }
 
+/// The computer club's answer to the human's bid (`01EF:0841`: the bid against `asking_price`). It stops: F208 item 2's price rule, as read,
+/// gives the witnessed Gould purchase a price (825,000 or more) above the 370,000 the original accepted (F125, `runs/T50`), so a witness contradicts
+/// the rule and, by rule 12, the comparison is not engine truth until archaeology's run (F407) settles it. `asking_price` and `accepts` stay as the
+/// pieces the differential checks; nothing composes them here. The stop comes before any change or draw.
+pub fn answer(
+    _world: &mut GuestWorld,
+    _rng: &mut GameRng,
+    _t: &Tables,
+    _m: usize,
+    _pid: usize,
+    _bid: i32,
+) -> Result<bool, Unported> {
+    Err(Unported(
+        "01EF:0B1F (the asking price, F208 item 2: contradicted by the witnessed Gould purchase)",
+    ))
+}
+
 /// [confirmed: F209 item 2, `1B55:6350`] push a log entry for `pid` into manager `m`'s block: everything moves one place down (the oldest falls out),
 /// the newest is written at entry 1; `amount` is the long the caller stores after the push at `+7`.
 fn push_log(
