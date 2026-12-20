@@ -14,9 +14,11 @@ pub mod european;
 pub mod european_groups;
 pub mod finance;
 pub mod headless;
+pub mod hooks;
 pub mod human_contracts;
 pub mod human_squads;
 pub mod income;
+pub mod kit_colours;
 pub mod league_round;
 pub mod league_tail;
 pub mod managers;
@@ -170,11 +172,22 @@ pub fn advance(
     rng: &mut GameRng,
     inputs: &Inputs,
 ) -> Result<WeekReport, Unported> {
+    advance_with(world, rng, inputs, &mut matchday::Native)
+}
+
+/// [designed: T173] `advance` with the matchday's hooks given: the machine (`Machine::advance`) passes its own
+/// (`hooks::MachineHooks`); `advance` passes the defaults, which refuse with the routines' addresses.
+pub fn advance_with(
+    world: &mut GuestWorld,
+    rng: &mut GameRng,
+    inputs: &Inputs,
+    hooks: &mut dyn matchday::Hooks,
+) -> Result<WeekReport, Unported> {
     let mut report = WeekReport::default();
     let week = step1_week(world)?;
     report.week = week;
     report.steps_run.push(1);
-    matchday::run(world, rng, inputs)?;
+    matchday::run_with(world, rng, inputs, hooks)?;
     // the later steps call their stubs in the original's order once step 2 is ported
     league_round::run(world, rng, inputs)?;
     cups::run(world, rng, inputs)?;

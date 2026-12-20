@@ -260,13 +260,24 @@ pub fn play_week(
 
 /// Step 2 of the week: `0AB9:EAB6` on the week the world holds, with the ported routines and the other
 /// tasks' hooks unported. It stops at the first of those.
-pub fn run(world: &mut GuestWorld, rng: &mut GameRng, _inputs: &Inputs) -> Result<(), Unported> {
+pub fn run(world: &mut GuestWorld, rng: &mut GameRng, inputs: &Inputs) -> Result<(), Unported> {
+    run_with(world, rng, inputs, &mut Native)
+}
+
+/// [designed: T173] Step 2 with the hooks given (the machine's, `hooks::MachineHooks`).
+pub fn run_with(
+    world: &mut GuestWorld,
+    rng: &mut GameRng,
+    _inputs: &Inputs,
+    hooks: &mut dyn Hooks,
+) -> Result<(), Unported> {
     let week = world.u8(Region::State, 0);
-    play_week(world, rng, week, 0, &mut Native).map(|_| ())
+    play_week(world, rng, week, 0, hooks).map(|_| ())
 }
 
 /// The rule differential's entry (`tools/diff_rules.py`, T168; the spec is `tools/diff/T170.py`): the walk on a
-/// synthetic world with hooks that record the calls. The payload is `walk week seed` then the table order (176),
+/// synthetic world with hooks that record the calls. The payload is `walk week seed kind` (`kind` the week's byte of the
+/// schedule at `DS:A26A`, which the spec reads from archaeology's hex and the port's synthetic executable carries) then the table order (176),
 /// the week's calendar entry of each club (176 x kind, opponent, third byte) and the clubs' byte 0x3A (176); the
 /// answer is the list, `D084`, the calls in order and the seed at the end, in the oracle's tokens.
 pub fn diff(input: &str) -> Option<String> {
@@ -278,10 +289,10 @@ pub fn diff(input: &str) -> Option<String> {
     let n: Vec<u32> = words
         .map(|w| w.parse().ok())
         .collect::<Option<Vec<u32>>>()?;
-    if n.len() != 2 + CLUBS + 3 * CLUBS + CLUBS {
+    if n.len() != 3 + CLUBS + 3 * CLUBS + CLUBS {
         return None;
     }
-    let (week, seed) = (n[0] as u8, n[1] as u16);
+    let (week, seed, kind) = (n[0] as u8, n[1] as u16, n[2] as u8);
     let mut save = vec![0u8; SAVE_SIZE];
     save[0] = 9;
     save[1..3].copy_from_slice(&1995u16.to_le_bytes());
@@ -289,16 +300,19 @@ pub fn diff(input: &str) -> Option<String> {
     let mut data = vec![0u8; 16_299 + pool + 1 + 7_844 + 3_921 * 2 + 176 * 2 + 528 + 3_920 * 2];
     data[..3].copy_from_slice(&save[..3]);
     data[4..6].copy_from_slice(&(pool as u16).to_le_bytes());
-    let mut world = GuestWorld::load(save, League::new(data).ok()?).ok()?;
+    let exe = onenil_campaign::exe::Exe::synthetic(&[(0xA26A + usize::from(week), &[kind])]);
+    let mut world = GuestWorld::load(save, League::new(data).ok()?)
+        .ok()?
+        .with_exe(std::sync::Arc::new(exe));
     for i in 0..CLUBS {
-        world.set_u8(Region::TableOrder, i, n[2 + i] as u8);
+        world.set_u8(Region::TableOrder, i, n[3 + i] as u8);
         for k in 0..3 {
             let at = CALENDAR * i + 3 * (usize::from(week).wrapping_sub(1)) + k;
             if usize::from(week) >= 1 {
-                world.set_u8(Region::Clubs174, at, n[2 + CLUBS + 3 * i + k] as u8);
+                world.set_u8(Region::Clubs174, at, n[3 + CLUBS + 3 * i + k] as u8);
             }
         }
-        world.set_u8(Region::Clubs62, 62 * i + 0x3A, n[2 + 4 * CLUBS + i] as u8);
+        world.set_u8(Region::Clubs62, 62 * i + 0x3A, n[3 + 4 * CLUBS + i] as u8);
     }
     world.set_u16(Region::Seed, 0, seed);
     struct Trace(Vec<String>);

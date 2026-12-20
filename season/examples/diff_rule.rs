@@ -45,6 +45,7 @@ fn rules() -> Vec<(&'static str, Rule)> {
             onenil_season::week::human_squads::diff,
         ),
         ("week::income", onenil_season::week::income::diff),
+        ("week::kit_colours", onenil_season::week::kit_colours::diff),
         (
             "week::league_round",
             onenil_season::week::league_round::diff,
