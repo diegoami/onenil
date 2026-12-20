@@ -9,7 +9,7 @@
 //! 6. `E28E-E2B9`: for the opponent and then the club (`DS:D6E4 + 2 i`): a computer club (`1B55:0E7A` false) gets `9CAC` (T172) and `9EF3` (no finding reads it:
 //!    `Unported("0AB9:9EF3")`), then `A23C`.
 //!
-//! [designed: T174] `D1D0..D3` hold the platform's interrupt vector, which this rebuild does not model: they are written as 0. A shown match that reaches a
+//! [designed: T174] `D1D0..D3` hold the platform's interrupt vector, which this rebuild does not model: they are written with the value the week oracle's harness answers (`F000:CBE0`). A shown match that reaches a
 //! callee no finding reads stops there with `Unported(addr)`: `9EF3` (and the rest of `9CAC`'s caller `0AB9:9EF3`, T380) for a computer club; after
 //! the loop `86E9`, `1B55:284E` and the match proper `E008` are not ported yet.
 use crate::week::computer_team;
@@ -26,6 +26,9 @@ pub const ROUTINE: &str = "0AB9:E1F2";
 pub const UNREAD_PREPARATION: &str = "0AB9:9EF3";
 
 const SAVED_VECTOR: usize = 0xD1D0;
+/// [designed] The interrupt-0x1C vector the DOS get-vector call answers in the week oracle's harness (`F000:CBE0`, a BIOS default): the platform's, not the game's.
+/// `DS:D1D0..D3` are not among `tools/diff/machine_regions.json`'s differing regions (zero in the start state), and the oracle's value after `00BA` is this one.
+const PLATFORM_VECTOR: [u8; 4] = [0xE0, 0xCB, 0x00, 0xF0];
 const D6E4: usize = 0xD6E4;
 const D6E6: usize = 0xD6E6;
 const D2A: usize = 0x0D2A;
@@ -76,7 +79,7 @@ pub fn play(
         world.u8(Region::Clubs174, at + 1),
         world.u8(Region::Clubs174, at + 2),
     );
-    ds[SAVED_VECTOR..SAVED_VECTOR + 4].fill(0);
+    ds[SAVED_VECTOR..SAVED_VECTOR + 4].copy_from_slice(&PLATFORM_VECTOR);
     set_word(ds, D6E6, u16::from(club));
     set_word(ds, D6E4, u16::from(opponent));
     ds[D2A] = u8::from(third >> 4 == 1);

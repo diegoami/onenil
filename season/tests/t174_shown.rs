@@ -103,6 +103,11 @@ fn the_prologue_sets_the_cells_seeds_the_match_and_fills_255_bytes() {
     assert_eq!(&ds[0xCF72..0xCF72 + 255], &fill[..]);
     assert_eq!(m.world.u16(Region::Seed, 0), l.0);
     assert_eq!(word(&ds, 0xD072), 130);
+    assert_eq!(
+        &ds[0xD1D0..0xD1D4],
+        &[0xE0, 0xCB, 0x00, 0xF0],
+        "the saved interrupt vector"
+    );
     // the other writes: the two words, the kit colours, the two fills
     assert_eq!((word(&ds, 0xD0C4), word(&ds, 0xD0C6)), (0, 0xFFFF));
     assert!(ds[0xD148..0xD198].chunks(2).all(|w| w == [0x37, 0]));
