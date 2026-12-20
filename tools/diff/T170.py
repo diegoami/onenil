@@ -5,7 +5,7 @@ The oracle runs `EAB6` with `E479`, `1998:1B99` and `1B55:421A` as the listing h
 two clubs' entries played as `E6D7-E73C` does, `232A:076D` is the game's generator, `24BC:0222` fills). The answer is the list, `D084`,
 the calls in order and the seed at the end. The port answers the same payload through `matchday::diff`.
 
-Payload: `walk week seed` then the table order (176 clubs), the week's calendar entry of each club (176 x kind, opponent, third byte)
+Payload: `walk week seed kind` (`kind`: the week's byte of the schedule at DS:A26A, read from archaeology's hex) then the table order (176 clubs), the week's calendar entry of each club (176 x kind, opponent, third byte)
 and byte 0x3A of each club's record (176).
 """
 import importlib.util
@@ -14,6 +14,7 @@ from pathlib import Path
 
 TASK = "T170"
 RULE = "week::matchday"
+NEEDS_ROOT = True  # `states` reads the week's schedule byte from archaeology's data segment hex
 # one comparison of the port flipped, for `diff_rules.py --mutate`: a status of 1 is no longer "to play" (E479)
 MUTATION = ("season/src/week/matchday.rs", "(e[2] >> 4) <= 1", "(e[2] >> 4) < 1")
 
@@ -27,7 +28,8 @@ LEAGUE = [5, 6, 7, 9, 11, 13, 15, 16, 17, 19, 21, 24, 26, 28, 30, 32]
 OTHER = [1, 2, 3, 4, 8, 10, 12, 14, 18, 23, 25, 29, 37, 51, 57]
 
 
-def states(n, seed):
+def states(n, seed, research_root):
+    schedule = _t256(research_root).data_bytes(0xA26A, 0xA26A + 59)
     rng = random.Random(seed)
     out = []
     for _ in range(n):
@@ -53,7 +55,7 @@ def states(n, seed):
         for _ in range(rng.choice([0, 1, 2, 5, 12])):
             flags[rng.randrange(CLUBS)] = rng.choice([1, 1, 255])
         flat = [x for c in range(1, CLUBS + 1) for x in ent[c]]
-        out.append("walk %d %d %s" % (week, rng.randrange(65536), " ".join(map(str, table + flat + flags))))
+        out.append("walk %d %d %d %s" % (week, rng.randrange(65536), schedule[week], " ".join(map(str, table + flat + flags))))
     return out
 
 
@@ -199,7 +201,7 @@ def oracle(research_root, payloads):
     out = []
     for p in payloads:
         v = [int(x) for x in p.split()[1:]]
-        week, seed, rest = v[0], v[1], v[2:]
+        week, seed, rest = v[0], v[1], v[3:]
         table, entries, flags = rest[:CLUBS], rest[CLUBS:4 * CLUBS], rest[4 * CLUBS:]
         out.append(machine.run(week, seed, table, entries, flags))
     return out
