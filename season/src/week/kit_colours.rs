@@ -15,27 +15,37 @@ pub const TABLE: usize = 0xDA93;
 /// `DS:D0C8 ..= D0CB`: the home colour, the away colour, the home second colour, the away second colour.
 pub const COLOURS: usize = 0xD0C8;
 
-fn entry(machine: &Machine, club: u16, k: usize) -> u8 {
-    machine.u8(TABLE
+fn entry(ds: &[u8], club: u16, k: usize) -> u8 {
+    ds[TABLE
         .wrapping_add(3usize.wrapping_mul(usize::from(club)))
         .wrapping_add(k)
-        & 0xFFFF)
+        & 0xFFFF]
 }
 
-/// `0AB9:88DA()`.
-pub fn kit_colours(machine: &mut Machine) {
-    let (home, away) = (machine.u16(HOME), machine.u16(AWAY));
-    machine.set_u8(COLOURS + 1, entry(machine, away, 0));
-    machine.set_u8(COLOURS + 3, entry(machine, away, 2));
-    machine.set_u8(COLOURS, entry(machine, home, 0));
-    machine.set_u8(COLOURS + 2, entry(machine, home, 2));
-    if machine.u8(COLOURS + 1) == machine.u8(COLOURS) {
-        machine.set_u8(COLOURS, entry(machine, home, 1));
-    } else if machine.u8(COLOURS + 1) == machine.u8(COLOURS + 2) {
-        machine.set_u8(COLOURS + 2, entry(machine, home, 1));
+/// `0AB9:88DA()` on a data segment held as bytes (the matchday hooks' form).
+pub fn kit_colours_ds(ds: &mut [u8]) {
+    let word = |ds: &[u8], at: usize| u16::from_le_bytes([ds[at], ds[at + 1]]);
+    let (home, away) = (word(ds, HOME), word(ds, AWAY));
+    ds[COLOURS + 1] = entry(ds, away, 0);
+    ds[COLOURS + 3] = entry(ds, away, 2);
+    ds[COLOURS] = entry(ds, home, 0);
+    ds[COLOURS + 2] = entry(ds, home, 2);
+    if ds[COLOURS + 1] == ds[COLOURS] {
+        ds[COLOURS] = entry(ds, home, 1);
+    } else if ds[COLOURS + 1] == ds[COLOURS + 2] {
+        ds[COLOURS + 2] = entry(ds, home, 1);
     }
-    if machine.u8(COLOURS) == machine.u8(COLOURS + 3) {
-        machine.set_u8(COLOURS + 3, entry(machine, away, 1));
+    if ds[COLOURS] == ds[COLOURS + 3] {
+        ds[COLOURS + 3] = entry(ds, away, 1);
+    }
+}
+
+/// `0AB9:88DA()` on the machine.
+pub fn kit_colours(machine: &mut Machine) {
+    let mut ds = machine.ds_image();
+    kit_colours_ds(&mut ds);
+    for k in 0..4 {
+        machine.set_u8(COLOURS + k, ds[COLOURS + k]);
     }
 }
 

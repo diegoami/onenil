@@ -1,0 +1,147 @@
+//! T174: the prologue of `0AB9:E1F2` (F347, F02 item 6, F276 item 2) on synthetic machines (no original byte): the cells, the match seed and its 255 draws
+//! (replayed with an independent copy of the game's generator, F175), the kit colours, the two fills and the stops at the first callee no finding reads.
+use onenil_campaign::exe::Exe;
+use onenil_campaign::guest::Region;
+use onenil_campaign::world::{League, SAVE_SIZE};
+use onenil_season::machine::Machine;
+use onenil_season::week::matchday::Fixture;
+use onenil_season::week::shown::{play, ROUTINE, UNREAD_PREPARATION};
+use onenil_season::{guest_rng, Unported};
+use std::sync::Arc;
+
+/// The bytes `9CAC` reads (T172's tables: style, divisor, hand rows by F200's prose, hand row by id mod 3; the rest of its tables read as 0xEE).
+fn exe() -> Exe {
+    let mut spans: Vec<(usize, Vec<u8>)> = vec![
+        (0x0D9A, vec![6, 3, 7, 10, 4, 8, 11]),
+        (0x1287, vec![16]),
+        (0x12BA, vec![0, 1, 0]),
+    ];
+    for g in 0..14usize {
+        spans.push((0x129E + g, vec![u8::from(![3, 7, 10].contains(&g))]));
+        spans.push((0x129E + 14 + g, vec![u8::from([4, 8, 11].contains(&g))]));
+    }
+    let refs: Vec<(usize, &[u8])> = spans.iter().map(|(o, b)| (*o, b.as_slice())).collect();
+    Exe::synthetic(&refs)
+}
+
+fn machine() -> Machine {
+    let mut save = vec![0u8; SAVE_SIZE];
+    save[0] = 9;
+    save[1..3].copy_from_slice(&1995u16.to_le_bytes());
+    let n = 40usize;
+    let mut data = vec![0u8; 16_299 + n + 1 + 7_844 + 3_921 * 2 + 176 * 2 + 528 + 3_920 * 2];
+    data[..3].copy_from_slice(&save[..3]);
+    data[4..6].copy_from_slice(&(n as u16).to_le_bytes());
+    Machine::load(Arc::new(exe()), League::new(data).unwrap(), save).unwrap()
+}
+
+struct Lcg(u16);
+impl Lcg {
+    fn random(&mut self, n: u32) -> u32 {
+        self.0 = self.0.wrapping_mul(0x7ABD).wrapping_add(0x1B0F);
+        ((u32::from(self.0) * n) >> 16) + 1
+    }
+}
+
+fn entry(m: &mut Machine, club: u8, week: u8, e: [u8; 3]) {
+    let at = 174 * (usize::from(club) - 1) + 3 * (usize::from(week) - 1);
+    for (k, v) in e.into_iter().enumerate() {
+        m.world.set_u8(Region::Clubs174, at + k, v);
+    }
+}
+
+fn fixture() -> Fixture {
+    Fixture {
+        index: 1,
+        club: 130,
+        opponent: 44,
+        week: 4,
+    }
+}
+
+/// Club 130 (human) meets club 44 in week 4 (status nibble 1, venue 1); the game's week is 4, season 2.
+fn world(second_human: u8) -> Machine {
+    let mut m = machine();
+    entry(&mut m, 130, 4, [1, 44, 0x11]);
+    m.world.set_u8(Region::State, 0, 4);
+    m.world.set_u8(Region::State, 1, 2);
+    m.world.set_u8(Region::HumanClubs, 0, 130);
+    m.world.set_u8(Region::HumanClubs, 1, second_human);
+    // the kit block: club 130 and 44 (three bytes a club at DS:DA93)
+    for (club, kit) in [(130usize, [1u8, 2, 3]), (44, [1, 5, 6])] {
+        for (k, b) in kit.into_iter().enumerate() {
+            m.set_u8(0xDA93 + 3 * club + k, b);
+        }
+    }
+    m
+}
+
+fn run(m: &mut Machine) -> (Result<(), Unported>, Vec<u8>) {
+    let mut ds = m.ds_image();
+    let mut rng = guest_rng();
+    let r = play(&mut m.world, &mut ds, &mut rng, &fixture());
+    (r, ds)
+}
+
+fn word(ds: &[u8], at: usize) -> u16 {
+    u16::from_le_bytes([ds[at], ds[at + 1]])
+}
+
+#[test]
+fn the_prologue_sets_the_cells_seeds_the_match_and_fills_255_bytes() {
+    let mut m = world(44);
+    let (r, ds) = run(&mut m);
+    // both clubs are human: the loop passes and the next unread callee is `86E9`
+    assert_eq!(r, Err(Unported("0AB9:86E9")));
+    assert_eq!(
+        (word(&ds, 0xD6E6), word(&ds, 0xD6E4), ds[0x0D2A], ds[0x0D29]),
+        (130, 44, 1, 1)
+    );
+    // the seed: b0 + 58 b1 = 4 + 58 * 2, then 255 draws of random(16) - 1 into DS:CF72
+    let mut l = Lcg(4 + 58 * 2);
+    let fill: Vec<u8> = (0..255).map(|_| (l.random(16) - 1) as u8).collect();
+    assert_eq!(&ds[0xCF72..0xCF72 + 255], &fill[..]);
+    assert_eq!(m.world.u16(Region::Seed, 0), l.0);
+    assert_eq!(word(&ds, 0xD072), 130);
+    assert_eq!(
+        &ds[0xD1D0..0xD1D4],
+        &[0xE0, 0xCB, 0x00, 0xF0],
+        "the saved interrupt vector"
+    );
+    // the other writes: the two words, the kit colours, the two fills
+    assert_eq!((word(&ds, 0xD0C4), word(&ds, 0xD0C6)), (0, 0xFFFF));
+    assert!(ds[0xD148..0xD198].chunks(2).all(|w| w == [0x37, 0]));
+    assert!(ds[0xD198..0xD1C0].iter().all(|&b| b == 0));
+    // `88DA`'s home is `DS:D6E4`, the calendar's opponent (club 44: kit 1, 5, 6), its away `D6E6`, the club (130: kit 1, 2, 3): the first colours clash (1 = 1):
+    // the home takes its second colour 5
+    assert_eq!(&ds[0xD0C8..0xD0CC], &[5, 1, 6, 3]);
+}
+
+#[test]
+fn a_status_nibble_other_than_1_and_a_venue_other_than_1_clear_the_flags() {
+    let mut m = world(44);
+    entry(&mut m, 130, 4, [1, 44, 0x20]);
+    let (_, ds) = run(&mut m);
+    assert_eq!((ds[0x0D2A], ds[0x0D29]), (0, 0));
+}
+
+#[test]
+fn a_computer_club_gets_its_eleven_and_then_stops_at_the_unread_routine() {
+    // club 44 is a computer club: `9CAC` runs, then `9EF3` (no finding reads it) stops the match
+    let mut m = world(0);
+    let (r, _) = run(&mut m);
+    assert_eq!(r, Err(Unported(UNREAD_PREPARATION)));
+}
+
+#[test]
+fn the_step_by_itself_still_stops_at_the_routine() {
+    let mut w = machine().world;
+    assert_eq!(
+        onenil_season::week::shown::run(
+            &mut w,
+            &mut guest_rng(),
+            &onenil_season::Inputs::default()
+        ),
+        Err(Unported(ROUTINE))
+    );
+}
