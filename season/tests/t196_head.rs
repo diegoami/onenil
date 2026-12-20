@@ -23,7 +23,64 @@ fn real_exe() -> Option<std::sync::Arc<onenil_campaign::exe::Exe>> {
         .map(std::sync::Arc::new)
 }
 
+/// [designed: T237] A synthetic data segment for the calendar scenarios, built by code from F181's rule: the 16 x 16 round
+/// matrix of a sixteen-club double round robin (the circle method: club pair `{i, j}` meets in round `r`, the home leg in `r`,
+/// the away leg in `r + 15`, so 30 rounds, one match per club per round), the eleven groups' offsets (16 apart), the weeks of
+/// the 30 league rounds (5 ..= 34), four friendly rounds, and the block-swap starts of `1B55:3C82` (blocks of eight,
+/// 16 apart). Made up, not the original's numbers: the rule is what the scenarios test.
+fn synthetic_exe() -> std::sync::Arc<onenil_campaign::exe::Exe> {
+    let round = |i: usize, j: usize| -> u8 {
+        // 0-based clubs; the unordered round 1 ..= 15
+        let r = if i == 15 {
+            (2 * j) % 15
+        } else if j == 15 {
+            (2 * i) % 15
+        } else {
+            (i + j) % 15
+        } as u8
+            + 1;
+        if i < j {
+            r
+        } else {
+            r + 15
+        }
+    };
+    let mut matrix = vec![0u8; 256];
+    for i in 0..16 {
+        for j in 0..16 {
+            if i != j {
+                matrix[16 * i + j] = round(i, j);
+            }
+        }
+    }
+    let offsets: Vec<u8> = (0..=11).map(|g| 16 * g.max(1) as u8 - 16).collect();
+    let weeks: Vec<u8> = (0..32)
+        .map(|r| if r == 0 { 0 } else { r as u8 + 4 })
+        .collect();
+    // the block-swap starts: x = 1 + 16 (k - 1), y = x + 8, for each of the three draws a (6 per draw)
+    let xs: Vec<u8> = (0..18).map(|n| 1 + 16 * (n % 6) as u8).collect();
+    let ys: Vec<u8> = xs.iter().map(|x| x + 8).collect();
+    std::sync::Arc::new(onenil_campaign::exe::Exe::synthetic(&[
+        (0x1140, &xs),
+        (0x1152, &ys),
+        (0x1164, &matrix),
+        (0x1263, &offsets),
+        (0x126F + 1, &[6, 7, 8, 9]),
+        (0x89FD, &weeks),
+        // the venue nibbles of a pair (F197 item 4), read by `write_pair`
+        (0x113C, &[1, 2]),
+        (0x113E, &[0, 2]),
+    ]))
+}
+
 fn world(country: impl Fn(usize) -> u8) -> Option<GuestWorld> {
+    world_with(real_exe()?, country)
+}
+
+fn world_with(
+    exe: std::sync::Arc<onenil_campaign::exe::Exe>,
+    country: impl Fn(usize) -> u8,
+) -> Option<GuestWorld> {
     let mut save = vec![0u8; SAVE_SIZE];
     save[0] = 9;
     save[1..3].copy_from_slice(&1995u16.to_le_bytes());
@@ -36,7 +93,7 @@ fn world(country: impl Fn(usize) -> u8) -> Option<GuestWorld> {
     }
     let mut w = GuestWorld::load(save, League::new(data).unwrap())
         .unwrap()
-        .with_exe(real_exe()?);
+        .with_exe(exe);
     for i in 0..176 {
         w.set_u8(Region::TableOrder, i, i as u8 + 1);
         w.set_u8(Region::Clubs62, 62 * i + 0x33, i as u8 + 1);
@@ -66,11 +123,7 @@ impl Lcg {
 
 /// F181 item 3: every club of the first five groups of sixteen (positions 1 ..= 80) plays 30 league rounds, 15 at home and 15 away, every other club of its group twice (home and away),
 /// at the week of its round; a club below position 80 has no league entry.
-#[test]
-fn a_sixteen_club_division_has_thirty_league_rounds() {
-    let Some(mut w) = world(|_| 9) else {
-        return;
-    };
+fn a_sixteen_club_division_has_thirty_league_rounds_case(mut w: GuestWorld) {
     w.set_u16(Region::Seed, 0, 5);
     Head::new(&mut w, &mut guest_rng()).unwrap().calendar();
     // the week of league round r: DS:89FD + r, read from the executable
@@ -125,11 +178,7 @@ fn a_sixteen_club_division_has_thirty_league_rounds() {
 }
 
 /// F181 item 2: the friendlies of the weeks 1-4: every club has a kind 1 entry in each of them (176 x 4), the list is unchanged afterwards, one draw `random(3)`.
-#[test]
-fn the_friendlies_fill_the_first_four_weeks_and_leave_the_list() {
-    let Some(mut w) = world(|_| 9) else {
-        return;
-    };
+fn the_friendlies_fill_the_first_four_weeks_and_leave_the_list_case(mut w: GuestWorld) {
     w.set_u16(Region::Seed, 0, 99);
     let mut l = Lcg(99);
     l.random(3);
@@ -151,11 +200,7 @@ fn the_friendlies_fill_the_first_four_weeks_and_leave_the_list() {
     assert_eq!(w.u16(Region::Seed, 0), l.0);
 }
 
-#[test]
-fn the_human_clubs_are_marked() {
-    let Some(mut w) = world(|_| 9) else {
-        return;
-    };
+fn the_human_clubs_are_marked_case(mut w: GuestWorld) {
     w.set_u8(Region::HumanClubs, 0, 7);
     Head::new(&mut w, &mut guest_rng()).unwrap().calendar();
     assert_eq!(w.u8(Region::Clubs62, 62 * 6 + 0x3A), 1);
@@ -396,4 +441,44 @@ fn the_original_week_zero_calendar_is_the_ports() {
     }
     eprintln!("compared: {friendlies} friendlies, {league} league entries");
     assert!(friendlies == 704 && league == 2400);
+}
+
+#[test]
+fn a_sixteen_club_division_has_thirty_league_rounds_on_a_synthetic_round_robin() {
+    a_sixteen_club_division_has_thirty_league_rounds_case(
+        world_with(synthetic_exe(), |_| 9).unwrap(),
+    );
+}
+
+#[test]
+fn a_sixteen_club_division_has_thirty_league_rounds_on_the_players_exe() {
+    if let Some(w) = world(|_| 9) {
+        a_sixteen_club_division_has_thirty_league_rounds_case(w);
+    }
+}
+
+#[test]
+fn the_friendlies_fill_the_first_four_weeks_and_leave_the_list_on_a_synthetic_round_robin() {
+    the_friendlies_fill_the_first_four_weeks_and_leave_the_list_case(
+        world_with(synthetic_exe(), |_| 9).unwrap(),
+    );
+}
+
+#[test]
+fn the_friendlies_fill_the_first_four_weeks_and_leave_the_list_on_the_players_exe() {
+    if let Some(w) = world(|_| 9) {
+        the_friendlies_fill_the_first_four_weeks_and_leave_the_list_case(w);
+    }
+}
+
+#[test]
+fn the_human_clubs_are_marked_on_a_synthetic_round_robin() {
+    the_human_clubs_are_marked_case(world_with(synthetic_exe(), |_| 9).unwrap());
+}
+
+#[test]
+fn the_human_clubs_are_marked_on_the_players_exe() {
+    if let Some(w) = world(|_| 9) {
+        the_human_clubs_are_marked_case(w);
+    }
 }
