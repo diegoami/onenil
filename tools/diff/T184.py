@@ -6,6 +6,9 @@ archaeology's committed listing bytes under Unicorn; only the generator `232A:07
   events <hex of the blob>   blob: seed(2) week(1) human1 human2  list(176)  per club byte +0x3A and eleven squad words (23 bytes) (176)
                              opponent byte of the week's calendar entry per club (176)  per id age, p8[3], p8[5], p15[0xB] (3520 x 4)
   answer: the seed and a 32-bit FNV-1a of the 15-byte player records afterwards
+  ratings <hex of the blob>  `1998:1126` (the player side `10CA` and `0F06` stubbed) with `1B55:265B`, `4A8F`, `1998:1B99`;
+                             blob: gate(1) goals D086 D087, home, away, per club rank, place, words +0x28 and +0x2A, the 5th byte of its first
+                             player (7 bytes x 176), the staff table (1001 x 4); answer: a 32-bit FNV-1a of the staff table afterwards
 """
 import importlib.util
 import random
@@ -15,19 +18,37 @@ TASK = "T184"
 RULE = "week::league_tail"
 # one comparison of the port flipped, for `diff_rules.py --mutate`: a sending-off sets bit 5 instead of bit 6 (n = 6 -> 5)
 MUTATION = ("season/src/week/league_tail.rs", "card(world, rng, level, 6)?;", "card(world, rng, level, 5)?;")
+RATINGS_MUTATION = ("season/src/week/staff_ratings.rs", "for_home = for_home.wrapping_add(m);", "for_home = for_home.wrapping_sub(m);")
 
 DS, SS = 0x2864, 0x9000
-SEG = {"recs": 0x4000, "p8": 0x5000, "p15": 0x6000, "cal": 0x7000, "state": 0xA000}
+SEG = {"recs": 0x4000, "p8": 0x5000, "p15": 0x6000, "cal": 0x7000, "state": 0xA000, "dcc8": 0xB000}
 NEAR_HOLE = 0x3000
 SEED_AT = 0xE000
 IDS = 3520
 TABLES = ((0x0BE0, 0x0C00),)
 
 
+def ratings_state(rng):
+    clubs = rng.sample(range(1, 177), 2)
+    goals = rng.choice([(0, 0), (1, 0), (0, 1), (3, 3), (5, 0), (0, 4), (rng.randrange(8), rng.randrange(8)), (255, 0)])
+    blob = bytearray([rng.choice([0, 1, 1, 1]), goals[0], goals[1], clubs[0], clubs[1]])
+    for _c in range(176):
+        blob += bytes([rng.randrange(256) if rng.random() < 0.3 else rng.randrange(1, 177), rng.choice([0, rng.randrange(1, 177), rng.randrange(256)])])
+        blob += (rng.choice([0, rng.randrange(1, 1001)])).to_bytes(2, "little") + (rng.choice([0, rng.randrange(1, 1001)])).to_bytes(2, "little")
+        blob.append(rng.randrange(256))
+    staff = bytearray(rng.randrange(256) for _ in range(4 * 1001))
+    for k in range(1001):
+        staff[4 * k + 2] = rng.choice([1, 0xB0, rng.randrange(256), rng.randrange(1, 0xB1), rng.randrange(1, 0xB1)])
+    return "ratings %s" % bytes(blob + staff).hex()
+
+
 def states(n, seed):
     rng = random.Random(seed)
     out = []
-    for _ in range(n):
+    for i in range(n):
+        if i % 3 == 2:
+            out.append(ratings_state(rng))
+            continue
         week = rng.randrange(1, 59)
         humans = rng.sample(range(1, 177), 2)
         if rng.random() < 0.2:
@@ -71,7 +92,7 @@ class Machine:
         t = _t256(root)
         image = {}
         for seg, parts in ((0xAB9, ["seg_0AB9_15.asm"]), (0x1998, ["seg_1998_02.asm", "seg_1998_03.asm"]),
-                           (0x1B55, ["seg_1B55_02.asm", "seg_1B55_08.asm"]), (0x232A, ["seg_232A_01.asm"]),
+                           (0x1B55, ["seg_1B55_02.asm", "seg_1B55_04.asm", "seg_1B55_07.asm", "seg_1B55_08.asm"]), (0x232A, ["seg_232A_01.asm"]),
                            (0x24BC, ["seg_24BC_01.asm", "seg_24BC_02.asm", "seg_24BC_03.asm", "seg_24BC_04.asm"])):
             image.update(t.listing_bytes(seg, parts))
         self.data = {lo: bytes(t.data_bytes(lo, hi)) for lo, hi in TABLES}
@@ -80,6 +101,9 @@ class Machine:
         for a, b in image.items():
             uc.mem_write(a, bytes([b]))
         uc.mem_write(0xAB9 * 16 + NEAR_HOLE, b"\xf4")
+        uc.mem_write(0xF000 * 16, b"\xf4")
+        for stub in (0x10CA, 0x0F06):               # the player side of 1126 (not read): `ret 2`
+            uc.mem_write(0x1998 * 16 + stub, b"\xc2\x02\x00")
         self.rng_at = 0x232A * 16 + 0x076D
         uc.mem_write(self.rng_at, b"\xca\x02\x00")
         uc.hook_add(unicorn.UC_HOOK_CODE, self._hook, begin=self.rng_at, end=self.rng_at)
@@ -91,6 +115,36 @@ class Machine:
         seed = (seed * 0x7ABD + 0x1B0F) & 0xFFFF
         uc.mem_write(DS * 16 + SEED_AT, seed.to_bytes(2, "little"))
         uc.reg_write(self.X.UC_X86_REG_AX, ((seed * n) >> 16) + 1)
+
+    def run_ratings(self, b):
+        uc, X = self.uc, self.X
+        ds = DS * 16
+        gate, g1, g2, home, away = b[0:5]
+        uc.mem_write(ds, bytes(0x10000))
+        recs, p8 = bytearray(176 * 62), bytearray(8 * (IDS + 1))
+        for c in range(176):
+            r = 5 + 7 * c
+            recs[62 * c + 0x33], recs[62 * c + 0x36] = b[r], b[r + 1]
+            recs[62 * c + 0x28:62 * c + 0x2C] = b[r + 2:r + 6]
+            first = 20 * c + 1
+            recs[62 * c:62 * c + 2] = first.to_bytes(2, "little")
+            p8[8 * first + 5] = b[r + 6]
+        uc.mem_write(ds + 0xD086, bytes([g1, g2]))
+        uc.mem_write(ds + 0xD6DD, bytes([gate]))
+        for ptr, seg in ((0xD7C2, "recs"), (0xD7BA, "p8"), (0xDCC8, "dcc8")):
+            uc.mem_write(ds + ptr, (0).to_bytes(2, "little") + SEG[seg].to_bytes(2, "little"))
+        for seg, mem in (("recs", recs), ("p8", p8), ("dcc8", b[5 + 176 * 7:])):
+            uc.mem_write(SEG[seg] * 16, bytes(mem).ljust(0x10000, b"\0"))
+        uc.mem_write(SS * 16, bytes(0x10000))
+        sp = 0xFFF0
+        for w in (home, away, 0xF000, 0):          # far call: home, away, the return segment and offset
+            sp -= 2
+            uc.mem_write(SS * 16 + sp, w.to_bytes(2, "little"))
+        for reg, v in ((X.UC_X86_REG_SS, SS), (X.UC_X86_REG_SP, sp), (X.UC_X86_REG_DS, DS), (X.UC_X86_REG_ES, DS),
+                       (X.UC_X86_REG_CS, 0x1998), (X.UC_X86_REG_BP, 0)):
+            uc.reg_write(reg, v)
+        uc.emu_start(0x1998 * 16 + 0x1126, 0xF000 * 16, count=60_000_000)
+        return "%d" % fnv(bytes(uc.mem_read(SEG["dcc8"] * 16, 4 * 1001)))
 
     def run(self, b):
         uc, X = self.uc, self.X
@@ -141,4 +195,9 @@ def oracle(research_root, payloads):
     key = str(research_root)
     if key not in _M:
         _M[key] = Machine(research_root)
-    return [_M[key].run(bytes.fromhex(p.split()[1])) for p in payloads]
+    out = []
+    for p in payloads:
+        op, hexed = p.split()
+        m = _M[key]
+        out.append(m.run_ratings(bytes.fromhex(hexed)) if op == "ratings" else m.run(bytes.fromhex(hexed)))
+    return out

@@ -140,8 +140,11 @@ fn diff_exe() -> Option<std::sync::Arc<onenil_campaign::exe::Exe>> {
 pub fn diff(input: &str) -> Option<String> {
     use onenil_campaign::world::{League, SAVE_SIZE};
     let mut words = input.split_whitespace();
-    if words.next()? != "events" {
-        return None;
+    match words.next()? {
+        "events" => {}
+        // the staff ratings' op (`0AB9:E679`'s `1998:1126`, F223) shares this task's spec
+        "ratings" => return crate::week::staff_ratings::diff(input),
+        _ => return None,
     }
     let hex = words.next()?;
     if hex.len() != 2 * EVENTS_BLOB {
