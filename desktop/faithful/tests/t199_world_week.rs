@@ -5,7 +5,7 @@ use onenil_campaign::world::{World, SAVE_SIZE};
 use onenil_desktop::{
     application::Application,
     controller::{Key, Screen},
-    week::play_world_week,
+    week::{auto_save_on, play_world_week, write_world_save},
 };
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -178,4 +178,71 @@ fn a_week_that_stops_is_a_refusal_not_a_panic() {
         refusal.contains("stops at") && refusal.contains("nothing changed"),
         "{refusal}"
     );
+}
+
+/// [designed:T199, owner decision O3] F7 writes the changed world's `.1-0` byte for byte (the writer is T166's: the image as it
+/// stands), the league is untouched, no temporary file stays, and a world loaded from what was written is the same world.
+#[test]
+fn f7_writes_the_changed_world_byte_for_byte() {
+    let fixture = Fixture::new();
+    let (save, league) = fixture.write_world();
+    let league_before = std::fs::read(&league).unwrap();
+    let mut changed = save_bytes();
+    changed[154_447 + 82..154_447 + 86].copy_from_slice(&987_654i32.to_le_bytes()); // the cash
+    std::fs::write(&save, &changed).unwrap();
+    let mut app = loaded(&fixture);
+    // the session's world is now another one (what a played week leaves), then F7
+    let world = World::new(
+        save_bytes(),
+        onenil_campaign::world::League::load(&league).unwrap(),
+    )
+    .unwrap();
+    app.controller.editor.campaign = onenil_campaign::Campaign::from_world(world.clone()).unwrap();
+    app.key(Key::F7);
+    assert_eq!(app.controller.message, "Game saved.");
+    assert_eq!(
+        std::fs::read(&save).unwrap(),
+        world.save_bytes(),
+        "byte for byte"
+    );
+    assert_ne!(
+        std::fs::read(&save).unwrap(),
+        changed,
+        "the file was rewritten"
+    );
+    assert_eq!(
+        std::fs::read(&league).unwrap(),
+        league_before,
+        "the league is never written"
+    );
+    assert!(
+        !fixture.0.join("OTHER.1-0.new").exists(),
+        "no temporary file stays"
+    );
+    let again = World::load(&save, &league).unwrap();
+    assert_eq!(again.save_sha256(), world.save_sha256());
+}
+
+/// [designed:T199] a write that cannot be made says so and leaves the old file whole.
+#[test]
+fn a_failed_save_leaves_the_old_file_whole() {
+    let fixture = Fixture::new();
+    let (save, league) = fixture.write_world();
+    let world = World::load(&save, &league).unwrap();
+    let before = std::fs::read(&save).unwrap();
+    let refusal =
+        write_world_save(&world, &fixture.0.join("missing-directory/SAVE1.1-0")).unwrap_err();
+    assert!(refusal.contains("cannot write"), "{refusal}");
+    assert_eq!(std::fs::read(&save).unwrap(), before);
+}
+
+/// [confirmed: F248 item 2] the autosave follows the byte `+0xF4` of the week-state record (Auto save game).
+#[test]
+fn the_autosave_follows_the_setting_byte() {
+    let at = onenil_campaign::guest::Region::State.offset() + 0xF4;
+    let mut bytes = save_bytes();
+    let league = || onenil_campaign::world::League::new(league_bytes()).unwrap();
+    assert!(!auto_save_on(&World::new(bytes.clone(), league()).unwrap()));
+    bytes[at] = 1;
+    assert!(auto_save_on(&World::new(bytes, league()).unwrap()));
 }

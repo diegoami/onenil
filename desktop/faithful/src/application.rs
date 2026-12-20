@@ -123,9 +123,16 @@ impl Application {
         self.sync_jobs();
         if self.controller.save_requested {
             self.controller.save_requested = false;
-            self.controller.message = if self.controller.editor.campaign.is_original_world() {
-                "Save refused: original-world sessions are read-only in T165; neither original file was touched."
-                    .into()
+            self.controller.message = if let Some(world) = self.controller.editor.campaign.world() {
+                // [designed:T199, owner decision O3] a world session saves to the player's DOS `.1-0`, byte for byte
+                if Self::original_save(&self.save_path) {
+                    match crate::week::write_world_save(world, &self.save_path) {
+                        Ok(()) => "Game saved.".into(),
+                        Err(e) => format!("Save refused: {e}"),
+                    }
+                } else {
+                    "Save refused: a world session saves only to its DOS .1-0 file.".into()
+                }
             } else {
                 match self
                     .save_path
@@ -266,7 +273,7 @@ impl Application {
                 self.save_candidates.clear();
                 self.controller.clear_match();
                 self.controller.message = if original {
-                    "Original world loaded (read-only; F7 does not write it).".into()
+                    "Original world loaded (F7 saves it to its .1-0 file, byte for byte).".into()
                 } else {
                     "Native campaign restored.".into()
                 };
@@ -284,8 +291,21 @@ impl Application {
         self.controller.message = match result {
             Ok(campaign) => {
                 self.controller.editor.campaign = campaign;
-                let week = self.controller.editor.campaign.world().map(|w| w.week());
-                format!("Week played. It is now week {}.", week.unwrap_or(0))
+                let world = self.controller.editor.campaign.world();
+                let week = world.map(|w| w.week());
+                // [confirmed: F248] Auto save game: the game saves itself after the advance
+                let saved = match world {
+                    Some(w)
+                        if crate::week::auto_save_on(w) && Self::original_save(&self.save_path) =>
+                    {
+                        match crate::week::write_world_save(w, &self.save_path) {
+                            Ok(()) => " The game was saved.".to_string(),
+                            Err(e) => format!(" The autosave failed: {e}"),
+                        }
+                    }
+                    _ => String::new(),
+                };
+                format!("Week played. It is now week {}.{saved}", week.unwrap_or(0))
             }
             Err(refusal) => refusal,
         };
@@ -452,7 +472,7 @@ impl Application {
             self.restore(self.save_path.clone());
             if self.controller.screen != Screen::Startup {
                 self.controller.message = if self.controller.editor.campaign.is_original_world() {
-                    "Original world loaded (read-only; F7 does not write it).".into()
+                    "Original world loaded (F7 saves it to its .1-0 file, byte for byte).".into()
                 } else {
                     "Saved campaign loaded.".into()
                 };

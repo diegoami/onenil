@@ -1,7 +1,11 @@
 //! [designed:T80] The authenticated friendly-week receipt (research T81/T82),
 //! pinned by digest: the one observed week's cash movement, transfer rows and
 //! following fixture. No value here generalises beyond that week.
-use onenil_campaign::{exe::Exe, guest::GuestWorld, world::World};
+use onenil_campaign::{
+    exe::Exe,
+    guest::{GuestWorld, Region},
+    world::World,
+};
 use onenil_season::{guest_rng, week::advance, Inputs};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
@@ -218,4 +222,31 @@ pub fn play_world_week(world: &World, exe: Option<Exe>) -> Result<World, String>
 /// [designed:T199] The player's own `1-0.EXE` from the private cache, when there is one.
 pub fn cached_exe() -> Option<Exe> {
     Exe::find_cached().and_then(|path| Exe::load(path).ok())
+}
+
+/// [designed:T199, owner decision O3] F7 in a world session: the player's DOS `.1-0` written byte for byte from the world's
+/// guest image (T166's writer: the 28 blocks in F03's order, which is the image as it stands), through a temporary file and a
+/// rename so a failed write leaves the old file whole. The league file is never written (T166's hazard).
+pub fn write_world_save(world: &World, path: &std::path::Path) -> Result<(), String> {
+    use std::io::Write;
+    let bytes = world.save_bytes();
+    let mut temporary = path.as_os_str().to_owned();
+    temporary.push(".new");
+    let temporary = std::path::PathBuf::from(temporary);
+    let written = std::fs::File::create(&temporary)
+        .and_then(|mut file| file.write_all(bytes).and_then(|_| file.sync_all()))
+        .and_then(|_| std::fs::rename(&temporary, path));
+    written.map_err(|error| {
+        let _ = std::fs::remove_file(&temporary);
+        format!("cannot write {}: {error}", path.display())
+    })
+}
+
+/// [confirmed: F248 item 2, `0006:1D1C-1D2A`] after the advance the game saves itself when the byte `+0xF4` of the week-state
+/// record `[DS:D7D2]` (the setting Auto save game, F229) is not 0.
+pub fn auto_save_on(world: &World) -> bool {
+    world
+        .save_bytes()
+        .get(Region::State.offset() + 0xF4)
+        .is_some_and(|&setting| setting != 0)
 }
