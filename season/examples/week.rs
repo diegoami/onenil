@@ -5,9 +5,9 @@
 //! Runs `advance` on the save N times (default 1) with a draw trace and prints, per week, `W <n>`,
 //! one `D <index> <bound> <value> <site>` per draw, then `S <routine>` where the week stopped
 //! (`Unported`) or `OK`. The image after each week goes to `DIR/week-<n>.1-0`.
-use onenil_campaign::guest::GuestWorld;
 use onenil_campaign::world::League;
-use onenil_season::{advance, guest_rng, Inputs};
+use onenil_season::machine::Machine;
+use onenil_season::{guest_rng, Inputs};
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -27,21 +27,20 @@ fn main() {
     let exe = onenil_campaign::exe::Exe::find_beside(&args[0])
         .expect("the player's 1-0.EXE beside the save");
     let exe = onenil_campaign::exe::Exe::load(exe).expect("an unpacked 1-0.EXE");
-    let mut world = GuestWorld::load(save, league)
-        .expect("a world")
-        .with_exe(std::sync::Arc::new(exe));
+    // [designed: T173] the machine carries the data segment's own cells from week to week; its hooks are lane M's
+    let mut machine = Machine::load(std::sync::Arc::new(exe), league, save).expect("a machine");
     let mut rng = guest_rng();
     rng.attach_trace();
     for n in 1..=weeks {
         println!("W {n}");
-        let result = advance(&mut world, &mut rng, &Inputs::default());
+        let result = machine.advance(&mut rng, &Inputs::default());
         for d in rng.take_trace().unwrap_or_default() {
             println!("D {} {} {} {}", d.index, d.n, d.value, d.site);
         }
         rng.attach_trace();
         if let Some(dir) = &out {
             std::fs::create_dir_all(dir).unwrap();
-            std::fs::write(format!("{dir}/week-{n}.1-0"), world.to_save_bytes()).unwrap();
+            std::fs::write(format!("{dir}/week-{n}.1-0"), machine.world.to_save_bytes()).unwrap();
         }
         match result {
             Ok(_) => println!("OK"),

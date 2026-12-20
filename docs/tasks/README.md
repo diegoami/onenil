@@ -294,7 +294,7 @@ One line per task: `- [T<nn>](T<nn>.md): <title> (#<issue>).`
 
 - [T205 The watched match from any state: a coverage map of archaeology F260-F293 against the engine](T205.md) (#343; [playable season](../playable-season.md), gate G).
 
-- [T206 The new game's world: the builder after the prompts (1B55:0BA1)](T206.md) (#344; [playable season](../playable-season.md), gate N).
+- [T206 The new game's world: the builder after the prompts (01EF:3CDA)](T206.md) (#344; [playable season](../playable-season.md), gate N).
 
 - [T207 The watched match from a native preparation (Watch match on, any fixture)](T207.md) (#345; [playable season](../playable-season.md), gate G).
 
@@ -304,7 +304,7 @@ One line per task: `- [T<nn>](T<nn>.md): <title> (#<issue>).`
 
 - [T212 Gate N: a new game byte for byte, and its first weeks](T212.md) (#348; [playable season](../playable-season.md), gate N).
 
-- [T213 The kit colours of a shown match (`0AB9:88DA`, F276)](T213.md) (issue to open; [playable season](../playable-season.md), gate G; [watched coverage](../watched-coverage.md)).
+- [T213 The kit colours of a shown match (`0AB9:88DA`, F276)](T213.md) (#378; [playable season](../playable-season.md), gate G; [watched coverage](../watched-coverage.md)).
 
 - [T216 The managed side of a watched match: home, away, none](T216.md) (issue to open; [playable season](../playable-season.md), gate G; [watched coverage](../watched-coverage.md)).
 
