@@ -3,6 +3,8 @@
 
     python3 tools/week_oracle.py --check --source One-Nil96/SAVE1.1-0 --weeks 1-4 --watch 0
     python3 tools/week_oracle.py --run   --source ... --weeks 1-4 --watch 0 [--record records/T168/<name>.json]
+    python3 tools/week_oracle.py --dump DS@start --source One-Nil96/SAVE1.1-0 [--record records/T240/<name>.json]
+    python3 tools/week_oracle.py --dump DS@0AB9:E1F2 --source One-Nil96/SAVE1.1-0 --watch 0
 
 The oracle (`runtime/emul/oracle.py` of onenil-archaeology at the pinned commit) loads the source save
 into the original under its Unicorn harness, sets Watch match through the original's own menu when
@@ -47,6 +49,53 @@ def link_cache(root):
         target.symlink_to(CACHE.resolve())
     elif target.resolve() != CACHE.resolve():
         raise SystemExit(f"week_oracle: {target} is not {CACHE}")
+
+
+# [confirmed: archaeology F03 R06-R15, R26-R46] the far blocks (a `[DS:xxxx]` cell holds a far pointer) and their sizes
+FAR_CELLS = {0xD7BA: 31368, 0xD7BE: 58815, 0xD7C2: 10912, 0xD7C6: 2112, 0xD7CA: 30624, 0xD7CE: 10208,
+             0xD7D2: 247, 0xDCB6: 96, 0xDCBC: 1770, 0xDCC0: 8096, 0xDCC4: 188, 0xDCC8: 4004,
+             0xDCD4: 1001, 0xDCCC: 11011, 0xDCD0: 1001, 0xD7AA: 3921, 0xDCDC: 464, 0xDCE2: 18036,
+             0xD7B2: 2816, 0xD7B6: 176, 0xD7AE: 3921, 0xD7A6: 7844}
+
+
+def dump_point(root, source, point, watch, out_dir):
+    """The whole data segment (64 K) and the far blocks at `point`: `start` (the oracle's state after the save is
+    laid over the start state) or a routine entry `SEG:OFF` (during week 1). Files in `out_dir` (original bytes: never
+    git); returns digests and sizes only."""
+    sys.path[:0] = [str(root / "runtime/emul"), str(root / "tools/data")]
+    import configuration as cfg
+    import oracle
+    raw = (CACHE / source).read_bytes()
+    o = oracle.Oracle(raw)
+    g = o.g
+    taken = {}
+
+    def take(guest):
+        if "taken" in taken:
+            return
+        ds = bytes(guest.mem(guest.DS * 16, 0x10000))
+        far = {off: (guest.far(off), bytes(guest.mem(guest.far(off), size))) for off, size in FAR_CELLS.items()}
+        taken["taken"] = (ds, far, o.w.draws)
+
+    if point == "start":
+        take(g)
+    else:
+        if watch is not None:
+            cfg.set_watch(o, watch)
+        g.code_hook(point, take)
+        o.week()
+        if "taken" not in taken:
+            raise SystemExit(f"week_oracle: the week never reached {point}")
+    ds, far, draws = taken["taken"]
+    name = point.replace(":", "")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / f"ds-{name}.bin").write_bytes(ds)
+    record = {"source": source, "source_sha256": sha(raw), "point": point, "watch": watch, "pin": PIN,
+              "draws_before": draws, "ds_sha256": sha(ds), "ds_size": len(ds), "far": {}}
+    for off, (lin, data) in sorted(far.items()):
+        (out_dir / f"far-{off:04X}-{name}.bin").write_bytes(data)
+        record["far"][f"{off:04X}"] = {"linear": lin, "size": len(data), "sha256": sha(data)}
+    return record
 
 
 def parse_weeks(text):
@@ -104,12 +153,23 @@ def main():
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--run", action="store_true")
     ap.add_argument("--record")
+    ap.add_argument("--dump", metavar="DS@POINT", help="dump the data segment and far blocks at `start` or a routine entry SEG:OFF")
     a = ap.parse_args()
     if not (CACHE / a.source).is_file():
         print(f"skipped: {a.source} is not under {CACHE} (ONENIL_ORIGINALS)")
         return 0
     root = research_root(a.research_root)
     link_cache(root)
+    if a.dump:
+        if not a.dump.startswith("DS@"):
+            raise SystemExit("week_oracle: --dump takes DS@start or DS@SEG:OFF")
+        lock = open(CACHE / "capture.lock", "w")
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        record = dump_point(root, a.source, a.dump[3:], a.watch, CACHE / "oracle" / "T240")
+        if a.record:
+            Path(a.record).write_text(json.dumps(record, indent=1, sort_keys=True) + "\n")
+        print(f"dumped DS@{record['point']}: ds sha256 {record['ds_sha256'][:16]}, {len(record['far'])} far blocks")
+        return 0
     weeks = parse_weeks(a.weeks)
     lock = open(CACHE / "capture.lock", "w")
     fcntl.flock(lock, fcntl.LOCK_EX)
