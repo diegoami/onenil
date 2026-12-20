@@ -116,6 +116,10 @@ impl Application {
                 "New-game setup (W002-W004) is not implemented in this rebuild; Y loads the supplied campaign."
                     .into();
         }
+        if self.controller.play_week_requested {
+            self.controller.play_week_requested = false;
+            self.play_world_week();
+        }
         self.sync_jobs();
         if self.controller.save_requested {
             self.controller.save_requested = false;
@@ -269,6 +273,22 @@ impl Application {
             }
             Err(e) => self.controller.message = format!("Load refused: {e}"),
         }
+    }
+    /// [designed:T199] The native week of a world session: the world is replaced only by a week that ran to its end.
+    fn play_world_week(&mut self) {
+        let Some(world) = self.controller.editor.campaign.world() else {
+            return;
+        };
+        let result = crate::week::play_world_week(world, crate::week::cached_exe())
+            .and_then(onenil_campaign::Campaign::from_world);
+        self.controller.message = match result {
+            Ok(campaign) => {
+                self.controller.editor.campaign = campaign;
+                let week = self.controller.editor.campaign.world().map(|w| w.week());
+                format!("Week played. It is now week {}.", week.unwrap_or(0))
+            }
+            Err(refusal) => refusal,
+        };
     }
     pub fn update(&mut self) {
         self.update_worker(std::env::current_exe().map_err(|e| e.to_string()));

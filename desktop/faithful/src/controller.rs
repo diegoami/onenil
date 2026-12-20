@@ -92,6 +92,8 @@ pub struct Controller {
     pub startup_load_requested: bool,
     pub startup_new_requested: bool,
     pub load_requested: bool,
+    /// [designed:T199] PLAY NEXT GAME asked in a world session; the application runs the native week.
+    pub play_week_requested: bool,
     pub load_entries: Vec<String>,
     pub load_index: usize,
     pub game_name: String,
@@ -152,6 +154,7 @@ impl Default for Controller {
             startup_load_requested: false,
             startup_new_requested: false,
             load_requested: false,
+            play_week_requested: false,
             load_entries: Vec::new(),
             load_index: 0,
             game_name: "SAVE1".into(),
@@ -770,6 +773,10 @@ impl Controller {
                     // shortcut selects Players; Escape keeps that main item.
                     self.menu = 1;
                     self.players();
+                }
+                // [designed:T199] PLAY NEXT GAME in a world session runs the native week.
+                Key::Enter if self.editor.campaign.is_original_world() && self.menu == 0 => {
+                    self.play_week_requested = true;
                 }
                 Key::Enter
                     if self.editor.campaign.is_original_world()

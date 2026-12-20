@@ -1,6 +1,8 @@
 //! [designed:T80] The authenticated friendly-week receipt (research T81/T82),
 //! pinned by digest: the one observed week's cash movement, transfer rows and
 //! following fixture. No value here generalises beyond that week.
+use onenil_campaign::{exe::Exe, guest::GuestWorld, world::World};
+use onenil_season::{guest_rng, week::advance, Inputs};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
@@ -180,4 +182,40 @@ impl WeekReceipt {
         );
         receipt
     }
+}
+
+/// [designed:T199] PLAY NEXT GAME in a world session: the native week (`season::week::advance`) on a copy of the
+/// session's guest image, with the player's own `1-0.EXE` attached when it can be found (the tables of the week are read
+/// from it, rule 17). The session's world is replaced only by a week that ran to its end: a week that stops at a routine
+/// not ported yet leaves it exactly as it was, and the stop is a stated refusal, never a panic.
+/// A second human manager is refused first (owner decision O5: two-manager paths are out of this prototype).
+pub fn play_world_week(world: &World, exe: Option<Exe>) -> Result<World, String> {
+    let (first, second) = world.humans();
+    if first != 0 && second != 0 {
+        return Err(
+            "Two-manager weeks are not played in this prototype (owner decision O5); nothing changed."
+                .into(),
+        );
+    }
+    let mut guest = GuestWorld::load(world.save_bytes().to_vec(), world.league.clone())?;
+    if let Some(exe) = exe {
+        guest = guest.with_exe(std::sync::Arc::new(exe));
+    }
+    let mut rng = guest_rng();
+    let inputs = Inputs {
+        watch_match: false,
+        answers: Vec::new(),
+    };
+    match advance(&mut guest, &mut rng, &inputs) {
+        Ok(_) => World::new(guest.image().to_vec(), world.league.clone()),
+        Err(stop) => Err(format!(
+            "The week stops at {}, which is not ported yet; nothing changed.",
+            stop.0
+        )),
+    }
+}
+
+/// [designed:T199] The player's own `1-0.EXE` from the private cache, when there is one.
+pub fn cached_exe() -> Option<Exe> {
+    Exe::find_cached().and_then(|path| Exe::load(path).ok())
 }
