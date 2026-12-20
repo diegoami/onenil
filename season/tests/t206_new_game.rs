@@ -189,3 +189,41 @@ fn the_builders_own_writes() {
     }
     assert_eq!(w.u8(Region::State, 0xCD + 3), 55);
 }
+
+/// Every unread step of the build stops, naming itself.
+#[test]
+fn every_unread_step_stops_naming_it() {
+    use onenil_season::new_game::{build, managers, Answers};
+    use onenil_season::Unported;
+    let mut w = world(|_| 1);
+    let mut rng = guest_rng();
+    assert_eq!(
+        build(&mut w, &mut rng, &Answers::default()),
+        Err(Unported("start seed (A11)"))
+    );
+    let start = Answers {
+        start_seed: Some(1),
+        ..Answers::default()
+    };
+    assert_eq!(build(&mut w, &mut rng, &start), Err(Unported("26C9:181A")));
+    // the manager loop: no club answered, club 0, then a club (the staff word goes to the state, 0006:0AA0 stops)
+    w.set_u8(Region::State, 3, 1);
+    assert_eq!(
+        managers(&mut w, &Answers::default()),
+        Err(Unported("0006:07A1"))
+    );
+    let zero = Answers {
+        clubs: vec![0],
+        ..Answers::default()
+    };
+    assert_eq!(managers(&mut w, &zero), Err(Unported("26C9:0116")));
+    w.set_u16(Region::Clubs62, 62 * 4 + 0x28, 0x1234);
+    let five = Answers {
+        clubs: vec![5],
+        ..Answers::default()
+    };
+    assert_eq!(managers(&mut w, &five), Err(Unported("0006:0AA0")));
+    assert_eq!(w.u8(Region::HumanClubs, 0), 5);
+    assert_eq!(w.u16(Region::State, 5), 0x1234);
+    assert_eq!(w.u8(Region::State, 4), 1);
+}

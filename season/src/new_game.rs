@@ -230,15 +230,27 @@ pub fn builder_writes(world: &mut GuestWorld) -> Result<(), Unported> {
     Ok(())
 }
 
+/// The answers a new game takes from outside the original's code: the two seeds (the program's start seed, which `3CB1`'s
+/// draws use, and the seed `Randomize` leaves, `26C9:181A`, the DOS clock) and the club each human manager chooses in the
+/// club browser (`0006:07A1`, mode 0). [designed] A missing answer stops the build naming what is missing.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Answers {
+    pub start_seed: Option<u16>,
+    pub randomize_seed: Option<u16>,
+    pub clubs: Vec<u8>,
+}
+
 /// The new game's build: `01EF:3CDA`'s own writes, `25FD` (the clubs' scores and ranks), `3CB1` (the staff table) and
 /// `2CD1` of the first season (F171: the week 0, the season counter 1, the entrants, the calendar, the levels, the players
-/// `1B55:6284` where later seasons age them, the first cup rounds, the places' byte +0x38, the blend and the club links);
-/// it stops where the manager loop `0006:0B57` starts (the club browser `0006:07A1`, `0006:0AA0`: archaeology A10, not read).
-/// [designed] `Randomize` (`26C9:181A`, the DOS clock) is an outside input: the caller sets the seed word before the call
-/// (the build's draws before it use the program's start seed) and `randomize` is the seed `Randomize` leaves; the original's
-/// start seed is not read (archaeology A11), so the caller states it.
-pub fn build(world: &mut GuestWorld, rng: &mut GameRng, randomize: u16) -> Result<(), Unported> {
+/// `1B55:6284` where later seasons age them, the first cup rounds, the places' byte +0x38, the blend and the club links), then
+/// the manager loop `0006:0B57` up to its first unread routine. Every unread step stops, naming it: the start seed
+/// (`Unported("start seed (A11)")`), `Randomize` (`26C9:181A`), the club browser (`0006:07A1`, when `answers.clubs` lacks the
+/// manager's club), `0006:0AA0`, and the age and base rating no read routine writes (`DS:D78F` in [`players`]).
+pub fn build(world: &mut GuestWorld, rng: &mut GameRng, answers: &Answers) -> Result<(), Unported> {
+    let start = answers.start_seed.ok_or(Unported("start seed (A11)"))?;
+    let randomize = answers.randomize_seed.ok_or(Unported(RANDOMIZE))?;
     builder_writes(world)?;
+    rng.set_seed(world.image_mut(), start);
     Clubs::new(world, rng)?.score_and_rank();
     staff_table(world, rng);
     world.set_u8(Region::State, 0, 0);
@@ -264,7 +276,33 @@ pub fn build(world: &mut GuestWorld, rng: &mut GameRng, randomize: u16) -> Resul
     let mut clubs = Clubs::new(world, rng)?;
     clubs.blend()?;
     clubs.links()?;
-    Err(Unported("0006:07A1"))
+    managers(world, answers)
+}
+
+/// `Randomize` (`26C9:181A`): the DOS clock, an outside input.
+pub const RANDOMIZE: &str = "26C9:181A";
+
+/// `0006:0B57` (F315 item 3) up to its first unread callee: the byte +4 of the state is 0, then per manager `m` it is incremented
+/// and the club browser (`07A1`, an answer) gives the club into `DS:DCB9 + m`; club 0 ends the program; the club's staff word
+/// `+0x28` goes to the state's `+3 + 2m`; then `0006:0AA0(that word)`, which is not read.
+pub fn managers(world: &mut GuestWorld, answers: &Answers) -> Result<(), Unported> {
+    world.set_u8(Region::State, 4, 0);
+    if world.u8(Region::State, 3) == 0 {
+        return Err(Unported("0006:1B52"));
+    }
+    // the first manager; the loop's first call of `0006:0AA0` stops it
+    world.set_u8(Region::State, 4, 1);
+    let club = *answers.clubs.first().ok_or(Unported("0006:07A1"))?;
+    if club == 0 || usize::from(club) > CLUBS {
+        return Err(Unported("26C9:0116"));
+    }
+    world.set_u8(Region::HumanClubs, 0, club);
+    let word = world.u16(
+        Region::Clubs62,
+        RECORD * (usize::from(club) - 1) + STAFF_WORD,
+    );
+    world.set_u16(Region::State, 5, word);
+    Err(Unported("0006:0AA0"))
 }
 
 pub fn run(_world: &mut GuestWorld, _rng: &mut GameRng, _inputs: &Inputs) -> Result<(), Unported> {
