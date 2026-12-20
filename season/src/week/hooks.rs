@@ -2,8 +2,8 @@
 //! lane M, wired to the data segment's own cells. T173 wires `prepare` (`0AB9:E5EF`); T171 adds `headless_match` (`E8F3`) and T174
 //! `shown_match` (`E1F2`) and `result` (`E679`); the routines still unported keep the trait's default (`Unported` with their address).
 use crate::week::matchday::{Fixture, Hooks};
-use crate::week::prepare;
-use crate::Unported;
+use crate::week::{headless, prepare};
+use crate::{GameRng, Unported};
 use onenil_campaign::guest::GuestWorld;
 
 /// The hooks over a machine's data segment (its plain cells; the saved blocks are the world's).
@@ -22,5 +22,15 @@ impl Hooks for MachineHooks<'_> {
         let cells = prepare::cells(world, fixture, shown);
         cells.write(self.ds);
         Ok(cells.gate)
+    }
+
+    /// `0AB9:E8F3`: the headless match (`headless::play`).
+    fn headless_match(
+        &mut self,
+        world: &mut GuestWorld,
+        rng: &mut GameRng,
+        fixture: &Fixture,
+    ) -> Result<(), Unported> {
+        headless::play(world, self.ds, rng, fixture)
     }
 }
