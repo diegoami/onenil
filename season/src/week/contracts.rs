@@ -6,7 +6,7 @@
 //! listed on alternate weeks (the parity of the week against that of `p8[5]`), at most 400 (`1B55:453D`).
 //!
 //! [designed] The list (`DS:D686`, `DS:D1DA`) is not in the save; [`weekly_pass`] returns it for the market
-//! (T179). The human managers' branch (`01EF:0000`, T191) is a hook: until it is wired, `run` stops at it.
+//! (T179). The human managers' branch (`01EF:0000`) is a hook, wired to `human_contracts::human_branch` (T191) in `run`.
 use super::new_players::{self, Tables};
 use crate::{GameRng, Inputs, Unported};
 use onenil_campaign::guest::{GuestWorld, Region};
@@ -119,7 +119,11 @@ pub fn weekly_pass(
 /// The week's step: the tables from the executable, the human branch not wired (T191).
 pub fn run(world: &mut GuestWorld, rng: &mut GameRng, _inputs: &Inputs) -> Result<(), Unported> {
     let t = Tables::from_world(world).ok_or(Unported("DS:1313 (no 1-0.EXE attached)"))?;
-    weekly_pass(world, rng, &t, &mut |_, _, _, _| Err(Unported("01EF:0000")))?;
+    let wages = super::finance::WageTables::from_world(world)
+        .ok_or(Unported("DS:9828 (no 1-0.EXE attached)"))?;
+    weekly_pass(world, rng, &t, &mut |w, r, m, _list| {
+        super::human_contracts::human_branch(w, r, &wages, m)
+    })?;
     Ok(())
 }
 

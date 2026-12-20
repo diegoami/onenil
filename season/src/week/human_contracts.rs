@@ -1,19 +1,403 @@
-//! [designed: T169] Stub for the human's contracts. Owner: T191. Until that task lands this
-//! returns `Unported("06E8:3082")`; the port edits only this file.
+//! [designed: T191] The human's contracts in the week: the offer, the answer's postings, the release (F207). Owner: T191.
+//!
+//! [confirmed: archaeology F207, `runs/T210`] the contract screen `0AB9:C0A3` as a rule with the human's answer as a value:
+//! the length, the offered and demanded wage codes, the clause, the signing fees and the rounds allowed (its draws, in order:
+//! the length when the age does not exceed the rating byte, the two of the demanded code, the rounds), the acceptance test
+//! `BEA4` (money, internationals, the chairman's `3875`), the posting (`R+0x3A += the fee`), the staff hire's bonus, the
+//! release's pay-off, and the weekly pass over a human squad (`01EF:0000`). The screen itself is T202's.
+//!
+//! [designed] The wage table and the role table come from `GuestWorld::ds` (`finance::WageTables`, T237).
+//! Unread, so stopped: `1B55:7B19` (the gate of a player of the human's own club), `06E8:3082` (the 10-week notice),
+//! `06E8:3B6B` (a young player's last week), `1B55:67BD` (the release's squad change).
+use super::finance::{self, WageTables};
 use crate::{GameRng, Inputs, Unported};
-use onenil_campaign::guest::GuestWorld;
+use onenil_campaign::guest::{GuestWorld, Region};
 
 /// The task that ports this file.
 pub const OWNER: &str = "T191";
 /// The routine the first call reaches.
 pub const ROUTINE: &str = "06E8:3082";
 
+const RECORD: usize = 0x5E;
+const PENDING_CONTRACTS: usize = 0x3A;
+/// [confirmed: F207 item 1] the signing fee is the wage word times 100.
+const FEE_FACTOR: i32 = 100;
+/// [confirmed: F207 item 4] a year of weeks.
+const WEEKS_PER_YEAR: i32 = 0x3A;
+const DEMAND_SHARE: i32 = 4;
+/// [confirmed: F207 item 5] the chairman's margin over the overdraft facility.
+const LIMIT_EXTRA: i32 = 20_000;
+
+fn p8(id: usize, f: usize) -> usize {
+    8 * id + f
+}
+
+fn p15(id: usize, f: usize) -> usize {
+    15 * id + f
+}
+
+/// The state the contract screen starts with (`C0A3`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Offer {
+    /// The length in years (1 ... 4).
+    pub length: i32,
+    /// The wage code offered.
+    pub offered: u8,
+    /// The wage code demanded.
+    pub demanded: u8,
+    /// The international clause flag.
+    pub clause: bool,
+    /// The signing fee offered and demanded.
+    pub fee: i32,
+    pub demanded_fee: i32,
+    /// The confirmations allowed (`random(3) + 2`).
+    pub rounds: u8,
+}
+
+/// What the human leaves the screen's fields as: the offer's fields as the keys changed them.
+pub type Answer = Offer;
+
+fn wage(t: &WageTables, code: u8) -> i32 {
+    i32::from(t.wage(code))
+}
+
+/// [confirmed: F207 item 1, `1998:0D79`] the signing fee of a code.
+pub fn fee(t: &WageTables, code: u8) -> i32 {
+    i32::from(t.wage_words[usize::from(code)]) * FEE_FACTOR
+}
+
+/// [confirmed: F207 item 2 (C1BE-C1F7)] no fee when the contract has 0x3A weeks or more left and the player is the human's own.
+pub fn signing_fee(t: &WageTables, code: u8, counter: u8, own_club: bool) -> i32 {
+    if counter >= WEEKS_PER_YEAR as u8 && own_club {
+        0
+    } else {
+        fee(t, code)
+    }
+}
+
+/// [confirmed: F207 item 2, `0AB9:C0A3` C0A7-C22A] the screen's starting state for `pid`; `own_club` is whether he plays for the human's club.
+pub fn new_offer(
+    world: &mut GuestWorld,
+    rng: &mut GameRng,
+    t: &WageTables,
+    pid: usize,
+    own_club: bool,
+) -> Offer {
+    let age = world.u8(Region::Players8, p8(pid, 1));
+    let r = world.u8(Region::Players8, p8(pid, 2));
+    let code = world.u8(Region::Players8, p8(pid, 4));
+    let p9 = world.u8(Region::Players15, p15(pid, 9));
+    let counter = world.u8(Region::Players15, p15(pid, 0xC));
+    let length = if age > r {
+        1
+    } else {
+        rng.draw(world.image_mut(), 4, "0AB9:C11B") as i32
+    };
+    let offered = if counter <= 10 { code } else { code.max(p9) };
+    let r1 = rng.draw(world.image_mut(), 6, "1B55:4A0D") as i32;
+    let r2 = rng.draw(world.image_mut(), 6, "1B55:4A22") as i32;
+    let mut demanded = (i32::from(code) + r1 - r2).clamp(4, 255) as u8;
+    if counter > 10 {
+        demanded = demanded.max(offered);
+    }
+    let clause = world.u8(Region::Players15, p15(pid, 0xB)) & 1 == 1;
+    let rounds = rng.draw(world.image_mut(), 3, "0AB9:C22A") as u8 + 2;
+    Offer {
+        length,
+        offered,
+        demanded,
+        clause,
+        fee: signing_fee(t, code, counter, own_club),
+        demanded_fee: signing_fee(t, demanded, counter, own_club),
+        rounds,
+    }
+}
+
+/// [confirmed: F207 item 3 (BDE3-BE43)] the keys 5 ... 12 add a signed word to the fee, kept within 0 ... 1,000,000.
+pub fn step_fee(current: i32, step: i32) -> i32 {
+    (current + step).clamp(0, 1_000_000)
+}
+
+/// [confirmed: F207 item 5, `1B55:3875`] the chairman refuses when the money available less the cost is below minus (the overdraft facility
+/// plus 20,000).
+pub fn chairman_refuses(world: &GuestWorld, m: usize, cost: i32) -> bool {
+    let club = usize::from(world.u8(Region::HumanClubs, m - 1));
+    let limit = -(finance::overdraft_facility(world, club).wrapping_add(LIMIT_EXTRA));
+    super::managers::balance(world, m).wrapping_sub(cost) < limit
+}
+
+/// Why an answer is refused.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Refusal {
+    Money,
+    Internationals,
+    Chairman,
+}
+
+/// [confirmed: F207 item 4, `BEA4`] the acceptance test of one confirmation: the money, the internationals, the chairman.
+/// A player of the human's own club first passes `BAF6`/`7B19` (unread): `Unported("1B55:7B19")`.
+pub fn judge(
+    world: &GuestWorld,
+    t: &WageTables,
+    m: usize,
+    pid: usize,
+    answer: &Answer,
+    own_club: bool,
+    extra: i32,
+) -> Result<Option<Refusal>, Unported> {
+    if own_club {
+        return Err(Unported("1B55:7B19"));
+    }
+    let offer_value = wage(t, answer.offered) * WEEKS_PER_YEAR + answer.fee / answer.length;
+    let demand_value =
+        wage(t, answer.demanded) * WEEKS_PER_YEAR + answer.demanded_fee / DEMAND_SHARE;
+    if offer_value < demand_value {
+        return Ok(Some(Refusal::Money));
+    }
+    let code = world.u8(Region::Players8, p8(pid, 4));
+    let international = world.u8(Region::Players8, p8(pid, 5)) == 8;
+    if code > 0xB4 && !answer.clause && !international {
+        return Ok(Some(Refusal::Internationals));
+    }
+    let cost = (wage(t, answer.offered) * WEEKS_PER_YEAR)
+        .wrapping_add(answer.fee)
+        .wrapping_add(extra);
+    if chairman_refuses(world, m, cost) {
+        return Ok(Some(Refusal::Chairman));
+    }
+    Ok(None)
+}
+
+/// [confirmed: F207 item 6 (C2D9-C331)] an accepted contract: the length in weeks, the code, the clause flag, the mark cleared (`6507`), and
+/// the fee alone added to the manager's pending contracts.
+pub fn sign(world: &mut GuestWorld, m: usize, pid: usize, answer: &Answer) {
+    world.set_u8(
+        Region::Players15,
+        p15(pid, 0xC),
+        (answer.length * WEEKS_PER_YEAR) as u8,
+    );
+    world.set_u8(Region::Players15, p15(pid, 0xD), 0);
+    world.set_u8(Region::Players15, p15(pid, 9), answer.offered);
+    let bits = world.u8(Region::Players15, p15(pid, 0xB));
+    let bits = if answer.clause { bits | 1 } else { bits & !1 };
+    world.set_u8(Region::Players15, p15(pid, 0xB), bits);
+    let at = RECORD * (m - 1) + PENDING_CONTRACTS;
+    let v = world.i32(Region::Managers, at).wrapping_add(answer.fee);
+    world.set_i32(Region::Managers, at, v);
+}
+
+/// [confirmed: F207 item 2-6, `0AB9:C0A3(pid, extra)`] the contract screen: nothing for player 0; the offer; the human's answers
+/// (`ask` gives the answer to each confirmation, `None` leaves the screen) until one is accepted or the rounds allowed are used.
+/// Returns whether a contract was signed.
+pub fn renegotiate(
+    world: &mut GuestWorld,
+    rng: &mut GameRng,
+    t: &WageTables,
+    m: usize,
+    pid: usize,
+    extra: i32,
+    ask: &mut dyn FnMut(&Offer) -> Option<Answer>,
+) -> Result<bool, Unported> {
+    if pid == 0 {
+        return Ok(false);
+    }
+    let human_club = usize::from(world.u8(Region::HumanClubs, m - 1));
+    let own = usize::from(world.u8(Region::Players8, p8(pid, 0))) == human_club;
+    let offer = new_offer(world, rng, t, pid, own);
+    for _ in 0..offer.rounds {
+        let Some(answer) = ask(&offer) else {
+            return Ok(false);
+        };
+        if judge(world, t, m, pid, &answer, own, extra)?.is_none() {
+            sign(world, m, pid, &answer);
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// The default answer: the offer as it stands.
+pub fn accept_default(offer: &Offer) -> Option<Answer> {
+    Some(offer.clone())
+}
+
+/// [confirmed: F207 item 7, `0AB9:A123-A14E`] the release's pay-off: the wage of the code times the weeks left; nothing with none left.
+pub fn payoff(t: &WageTables, code: u8, counter: u8) -> i32 {
+    if counter == 0 {
+        0
+    } else {
+        wage(t, code).wrapping_mul(i32::from(counter))
+    }
+}
+
+/// [confirmed: F207 item 7, `0AB9:A0A4`] the release stops at `1B55:67BD` (the squad change, unread), before any change.
+pub fn release(_world: &mut GuestWorld, _pid: usize) -> Result<(), Unported> {
+    Err(Unported("1B55:67BD"))
+}
+
+/// [confirmed: F207 item 8, `01EF:2D98`] the staff hire's bonus: 58 games of the new staff's cost per game (the role table byte times the
+/// entry's rating byte, 16 bits); 0 for an empty entry.
+pub fn hire_bonus(world: &GuestWorld, t: &WageTables, staff: usize) -> i32 {
+    if staff == 0 {
+        return 0;
+    }
+    let role = usize::from(world.u8(Region::Dcc8, 4 * staff + 3));
+    let rating = u16::from(world.u8(Region::Dcc8, 4 * staff + 2));
+    i32::from(u16::from(t.role_cost[role]).wrapping_mul(rating)) * WEEKS_PER_YEAR
+}
+
+/// [confirmed: F207 item 8] a confirmed hire posts its bonus to the pending contracts of manager `m`.
+pub fn post_hire(world: &mut GuestWorld, t: &WageTables, m: usize, staff: usize) {
+    let at = RECORD * (m - 1) + PENDING_CONTRACTS;
+    let v = world
+        .i32(Region::Managers, at)
+        .wrapping_add(hire_bonus(world, t, staff));
+    world.set_i32(Region::Managers, at, v);
+}
+
+/// [confirmed: F207 item 9, `01EF:0000`] the weekly pass over one squad list of manager `m` (ids until a 0 word): each contract above 0 falls
+/// by one; at 10 weeks the notice `06E8:3082` (unread: stops); a contract that reaches 0 releases a player under 18 (`06E8:3B6B`, unread:
+/// stops) and for an older one opens the contract screen (`ask`), marking him `p15[0xD] := 2` if no contract is signed. A stop restores the world.
+pub fn squad_pass(
+    world: &mut GuestWorld,
+    rng: &mut GameRng,
+    t: &WageTables,
+    m: usize,
+    ids: &[usize],
+    ask: &mut dyn FnMut(&Offer) -> Option<Answer>,
+) -> Result<(), Unported> {
+    let backup = world.clone();
+    let result = (|| {
+        for &pid in ids.iter().take_while(|&&id| id != 0) {
+            let counter = world.u8(Region::Players15, p15(pid, 0xC));
+            if counter == 0 {
+                continue;
+            }
+            world.set_u8(Region::Players15, p15(pid, 0xC), counter - 1);
+            if counter == 11 {
+                return Err(Unported("06E8:3082"));
+            }
+            if counter == 1 {
+                let age = world.u8(Region::Players8, p8(pid, 1));
+                if age < 18 {
+                    return Err(Unported("06E8:3B6B"));
+                }
+                if !renegotiate(world, rng, t, m, pid, 0, ask)? {
+                    world.set_u8(Region::Players15, p15(pid, 0xD), 2);
+                }
+            }
+        }
+        Ok(())
+    })();
+    if result.is_err() {
+        *world = backup;
+    }
+    result
+}
+
+/// The human branch of the contracts pass (`01EF:0000`, the hook of `contracts::weekly_pass`): manager `m`'s first squad (the club's words)
+/// and second squad (the game record's reserve words), with the default answer (the screen's answers come with T202).
+pub fn human_branch(
+    world: &mut GuestWorld,
+    rng: &mut GameRng,
+    t: &WageTables,
+    m: u8,
+) -> Result<(), Unported> {
+    let m = usize::from(m);
+    let club = usize::from(world.u8(Region::HumanClubs, m - 1));
+    let first: Vec<usize> = (0..20)
+        .map(|k| usize::from(world.u16(Region::Clubs62, 62 * (club - 1) + 2 * k)))
+        .collect();
+    let second: Vec<usize> = (1..=20)
+        .map(|s| usize::from(world.u16(Region::State, 0x28 * m + 0x2E + 2 * s)))
+        .collect();
+    squad_pass(world, rng, t, m, &first, &mut accept_default)?;
+    squad_pass(world, rng, t, m, &second, &mut accept_default)
+}
+
+/// The step's stop: the weekly pass is `contracts::weekly_pass`'s hook; this routine has no step of its own.
 pub fn run(_world: &mut GuestWorld, _rng: &mut GameRng, _inputs: &Inputs) -> Result<(), Unported> {
     Err(Unported(ROUTINE))
 }
 
-/// The rule differential's entry (`tools/diff_rules.py`, T168): the port that replaces this stub
-/// answers one payload line with one result line.
-pub fn diff(_input: &str) -> Option<String> {
-    None
+/// The rule differential's entry (`tools/diff_rules.py`, T168; `tools/diff/T191.py`). Tags:
+/// `contract age rating p8_4 p8_5 p15_9 counter clause seed funds bought contracts sold chair_rating rec33 place extra
+/// a_length a_offered a_demanded_delta a_clause a_fee`: a player of another club, the default answer with the overrides
+/// (`-1` keeps the field); `step fee key`; `payoff code counter`; `hire role rating`.
+pub fn diff(input: &str) -> Option<String> {
+    let mut it = input.split_whitespace();
+    let tag = it.next()?;
+    let v: Vec<i64> = it.map(|x| x.parse().ok()).collect::<Option<_>>()?;
+    let t = finance::diff_tables();
+    match tag {
+        "step" if v.len() == 2 => Some(step_fee(v[0] as i32, v[1] as i32).to_string()),
+        "payoff" if v.len() == 2 => Some(payoff(&t, v[0] as u8, v[1] as u8).to_string()),
+        "hire" if v.len() == 2 => {
+            let mut w = super::blank_world();
+            w.set_u8(Region::Dcc8, 4 * 3 + 3, v[0] as u8);
+            w.set_u8(Region::Dcc8, 4 * 3 + 2, v[1] as u8);
+            Some(hire_bonus(&w, &t, 3).to_string())
+        }
+        "contract" if v.len() == 20 => {
+            let mut w = super::blank_world();
+            let pid = 5usize;
+            w.set_u8(Region::State, 3, 1);
+            w.set_u8(Region::State, 4, 1);
+            w.set_u8(Region::HumanClubs, 0, 1);
+            w.set_u8(Region::Players8, p8(pid, 0), 2); // another club's player
+            w.set_u8(Region::Players8, p8(pid, 1), v[0] as u8);
+            w.set_u8(Region::Players8, p8(pid, 2), v[1] as u8);
+            w.set_u8(Region::Players8, p8(pid, 4), v[2] as u8);
+            w.set_u8(Region::Players8, p8(pid, 5), v[3] as u8);
+            w.set_u8(Region::Players15, p15(pid, 9), v[4] as u8);
+            w.set_u8(Region::Players15, p15(pid, 0xC), v[5] as u8);
+            w.set_u8(Region::Players15, p15(pid, 0xB), v[6] as u8);
+            w.set_i32(Region::Managers, 0x52, v[8] as i32);
+            w.set_i32(Region::Managers, 0x32, v[9] as i32);
+            w.set_i32(Region::Managers, 0x3A, v[10] as i32);
+            w.set_i32(Region::Managers, 0x2A, v[11] as i32);
+            w.set_u16(Region::Clubs62, 0x30, 1);
+            w.set_u8(Region::Dcc8, 4 + 2, v[12] as u8);
+            w.set_u8(Region::Clubs62, 0x33, v[13] as u8);
+            w.set_u8(Region::Clubs62, 0x36, v[14] as u8);
+            let mut rng = crate::guest_rng();
+            rng.set_seed(w.image_mut(), v[7] as u16);
+            let offer = new_offer(&mut w, &mut rng, &t, pid, false);
+            let mut answer = offer.clone();
+            if v[16] >= 0 {
+                answer.length = v[16] as i32;
+            }
+            if v[17] >= 0 {
+                answer.offered = v[17] as u8;
+            }
+            answer.demanded = (i32::from(answer.demanded) + v[18] as i32).clamp(0, 255) as u8;
+            if v[19] >= 0 {
+                answer.fee = v[19] as i32;
+            }
+            let verdict = judge(&w, &t, 1, pid, &answer, false, v[15] as i32).ok()?;
+            let word = match verdict {
+                None => {
+                    sign(&mut w, 1, pid, &answer);
+                    "ok"
+                }
+                Some(Refusal::Money) => "money",
+                Some(Refusal::Internationals) => "intl",
+                Some(Refusal::Chairman) => "chair",
+            };
+            Some(format!(
+                "{} {} {} {} {} {} {} {} {} {}",
+                offer.length,
+                offer.offered,
+                offer.demanded,
+                u8::from(offer.clause),
+                offer.fee,
+                offer.rounds,
+                word,
+                w.u8(Region::Players15, p15(pid, 0xC)),
+                w.i32(Region::Managers, PENDING_CONTRACTS),
+                rng.seed(w.image())
+            ))
+        }
+        _ => None,
+    }
 }
