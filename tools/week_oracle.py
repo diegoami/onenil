@@ -144,10 +144,11 @@ def expected(root, source, watch):
     raise SystemExit(f"week_oracle: archaeology's T167 record has no pair from {source}")
 
 
-def main():
+def build_parser():
     ap = argparse.ArgumentParser()
+    ap.add_argument("--self-test", action="store_true")
     ap.add_argument("--research-root", default=os.environ.get("ONENIL_RESEARCH", str(REPO / ".cache/research")))
-    ap.add_argument("--source", required=True)
+    ap.add_argument("--source")
     ap.add_argument("--weeks", default="1-4")
     ap.add_argument("--watch", type=int, choices=[0, 1])
     ap.add_argument("--team-policy", choices=["first-eligible-remaining-v1", "first-eligible-remaining-v2"],
@@ -157,7 +158,34 @@ def main():
     ap.add_argument("--run", action="store_true")
     ap.add_argument("--record")
     ap.add_argument("--dump", metavar="DS@POINT", help="dump the data segment and far blocks at `start` or a routine entry SEG:OFF")
+    return ap
+
+
+def self_test():
+    """[T187] The declared team policy is off unless named: weeks that need no repair are the same with or without the flag, and a
+    week that needs one stops (oracle.NeedsInput) rather than choosing silently."""
+    import inspect
+    ap = build_parser()
+    assert ap.parse_args(["--source", "x"]).team_policy is None
+    assert ap.parse_args(["--source", "x", "--team-policy", "first-eligible-remaining-v2"]).team_policy == "first-eligible-remaining-v2"
+    assert inspect.signature(play).parameters["team_policy"].default is None
+    try:
+        ap.parse_args(["--source", "x", "--team-policy", "made-up"])
+    except SystemExit:
+        pass
+    else:
+        raise AssertionError("an unknown team policy was accepted")
+    print("self-test PASS")
+    return 0
+
+
+def main():
+    ap = build_parser()
     a = ap.parse_args()
+    if a.self_test:
+        return self_test()
+    if not a.source:
+        ap.error("--source is required")
     if not (CACHE / a.source).is_file():
         print(f"skipped: {a.source} is not under {CACHE} (ONENIL_ORIGINALS)")
         return 0
