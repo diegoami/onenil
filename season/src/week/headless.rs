@@ -46,7 +46,7 @@ fn set_word(ds: &mut [u8], at: usize, v: u16) {
 }
 
 /// `1B55:4A37(club)` (F09 item 2): 16 plus the first staff entry's byte +2 shifted right 5 and the second's shifted right 4.
-fn bonus(world: &GuestWorld, club: u8) -> u16 {
+pub(crate) fn bonus(world: &GuestWorld, club: u8) -> u16 {
     let at = 62 * (usize::from(club) - 1);
     let staff = |k: usize| {
         let entry = usize::from(world.u16(Region::Clubs62, at + k));
