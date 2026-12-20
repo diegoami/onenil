@@ -283,3 +283,10 @@ are worth starting in archaeology now, beside Gate A.
 - **O6** [designed: owner] **A new game is part of this milestone** (Gate N).
 - **O7** Iteration 2's data source stays the owner's decision when iteration 1 is complete
   (CLAUDE.md rule 17); this backlog does not touch it.
+- **O8** [designed: owner, 2026-12-20] **The human club's team-selection repair** uses archaeology's
+  `first-eligible-remaining-v2` (`runtime/emul/team_selection.py`, `POLICY_V2`): when the original
+  refuses the human's first team ("has an ineligible player in the first team"), the first
+  eligible remaining player replaces each ineligible starter, and an empty starter slot is filled
+  too. It is a declared input of every oracle run that reaches such a refusal (first met at the
+  shipped save's week 7, T187), named in its record, and the rule a headless native week applies
+  for the human club.
