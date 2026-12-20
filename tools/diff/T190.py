@@ -33,7 +33,22 @@ def states(n, seed):
     return out
 
 
+def _no_pil():
+    """The oracle chain reaches check.py files that import PIL for image
+    checks the rule never uses; CI has no PIL, so stand in a stub."""
+    try:
+        import PIL.Image  # noqa: F401
+    except ImportError:
+        import types
+
+        pil = types.ModuleType("PIL")
+        pil.Image = types.ModuleType("PIL.Image")
+        sys.modules.setdefault("PIL", pil)
+        sys.modules.setdefault("PIL.Image", pil.Image)
+
+
 def _load(research_root, task):
+    _no_pil()
     spec = importlib.util.spec_from_file_location(f"arch_t{task}", Path(research_root) / f"runs/T{task}/check.py")
     mod = importlib.util.module_from_spec(spec)
     sys.dont_write_bytecode = True
