@@ -56,3 +56,29 @@ pub fn scene_fill(world: &GuestWorld, ds: &mut [u8], rec: usize, role: u8) -> Re
     ds[rec + 0x16] = u8::from(squad.mismatch(id));
     Ok(())
 }
+
+/// `0AB9:8663(who, record)` (F365 item 1-4): the set-up of the entry at `DS:rec`: `8599(who, record)`; words `+0` and `+2` := the word `DS:0D32`; byte `+5` := `DS:D0CA[k]` for a goalkeeper
+/// (`0000` of the byte `+7`: 1 or 12) else `DS:D0C8[k]`, `k` = `1CBB` (1 for a scene index below 12); words `+0xC` := the word `DS:0D2C`, `+0x14` := 0, `+0x17` := 0; bytes `+0x11`, `+6` := 0, `+0x10` := 5.
+pub fn entry_setup(world: &GuestWorld, ds: &mut [u8], who: u8, rec: usize) -> Result<(), Unported> {
+    scene_fill(world, ds, rec, who)?;
+    let rec = rec & 0xFFFF;
+    let word = |ds: &[u8], at: usize| u16::from_le_bytes([ds[at], ds[at + 1]]);
+    let w = word(ds, 0x0D32);
+    ds[rec..rec + 2].copy_from_slice(&w.to_le_bytes());
+    ds[rec + 2..rec + 4].copy_from_slice(&w.to_le_bytes());
+    let index = ds[rec + 7];
+    let k = usize::from(index < 12);
+    ds[rec + 5] = if index == 1 || index == 12 {
+        ds[0xD0CA + k]
+    } else {
+        ds[0xD0C8 + k]
+    };
+    let w = word(ds, 0x0D2C);
+    ds[rec + 0xC..rec + 0xE].copy_from_slice(&w.to_le_bytes());
+    ds[rec + 0x14..rec + 0x16].fill(0);
+    ds[rec + 0x11] = 0;
+    ds[rec + 0x17..rec + 0x19].fill(0);
+    ds[rec + 6] = 0;
+    ds[rec + 0x10] = 5;
+    Ok(())
+}
