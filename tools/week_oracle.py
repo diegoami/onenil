@@ -103,13 +103,13 @@ def parse_weeks(text):
     return list(range(int(lo), int(hi or lo) + 1))
 
 
-def play(root, source, weeks, watch, out_dir):
+def play(root, source, weeks, watch, out_dir, team_policy=None):
     """Play weeks 1..max(weeks) from `source`; returns one row per week played with its image digest."""
     sys.path[:0] = [str(root / "runtime/emul"), str(root / "tools/data")]
     import configuration as cfg
     import oracle
     raw = (CACHE / source).read_bytes()
-    o = oracle.Oracle(raw)
+    o = oracle.Oracle(raw, team_policy=team_policy)
     setting = cfg.set_watch(o, watch) if watch is not None else None
     rows = []
     for _ in range(max(weeks)):
@@ -129,7 +129,7 @@ def play(root, source, weeks, watch, out_dir):
                      "image_sha256": info["image_sha256"], "trace_sha256": trace_digest,
                      "seconds": round(time.monotonic() - started)})
         print(f"  week {len(rows)}: {info['draws']} draws {info['image_sha256'][:12]} ({rows[-1]['seconds']} s)", flush=True)
-    return {"source": source, "source_sha256": sha(raw), "watch": watch, "pin": PIN,
+    return {"source": source, "source_sha256": sha(raw), "watch": watch, "team_policy": team_policy, "pin": PIN,
             "start_state_sha256": oracle.START,
             "setting_after_sha256": setting["after_sha256"] if setting else None, "weeks": rows}
 
@@ -150,6 +150,9 @@ def main():
     ap.add_argument("--source", required=True)
     ap.add_argument("--weeks", default="1-4")
     ap.add_argument("--watch", type=int, choices=[0, 1])
+    ap.add_argument("--team-policy", choices=["first-eligible-remaining-v1", "first-eligible-remaining-v2"],
+                    help="the declared repair of a human club's refused team (archaeology runtime/emul/team_selection.py); "
+                         "default none: a week that needs one stops. [designed: owner, 2026-12-20] v2 for Gate C")
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--run", action="store_true")
     ap.add_argument("--record")
@@ -173,7 +176,7 @@ def main():
     weeks = parse_weeks(a.weeks)
     lock = open(CACHE / "capture.lock", "w")
     fcntl.flock(lock, fcntl.LOCK_EX)
-    result = play(root, a.source, weeks, a.watch, CACHE / "oracle" / "T168")
+    result = play(root, a.source, weeks, a.watch, CACHE / "oracle" / "T168", a.team_policy)
     if a.record:
         Path(a.record).write_text(json.dumps(result, indent=1, sort_keys=True) + "\n")
     if a.check:
