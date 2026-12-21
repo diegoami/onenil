@@ -290,3 +290,8 @@ are worth starting in archaeology now, beside Gate A.
   too. It is a declared input of every oracle run that reaches such a refusal (first met at the
   shipped save's week 7, T187), named in its record, and the rule a headless native week applies
   for the human club.
+- **O9** [designed: owner, 2026-12-21] **The human club's penalty shoot-out order**, when no human
+  is choosing (oracle runs and a headless native week), is the original's default answer to the
+  order screen: Return, which takes the first-team list from the top, in order. It picks an order
+  and makes no draw. It is a declared input of every oracle run that reaches a shoot-out of the
+  human club (first met in the shipped save's week 25, archaeology F426), named in its record.
