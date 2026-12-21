@@ -69,9 +69,10 @@ fn table(world: &GuestWorld, at: usize, n: usize, what: &'static str) -> Result<
 /// `1B55:6284` with `56E7` and `5516` (F187): every club's squad of a new game. For the clubs `c` = 1 ..= 176 the squad size
 /// is `DS:A262[level]`, the words are the ids `20 * (c - 1) + k`, and each player is set up by `56E7`, each seeded by his id.
 /// [confirmed: F187] The age `p8[1]` and the base rating `p8[3]` of a player exist before `56E7` (the original reads them,
-/// and draws an age only when the byte is 0): they are read from the world's player records. [designed] Where the base
-/// rating is 0 and `DS:0DA4` is 0 the original reads `[DS:D78F]`, a byte past the executable's initialised data that nothing
-/// ported writes: the routine stops there (`Unported("DS:D78F")`) rather than invent it.
+/// and draws an age only when the byte is 0): they are the league file's pairs, which the loader put in the records ([`load_pairs`],
+/// F351, F399 item 4); this routine reads the world's player records. [designed] Where the base rating is 0 and `DS:0DA4` is 0 the
+/// original reads `[DS:D78F]`, a byte past the executable's initialised data that nothing ported writes: the routine stops there
+/// (`Unported("DS:D78F")`) rather than invent it.
 pub fn players(world: &mut GuestWorld, rng: &mut GameRng) -> Result<(), Unported> {
     let mut p = Players::new(world, rng)?;
     let sizes = table(p.world, 0xA262, 7, "DS:A262 (no 1-0.EXE attached)")?;
@@ -240,15 +241,48 @@ pub struct Answers {
     pub clubs: Vec<u8>,
 }
 
+/// [confirmed: archaeology F399 items 2-3, T404] The generator's seed at a clock `hour:minute`: `DS:A51C = hour << 8 | minute`; the
+/// seconds are stored in `A51E` and never read. The first 1,977 draws of a new game use the title state's own seed
+/// ([`TITLE_STATE_SEED`], the minute of that state's start), the draws from number 1,977 on the seed `Randomize` (`01EF:2CF7`) leaves.
+pub const fn clock_seed(hour: u8, minute: u8) -> u16 {
+    (hour as u16) << 8 | minute as u16
+}
+
+/// [confirmed: F399 item 3, in all four runs] The first draw's seed in the pinned title state of the oracle: 12:29 as `hour:minute`.
+pub const TITLE_STATE_SEED: u16 = clock_seed(12, 29);
+
+impl Answers {
+    /// The seeds of a clock: the program's start (`start`: hour, minute) and the moment `Randomize` is called (`new_game`).
+    pub fn with_clocks(start: (u8, u8), new_game: (u8, u8), clubs: Vec<u8>) -> Self {
+        Self {
+            start_seed: Some(clock_seed(start.0, start.1)),
+            randomize_seed: Some(clock_seed(new_game.0, new_game.1)),
+            clubs,
+        }
+    }
+}
+
+/// `1B55:0730`, the league-file loader's pairs (F351, F399 item 4, F411): for k = 1 ..= 3920 the byte `+1` (age) of player `k`'s 8-byte
+/// record is the league file's R20 byte `2k - 2` and the byte `+3` (the base rating) is `2k - 1`. The loader writes no other byte of the
+/// records, and nothing overwrites these before week 0.
+pub fn load_pairs(world: &mut GuestWorld) {
+    let pairs = world.league_region(LeagueRegion::PlayerPairs).to_vec();
+    for k in 1..=3_920usize {
+        world.set_u8(Region::Players8, 8 * k + 1, pairs[2 * k - 2]);
+        world.set_u8(Region::Players8, 8 * k + 3, pairs[2 * k - 1]);
+    }
+}
+
 /// The new game's build: `01EF:3CDA`'s own writes, `25FD` (the clubs' scores and ranks), `3CB1` (the staff table) and
 /// `2CD1` of the first season (F171: the week 0, the season counter 1, the entrants, the calendar, the levels, the players
 /// `1B55:6284` where later seasons age them, the first cup rounds, the places' byte +0x38, the blend and the club links), then
 /// the manager loop `0006:0B57` up to its first unread routine. Every unread step stops, naming it: the start seed
 /// (`Unported("start seed (A11)")`), `Randomize` (`26C9:181A`), the club browser (`0006:07A1`, when `answers.clubs` lacks the
-/// manager's club), `0006:0AA0`, and the age and base rating no read routine writes (`DS:D78F` in [`players`]).
+/// manager's club), `0006:0AA0`, and the base rating `0` the league file may hold, where the original reads the unwritten byte `DS:D78F` ([`players`]).
 pub fn build(world: &mut GuestWorld, rng: &mut GameRng, answers: &Answers) -> Result<(), Unported> {
     let start = answers.start_seed.ok_or(Unported("start seed (A11)"))?;
     let randomize = answers.randomize_seed.ok_or(Unported(RANDOMIZE))?;
+    load_pairs(world);
     builder_writes(world)?;
     rng.set_seed(world.image_mut(), start);
     Clubs::new(world, rng)?.score_and_rank();
