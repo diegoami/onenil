@@ -106,8 +106,8 @@ fn word(ds: &[u8], at: usize) -> u16 {
 fn the_prologue_sets_the_cells_seeds_the_match_and_fills_255_bytes() {
     let mut m = world(44);
     let (r, ds) = run(&mut m);
-    // both clubs are human: the loop passes; `86E9` runs as far as its callees are read and stops at `1B55:284E`
-    assert_eq!(r, Err(Unported("1B55:284E")));
+    // both clubs are human: the loop passes; `86E9` runs as far as its callees are read and stops at `0AB9:D5D6`
+    assert_eq!(r, Err(Unported("0AB9:D5D6")));
     assert_eq!(
         (word(&ds, 0xD6E6), word(&ds, 0xD6E4), ds[0x0D2A], ds[0x0D29]),
         (130, 44, 1, 1)
@@ -117,6 +117,10 @@ fn the_prologue_sets_the_cells_seeds_the_match_and_fills_255_bytes() {
     let fill: Vec<u8> = (0..255).map(|_| (l.random(16) - 1) as u8).collect();
     assert_eq!(&ds[0xCF72..0xCF72 + 255], &fill[..]);
     l.random(2); // `86E9`'s coin comes after the 255 draws
+    // `284E` (F205): two supports (`random(999)` each), then the home stadium's cap (the synthetic league has no stadium: a cap of 0 is below the attendance) `random(50)`
+    l.random(999);
+    l.random(999);
+    l.random(50);
     assert_eq!(m.world.u16(Region::Seed, 0), l.0);
     assert_eq!(word(&ds, 0xD072), 130);
     assert_eq!(
@@ -164,8 +168,8 @@ fn a_computer_club_is_selected_reset_and_strategised_then_the_match_starts_with_
     let mut m = world(0);
     computer_squad(&mut m, [0, 1, 2, 2, 3, 3, 4, 3, 3, 3, 3]);
     let (r, ds) = run(&mut m);
-    // `86E9` then reaches `164F`, which stops at `1B55:284E` (F205 is read, not ported yet)
-    assert_eq!(r, Err(Unported("1B55:284E")));
+    // `86E9` then reaches `164F`, which stops at `0AB9:D5D6` (F205 is read, not ported yet)
+    assert_eq!(r, Err(Unported("0AB9:D5D6")));
     // `9EF3` cleared byte +0xA, then `53FB` set its bits by the class: 0, 1, 3, 4: 0x10 + 0x01; 2: 0x10 + 0x20 + 0x02 (hardness 70: no 0x80)
     let bits = |k: u16| {
         m.world
@@ -183,6 +187,10 @@ fn a_computer_club_is_selected_reset_and_strategised_then_the_match_starts_with_
     }
     let coin = l.random(2) == 1;
     assert_eq!(ds[0xD0AD], u8::from(coin));
+    // `284E`: two supports and the cap draw
+    l.random(999);
+    l.random(999);
+    l.random(50);
     assert_eq!(m.world.u16(Region::Seed, 0), l.0);
     assert_eq!(&ds[0xD0CC..0xD0D0], &[0, 0, 0, 0]);
 }
