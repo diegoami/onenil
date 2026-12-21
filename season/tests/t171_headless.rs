@@ -218,3 +218,15 @@ fn a_two_legged_match_in_an_unmapped_week_stops_at_the_stale_local_before_anythi
     assert!(m.ds_image() == before, "the data segment is unchanged");
     assert!(m.world.image() == &image[..], "the world is unchanged");
 }
+
+#[test]
+fn the_week_022b_maps_to_the_first_leg_for_five_weeks_only() {
+    // F454 item 5: 12 -> 10, 22 -> 20, 33 -> 27, 43 -> 39, 53 -> 48; any other week returns an uninitialised stack word
+    use onenil_season::week::headless::first_leg;
+    for (week, first) in [(12u8, 10u8), (22, 20), (33, 27), (43, 39), (53, 48)] {
+        assert_eq!(first_leg(week), Ok(first), "week {week}");
+    }
+    for week in (1u8..=58).filter(|w| ![12, 22, 33, 43, 53].contains(w)) {
+        assert_eq!(first_leg(week), Err(Unported(STALE_LOCAL)), "week {week}");
+    }
+}

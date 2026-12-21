@@ -33,10 +33,12 @@ def states(n, seed):
     out = []
     for i in range(n):
         kind = rng.choice([0, 1, 3, 3, 4, 4, 5, 6, 7])
-        # the status nibble 1 reaches the decider test: kinds 3 and 4 know it (17C2); the others reach the unread 1A1C
+        # the status nibble 1 reaches the decider test: kinds 3 and 4 know it (17C2); the others reach the two-legged test 1A1C (F454)
         status = rng.choice([0, 0, 1, 1, 1])
         venue = rng.choice([0, 1, 1])
-        week = rng.choice([7, 0x30, 0x39, 12, 22, 33, 43, 53, 12, 22, 33, 43, 53, rng.randrange(1, 59)])
+        week = rng.choice([7, 0x30, 0x39, 12, 22, 33, 33, 43, 53, 12, 22, 33, 33, 43, 53, rng.randrange(1, 59)])
+        if week in (12, 22, 33, 43, 53) and rng.random() < 0.7:
+            kind, status = rng.choice([0, 1, 5]), 1      # a two-legged tie: kinds other than 3 and 4, the status nibble 1
         if week == 0x30 and rng.random() < 0.5:
             kind = 7
         if week == 0x39 and rng.random() < 0.5:

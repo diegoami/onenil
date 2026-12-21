@@ -152,7 +152,7 @@ fn set_score(world: &mut GuestWorld, club: u8, week: u8, ds: &[u8]) {
 }
 
 /// `1998:022B(week)` (F454 item 5): the week of the first leg, for the weeks 12, 22, 33, 43 and 53; any other week returns the word the stack held (an uninitialised local), which no finding knows.
-fn first_leg(week: u8) -> Result<u8, Unported> {
+pub fn first_leg(week: u8) -> Result<u8, Unported> {
     match week {
         12 => Ok(10),
         22 => Ok(20),
@@ -312,18 +312,20 @@ pub fn diff(input: &str) -> Option<String> {
     for (e, b2) in [5usize, 6, 7, 8].into_iter().zip(&n[7..11]) {
         m.world.set_u8(Region::Dcc8, 4 * e + 2, *b2 as u8);
     }
-    // the first leg's score byte and calendar byte of club 3, when `022B` maps the week
-    if let Ok(first) = first_leg(week) {
-        m.world.set_u8(
-            Region::Clubs58,
-            58 * 2 + usize::from(first) - 1,
-            n[11 + 22 * 23] as u8,
-        );
-        m.world.set_u8(
-            Region::Clubs174,
-            174 * 2 + 3 * (usize::from(first) - 1) + 2,
-            n[12 + 22 * 23] as u8,
-        );
+    // the first leg's score byte and calendar byte of club 3 at the five weeks `022B` maps to (placed independently of `first_leg`, so a wrong table is read as an unset week)
+    for first in [10u8, 20, 27, 39, 48] {
+        if first != week {
+            m.world.set_u8(
+                Region::Clubs58,
+                58 * 2 + usize::from(first) - 1,
+                n[11 + 22 * 23] as u8,
+            );
+            m.world.set_u8(
+                Region::Clubs174,
+                174 * 2 + 3 * (usize::from(first) - 1) + 2,
+                n[12 + 22 * 23] as u8,
+            );
+        }
     }
     let mut ds = m.ds_image();
     ds[0xD4FB + 1] = 3;
