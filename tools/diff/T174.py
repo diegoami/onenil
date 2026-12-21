@@ -3,10 +3,10 @@ against the listing run as machine code.
 
 The oracle runs `0AB9:164F` (the lineup sort, the scene fill, the marking `10B9`, the scene codes `03BB` with the mode byte of block `DCC0`, the set-up loop `1539`) from archaeology's committed listing bytes under Unicorn (docs/handover.md, "Running a routine from the listing's bytes"): `8599`, `1E9F`, `1CBB`,
 `1B55:4A37`, `4F05`, `4F89`, `24BC:0203`, `04FA`, `0259` and `26C9:0A67` run for real, the data segment from archaeology's committed hex listing. The five routines `164F` calls after the
-second side (`3155`, `21D7`, not ported yet) are `ret`, and the run stops when `3155` is reached, as the port does (`Unported("0AB9:3155")`); `10B9`, `03BB` and `1539` run for real. The port
+second side (`3155`, `21D7`, not ported yet) run for real too: `164F` runs to its end. The port
 answers the same payloads through `week::lineup_sort::diff`.
 
-  sort  22 ids (club 3's squad slots 1 ..= 11, then club 9's)  22 x (8 + 15 bytes: p8, p15)  4 staff bytes (entries 5 ..= 8)  d09f d0a0 mode  scene(25 x 23 bytes)  D146(80)  D197(40)
+  sort  22 ids (club 3's squad slots 1 ..= 11, then club 9's)  22 x (8 + 15 bytes: p8, p15)  4 staff bytes (entries 5 ..= 8)  d09f d0a0 mode cf46 cf47 0A3A(28) A338(2)  scene(25 x 23 bytes)  D146(80)  D197(40)
   -> the squad words of the two clubs, then the bytes `D09F..2`, `D12A..4`, `D146..80`, `D197..40`, the 23 scene entries `CCEF + 25 i` as hex
 """
 import importlib.util
@@ -23,8 +23,8 @@ SEG = {"recs": 0xA000, "p8": 0x4000, "p15": 0x5000, "staff": 0x8000}
 HOLE = 0xF000
 MODE_SEG = 0xB000
 A, B = 3, 9
-RANGES = [(0xD09F, 2), (0xD12A, 4), (0xD146, 80), (0xD197, 40), (0xCCEF, 25 * 23)]
-STUBBED = [0x3155, 0x21D7]
+RANGES = [(0xD09F, 2), (0xD0A2, 4), (0xD12A, 4), (0xD146, 80), (0xD197, 40), (0xCCEF, 25 * 23)]
+STUBBED = []
 
 
 def states(n, seed):
@@ -49,9 +49,21 @@ def states(n, seed):
         d09f = rng.choice([0, 1, 2, 5, 12, 13, 22, rng.randrange(256)])
         d0a0 = rng.choice([0, 1, 2, 9, 12, 20, rng.randrange(256)])
         mode = rng.choice([0, 1, 2, 3, 4])
+        cf46, cf47 = rng.choice([0, 1, 255, rng.randrange(256)]), rng.choice([0, 1, 255, rng.randrange(256)])
         fill = [rng.randrange(256) for _ in range(25 * 23 + 80 + 40)]
-        out.append("sort %s %s %s %d %d %d %s" % (" ".join(map(str, ids)), " ".join(map(str, players)), " ".join(map(str, staff)), d09f, d0a0, mode,
-                                                  " ".join(map(str, fill))))
+        for e in range(23):
+            if rng.random() < 0.3:
+                fill[25 * e + 0x13] = 0xD
+            if rng.random() < 0.3:
+                fill[25 * e + 7] = d09f
+            if rng.random() < 0.3:
+                fill[25 * e + 1] = cf47      # `other == first` (the signed products agree)
+        t0a3a = []
+        for _ in range(14):      # the words `DS:0A3A + 2 role`: a few values, so cells repeat and the byte `+0xA` is near the threshold 4
+            t0a3a += [rng.choice([0, 1, 3, 4, 5, 0xFC, 0xFB, 0x80, rng.randrange(256)]), rng.choice([0, 0, 1, 0xFF])]
+        a338 = rng.choice([[255, 1], [1, 255], [255, 255], [1, 1]])
+        out.append("sort %s %s %s %d %d %d %d %d %s %s %s" % (" ".join(map(str, ids)), " ".join(map(str, players)), " ".join(map(str, staff)), d09f, d0a0, mode, cf46, cf47,
+                                                           " ".join(map(str, t0a3a)), " ".join(map(str, a338)), " ".join(map(str, fill))))
     return out
 
 
@@ -81,8 +93,6 @@ class Machine:
             uc.mem_write(a, bytes([b]))
         for off in STUBBED:
             uc.mem_write(0x0AB9 * 16 + off, b"\xc3")
-        # the run ends at the first of them (`3155`, the port's stop): what `164F` stores after the five calls is not compared
-        uc.hook_add(unicorn.UC_HOOK_CODE, lambda uc, address, size, user: uc.emu_stop(), begin=0x0AB9 * 16 + 0x3155, end=0x0AB9 * 16 + 0x3155)
         uc.mem_write(0x0AB9 * 16 + HOLE, b"\xf4")
         self.uc = uc
 
@@ -90,7 +100,7 @@ class Machine:
         uc, X = self.uc, self.X
         ids, flat = v[:22], v[22:22 + 22 * 23]
         rest = v[22 + 22 * 23:]
-        staff, d09f, d0a0, mode, fill = rest[:4], rest[4], rest[5], rest[6], rest[7:]
+        staff, d09f, d0a0, mode, cf46, cf47, t0a3a, a338, fill = rest[:4], rest[4], rest[5], rest[6], rest[7], rest[8], rest[9:37], rest[37:39], rest[39:]
         ds = DS * 16
         uc.mem_write(ds, bytes(0x10000))
         uc.mem_write(ds, bytes(self.data))
@@ -116,6 +126,9 @@ class Machine:
         uc.mem_write(ds + 0xD0C0, (0).to_bytes(2, "little") + MODE_SEG.to_bytes(2, "little"))      # the byte `DS:D0C0` names: the match block's byte 0x17 (F423)
         uc.mem_write(MODE_SEG * 16, bytes([mode]))
         uc.mem_write(ds + 0xD09F, bytes([d09f, d0a0]))
+        uc.mem_write(ds + 0xCF46, bytes([cf46, cf47]))
+        uc.mem_write(ds + 0x0A3A, bytes(t0a3a))
+        uc.mem_write(ds + 0xA338, bytes(a338))
         uc.mem_write(ds + 0xCCEF, bytes(fill[:25 * 23]))
         uc.mem_write(ds + 0xD146, bytes(fill[25 * 23:25 * 23 + 80]))
         uc.mem_write(ds + 0xD197, bytes(fill[25 * 23 + 80:]))
