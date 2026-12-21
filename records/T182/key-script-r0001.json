@@ -1,0 +1,543 @@
+{
+ "source": "One-Nil96/SAVE1.1-0",
+ "pin": "0b8565b1b31432bd286cd6d908b0e7c960b02b8e",
+ "watch": 0,
+ "weeks": [
+  {
+   "week": 1,
+   "waits": 10,
+   "keys": [
+    {
+     "i": 0,
+     "action": "Down",
+     "draws": 0,
+     "digest": "4f8a256001f1"
+    },
+    {
+     "i": 1,
+     "action": "Down",
+     "draws": 0,
+     "digest": "16dac68917a0"
+    },
+    {
+     "i": 2,
+     "action": "Return",
+     "draws": 0,
+     "digest": "2eb6ffb296cb"
+    },
+    {
+     "i": 3,
+     "action": "Return",
+     "draws": 258,
+     "digest": "4361807016fd"
+    },
+    {
+     "i": 4,
+     "action": "space",
+     "draws": 3151,
+     "digest": "f2f0fccca5d6"
+    },
+    {
+     "i": 5,
+     "action": "Return",
+     "draws": 3151,
+     "digest": "0c352266b60c"
+    },
+    {
+     "i": 6,
+     "action": "space",
+     "draws": 22806,
+     "digest": "b01f8b4f6a2e"
+    },
+    {
+     "i": 7,
+     "action": "space",
+     "draws": 22806,
+     "digest": "79364b8b7781"
+    },
+    {
+     "i": 8,
+     "action": "space",
+     "draws": 23006,
+     "digest": "7ff6c091b6c0"
+    },
+    {
+     "i": 9,
+     "action": "main menu after the week: stop",
+     "draws": 23006,
+     "digest": "8aebf82c97db"
+    }
+   ],
+   "presses": [
+    {
+     "keys": [
+      "Down"
+     ],
+     "screen": "main menu",
+     "highlighted_first_word": "Game",
+     "de88_before": 1,
+     "wait_caller": "24BC:0C41",
+     "draws": 0
+    },
+    {
+     "keys": [
+      "Down"
+     ],
+     "screen": "main menu",
+     "highlighted_first_word": "Cashflow",
+     "de88_before": 6,
+     "wait_caller": "24BC:0C41",
+     "draws": 0
+    },
+    {
+     "keys": [
+      "Return"
+     ],
+     "screen": "main menu",
+     "highlighted_first_word": "PLAY",
+     "de88_before": 6,
+     "wait_caller": "24BC:0C41",
+     "draws": 0
+    },
+    {
+     "keys": [
+      "Return"
+     ],
+     "screen": "team screen (PLAY GAME / Change tactics)",
+     "highlighted_first_word": "PLAY",
+     "de88_before": 2,
+     "wait_caller": "24BC:0C41",
+     "draws": 258
+    },
+    {
+     "keys": [
+      "space"
+     ],
+     "screen": "watched pitch",
+     "highlighted_first_word": null,
+     "de88_before": 0,
+     "wait_caller": "24BC:0C41",
+     "draws": 3151
+    },
+    {
+     "keys": [
+      "Return"
+     ],
+     "screen": "team screen (PLAY GAME / Change tactics)",
+     "highlighted_first_word": "PLAY",
+     "de88_before": 0,
+     "wait_caller": "24BC:0C41",
+     "draws": 3151
+    },
+    {
+     "keys": [
+      "space"
+     ],
+     "screen": "watched pitch",
+     "highlighted_first_word": null,
+     "de88_before": 0,
+     "wait_caller": "24BC:0C41",
+     "draws": 22806
+    },
+    {
+     "keys": [
+      "space"
+     ],
+     "screen": "press any key",
+     "highlighted_first_word": null,
+     "de88_before": 32,
+     "wait_caller": "24BC:0C41",
+     "draws": 22806
+    },
+    {
+     "keys": [
+      "space"
+     ],
+     "screen": "press any key",
+     "highlighted_first_word": null,
+     "de88_before": 32,
+     "wait_caller": "24BC:0C41",
+     "draws": 23006
+    }
+   ]
+  },
+  {
+   "week": 2,
+   "waits": 8,
+   "keys": [
+    {
+     "i": 0,
+     "action": "Return",
+     "draws": 23006,
+     "digest": "8aebf82c97db"
+    },
+    {
+     "i": 1,
+     "action": "Return",
+     "draws": 23264,
+     "digest": "aa7a98318ff9"
+    },
+    {
+     "i": 2,
+     "action": "space",
+     "draws": 25937,
+     "digest": "edd3505d9f36"
+    },
+    {
+     "i": 3,
+     "action": "Return",
+     "draws": 25937,
+     "digest": "598695594ec7"
+    },
+    {
+     "i": 4,
+     "action": "space",
+     "draws": 45331,
+     "digest": "6357181d3e42"
+    },
+    {
+     "i": 5,
+     "action": "space",
+     "draws": 45331,
+     "digest": "0f83b1de0022"
+    },
+    {
+     "i": 6,
+     "action": "space",
+     "draws": 45560,
+     "digest": "b64579f1894a"
+    },
+    {
+     "i": 7,
+     "action": "main menu after the week: stop",
+     "draws": 45560,
+     "digest": "a5bea2d62ac6"
+    }
+   ],
+   "presses": [
+    {
+     "keys": [
+      "Return"
+     ],
+     "screen": "main menu",
+     "highlighted_first_word": "PLAY",
+     "de88_before": 207,
+     "wait_caller": "24BC:0C41",
+     "draws": 23006
+    },
+    {
+     "keys": [
+      "Return"
+     ],
+     "screen": "team screen (PLAY GAME / Change tactics)",
+     "highlighted_first_word": "PLAY",
+     "de88_before": 2,
+     "wait_caller": "24BC:0C41",
+     "draws": 23264
+    },
+    {
+     "keys": [
+      "space"
+     ],
+     "screen": "watched pitch",
+     "highlighted_first_word": null,
+     "de88_before": 0,
+     "wait_caller": "24BC:0C41",
+     "draws": 25937
+    },
+    {
+     "keys": [
+      "Return"
+     ],
+     "screen": "team screen (PLAY GAME / Change tactics)",
+     "highlighted_first_word": "PLAY",
+     "de88_before": 0,
+     "wait_caller": "24BC:0C41",
+     "draws": 25937
+    },
+    {
+     "keys": [
+      "space"
+     ],
+     "screen": "watched pitch",
+     "highlighted_first_word": null,
+     "de88_before": 0,
+     "wait_caller": "24BC:0C41",
+     "draws": 45331
+    },
+    {
+     "keys": [
+      "space"
+     ],
+     "screen": "press any key",
+     "highlighted_first_word": null,
+     "de88_before": 32,
+     "wait_caller": "24BC:0C41",
+     "draws": 45331
+    },
+    {
+     "keys": [
+      "space"
+     ],
+     "screen": "press any key",
+     "highlighted_first_word": null,
+     "de88_before": 32,
+     "wait_caller": "24BC:0C41",
+     "draws": 45560
+    }
+   ]
+  },
+  {
+   "week": 3,
+   "waits": 8,
+   "keys": [
+    {
+     "i": 0,
+     "action": "Return",
+     "draws": 45560,
+     "digest": "a5bea2d62ac6"
+    },
+    {
+     "i": 1,
+     "action": "Return",
+     "draws": 45819,
+     "digest": "d4d5645a44f0"
+    },
+    {
+     "i": 2,
+     "action": "space",
+     "draws": 48542,
+     "digest": "37d0b1ac87cc"
+    },
+    {
+     "i": 3,
+     "action": "Return",
+     "draws": 48542,
+     "digest": "00b2194c5d5c"
+    },
+    {
+     "i": 4,
+     "action": "space",
+     "draws": 67995,
+     "digest": "9dfcf34baadb"
+    },
+    {
+     "i": 5,
+     "action": "space",
+     "draws": 67995,
+     "digest": "ab70d00c3797"
+    },
+    {
+     "i": 6,
+     "action": "space",
+     "draws": 68203,
+     "digest": "4a72faff91c1"
+    },
+    {
+     "i": 7,
+     "action": "main menu after the week: stop",
+     "draws": 68203,
+     "digest": "65a2a3f8145c"
+    }
+   ],
+   "presses": [
+    {
+     "keys": [
+      "Return"
+     ],
+     "screen": "main menu",
+     "highlighted_first_word": "PLAY",
+     "de88_before": 207,
+     "wait_caller": "24BC:0C41",
+     "draws": 45560
+    },
+    {
+     "keys": [
+      "Return"
+     ],
+     "screen": "team screen (PLAY GAME / Change tactics)",
+     "highlighted_first_word": "PLAY",
+     "de88_before": 2,
+     "wait_caller": "24BC:0C41",
+     "draws": 45819
+    },
+    {
+     "keys": [
+      "space"
+     ],
+     "screen": "watched pitch",
+     "highlighted_first_word": null,
+     "de88_before": 0,
+     "wait_caller": "24BC:0C41",
+     "draws": 48542
+    },
+    {
+     "keys": [
+      "Return"
+     ],
+     "screen": "team screen (PLAY GAME / Change tactics)",
+     "highlighted_first_word": "PLAY",
+     "de88_before": 0,
+     "wait_caller": "24BC:0C41",
+     "draws": 48542
+    },
+    {
+     "keys": [
+      "space"
+     ],
+     "screen": "watched pitch",
+     "highlighted_first_word": null,
+     "de88_before": 0,
+     "wait_caller": "24BC:0C41",
+     "draws": 67995
+    },
+    {
+     "keys": [
+      "space"
+     ],
+     "screen": "press any key",
+     "highlighted_first_word": null,
+     "de88_before": 32,
+     "wait_caller": "24BC:0C41",
+     "draws": 67995
+    },
+    {
+     "keys": [
+      "space"
+     ],
+     "screen": "press any key",
+     "highlighted_first_word": null,
+     "de88_before": 32,
+     "wait_caller": "24BC:0C41",
+     "draws": 68203
+    }
+   ]
+  },
+  {
+   "week": 4,
+   "waits": 8,
+   "keys": [
+    {
+     "i": 0,
+     "action": "Return",
+     "draws": 68203,
+     "digest": "65a2a3f8145c"
+    },
+    {
+     "i": 1,
+     "action": "Return",
+     "draws": 68461,
+     "digest": "b83a4fe5769b"
+    },
+    {
+     "i": 2,
+     "action": "space",
+     "draws": 71216,
+     "digest": "5f0d874622ac"
+    },
+    {
+     "i": 3,
+     "action": "Return",
+     "draws": 71216,
+     "digest": "fee8fb9db3d1"
+    },
+    {
+     "i": 4,
+     "action": "space",
+     "draws": 90676,
+     "digest": "37f486dcf676"
+    },
+    {
+     "i": 5,
+     "action": "space",
+     "draws": 90676,
+     "digest": "963d16978bbb"
+    },
+    {
+     "i": 6,
+     "action": "space",
+     "draws": 90898,
+     "digest": "3349ee82c03e"
+    },
+    {
+     "i": 7,
+     "action": "main menu after the week: stop",
+     "draws": 90898,
+     "digest": "b49ab86b462d"
+    }
+   ],
+   "presses": [
+    {
+     "keys": [
+      "Return"
+     ],
+     "screen": "main menu",
+     "highlighted_first_word": "PLAY",
+     "de88_before": 207,
+     "wait_caller": "24BC:0C41",
+     "draws": 68203
+    },
+    {
+     "keys": [
+      "Return"
+     ],
+     "screen": "team screen (PLAY GAME / Change tactics)",
+     "highlighted_first_word": "PLAY",
+     "de88_before": 2,
+     "wait_caller": "24BC:0C41",
+     "draws": 68461
+    },
+    {
+     "keys": [
+      "space"
+     ],
+     "screen": "watched pitch",
+     "highlighted_first_word": null,
+     "de88_before": 0,
+     "wait_caller": "24BC:0C41",
+     "draws": 71216
+    },
+    {
+     "keys": [
+      "Return"
+     ],
+     "screen": "team screen (PLAY GAME / Change tactics)",
+     "highlighted_first_word": "PLAY",
+     "de88_before": 0,
+     "wait_caller": "24BC:0C41",
+     "draws": 71216
+    },
+    {
+     "keys": [
+      "space"
+     ],
+     "screen": "watched pitch",
+     "highlighted_first_word": null,
+     "de88_before": 0,
+     "wait_caller": "24BC:0C41",
+     "draws": 90676
+    },
+    {
+     "keys": [
+      "space"
+     ],
+     "screen": "press any key",
+     "highlighted_first_word": null,
+     "de88_before": 32,
+     "wait_caller": "24BC:0C41",
+     "draws": 90676
+    },
+    {
+     "keys": [
+      "space"
+     ],
+     "screen": "press any key",
+     "highlighted_first_word": null,
+     "de88_before": 32,
+     "wait_caller": "24BC:0C41",
+     "draws": 90898
+    }
+   ]
+  }
+ ]
+}
