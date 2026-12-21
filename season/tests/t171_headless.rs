@@ -4,7 +4,7 @@ use onenil_campaign::exe::Exe;
 use onenil_campaign::guest::Region;
 use onenil_campaign::world::{League, SAVE_SIZE};
 use onenil_season::machine::Machine;
-use onenil_season::week::headless::{play, DECIDER, GOALS, VALUES};
+use onenil_season::week::headless::{play, GOALS, STALE_LOCAL, VALUES};
 use onenil_season::week::matchday::Fixture;
 use onenil_season::{guest_rng, Unported};
 use std::sync::Arc;
@@ -209,12 +209,12 @@ fn a_cup_match_level_after_the_chances_plays_three_more_and_may_take_the_coin() 
 }
 
 #[test]
-fn a_match_that_needs_the_two_legged_test_stops_at_the_unread_routine_before_anything_changes() {
+fn a_two_legged_match_in_an_unmapped_week_stops_at_the_stale_local_before_anything_changes() {
     let mut m = fixture_world(0, 1);
     m.set_u16(0xA51C, 5);
     let before = m.ds_image();
     let image = m.world.image().to_vec();
-    assert_eq!(run(&mut m, 5), Err(Unported(DECIDER)));
+    assert_eq!(run(&mut m, 5), Err(Unported(STALE_LOCAL)));
     assert!(m.ds_image() == before, "the data segment is unchanged");
     assert!(m.world.image() == &image[..], "the world is unchanged");
 }
