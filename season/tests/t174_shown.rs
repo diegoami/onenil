@@ -117,7 +117,7 @@ fn the_prologue_sets_the_cells_seeds_the_match_and_fills_255_bytes() {
     let fill: Vec<u8> = (0..255).map(|_| (l.random(16) - 1) as u8).collect();
     assert_eq!(&ds[0xCF72..0xCF72 + 255], &fill[..]);
     l.random(2); // `86E9`'s coin comes after the 255 draws
-    // `284E` (F205): two supports (`random(999)` each), then the home stadium's cap (the synthetic league has no stadium: a cap of 0 is below the attendance) `random(50)`
+                 // `284E` (F205): two supports (`random(999)` each), then the home stadium's cap (the synthetic league has no stadium: a cap of 0 is below the attendance) `random(50)`
     l.random(999);
     l.random(999);
     l.random(50);
