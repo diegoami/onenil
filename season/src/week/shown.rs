@@ -18,6 +18,7 @@
 //! callee no finding reads stops there with `Unported(addr)`: here `0AB9:D5D6` (the editor, F22 only names it); `1B55:284E` and the match proper `E008` follow.
 use crate::week::computer_team;
 use crate::week::eligibility::cannot_play;
+use crate::week::fulltime;
 use crate::week::income;
 use crate::week::kit_colours::kit_colours_ds;
 use crate::week::lineup_sort::lineup_sort;
@@ -170,7 +171,9 @@ pub fn play(
         ds[0xD0B8] = 1;
         pause_prompt(ds)?;
     }
-    end_and_play(world, ds, rng)
+    end_and_play(world, ds, rng, club, week)?;
+    // `E1F2` after `E008` (F380 item 6)
+    fulltime::tail(world, ds)
 }
 
 /// `0AB9:A23C(side)` (F338): one side's strategy flags.
