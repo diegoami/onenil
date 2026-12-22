@@ -23,10 +23,10 @@ CELLS = [(0xD6E4, 4), (0x0D56, 2), (0x0D29, 1), (0xD0AC, 1), (0xD0AE, 2), (0xD0B
          (0xD074, 2), (0x0D32, 2), (0xD146, 80), (0xCCEF, 25 * 23), (0xD09F, 2), (0xD0B7, 1), (0xD0B9, 1), (0xD1CA, 1), (0xD0CC, 4), (0xD1CB, 1), (0xD0AD, 1), (0xD197, 40), (0xD0E3, 0x45)]
 A, B = 3, 9
 IDS = list(range(1, 12)) + list(range(21, 32))
-STOPS = {(0x1998, 0x087B): "1998:087B", (0x0AB9, 0xDBC6): "0AB9:DBC6", (0x0AB9, 0x6A7A): "0AB9:6A7A", (0x0AB9, 0xAEB8): "0AB9:AEB8"}
+STOPS = {(0x1998, 0x087B): "1998:087B", (0x0AB9, 0xDBC6): "0AB9:DBC6", (0x0AB9, 0x6A7A): "0AB9:6A7A"}
 # screen calls: (segment, offset) -> the stub's bytes (`ret n` / `retf n`)
 STUBS = {(0x26C9, 0x0A12): b"\xca\x0a\x00", (0x0AB9, 0x00D6): b"\xc2\x04\x00", (0x1998, 0x02DF): b"\xca\x04\x00", (0x232A, 0x022E): b"\xcb", (0x232A, 0x041B): b"\xca\x0e\x00",
-         (0x232A, 0x07C9): b"\xca\x04\x00", (0x26C9, 0x0BD2): b"\xca\x08\x00", (0x24BC, 0x0C58): b"\x31\xc0\xcb", (0x1998, 0x045C): b"\xca\x04\x00",
+         (0x232A, 0x07C9): b"\xca\x04\x00", (0x26C9, 0x0BD2): b"\xca\x08\x00", (0x24BC, 0x0C58): b"\x31\xc0\xcb", (0x1998, 0x045C): b"\xca\x04\x00", (0x0AB9, 0xADD0): b"\xc2\x04\x00",
          (0x1998, 0x01E0): b"\xca\x02\x00", (0x0AB9, 0x09BD): b"\xc2\x06\x00"}
 SCORED = ((0xD09F, 1), (0xD128, 2), (0xD0E3, 0x45), (0xD0D6, 20), (0xD197, 40), (0xD0CC, 4), (0xCCEF, 25 * 23))
 
@@ -48,9 +48,10 @@ def states(n, seed):
             p8[0] = A if _pid <= 11 else B          # the player's club: `164F` (inside a substitution) reads it
             p8[6] = rng.randrange(1, 13)
             p8[7] = rng.randrange(14)                  # a position: the rows of `4E81`'s table hold 14
+            p8[5] = rng.randrange(14)                  # the row of `9F6E`'s table (22 bytes each)
             p15 = [rng.randrange(256) for _ in range(15)]
             p15[8] = rng.choice([100, 100, 2, 1, 0, 3, 0x80, 0xFF])
-            p15[6] = rng.randrange(0x20)             # form below 0x20: `1AE2` reads no frame word (F370)
+            p15[6] = rng.randrange(0x10)             # form stays below 0x20 after `67D0` adds to it: `1AE2` reads no frame word (F370)
             p15[0xB] = rng.choice([0, 0, 0, 0x40, 0x80, 0x20, 0x04, 0x02])
             if _pid in (2, 3, 4, 22, 23, 24):          # the scorer's pick redraws until a player can play: never an endless loop
                 p15[8], p15[0xB] = 100, 0
@@ -114,6 +115,22 @@ class Machine:
             uc.hook_add(unicorn.UC_HOOK_CODE, self._hook, begin=seg * 16 + off, end=seg * 16 + off)
         self.stops = {seg * 16 + off: name for (seg, off), name in STOPS.items()}
         self.uc = uc
+        # `03BB` (inside `164F`) reads its mode byte through `[DS:D0C0]`: a zeroed byte, as the port's club block
+        def mode(uc, address, size, user):
+            uc.mem_write(DS * 16 + 0xD0C0, (0).to_bytes(2, "little") + (0xE000).to_bytes(2, "little"))
+        for at_entry in (0x6B2F, 0xA837, 0xAEB8, 0xDD02, 0x7C3F):
+            self.uc.hook_add(self.unicorn.UC_HOOK_CODE, mode, begin=0x0AB9 * 16 + at_entry, end=0x0AB9 * 16 + at_entry)
+        # `164F` (inside `A837` and `AEB8`) builds its marking strings: the string routines run for real here
+        t = _t256(root)
+        for seg in (0x232A, 0x26C9):
+            for k in range(1, 4):
+                try:
+                    image = t.listing_bytes(seg, ["seg_%04X_%02d.asm" % (seg, k)])
+                except FileNotFoundError:
+                    continue
+                for address, byte in image.items():
+                    if any(seg * 16 + off <= address < seg * 16 + off + 3 for off in (0x07C9, 0x0BD2)):
+                        self.uc.mem_write(address, bytes([byte]))
 
     def _hook(self, uc, address, size, user):
         self.stop = self.stops[address]
@@ -145,8 +162,13 @@ class Machine:
             off = 62 * (club - 1)
             for k in range(11):
                 mem["recs"][off + 2 * k:off + 2 * k + 2] = (first + k).to_bytes(2, "little")
-            for k in range(5):          # the bench, words 12 ..= 16: five of the other side's players
-                mem["recs"][off + 22 + 2 * k:off + 24 + 2 * k] = ((27 if club == A else 7) + k).to_bytes(2, "little")
+            bench, like = (12, 27) if club == A else (32, 7)
+            for k in range(5):          # the bench, words 12 ..= 16: the club's own reserves, with the rows of five of the other side's players
+                mem["recs"][off + 22 + 2 * k:off + 24 + 2 * k] = (bench + k).to_bytes(2, "little")
+                p8 = bytearray(mem["p8"][8 * (like + k):8 * (like + k) + 8])
+                p8[0] = club
+                mem["p8"][8 * (bench + k):8 * (bench + k) + 8] = p8
+                mem["p15"][15 * (bench + k):15 * (bench + k) + 15] = mem["p15"][15 * (like + k):15 * (like + k) + 15]
             mem["recs"][off + 0x28:off + 0x2A] = entries[0].to_bytes(2, "little")
             mem["recs"][off + 0x2A:off + 0x2C] = entries[1].to_bytes(2, "little")
         for e, b2 in zip((5, 6, 7, 8), staff):

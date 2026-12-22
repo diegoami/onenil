@@ -1,11 +1,12 @@
-//! [confirmed: archaeology F346 (`0AB9:A94B`), F365 (`A8A0`), F200 items 6 and 9 (`9882`, `1B55:500B`), F324 (`1998:0B76`), F279 item 7 and F268 (`A837`, `A5BE`, `A613`, `A741`, `A7BB`)]
+//! [confirmed: archaeology F346 (`0AB9:A94B`), F373 (`AEB8`, T378), F365 (`A8A0`, `8663`), F200 items 6 and 9 (`9882`, `1B55:500B`), F324 (`1998:0B76`), F279 item 7 and F268 (`A837`, `A5BE`, `A613`, `A741`, `A7BB`)]
 //! The substitution `0AB9:A94B(flag, side, index)`: the replacement for the scene record `index`, chosen from the reserves; the two places of the club row, of the scores `D146` and of the flags `D197` are swapped.
-//!
-//! Its last callee, `0AB9:AEB8` (the substitute comes on), stops with `Unported`: no finding on archaeology's main reads it.
 use crate::week::computer_team::{self, GROUPS};
 use crate::week::eligibility::cannot_play;
+use crate::week::goal::move_form;
 use crate::week::lineup_sort::lineup_sort;
+use crate::week::match_play::event;
 use crate::week::pause::substitutions;
+use crate::week::scene_fill::entry_setup;
 use crate::Unported;
 use onenil_campaign::guest::{GuestWorld, Region};
 
@@ -185,5 +186,86 @@ pub fn substitute(
         );
     }
     ds.swap(0xD197 + 20 * side + slot, 0xD197 + 20 * side + r);
-    Err(Unported("0AB9:AEB8"))
+    come_on(world, ds, side, index, r as u16)
+}
+
+fn set_word(ds: &mut [u8], at: usize, v: u16) {
+    let b = v.to_le_bytes();
+    ds[at & 0xFFFF] = b[0];
+    ds[(at + 1) & 0xFFFF] = b[1];
+}
+
+fn is_human(world: &GuestWorld, club: u8) -> bool {
+    club == world.u8(Region::HumanClubs, 0) || club == world.u8(Region::HumanClubs, 1)
+}
+
+/// `0AB9:AEB8(side, cell, x)` (F373), also the rule differential's entry: the scene record `cell`, whose club word has just changed, is set up for the man who comes on.
+///
+/// Not reproduced (screens): `232A:022E` and `0AB9:ADD0`'s two names.
+pub(crate) fn come_on(
+    world: &mut GuestWorld,
+    ds: &mut [u8],
+    side: usize,
+    cell: usize,
+    x: u16,
+) -> Result<(), Unported> {
+    let rec = 0xCCEF + 25 * cell;
+    let off = word(ds, rec + 0xE);
+    // the man who goes is marked off (`232A:00D5(3)`, the status byte)
+    let status = 15 * usize::from(off) + 0xB;
+    let bits = world.u8(Region::Players15, status) | 4;
+    world.set_u8(Region::Players15, status, bits);
+    let club = ds[0xD6E4 + 2 * side];
+    let human = is_human(world, club);
+    let index = cell.wrapping_sub(usize::from(ds[0x0D56 + side]));
+    if !human {
+        event(world, ds, side, index as u16, x, 0);
+    }
+    let kept = if word(ds, rec + 2) == word(ds, 0x0D2E) {
+        word(ds, 0x0D32)
+    } else {
+        word(ds, rec + 2)
+    };
+    entry_setup(world, ds, cell as u8, rec)?;
+    move_form(world, ds, rec, true, 1);
+    let on = word(ds, rec + 0xE);
+    if !human {
+        world.set_u8(Region::Players15, 15 * usize::from(on) + 0xA, 0);
+        computer_team::bits_53fb(world, on);
+        set_word(ds, 0xD146 + 40 * side + 2 * index, 0x2747);
+    }
+    // `1998:186C`
+    if ds[0xD6DD] != 0 {
+        let at = 15 * usize::from(on);
+        let n = world.u8(Region::Players15, at + 4).wrapping_add(1);
+        world.set_u8(Region::Players15, at + 4, n);
+        let n = world.u16(Region::Players15, at).wrapping_add(1);
+        world.set_u16(Region::Players15, at, n);
+    }
+    if world.u8(Region::Players8, 8 * usize::from(on) + 7) == 0
+        && ds[0xD6DD] != 0
+        && ds[0xD6DE + side] == 0
+    {
+        ds[0xD6DE + side] = 1;
+    } else {
+        ds[0xD6E0 + side] = ds[0xD6E0 + side].wrapping_sub(1);
+    }
+    set_word(ds, rec + 2, kept);
+    // a human side's pick that can no longer play is the keeper's word while the line-ups are sorted, then none
+    let mut marked = [false; 2];
+    for (s, mark) in marked.iter_mut().enumerate() {
+        let club = ds[0xD6E4 + 2 * s];
+        if is_human(world, club) && cannot_play(world, word(ds, 0xCF5E + 10 * s)) {
+            let keeper = place(world, club, 1);
+            set_word(ds, 0xCF5E + 10 * s, keeper);
+            *mark = true;
+        }
+    }
+    lineup_sort(world, ds)?;
+    for (s, &mark) in marked.iter().enumerate() {
+        if mark {
+            set_word(ds, 0xCF5E + 10 * s, 0);
+        }
+    }
+    Ok(())
 }

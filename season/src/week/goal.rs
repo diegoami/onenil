@@ -73,7 +73,7 @@ fn count_goal(world: &mut GuestWorld, id: u16) {
 }
 
 /// `0AB9:67D0(rec, flag, delta)`: the form moves by `delta` inside 1 ..= 255; with `flag`, the scene's copy `DS:D197` takes it, at most 0x20.
-fn move_form(world: &mut GuestWorld, ds: &mut [u8], rec: usize, flag: bool, delta: i16) {
+pub(crate) fn move_form(world: &mut GuestWorld, ds: &mut [u8], rec: usize, flag: bool, delta: i16) {
     let at = 15 * usize::from(player(ds, rec)) + 6;
     let form = i16::from(world.u8(Region::Players15, at) as i8).wrapping_add(delta);
     let form = form.clamp(1, 255) as u8;
