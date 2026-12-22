@@ -8,8 +8,9 @@
 //!
 //! [designed] The wage table and the role table come from `GuestWorld::ds` (`finance::WageTables`, T237).
 //! [confirmed: F387 item 1] [designed: owner-approved planning decision] The 10-week notice `06E8:3082` asks "offer him a contract (Y/N)"; the headless week
-//! presses the oracle's key N, which does nothing (no screen, no mark, no draw). Unread, so stopped:
-//! `06E8:3B6B` (a young player's last week), `1B55:67BD` (the release's squad change).
+//! presses the oracle's key N, which does nothing (no screen, no mark, no draw). [confirmed: F479] A player under 18 whose
+//! contract runs out is shown the wage screen `06E8:3B6B` and released. Unread, so stopped: `1B55:67BD` in the human's release
+//! screen (`0AB9:A0A4`).
 use super::contracts;
 use super::finance::{self, WageTables};
 use super::staff_ratings;
@@ -275,7 +276,7 @@ pub fn post_hire(world: &mut GuestWorld, t: &WageTables, m: usize, staff: usize)
 /// [confirmed: F207 item 9, F326 items 3-4 (T331, the routine run as machine code), `01EF:0000`] the weekly pass over one squad list of manager `m`: an empty
 /// word is skipped and the walk goes on. For each player, first the sale list: marked for sale, the week's parity that of `p8[5]` and `p15[8]` above 0, he is
 /// appended (`453D`; the player `DS:D142[k]`, already listed by `01B2`, is not: see `human_branch`). Then each contract above 0 falls by one; at 10 weeks the
-/// notice `06E8:3082` is answered N (nothing happens); a contract that reaches 0 releases a player under 18 (`06E8:3B6B`, unread: stops) and for an older one opens the
+/// notice `06E8:3082` is answered N (nothing happens); a contract that reaches 0 releases a player under 18 (`06E8:3B6B`) and for an older one opens the
 /// contract screen (`ask`), marking him `p15[0xD] := 2` if no contract is signed. A stop restores the world.
 pub fn squad_pass(
     world: &mut GuestWorld,
@@ -286,10 +287,55 @@ pub fn squad_pass(
     ask: &mut dyn FnMut(&Offer) -> Option<Answer>,
     list: &mut Vec<u16>,
 ) -> Result<(), Unported> {
+    let club = usize::from(world.u8(Region::HumanClubs, m - 1)).max(1);
+    let words = (Region::Clubs62, 62 * (club - 1));
+    pass_words(world, rng, t, m, ids, words, ask, list)
+}
+
+/// [confirmed: F479 item 5, F326 item 4, `06E8:3B6B` and `01EF:0141`-`0172`] [designed: owner O13] the wage screen of a
+/// player under 18 whose contract ran out: the demand draws `random(6)` twice (`49D7`, before any key); the headless week
+/// leaves it with Esc, so `67BD` releases him: both records and his word in the walked list are zeroed and the count of the
+/// manager's club falls by one.
+fn leave_young(
+    world: &mut GuestWorld,
+    rng: &mut GameRng,
+    m: usize,
+    pid: usize,
+    word: (Region, usize),
+) {
+    rng.draw(world.image_mut(), 6, "1B55:49F4");
+    rng.draw(world.image_mut(), 6, "1B55:49FC");
+    for k in 0..8 {
+        world.set_u8(Region::Players8, p8(pid, k), 0);
+    }
+    for k in 0..15 {
+        world.set_u8(Region::Players15, p15(pid, k), 0);
+    }
+    world.set_u16(word.0, word.1, 0);
+    let club = usize::from(world.u8(Region::HumanClubs, m - 1));
+    if club != 0 {
+        let at = 62 * (club - 1) + 0x32;
+        let size = world.u8(Region::Clubs62, at);
+        world.set_u8(Region::Clubs62, at, size.wrapping_sub(1));
+    }
+}
+
+/// `squad_pass` over the list whose words start at `words` (`ids` are those words).
+#[allow(clippy::too_many_arguments)]
+fn pass_words(
+    world: &mut GuestWorld,
+    rng: &mut GameRng,
+    t: &WageTables,
+    m: usize,
+    ids: &[usize],
+    words: (Region, usize),
+    ask: &mut dyn FnMut(&Offer) -> Option<Answer>,
+    list: &mut Vec<u16>,
+) -> Result<(), Unported> {
     let backup = world.clone();
     let week = world.u8(Region::State, 0);
     let result = (|| {
-        for &pid in ids.iter().filter(|&&id| id != 0) {
+        for (slot, &pid) in ids.iter().enumerate().filter(|(_, &id)| id != 0) {
             let (mark, fit, b5) = (
                 world.u8(Region::Players15, p15(pid, 0xD)),
                 world.u8(Region::Players15, p15(pid, 8)),
@@ -307,7 +353,8 @@ pub fn squad_pass(
             if counter == 1 {
                 let age = world.u8(Region::Players8, p8(pid, 1));
                 if age < 18 {
-                    return Err(Unported("06E8:3B6B"));
+                    leave_young(world, rng, m, pid, (words.0, words.1 + 2 * slot));
+                    continue;
                 }
                 if !renegotiate(world, rng, t, m, pid, 0, ask)? {
                     world.set_u8(Region::Players15, p15(pid, 0xD), 2);
@@ -342,7 +389,17 @@ pub fn human_branch(
         .map(|s| usize::from(world.u16(Region::State, 0x28 * m + 0x2E + 2 * s)))
         .collect();
     squad_pass(world, rng, t, m, &first, &mut accept_default, list)?;
-    squad_pass(world, rng, t, m, &second, &mut accept_default, list)
+    let reserve = (Region::State, 0x28 * m + 0x30);
+    pass_words(
+        world,
+        rng,
+        t,
+        m,
+        &second,
+        reserve,
+        &mut accept_default,
+        list,
+    )
 }
 
 /// The step's stop: the weekly pass is `contracts::weekly_pass`'s hook; this routine has no step of its own.
