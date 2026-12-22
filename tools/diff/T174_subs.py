@@ -1,7 +1,7 @@
 """[designed: T174; the rule is archaeology's F284 item 4 (`0AB9:1D3A`)] The move to an available actor against the listing run as machine code (the pass `6B2F` is `T174_a94b`'s).
 
 The oracle runs `0AB9:6B2F` and `0AB9:1D3A` from archaeology's committed listing bytes under Unicorn (docs/handover.md, "Running a routine from the listing's bytes"), with `0E7A`, `4F89`, `4759`, `1CA1`, `048C` and `24BC:0259` run for real.
-`232A:022E` (a screen call) is a `retf` stub; a run that reaches `6A7A` or `A94B` (not ported) answers `unported` with that address, as the port does. The port answers the same payloads through `week::substitutions::diff`.
+`232A:022E` (the speaker) is a `retf` stub; `6A7A` runs for real with its screen calls stubbed and no key waiting (O10), and `D5D6` is a stub that counts its calls (the team screen is `T174_team_screen`'s); a run that reaches `A94B` answers `unported` with that address, as the port does. The port answers the same payloads through `week::substitutions::diff`.
 
   subs|actor  humanA humanB  D6E4(4) 0D56(2) D6E0(2) D6DE(2) D6DD D6E2 D0AE(2) D0B4(2) D09F D146(80) scene(25 x 23)  31 players x (8 + 15 bytes)
   -> `D0BA D09F`, or `unported <address> D0BA`
@@ -14,12 +14,17 @@ import traps  # the shared trap helper (tools/diff/traps.py)
 TASK = "T174-1D3A"
 RULE = "week::substitutions"
 # one comparison of the port flipped, for `diff_rules.py --mutate`: the circle ends at the side's place 11
-MUTATION = ("season/src/week/substitutions.rs", "(base + 2, base + 0xB)", "(base + 2, base + 0xA)")
+# the team screen opened only when both hold: an injured side would go on without it
+MUTATION = ("season/src/week/substitutions.rs", "if ds[0xDE8A] != 1 || out {", "if ds[0xDE8A] != 1 && out {")
 
 DS, SS = 0x2864, 0x9000
 SEG = {"p8": 0x4000, "p15": 0x5000}
 CELLS = [(0xD6E4, 4), (0x0D56, 2), (0xD6E0, 2), (0xD6DE, 2), (0xD6DD, 1), (0xD6E2, 1), (0xD0AE, 2), (0xD0B4, 2), (0xD09F, 1), (0xD146, 80), (0xCCEF, 25 * 23)]
-STOPS = {0x6A7A: "0AB9:6A7A", 0xA94B: "0AB9:A94B"}
+STOPS = {0xA94B: "0AB9:A94B"}
+# the notice's screen calls and the team screen: (segment, offset) -> the stub's bytes; `D5D6` counts its calls at `MARKER`
+MARKER = 0xE900
+STUBS = {(0x232A, 0x052F): b"\xca\x08\x00", (0x1B55, 0x0EE3): b"\xca\x06\x00", (0x24BC, 0x19A6): b"\xca\x02\x00", (0x24BC, 0x0C58): b"\x31\xc0\xcb",
+         (0x0AB9, 0xD5D6): b"\xfe\x06\x00\xe9\xc2\x02\x00"}
 
 
 def trap_addresses(root):
@@ -31,9 +36,11 @@ def states(n, seed):
     rng = random.Random(seed)
     out = []
     for i in range(n):
-        op = "actor"
+        op = "subs" if i % 2 else "actor"
         a, b = 3, 9
         humans = rng.choice([(0, 0), (0, 0), (a, 0), (0, b), (a, b)])
+        if op == "subs":            # both sides human: the notice's path (a computer side's `A94B` is `T174_a94b`'s)
+            humans = (a, b)
         players = []
         for pid in range(1, 32):
             p8 = [rng.randrange(256) for _ in range(8)]
@@ -87,6 +94,8 @@ class Machine:
         for a, b in image.items():
             uc.mem_write(a, bytes([b]))
         uc.mem_write(0x232A * 16 + 0x022E, b"\xcb")
+        for (seg, off), code in STUBS.items():
+            uc.mem_write(seg * 16 + off, code)
         self.hole = traps.near(root, 0x0AB9)
         uc.mem_write(0x0AB9 * 16 + self.hole, b"\xf4")
         self.stop = None
@@ -108,6 +117,10 @@ class Machine:
             uc.mem_write(ds + ptr, (0).to_bytes(2, "little") + SEG[seg].to_bytes(2, "little"))
         uc.mem_write(ds + 0xDCBA, bytes(humans))
         uc.mem_write(ds + 0xD0BA, b"\0")
+        uc.mem_write(ds + 0xDE8A, b"\0")
+        uc.mem_write(ds + MARKER, b"\0")
+        for ptr in (0xDD58, 0xDD5C):          # the notice's two screens: a page of their own
+            uc.mem_write(ds + ptr, (0).to_bytes(2, "little") + (0xC000).to_bytes(2, "little"))
         at = 0
         for lo, n in CELLS:
             uc.mem_write(ds + lo, bytes(rest[at:at + n]))
@@ -131,7 +144,7 @@ class Machine:
         d0ba = uc.mem_read(ds + 0xD0BA, 1)[0]
         if self.stop:
             return "unported %s %d" % (self.stop, d0ba)
-        return "%d %d" % (d0ba, uc.mem_read(ds + 0xD09F, 1)[0])
+        return "%d %d %d %d" % (d0ba, uc.mem_read(ds + 0xD09F, 1)[0], uc.mem_read(ds + 0xDE8A, 1)[0], uc.mem_read(ds + MARKER, 1)[0])
 
 
 _M = {}

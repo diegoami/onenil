@@ -41,6 +41,7 @@ def states(n, seed):
         half = rng.choice([0, 0x2D, 1, 30, 0x80, 0xFF])
         left = (half if half < 0x80 else 0) + rng.choice([0, 1, 2, 3, 6])
         added = rng.choice([0, 0, 1, 2])
+        put(0xD6E2, 0)          # no substitution notice here: over a long half it can open the team screen (`T174_subs`, `T174_dd02`)
         put(0xD0AC, half)
         put(0xD0AE, left, 0)
         put(0xD0B4, added, 0)
