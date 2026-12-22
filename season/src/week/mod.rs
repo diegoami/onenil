@@ -15,6 +15,7 @@ pub mod european;
 pub mod european_groups;
 pub mod finance;
 pub mod fulltime;
+pub mod generated;
 pub mod goal;
 pub mod headless;
 pub mod hooks;
