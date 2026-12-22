@@ -1,0 +1,41 @@
+{
+ "task": "T198",
+ "kind": "season two's weeks 1-4 played by the native game from saves/post-league30 (calls 3-6; calls 1 and 2 are weeks 57 and 0)",
+ "main": "9e19dc35",
+ "source": "saves/post-league30/SAVE1.1-0",
+ "watch": 0,
+ "weeks": [
+  {
+   "season_two_week": 1,
+   "call": 3,
+   "draws": 23052,
+   "image_sha256": "449be06447b3297dcdec7c40c6b43de14f2eecafda0987794eb75da8b7bc3c58",
+   "status": "ok",
+   "equals_the_pinned_oracle_call": true
+  },
+  {
+   "season_two_week": 2,
+   "call": 4,
+   "draws": 23181,
+   "image_sha256": "ac4b3b3d67ac528588097ece62280c5c14845b8fe0fc0f99eb8ab1a496f7597b",
+   "status": "ok",
+   "equals_the_pinned_oracle_call": true
+  },
+  {
+   "season_two_week": 3,
+   "call": 5,
+   "draws": 22762,
+   "image_sha256": "515db31e278b0eb4f53e8e740d0cc908462bb82ae2595e2425ef9581498f1ddc",
+   "status": "ok",
+   "equals_the_pinned_oracle_call": true
+  },
+  {
+   "season_two_week": 4,
+   "call": 6,
+   "draws": 22915,
+   "image_sha256": "21207ae99d2c4d56381469a66c4ebec50f20314052528ab36a3b5fdb6d9eb5fe",
+   "status": "ok",
+   "equals_the_pinned_oracle_call": true
+  }
+ ]
+}
