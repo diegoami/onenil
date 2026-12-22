@@ -186,6 +186,10 @@ jobs:
           python3 tools/test_diff_traps.py --research-root .cache/research
           python3 tools/compare_week.py --self-test
           python3 tools/week_oracle.py --self-test
+      - name: Every draw site is the return address of a generator call (T182)
+        run: |
+          python3 tools/check_draw_sites.py --self-test
+          python3 tools/check_draw_sites.py --research-root .cache/research
       - name: No original file type and no data-segment table is tracked
         run: |
           python3 tools/check_originals.py --research-root .cache/research
