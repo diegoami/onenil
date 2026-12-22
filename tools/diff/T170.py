@@ -11,6 +11,7 @@ and byte 0x3A of each club's record (176).
 import importlib.util
 import random
 from pathlib import Path
+import traps  # the shared trap helper (tools/diff/traps.py)
 
 TASK = "T170"
 RULE = "week::matchday"
@@ -26,6 +27,11 @@ SENT = 0xF000
 # the weeks' competition kinds, for choosing weeks (the oracle reads the real table from the data segment)
 LEAGUE = [5, 6, 7, 9, 11, 13, 15, 16, 17, 19, 21, 24, 26, 28, 30, 32]
 OTHER = [1, 2, 3, 4, 8, 10, 12, 14, 18, 23, 25, 29, 37, 51, 57]
+
+
+def trap_addresses(root):
+    """The return addresses this spec halts on, as (segment, offset); `tools/test_diff_traps.py` checks them against the listing."""
+    return [(SENT, 0)]
 
 
 def states(n, seed, research_root):
