@@ -41,11 +41,11 @@ fn is_human(world: &GuestWorld, club: u8) -> bool {
 }
 
 /// `0AB9:7D53()`, then `7DD3()` up to its match driver: the half-time.
-pub fn half_time(world: &mut GuestWorld, ds: &mut [u8]) -> Result<(), Unported> {
+pub fn half_time(world: &mut GuestWorld, ds: &mut [u8], rng: &mut GameRng) -> Result<(), Unported> {
     // `7D53`
     ds[0xD0B8] = 0;
     if ds[0xD074] == 0 {
-        return Err(Unported("0AB9:1C7E"));
+        generated::run(world, ds, rng, Entry::Pause)?;
     }
     ds[0xCF53] = 0;
     // `7DD3`: a rest for the tired

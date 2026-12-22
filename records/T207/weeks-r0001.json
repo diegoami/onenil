@@ -1,0 +1,34 @@
+{
+  "task": "T207",
+  "source": "One-Nil96/SAVE1.1-0",
+  "watch": 1,
+  "command": "season/target/release/examples/week <save> <league> --weeks 4 --watch 1 --image-out <dir>",
+  "compared_with": "archaeology's records T403, T407, T478: draw counts and image digests",
+  "week_1_draw_for_draw": "tools/compare_week.py --traces T207-watch-on --oracle-record records/T182/oracle-watch-on-r0001.json: no divergence",
+  "weeks": [
+    {
+      "week": 1,
+      "draws": 176134,
+      "image_sha256": "f3aa2e4f076891fca47ca686664502a0f69ed79bdd67de0910bf0ed932225e29",
+      "result": "equal"
+    },
+    {
+      "week": 2,
+      "draws": 187221,
+      "image_sha256": "c0c3a6a336e4cc8c53f947fff6f4058a0fd3e37b3977fa9a1fc5863f154c4e7e",
+      "result": "equal"
+    },
+    {
+      "week": 3,
+      "draws": 183207,
+      "image_sha256": "cc464890dc1e5c50f1ed101a09ea695505069b9d7f22ae8d1e18e28b202f8ad6",
+      "result": "equal"
+    },
+    {
+      "week": 4,
+      "draws": 188948,
+      "image_sha256": "7cc8b1ba31e50ff2996258e0cb524e5ef5499f1b0611f786621de209f1dc777f",
+      "result": "equal"
+    }
+  ]
+}
