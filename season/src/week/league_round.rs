@@ -12,8 +12,8 @@
 //! - `resort` is `01EF:4450`: for each of the five groups of 16 positions of `DS:D7D6`, the quicksort on
 //!   points descending (`4227`), the bubble pass (`4305`: equal points, then the signed low byte of the goal
 //!   difference, then goals for), then the places 1 ..= 16 into byte +0x36 of the club records.
-//! - `run` is step 3 of the week (`01EF:4ACD`) for a league week and for the weeks that call nothing; a
-//!   cup or European week stops at the first routine of T186 and T188.
+//! - `run` is step 3 of the week (`01EF:4ACD`): a league week's round end; a European group week's table sort; the cup
+//!   and European weeks' draw pages are presentation (F256-F258).
 //!
 //! [designed] A club id of 0 or above 176 in the table order reads a row of zeros and writes nothing (the
 //! original reads and writes what lies before and after the blocks).
@@ -256,8 +256,7 @@ pub fn resort(w: &mut GuestWorld) {
 }
 
 /// Step 3 of the week (`01EF:4ACD`): the league week's round end and the active manager (state byte +4 is the last
-/// human manager's slot, set before the table screen's test); other weeks stop at the routine of the task that owns
-/// the cup or European draw.
+/// human manager's slot, set before the table screen's test); a European group week (23 to 56) sorts the groups.
 pub fn run(world: &mut GuestWorld, _rng: &mut GameRng, _inputs: &Inputs) -> Result<(), Unported> {
     let week = world.u8(Region::State, 0);
     let kind = schedule_kind(world, week).ok_or(Unported("DS:A26A (no 1-0.EXE attached)"))?;
@@ -270,28 +269,12 @@ pub fn run(world: &mut GuestWorld, _rng: &mut GameRng, _inputs: &Inputs) -> Resu
         }
         return Ok(());
     }
-    // 4B6C: `1B55:1798(week)` (a European week from 23 to 56) calls `01EF:41EC`
+    // 4B6C: `1B55:1798(week)` (a European week from 23 to 56) calls `01EF:41EC`. The rest of `4ACD` draws pages (`15E2`,
+    // `1615`, `1B31`, `487C`) and waits for a key: nothing is written that stays (F256-F258)
     if kind == 5 && week > 0x16 && week < 0x39 {
-        return Err(Unported("01EF:41EC"));
+        crate::week::european::sort_groups(world);
     }
-    match kind {
-        3 => Err(Unported(if week < 0x0E {
-            "06E8:15E2"
-        } else {
-            "06E8:1B31"
-        })),
-        4 => Err(Unported(if week < 0x1D {
-            "06E8:15E2"
-        } else {
-            "06E8:1B31"
-        })),
-        5 => Err(Unported(if week < 0x14 {
-            "06E8:1615"
-        } else {
-            "06E8:1B31"
-        })),
-        _ => Ok(()),
-    }
+    Ok(())
 }
 
 fn synthetic() -> Option<GuestWorld> {

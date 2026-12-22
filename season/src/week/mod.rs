@@ -31,6 +31,7 @@ pub mod market;
 pub mod marking;
 pub mod match_play;
 pub mod matchday;
+pub mod menu;
 pub mod new_players;
 pub mod pause;
 pub mod prepare;
@@ -208,6 +209,8 @@ pub fn advance_with(
     // the later steps call their stubs in the original's order once step 2 is ported
     league_round::run(world, rng, inputs)?;
     cups::run(world, rng, inputs)?;
+    // 4D08 (F523 item 8): a cup week draws its next round, any other week may run a European round
+    european::run(world, rng, inputs)?;
     finance::run(world, rng, inputs)?;
     squad_pass::run(world, rng, inputs)?;
     market::run(world, rng, inputs)?;
