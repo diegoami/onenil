@@ -15,7 +15,7 @@ RULE = "week::short_step"
 # one comparison of the port flipped, for `diff_rules.py --mutate`: the elapsed minutes stop at 0x80
 MUTATION = ("season/src/week/short_step.rs", "if elapsed < 0x80 {", "if elapsed < 2 {")
 
-EXTRA = {(0x1998, 0x01E0): b"\xca\x02\x00", (0x1998, 0x00D6): b"\xca\x02\x00", (0x0AB9, 0x09BD): b"\xc2\x06\x00"}
+EXTRA = {(0x1998, 0x00D6): b"\xca\x02\x00"}
 TAIL = ((0xD0AE, 2), (0xD0B2, 2), (0xD0B4, 2), (0xD0B9, 2), (0xCF51, 2), (0xCF53, 1), (0xD09F, 1), (0xD146, 80), (0xD1C0, 4), (0x0380, 2), (0xA530, 56))
 
 
@@ -48,6 +48,8 @@ def states(n, seed):
         goal = rng.choice([0x60, 0x60, 0x60, rng.randrange(0, 90)])
         put(0xD0B2, goal, 0)
         put(0xD074, 1, rng.choice([0, 1]))
+        put(0xD0B9, 0)
+        put(0xD1CA, 0)
         if half >= 0x80:          # such a byte never equals the clock: only the full time ends the loop
             put(0xD0AE, rng.choice([0, 1, 3]), 0)
         out.append("drive " + " ".join(map(str, v)))
