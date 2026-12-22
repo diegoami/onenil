@@ -114,8 +114,8 @@ fn word(ds: &[u8], at: usize) -> u16 {
 fn the_prologue_sets_the_cells_seeds_the_match_and_fills_255_bytes() {
     let mut m = world(44);
     let (r, ds) = run(&mut m);
-    // both clubs are human: the loop passes; `86E9` runs as far as its callees are read and stops at `0AB9:E008`
-    assert_eq!(r, Err(Unported("0AB9:E008")));
+    // both clubs are human: the loop passes; `86E9` runs as far as its callees are read and stops at `0AB9:6B2F`
+    assert_eq!(r, Err(Unported("0AB9:6B2F")));
     assert_eq!(
         (word(&ds, 0xD6E6), word(&ds, 0xD6E4), ds[0x0D2A], ds[0x0D29]),
         (130, 44, 1, 1)
@@ -138,7 +138,14 @@ fn the_prologue_sets_the_cells_seeds_the_match_and_fills_255_bytes() {
     );
     // the other writes: the two words, the kit colours, the two fills
     assert_eq!((word(&ds, 0xD0C4), word(&ds, 0xD0C6)), (0, 0xFFFF));
-    assert!(ds[0xD148..0xD198].chunks(2).all(|w| w == [0x37, 0]));
+    // the kick-off event (`0F94`) adds its weight to one score word of the 80 bytes
+    assert!(
+        ds[0xD148..0xD198]
+            .chunks(2)
+            .filter(|w| *w != [0x37, 0])
+            .count()
+            <= 1
+    );
     assert!(ds[0xD198..0xD1C0].iter().all(|&b| b == 0));
     // `88DA`'s home is `DS:D6E4`, the calendar's opponent (club 44: kit 1, 5, 6), its away `D6E6`, the club (130: kit 1, 2, 3): the first colours clash (1 = 1):
     // the home takes its second colour 5
@@ -176,8 +183,8 @@ fn a_computer_club_is_selected_reset_and_strategised_then_the_match_starts_with_
     let mut m = world(0);
     computer_squad(&mut m, [0, 1, 2, 2, 3, 3, 4, 3, 3, 3, 3]);
     let (r, ds) = run(&mut m);
-    // `86E9` then reaches `164F`, which stops at `0AB9:E008` (F205 is read, not ported yet)
-    assert_eq!(r, Err(Unported("0AB9:E008")));
+    // `86E9` then reaches `164F`, which stops at `0AB9:6B2F` (F205 is read, not ported yet)
+    assert_eq!(r, Err(Unported("0AB9:6B2F")));
     // `9EF3` cleared byte +0xA, then `53FB` set its bits by the class: 0, 1, 3, 4: 0x10 + 0x01; 2: 0x10 + 0x20 + 0x02 (hardness 70: no 0x80)
     let bits = |k: u16| {
         m.world
@@ -187,8 +194,9 @@ fn a_computer_club_is_selected_reset_and_strategised_then_the_match_starts_with_
         [bits(0), bits(1), bits(2), bits(6)],
         [0x11, 0x11, 0x32, 0x11]
     );
-    // `86E9`: the five fills and the coin (one `random(2)` after the 255 draws of `19CA`)
-    assert!(ds[0xA530..0xA530 + 0x27D8].iter().all(|&b| b == 0xFF));
+    // `86E9`: the five fills and the coin (one `random(2)` after the 255 draws of `19CA`); the kick-off event then is record 1 of the queue (`DS:0380` = 1)
+    assert_eq!((word(&ds, 0x0380), ds[0xA530]), (1, 0x3B));
+    assert!(ds[0xA537..0xA530 + 0x27D8].iter().all(|&b| b == 0xFF));
     let mut l = Lcg(4 + 58 * 2);
     for _ in 0..255 {
         l.random(16);
@@ -252,13 +260,13 @@ fn the_tail_of_86e9_clears_the_cells_and_flags_a_human_club() {
 }
 
 #[test]
-fn both_settings_of_watch_match_reach_e008_and_only_watch_off_runs_the_hold() {
+fn both_settings_of_watch_match_reach_the_match_and_only_watch_off_runs_the_hold() {
     // `+0xF2` of the game state is Watch match (F05): 0 runs `DB68`'s hold (F380 item 6) with the line-up screen's own writes (F383), 1 goes straight to `E008`
     for watch in [0u8, 1] {
         let mut m = world(44);
         m.world.set_u8(Region::State, 0xF2, watch);
         let (r, ds) = run(&mut m);
-        assert_eq!(r, Err(Unported("0AB9:E008")), "watch {watch}");
+        assert_eq!(r, Err(Unported("0AB9:6B2F")), "watch {watch}");
         let held = (ds[0xD074], ds[0xD075], ds[0xDD64]) == (1, 1, 4);
         assert_eq!(held, watch == 0, "watch {watch}");
     }

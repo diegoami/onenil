@@ -171,7 +171,7 @@ fn best_of_role(
 }
 
 /// `0AB9:577F(side, k)` (F284 item 6): the first index 1 ..= 11 of the club's squad equal to the word `DS:CF5C + 10 side + 2 k`, else 12.
-fn first_index(world: &GuestWorld, ds: &[u8], side: usize, k: usize) -> u16 {
+pub(crate) fn first_index(world: &GuestWorld, ds: &[u8], side: usize, k: usize) -> u16 {
     let club = usize::from(ds[D6E4 + 2 * side]);
     let target = word(ds, CACHE + 10 * side + 2 * k);
     if club == 0 || club > 176 {
