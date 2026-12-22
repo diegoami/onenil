@@ -328,7 +328,7 @@ fn the_clubs_answer_is_the_drawn_price() {
     );
 }
 
-/// [confirmed: F407 (T412), `runs/T412/gould-r0001.json`] the witnessed Gould state: the branch `070C` is not taken (the human club's place is above 141 - 0x50) and the
+/// [confirmed: F407 (T412), `runs/T412/gould-r0001.json`] the witnessed Gould state: the branch `070C` is not taken (`265B` of the human club is above 141 - 0x50) and the
 /// mark is not 0 (`342F` leaves the price as it is); the bid screen's price is a draw, **360,000 the first time and 350,000 the second** in the replay, the default bid
 /// 370,000 is accepted (`bid >= price`) and 70,000 is refused. The draw itself is the machine's: the test shows that the rule reaches those two prices, in that order from one
 /// running stream, and that every price it can ask is above 70,000 and no more than 440,000.
@@ -340,7 +340,7 @@ fn the_witnessed_gould_price_is_a_draw_of_350000_and_360000() {
     };
     let mut w = world().with_exe(Arc::new(exe));
     let t = Tables::from_world(&w).unwrap();
-    w.set_u8(Region::Clubs62, rec(1, 0x36), 100);
+    w.set_u8(Region::Clubs62, rec(1, 0x33), 100); // with the place 11: 265B = 0xB1 - 100 + 0x10 - 11 = 82, above 141 - 0x50 = 61
     w.set_u8(Region::Players15, 15 * 62 + 0xD, 2);
     assert_eq!(default_bid(&w, &t, 62), 370_000);
     let mut sequence = None;
@@ -381,4 +381,29 @@ fn the_witnessed_gould_price_is_a_draw_of_350000_and_360000() {
         answer(&mut y, &mut rng, &t, 1, 62, 370_000),
         "370,000 against 350,000"
     );
+}
+
+/// [confirmed: F208 item 2, F204 items 1-2, F407] the `place` in the price rule is `265B(club)` = `0xB1 - rank + 0x10 - place`, not the place byte: a club of rank 100 at
+/// place 11 has 82, above 141 - 0x50 = 61, so the price is the plain draw on the code (the place byte 11 would take the club formula `070C`).
+#[test]
+fn the_price_branch_compares_with_265b() {
+    let t = diff_tables();
+    for seed in 0..40u16 {
+        let mut w = world();
+        w.set_u8(Region::Clubs62, rec(1, 0x33), 100);
+        w.set_u8(Region::Players15, 15 * 62 + 0xD, 2);
+        let mut draws = w.clone();
+        let mut rng = guest_rng();
+        rng.set_seed(draws.image_mut(), seed);
+        let r1 = i32::from(rng.draw(draws.image_mut(), 6, "r1"));
+        let r2 = i32::from(rng.draw(draws.image_mut(), 6, "r2"));
+        let plain = transfer_value(&w, &t, 62, (141 + r1 - r2).clamp(4, 255));
+        let mut rng = guest_rng();
+        rng.set_seed(w.image_mut(), seed);
+        assert_eq!(
+            asking_price(&mut w, &mut rng, &t, 1, 62),
+            plain,
+            "seed {seed}"
+        );
+    }
 }

@@ -1,7 +1,7 @@
 """[designed: T174; the rules are archaeology's F321 item 3 (`0AB9:86E9`), F365 (`8663`), F261 (`09E9`, `0987`), F386 (`164F`), F334 (`8599`)] The match's start `0AB9:86E9` against the listing run as machine code.
 
 The oracle runs `0AB9:86E9` from archaeology's committed listing bytes under Unicorn (docs/handover.md, "Running a routine from the listing's bytes") with every routine it calls real (`8663`, `8599`, `1E9F`, `1CBB`, `09E9`, `0987`, `0E7A`,
-`164F`, `24BC:0222`, the coin `0D3F` on the runtime's random) and the data segment from archaeology's committed hex listing. The run ends when `164F` calls `3155` (the port's stop, `Unported("0AB9:3155")`: F397 is not on archaeology main); `10B9`, `03BB` and `1539` run for real. The port answers the same payloads through `week::shown::diff`.
+`164F`, `24BC:0222`, the coin `0D3F` on the runtime's random) and the data segment from archaeology's committed hex listing. `164F` runs to its end with `10B9`, `03BB`, `1539`, `3155` and `21D7` real; the run ends when `86E9` returns. The port answers the same payloads through `week::shown::diff`.
 
   start seed humanA humanB  22 ids  22 x (8 + 15 bytes)  4 staff bytes  levelA levelB  D6DD  mode  0D32(2) 0D2E(2) 0D2C(2)  scene(25 x 23)  CF2E(72)  D090(320)
   -> the scene entries, `CF2E ..`, `D090 .. D1D0`, `D6DE ..` (8), `0D18`, `DD56`, `0380` (2), the seed word, the sum of `A530 ..` (0x27D8) and the two clubs' squad words
@@ -21,7 +21,6 @@ DS, SS = 0x2864, 0x9000
 SEG = {"recs": 0xA000, "p8": 0x4000, "p15": 0x5000, "staff": 0x8000}
 A, B = 3, 9
 CELLS = [(0xCCEF, 25 * 23), (0xCF2E, 72), (0xD090, 320)]
-STOP = 0x3155
 MODE_SEG = 0xB000
 
 
@@ -89,7 +88,6 @@ class Machine:
             uc.mem_write(a, bytes([b]))
         self.hole = traps.near(root, 0x0AB9)
         uc.mem_write(0x0AB9 * 16 + self.hole, b"\xf4")
-        uc.hook_add(unicorn.UC_HOOK_CODE, lambda uc, address, size, user: uc.emu_stop(), begin=0x0AB9 * 16 + STOP, end=0x0AB9 * 16 + STOP)
         self.uc = uc
 
     def run(self, v):

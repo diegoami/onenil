@@ -1,11 +1,10 @@
 //! T174: the lineup sort `0AB9:164F` (F386) on a synthetic world: strength words, the unsigned selection sort by role key with the unavailable last, the swapped scene entries / scores / flags,
-//! the follow cells, the scene fill (8599, F334) and the stop at `10B9`.
+//! the follow cells, the scene fill (8599, F334) and the end of `164F`.
 use onenil_campaign::exe::Exe;
 use onenil_campaign::guest::Region;
 use onenil_campaign::world::{League, SAVE_SIZE};
 use onenil_season::machine::Machine;
 use onenil_season::week::lineup_sort::lineup_sort;
-use onenil_season::Unported;
 use std::sync::Arc;
 
 /// The bytes the hand tables read (T172's: style, divisor, hand rows, hand row by id mod 3).
@@ -34,7 +33,7 @@ fn machine() -> Machine {
 }
 
 #[test]
-fn sorts_by_key_swaps_companions_and_stops_at_10b9() {
+fn sorts_by_key_swaps_companions_and_runs_to_its_end() {
     let mut m = machine();
     let mut ds = vec![0u8; 0x10000];
     // clubs 3 and 4; side 0 = club 3 with squad ids 1..=11, side 1 = club 4 with ids 21..=31
@@ -70,7 +69,7 @@ fn sorts_by_key_swaps_companions_and_stops_at_10b9() {
     }
     ds[0xD0A0] = 22;
     let r = lineup_sort(&mut m.world, &mut ds);
-    assert_eq!(r, Err(Unported("0AB9:3155")));
+    assert_eq!(r, Ok(()));
     // strength: side 0 has ten available players of 22: 220/22+1 = 11, stored in side 1's slot (D12A + 2*(s==0) = D12C)
     assert_eq!(u16::from_le_bytes([ds[0xD12C], ds[0xD12D]]), 11);
     // keys: id 11 has role 1 ... id 1 has role 11, id 3 has key 14 (last)
