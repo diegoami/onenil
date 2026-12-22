@@ -30,6 +30,7 @@ pub mod market;
 pub mod marking;
 pub mod match_play;
 pub mod matchday;
+pub mod menu;
 pub mod new_players;
 pub mod pause;
 pub mod prepare;
