@@ -3,6 +3,7 @@
 //!
 //! Not reproduced (screens, sound, interrupts): `232A:022E`, the screen copies `26C9:0A12`, `1998:00CD`. `045C` keeps its own writes (`pause::line_up_screen`, F383).
 use crate::week::computer_team;
+use crate::week::generated::{self, Entry};
 use crate::week::match_play::drive;
 use crate::week::pause::line_up_screen;
 use crate::week::team_screen::team_screen;
@@ -44,12 +45,7 @@ pub fn half_time(world: &mut GuestWorld, ds: &mut [u8], rng: &mut GameRng) -> Re
     // `7D53`
     ds[0xD0B8] = 0;
     if ds[0xD074] == 0 {
-        crate::week::generated::call(
-            world,
-            ds,
-            rng,
-            onenil_engine::watched_compiled::native::Routine::Pause,
-        )?;
+        generated::run(world, ds, rng, Entry::Pause)?;
     }
     ds[0xCF53] = 0;
     // `7DD3`: a rest for the tired
@@ -89,18 +85,43 @@ pub fn second_half(
     // `232A:01C5`
     let at = 58 * (usize::from(club) - 1) + usize::from(week) - 1;
     world.set_u8(Region::Clubs58, at, (score[1] << 4).wrapping_add(score[0]));
+    // [confirmed: F327 item 3] a drawn leg: extra time, then the shoot-out
     if ds[0x0D2A] != 0 && decider(world, club, week)? {
-        return Err(Unported("0AB9:7E73"));
-    }
-    if ds[0xD074] == 0 {
-        use onenil_engine::watched_compiled::native::Routine as R;
-        if ds[0xD0C5] != ds[0xD0C4] {
-            crate::week::generated::call(world, ds, rng, R::Slot)?;
+        generated::run(world, ds, rng, Entry::ExtraFirst)?;
+        generated::run(world, ds, rng, Entry::ExtraSecond)?;
+        let score = [ds[0xD0C5], ds[0xD0C4]];
+        ds[0xD086] = score[0];
+        ds[0xD087] = score[1];
+        world.set_u8(Region::Clubs58, at, (score[1] << 4).wrapping_add(score[0]));
+        ds[0xD0B6] = 0;
+        if decider(world, club, week)? {
+            generated::run(world, ds, rng, Entry::ShootOut)?;
+            winner(world, ds, club, week);
         }
-        crate::week::generated::call(world, ds, rng, R::Pause)?;
-        crate::week::generated::call(world, ds, rng, R::Best)?;
+    }
+    // the end of a watched match (a shoot-out leaves `DS:D074` 0 whatever the setting); any ordinary key then leaves the result screen
+    if ds[0xD074] == 0 {
+        if ds[0xD0C5] != ds[0xD0C4] {
+            generated::run(world, ds, rng, Entry::Slot)?;
+        }
+        generated::run(world, ds, rng, Entry::Pause)?;
+        generated::run(world, ds, rng, Entry::Best)?;
     }
     Ok(())
+}
+
+/// [confirmed: F327 item 3, `E101`-`E18B`] The shoot-out's winner takes the high nibble 8 of the week's venue byte: the club when `D0C5` is above
+/// `D0C4`, else (a level score included) the opponent of its calendar entry.
+fn winner(world: &mut GuestWorld, ds: &[u8], club: u8, week: u8) {
+    let entry = |c: u8| 174 * (usize::from(c) - 1) + 3 * (usize::from(week) - 1);
+    let mine = entry(club);
+    let at = if ds[0xD0C5] > ds[0xD0C4] {
+        mine + 2
+    } else {
+        entry(world.u8(Region::Clubs174, mine + 1)) + 2
+    };
+    let venue = world.u8(Region::Clubs174, at);
+    world.set_u8(Region::Clubs174, at, (venue & 0x0F).wrapping_add(0x80));
 }
 
 /// `0AB9:B570()` (F369): each player takes the form the match left in `DS:D197`; a player of kind 0xD who did not score and whose score word is below 5000 loses 3.

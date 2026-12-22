@@ -81,17 +81,33 @@ const UNKNOWN: [(usize, usize); 30] = [
     (0xFB26, 0xFB74),
 ];
 
+pub use onenil_engine::watched_compiled::native::Routine as Entry;
+
 /// `0AB9:DBC6` (F361): the extra event of a match step, run from the generated code.
 pub fn extra_event(
     world: &mut GuestWorld,
     ds: &mut [u8],
     rng: &mut GameRng,
 ) -> Result<(), Unported> {
-    call(world, ds, rng, Routine::ExtraEvent)
+    run(world, ds, rng, Routine::ExtraEvent)
 }
 
-/// SPIKE: any of the entries.
-pub fn call(
+/// Where the week stops when a routine cannot run.
+fn stopped(routine: Routine) -> Unported {
+    match routine {
+        Routine::ExtraEvent => Unported("0AB9:DBC6"),
+        Routine::Half => Unported("0AB9:7C3F"),
+        Routine::ExtraFirst => Unported("0AB9:7E73"),
+        Routine::ExtraSecond => Unported("0AB9:7EBE"),
+        Routine::ShootOut => Unported("0AB9:8434"),
+        Routine::Slot => Unported("0AB9:7CD4"),
+        Routine::Pause => Unported("0AB9:7D53"),
+        Routine::Best => Unported("0AB9:B42E"),
+    }
+}
+
+/// One generated routine over the machine.
+pub fn run(
     world: &mut GuestWorld,
     ds: &mut [u8],
     rng: &mut GameRng,
@@ -117,10 +133,7 @@ pub fn call(
         // [confirmed: F423] the byte `DS:D0C0` names is byte 0x17 of the block `DCC0`
         mode: (0xDCC0, 0x17),
     };
-    let draws = native::run(routine, ds, &mut blocks, &cells).map_err(|e| {
-        eprintln!("SPIKE {e}");
-        Unported("0AB9 (spike)")
-    })?;
+    let draws = native::run(routine, ds, &mut blocks, &cells).map_err(|_| stopped(routine))?;
     for (b, &(_, r)) in blocks.iter().zip(&SAVED) {
         world.region_mut(r).copy_from_slice(&b.bytes);
     }

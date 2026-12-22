@@ -35,11 +35,16 @@ pub struct Block {
 pub enum Routine {
     /// `0AB9:DBC6`: the extra event of a match step (F361); near, `ret 2`.
     ExtraEvent,
-    /// SPIKE: `0AB9:7C3F`, one half of the watched match.
+    /// SPIKE: `7C3F`.
     Half,
-    /// SPIKE: `7D53`, `7CD4`, `B42E` of the watched form.
-    Pause,
+    /// `0AB9:7E73` and `7EBE` (F276): the two halves of extra time.
+    ExtraFirst,
+    ExtraSecond,
+    /// `0AB9:8434` (F276): the penalty shoot-out; near, no argument.
+    ShootOut,
+    /// `0AB9:7CD4` (F273), `7D53` (F279) and `B42E` (F326): the end of a watched match.
     Slot,
+    Pause,
     Best,
 }
 
@@ -141,13 +146,17 @@ pub fn run(
     c.stack_bounds = Some((0xBEDF4, 0xBFE0A));
     c.watch_trace = Some(vec![]);
     let result = match routine {
+        Routine::Half => c.invoke(match_graph::p_0ab9_7c3f, false, 0x0AB9, 0x7C3F, 0x7E69),
         Routine::ExtraEvent => c
             .push(0)
             .and_then(|()| c.invoke(match_graph::p_0ab9_dbc6, false, 0x0AB9, 0xDBC6, 0xDFEC)),
-        Routine::Half => c.invoke(match_graph::p_0ab9_7c3f, false, 0x0AB9, 0x7C3F, 0x7E69),
-        Routine::Pause => c.invoke(match_graph::p_0ab9_7d53, false, 0x0AB9, 0x7D53, 0x7E69),
-        Routine::Slot => c.invoke(match_graph::p_0ab9_7cd4, false, 0x0AB9, 0x7CD4, 0x7E69),
-        Routine::Best => c.invoke(match_graph::p_0ab9_b42e, false, 0x0AB9, 0xB42E, 0x7E69),
+        // `E008`'s calls; the return address is the listing's next instruction
+        Routine::ExtraFirst => c.invoke(match_graph::p_0ab9_7e73, false, 0x0AB9, 0x7E73, 0xE0B6),
+        Routine::ExtraSecond => c.invoke(match_graph::p_0ab9_7ebe, false, 0x0AB9, 0x7EBE, 0xE0B9),
+        Routine::ShootOut => c.invoke(match_graph::p_0ab9_8434, false, 0x0AB9, 0x8434, 0xE101),
+        Routine::Slot => c.invoke(match_graph::p_0ab9_7cd4, false, 0x0AB9, 0x7CD4, 0xE1A5),
+        Routine::Pause => c.invoke(match_graph::p_0ab9_7d53, false, 0x0AB9, 0x7D53, 0xE1A8),
+        Routine::Best => c.invoke(match_graph::p_0ab9_b42e, false, 0x0AB9, 0xB42E, 0xE1AB),
     };
     if let Err(e) = result {
         return Err(match c.missing.get() {
