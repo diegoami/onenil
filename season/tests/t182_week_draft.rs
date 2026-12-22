@@ -1,5 +1,6 @@
-//! [WIP, not for merge] T182 Done-when 2: a synthetic league week, every value invented. It stops at `Unported("0AB9:DBC6")`.
-//! Still to add: the assertions (steps, fixtures marked, table and money, the same digest twice).
+//! T182 Done-when 2: one synthetic league week played end to end, every value invented (no original byte). A human
+//! club with a fixture that is shown, a computer fixture played headless, full squads and one player for sale. The
+//! pinned digest is ours, not the original's.
 use onenil_campaign::exe::Exe;
 use onenil_campaign::guest::Region;
 use onenil_campaign::world::{League, SAVE_SIZE};
@@ -64,6 +65,14 @@ fn league_week() -> Machine {
     for club in [1usize, 2] {
         w.set_u8(Region::Clubs62, 62 * (club - 1) + 0x3A, 1);
     }
+    w.set_u8(Region::Dce0, 0, 3);
+    // one human manager, at the menu (the game record: their number at +3, the current one at +4)
+    w.set_u8(Region::State, 3, 1);
+    w.set_u8(Region::State, 4, 1);
+    // the human club's last player is marked for sale; he is listed in a week of his `p8[5]`'s parity (week 5: odd)
+    let sold = 16usize;
+    w.set_u8(Region::Players15, 15 * sold + 0xD, 2);
+    w.set_u8(Region::Players8, 8 * sold + 5, 21);
     for (home, away) in [(1usize, 2usize), (3, 4)] {
         for (club, opp, venue) in [(home, away, 1u8), (away, home, 0)] {
             let at = 174 * (club - 1) + 3 * 4;
@@ -74,29 +83,85 @@ fn league_week() -> Machine {
     m
 }
 
-#[test]
-fn draft() {
-    let mut m = league_week();
+/// FNV-1a over the save image: stable across toolchains, unlike the standard hasher.
+fn digest(bytes: &[u8]) -> u64 {
+    bytes.iter().fold(0xCBF2_9CE4_8422_2325, |h, &b| {
+        (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01B3)
+    })
+}
+
+struct Played {
+    before: Machine,
+    after: Machine,
+    steps: Vec<u8>,
+    sites: Vec<String>,
+}
+
+fn play() -> Played {
+    let before = league_week();
+    let mut after = league_week();
     let mut rng = guest_rng();
-    let r = m.advance(&mut rng, &Inputs::default()).map(|r| r.steps_run);
-    println!("league week: {r:?}");
-    println!("cell {} before {}", m.u8(0x0D90), league_week().u8(0x0D90));
     rng.attach_trace();
-    let mut m2 = league_week();
-    let mut rng2 = guest_rng();
-    rng2.attach_trace();
-    let _ = m2.advance(&mut rng2, &Inputs::default());
-    let trace = rng2.take_trace().unwrap();
-    let mut sites = std::collections::BTreeMap::new();
-    for d in &trace {
-        *sites.entry(d.site.clone()).or_insert(0) += 1;
+    let report = after
+        .advance(&mut rng, &Inputs::default())
+        .expect("the week runs through");
+    let sites = rng
+        .take_trace()
+        .unwrap()
+        .into_iter()
+        .map(|d| d.site)
+        .collect();
+    Played {
+        before,
+        after,
+        steps: report.steps_run,
+        sites,
     }
-    println!("draws {} {:?}", trace.len(), sites);
+}
+
+#[test]
+fn a_synthetic_league_week_plays_end_to_end() {
+    let p = play();
+    let (was, now) = (&p.before.world, &p.after.world);
+    // the report names the pipeline's first and last step; the ones between are asserted by what they leave
+    assert_eq!(p.steps, [1, 13]);
+    assert_eq!(now.u8(Region::State, 0), 5);
+    // step 2: both fixtures are played and marked (status 4 beside the venue)
     for club in 1..=4usize {
-        let at = 174 * (club - 1) + 3 * 4;
-        let e: Vec<u8> = (0..3)
-            .map(|k| m2.world.u8(Region::Clubs174, at + k))
-            .collect();
-        println!("club {club} entry {e:?}");
+        let at = 174 * (club - 1) + 3 * 4 + 2;
+        assert_eq!(now.u8(Region::Clubs174, at) >> 4, 4, "club {club}");
     }
+    assert!(
+        p.sites.iter().any(|s| s == "0AB9:DBD1"),
+        "the shown match ran its extra events"
+    );
+    assert!(
+        p.sites.iter().any(|s| s == "0AB9:D9BD"),
+        "the headless match ran"
+    );
+    // step 3: the table took both results, three points for a win and one each for a draw
+    let points = |w: &onenil_campaign::guest::GuestWorld, club: usize| {
+        w.u8(Region::Clubs12, 12 * (club - 1) + 1)
+    };
+    for (home, away) in [(1usize, 2usize), (3, 4)] {
+        let gained = points(now, home) + points(now, away) - points(was, home) - points(was, away);
+        assert!(
+            gained == 2 || gained == 3,
+            "{home} v {away}: {gained} points"
+        );
+    }
+    // step 6: the human manager's books moved
+    assert_ne!(now.region(Region::Managers), was.region(Region::Managers));
+    // step 9: the listed player was offered to the computer clubs
+    assert!(
+        p.sites.iter().any(|s| s == "06E8:2BC4"),
+        "buyers were drawn for him"
+    );
+    // the same seed, the same week
+    let again = play();
+    assert_eq!(p.sites, again.sites);
+    let image = now.to_save_bytes();
+    assert_eq!(image, again.after.world.to_save_bytes());
+    // ours, not the original's: no original week is made of these values
+    assert_eq!(digest(&image), 0xe866_f2de_2570_613a);
 }
