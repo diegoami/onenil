@@ -6,8 +6,9 @@ use onenil_season::guest_rng;
 use onenil_season::week::blank_world;
 use onenil_season::week::finance::{diff_tables, WageTables};
 use onenil_season::week::human_contracts::{
-    accept_default, chairman_refuses, fee, hire_bonus, judge, new_offer, own_club_gate, payoff,
-    post_hire, release, renegotiate, sign, signing_fee, squad_pass, step_fee, Offer, Refusal,
+    accept_default, chairman_refuses, fee, hire_bonus, human_branch, judge, new_offer,
+    own_club_gate, payoff, post_hire, release, renegotiate, sign, signing_fee, squad_pass,
+    step_fee, Offer, Refusal,
 };
 use onenil_season::Unported;
 use std::path::{Path, PathBuf};
@@ -340,6 +341,34 @@ fn the_weekly_pass_over_a_squad() {
     assert_eq!(w.u8(Region::Clubs62, 0x32), 11);
 }
 
+/// [confirmed: F326 items 3-5] `DS:D142[m]`, when not 0, is listed first, whatever the week's parity; a marked player who is
+/// `D142[k]` is not listed a second time; with 0 (no match watched) the parity rule alone lists him.
+#[test]
+fn the_best_player_of_the_last_match_is_listed_first() {
+    let t = diff_tables();
+    let mut w = world();
+    // the human club 1 holds players 5 and 6, both marked, of this week's parity, with fitness above 0
+    w.set_u16(Region::Clubs62, 0, 5);
+    w.set_u16(Region::Clubs62, 2, 6);
+    for id in [5usize, 6] {
+        w.set_u8(Region::Players8, 8 * id, 1);
+        w.set_u8(Region::Players15, 15 * id + 0xD, 2);
+        w.set_u8(Region::Players15, 15 * id + 8, 1);
+        w.set_u8(Region::Players15, 15 * id + 0xC, 0);
+    }
+    let listed = |w: &GuestWorld, best: [u16; 2]| {
+        let mut list = Vec::new();
+        human_branch(&mut w.clone(), &mut guest_rng(), &t, 1, &mut list, best).unwrap();
+        list
+    };
+    assert_eq!(listed(&w, [0, 0]), [5, 6]);
+    assert_eq!(listed(&w, [6, 0]), [6, 5]);
+    // the other parity: only the best player is listed
+    w.set_u8(Region::State, 0, 1);
+    assert_eq!(listed(&w, [6, 0]), [6]);
+    assert_eq!(listed(&w, [0, 6]), Vec::<u16>::new());
+}
+
 // ---- the witnessed default renewals, from the player's own executable ----
 
 fn exe() -> Option<Exe> {
@@ -437,4 +466,23 @@ fn the_two_witnessed_renewals_pass_the_gate_on_the_shipped_save() {
         assert_eq!(x.u8(Region::Players15, 15 * pid + 0xC), 58, "one year");
         assert_eq!(x.u8(Region::Players15, 15 * pid + 9), code);
     }
+}
+
+/// [confirmed: F326 item 5] the machine's hooks read `DS:D142[1]` and `[2]` from the data segment's cells.
+#[test]
+fn the_machine_reads_the_best_players_from_its_cells() {
+    use onenil_season::week::hooks::MachineHooks;
+    use onenil_season::week::matchday::Hooks;
+    let mut ds = vec![0u8; 0x1_0000];
+    let mut hooks = MachineHooks {
+        ds: &mut ds,
+        shown: false,
+    };
+    assert_eq!(hooks.best_players(), [0, 0]);
+    ds[0xD144..0xD148].copy_from_slice(&[0x1E, 0x0A, 0x07, 0x00]);
+    let mut hooks = MachineHooks {
+        ds: &mut ds,
+        shown: false,
+    };
+    assert_eq!(hooks.best_players(), [0x0A1E, 7]);
 }
