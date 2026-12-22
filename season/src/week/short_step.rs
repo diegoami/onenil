@@ -13,6 +13,7 @@ use crate::week::goal;
 use crate::week::headless::{chances, rate_side};
 use crate::week::match_play::{drive, event};
 use crate::week::pause::{line_up_screen, pause_prompt};
+use crate::week::substitute;
 use crate::week::substitutions;
 use crate::{GameRng, Unported};
 use onenil_campaign::guest::{GuestWorld, Region};
@@ -103,7 +104,11 @@ pub fn diff(input: &str) -> Option<String> {
     use onenil_campaign::world::{League, SAVE_SIZE};
     let mut words = input.split_whitespace();
     let op = words.next()?;
-    if !["step", "drive", "after", "half", "tail"].contains(&op) {
+    if ![
+        "step", "drive", "after", "half", "tail", "pass", "close", "on",
+    ]
+    .contains(&op)
+    {
         return None;
     }
     let n: Vec<u32> = words
@@ -148,6 +153,22 @@ pub fn diff(input: &str) -> Option<String> {
             m.world
                 .set_u16(Region::Clubs62, at + 2 * usize::from(k), first + k);
         }
+        // the bench, words 12 ..= 16: the club's own reserves (12 .. 16, 32 .. 36), with the rows of five of the other side's players
+        let (bench, like) = if club == 3 { (12u16, 27usize) } else { (32, 7) };
+        for k in 0..5u16 {
+            m.world
+                .set_u16(Region::Clubs62, at + 22 + 2 * usize::from(k), bench + k);
+            let (to, from) = (usize::from(bench + k), like + usize::from(k));
+            for i in 0..8 {
+                let v = m.world.u8(Region::Players8, 8 * from + i);
+                let v = if i == 0 { club as u8 } else { v };
+                m.world.set_u8(Region::Players8, 8 * to + i, v);
+            }
+            for i in 0..15 {
+                let v = m.world.u8(Region::Players15, 15 * from + i);
+                m.world.set_u8(Region::Players15, 15 * to + i, v);
+            }
+        }
         m.world.set_u16(Region::Clubs62, at + 0x28, entries.0);
         m.world.set_u16(Region::Clubs62, at + 0x2A, entries.1);
     }
@@ -168,6 +189,17 @@ pub fn diff(input: &str) -> Option<String> {
         "drive" => drive,
         "half" => |w: &mut GuestWorld, d: &mut [u8], _: &mut GameRng| fulltime::half_time(w, d),
         "tail" => |w: &mut GuestWorld, d: &mut [u8], _: &mut GameRng| fulltime::tail(w, d),
+        "pass" => |w: &mut GuestWorld, d: &mut [u8], _: &mut GameRng| substitutions::pass(w, d),
+        "on" => |w: &mut GuestWorld, d: &mut [u8], _: &mut GameRng| {
+            let cell = usize::from(d[0xD09F]);
+            let base = usize::from(d[0x0D56]);
+            let side = usize::from(cell <= base || cell > base + 11);
+            substitute::come_on(w, d, side, cell, 12 + (cell % 5) as u16)
+        },
+        "close" => |w: &mut GuestWorld, d: &mut [u8], _: &mut GameRng| {
+            let index = usize::from(d[0xD09F]);
+            substitute::close(w, d, index)
+        },
         _ => goal::after_goal,
     };
     match run(&mut m.world, &mut ds, &mut rng) {
@@ -209,13 +241,34 @@ pub fn diff(input: &str) -> Option<String> {
             out.extend_from_slice(&ds[lo..lo + len]);
         }
     }
-    if op == "half" || op == "tail" {
+    if ["pass", "close", "on"].contains(&op) {
+        for id in (12..=16).chain(32..=36) {
+            out.extend((0..8).map(|k| m.world.u8(Region::Players8, 8 * id + k)));
+            out.extend((0..15).map(|k| m.world.u8(Region::Players15, 15 * id + k)));
+        }
+        for (lo, len) in [
+            (0xD1C0usize, 4),
+            (0x0380, 2),
+            (0xA530, 56),
+            (0xD6DE, 2),
+            (0xD6E0, 2),
+            (0xCF5E, 20),
+        ] {
+            out.extend_from_slice(&ds[lo..lo + len]);
+        }
+        out.extend_from_slice(&ds[0xD076..0xD076 + 14]);
+        out.extend_from_slice(&ds[0xD146..0xD146 + 80]);
+        out.push(ds[0xD0BA]);
+    }
+    if ["half", "tail", "pass", "close", "on"].contains(&op) {
         for &id in &ids {
             out.extend((0..8).map(|k| m.world.u8(Region::Players8, 8 * id + k)));
         }
-        out.extend([
-            ds[0xCF53], ds[0xD0BE], ds[0xD0BF], ds[0xD0BA], ds[0x0D18], ds[0x0D91],
-        ]);
+        if !["pass", "close", "on"].contains(&op) {
+            out.extend([
+                ds[0xCF53], ds[0xD0BE], ds[0xD0BF], ds[0xD0BA], ds[0x0D18], ds[0x0D91],
+            ]);
+        }
     }
     Some(out.iter().map(|b| format!("{b:02x}")).collect())
 }

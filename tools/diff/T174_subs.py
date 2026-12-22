@@ -1,4 +1,4 @@
-"""[designed: T174; the rules are archaeology's F344 (`0AB9:6B2F`) and F284 item 4 (`0AB9:1D3A`)] The substitution pass and the move to an available actor against the listing run as machine code.
+"""[designed: T174; the rule is archaeology's F284 item 4 (`0AB9:1D3A`)] The move to an available actor against the listing run as machine code (the pass `6B2F` is `T174_a94b`'s).
 
 The oracle runs `0AB9:6B2F` and `0AB9:1D3A` from archaeology's committed listing bytes under Unicorn (docs/handover.md, "Running a routine from the listing's bytes"), with `0E7A`, `4F89`, `4759`, `1CA1`, `048C` and `24BC:0259` run for real.
 `232A:022E` (a screen call) is a `retf` stub; a run that reaches `6A7A` or `A94B` (not ported) answers `unported` with that address, as the port does. The port answers the same payloads through `week::substitutions::diff`.
@@ -11,10 +11,10 @@ import random
 from pathlib import Path
 import traps  # the shared trap helper (tools/diff/traps.py)
 
-TASK = "T174-6B2F"
+TASK = "T174-1D3A"
 RULE = "week::substitutions"
-# one comparison of the port flipped, for `diff_rules.py --mutate`: F344 item 2, the clock must be below 0x23
-MUTATION = ("season/src/week/substitutions.rs", "clock >= 0x23", "clock > 0x23")
+# one comparison of the port flipped, for `diff_rules.py --mutate`: the circle ends at the side's place 11
+MUTATION = ("season/src/week/substitutions.rs", "(base + 2, base + 0xB)", "(base + 2, base + 0xA)")
 
 DS, SS = 0x2864, 0x9000
 SEG = {"p8": 0x4000, "p15": 0x5000}
@@ -31,7 +31,7 @@ def states(n, seed):
     rng = random.Random(seed)
     out = []
     for i in range(n):
-        op = "actor" if i % 3 == 2 else "subs"
+        op = "actor"
         a, b = 3, 9
         humans = rng.choice([(0, 0), (0, 0), (a, 0), (0, b), (a, b)])
         players = []
