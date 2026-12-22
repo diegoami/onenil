@@ -9,6 +9,7 @@ a mapped segment holding the state's mode). The data segment is archaeology's co
 import importlib.util
 import random
 from pathlib import Path
+import traps  # the shared trap helper (tools/diff/traps.py)
 
 TASK = "T174-03BB"
 RULE = "week::scene_codes"
@@ -17,10 +18,14 @@ MUTATION = ("season/src/week/scene_codes.rs", "i32::from(word(ds, TURN_WORD)) > 
             "i32::from(word(ds, TURN_WORD)) >= i32::from(ds[TURN_BYTE] as i8);\n    let side = side_of(ds[rec + 7]);")
 
 DS, SS = 0x2864, 0x9000
-HOLE = 0xF000
 MODE_SEG = 0xB000
 P8_SEG = 0x4000
 CELLS = [(0xCCEF, 25 * 23), (0xCF2E, 21), (0xD09F, 1), (0xD0AC, 1), (0xD0AE, 2), (0xD0C8, 4), (0x0D56, 2), (0x096A, 6), (0xA338, 2), (0x8716, 24)]
+
+
+def trap_addresses(root):
+    """The return addresses this spec halts on, as (segment, offset); `tools/test_diff_traps.py` checks them against the listing."""
+    return [(0x0AB9, traps.near(root, 0x0AB9))]
 
 
 def states(n, seed):
@@ -75,7 +80,8 @@ class Machine:
         uc.mem_map(0, 0x100000)
         for a, b in image.items():
             uc.mem_write(a, bytes([b]))
-        uc.mem_write(0x0AB9 * 16 + HOLE, b"\xf4")
+        self.hole = traps.near(root, 0x0AB9)
+        uc.mem_write(0x0AB9 * 16 + self.hole, b"\xf4")
         self.uc = uc
 
     def run(self, v):
@@ -97,11 +103,11 @@ class Machine:
             at += n
         uc.mem_write(SS * 16, bytes(0x10000))
         sp = 0xFFF0 - 2
-        uc.mem_write(SS * 16 + sp, HOLE.to_bytes(2, "little"))
+        uc.mem_write(SS * 16 + sp, self.hole.to_bytes(2, "little"))
         for reg, val in ((X.UC_X86_REG_SS, SS), (X.UC_X86_REG_SP, sp), (X.UC_X86_REG_DS, DS), (X.UC_X86_REG_ES, DS),
                          (X.UC_X86_REG_CS, 0x0AB9), (X.UC_X86_REG_BP, 0)):
             uc.reg_write(reg, val)
-        uc.emu_start(0x0AB9 * 16 + 0x03BB, 0x0AB9 * 16 + HOLE, count=2_000_000)
+        uc.emu_start(0x0AB9 * 16 + 0x03BB, 0x0AB9 * 16 + self.hole, count=2_000_000)
         return " ".join(bytes(uc.mem_read(ds + lo, n)).hex() for lo, n in ((0xCCEF, 25 * 23), (0xCF2E, 21)))
 
 

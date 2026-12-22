@@ -10,6 +10,7 @@ The oracle runs `1B55:4019` (`3F0F`, `3C82`, `3B99`) and `06E8:0E75` (`1B55:74AF
 import importlib.util
 import random
 from pathlib import Path
+import traps  # the shared trap helper (tools/diff/traps.py)
 
 TASK = "T196"
 RULE = "season_end::head"
@@ -20,6 +21,11 @@ DS, SS = 0x2864, 0x9000
 SEG = {"recs": 0x4000, "cal": 0x5000, "score": 0x6000, "state": 0x7000, "ctry": 0x8000, "hist": 0xA000, "dcdc": 0xB000, "dcb6": 0xC000, "rows": 0xD000}
 FAR_HOLE = 0xF000
 BLOB = 2 + 1 + 2 + 16 + 176 + 176 + 59 + 176 * (62 + 174)
+
+
+def trap_addresses(root):
+    """The return addresses this spec halts on, as (segment, offset); `tools/test_diff_traps.py` checks them against the listing."""
+    return [(FAR_HOLE, 0)]
 
 
 def states(n, seed):
