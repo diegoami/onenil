@@ -109,7 +109,7 @@ pub(crate) fn rate_side(
 }
 
 /// `0AB9:D983(k)` (F07 item 2): `k` chances for each side, three contests each; `DS:D086 + s` gains 1 for three won.
-fn chances(world: &mut GuestWorld, rng: &mut GameRng, ds: &mut [u8], k: u16) {
+pub(crate) fn chances(world: &mut GuestWorld, rng: &mut GameRng, ds: &mut [u8], k: u16) {
     let sites = [
         ("0AB9:D9BD", "0AB9:D9CC"),
         ("0AB9:D9E4", "0AB9:D9F3"),

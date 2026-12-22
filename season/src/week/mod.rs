@@ -34,6 +34,7 @@ pub mod proximity;
 pub mod result;
 pub mod scene_codes;
 pub mod scene_fill;
+pub mod short_step;
 pub mod shown;
 pub mod squad_pass;
 pub mod staff_ratings;
