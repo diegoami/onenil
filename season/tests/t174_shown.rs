@@ -250,3 +250,16 @@ fn the_tail_of_86e9_clears_the_cells_and_flags_a_human_club() {
     start_tail(&m.world, &mut ds);
     assert_eq!(ds[0xD1CB], 0);
 }
+
+#[test]
+fn both_settings_of_watch_match_reach_e008_and_only_watch_off_runs_the_hold() {
+    // `+0xF2` of the game state is Watch match (F05): 0 runs `DB68`'s hold (F380 item 6) with the line-up screen's own writes (F383), 1 goes straight to `E008`
+    for watch in [0u8, 1] {
+        let mut m = world(44);
+        m.world.set_u8(Region::State, 0xF2, watch);
+        let (r, ds) = run(&mut m);
+        assert_eq!(r, Err(Unported("0AB9:E008")), "watch {watch}");
+        let held = (ds[0xD074], ds[0xD075], ds[0xDD64]) == (1, 1, 4);
+        assert_eq!(held, watch == 0, "watch {watch}");
+    }
+}
