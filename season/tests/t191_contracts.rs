@@ -256,23 +256,25 @@ fn the_weekly_pass_over_a_squad() {
     )
     .unwrap();
     assert_eq!(w.u8(Region::Players15, 75 + 0xC), 19);
-    // 11 weeks: the notice at 10 is unread
+    // 11 weeks: the notice at 10 is answered N: only the counter falls, no draw, no mark
     let mut w = world();
     w.set_u8(Region::Players15, 75 + 0xC, 11);
-    let before = w.clone();
-    assert_eq!(
-        squad_pass(
-            &mut w,
-            &mut guest_rng(),
-            &t,
-            1,
-            &[5],
-            &mut accept_default,
-            &mut Vec::new()
-        ),
-        Err(Unported("06E8:3082"))
-    );
-    assert_eq!(w, before);
+    let mut expected = w.clone();
+    expected.set_u8(Region::Players15, 75 + 0xC, 10);
+    let mut rng = guest_rng();
+    rng.attach_trace();
+    squad_pass(
+        &mut w,
+        &mut rng,
+        &t,
+        1,
+        &[5],
+        &mut |_| panic!("no contract screen at ten weeks"),
+        &mut Vec::new(),
+    )
+    .unwrap();
+    assert!(rng.take_trace().unwrap().is_empty());
+    assert_eq!(w, expected);
     // 1 week left, age 30: the screen; refused for want of money, he is marked
     let mut w = world();
     w.set_u8(Region::Players15, 75 + 0xC, 1);

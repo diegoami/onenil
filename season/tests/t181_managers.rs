@@ -1,6 +1,5 @@
 //! T181: the debt test (`1B55:36B5`, F204, F208). Synthetic funds and overdrafts: no original byte.
-//! The board (`01EF:29CE`, F320) and the job offers (`01EF:3A66`, F316, F271, F255): synthetic records and tables. The forced
-//! sale (`1B55:378A`) is not ported.
+//! The board (`01EF:29CE`, F320) and the job offers (`01EF:3A66`, F316, F271, F255): synthetic records and tables. The forced sale (`1B55:378A`) is F322's.
 use onenil_campaign::exe::Exe;
 use onenil_campaign::guest::{GuestWorld, Region};
 use onenil_season::guest_rng;
@@ -75,23 +74,36 @@ fn a_manager_without_a_club_is_not_in_debt() {
     assert!(!over_the_facility(&w, 1));
 }
 
-/// [confirmed: week.md item 8] the step asks it per human manager; over the limit the forced sale (unread: A3) is where it stops.
+/// [confirmed: week.md item 8, F322] under the limit nothing; over it, the players over 17 with a contract, in the squad and in the
+/// second list, are marked for sale: nothing is drawn.
 #[test]
-fn the_step_stops_at_the_forced_sale() {
+fn over_the_limit_the_squads_are_transfer_listed() {
     let mut w = world();
+    for (k, id) in [1u16, 0, 2, 3, 4].into_iter().enumerate() {
+        w.set_u16(Region::Clubs62, 2 * k, id);
+    }
+    w.set_u16(Region::State, 0x28 + 0x30, 5);
+    for (id, age, contract) in [
+        (1usize, 30u8, 20u8),
+        (2, 17, 20),
+        (3, 30, 0),
+        (4, 18, 1),
+        (5, 25, 9),
+    ] {
+        w.set_u8(Region::Players8, 8 * id + 1, age);
+        w.set_u8(Region::Players15, 15 * id + 0xC, contract);
+    }
+    let marks =
+        |w: &GuestWorld| [1usize, 2, 3, 4, 5].map(|id| w.u8(Region::Players15, 15 * id + 0xD));
     funds(&mut w, 452_000);
-    assert_eq!(run(&mut w, &mut guest_rng(), &Inputs::default()), Ok(()));
+    let mut rng = guest_rng();
+    rng.attach_trace();
+    run(&mut w, &mut rng, &Inputs::default()).unwrap();
+    assert_eq!(marks(&w), [0; 5]);
     funds(&mut w, -3_000_000);
-    assert_eq!(
-        run(&mut w, &mut guest_rng(), &Inputs::default()),
-        Err(Unported("1B55:378A"))
-    );
-    w.set_u8(Region::State, 3, 0);
-    assert_eq!(
-        run(&mut w, &mut guest_rng(), &Inputs::default()),
-        Ok(()),
-        "no managers, no test"
-    );
+    run(&mut w, &mut rng, &Inputs::default()).unwrap();
+    assert_eq!(marks(&w), [2, 0, 0, 2, 2]);
+    assert!(rng.take_trace().unwrap().is_empty());
 }
 
 /// club 1, skill 6, level byte `x`; `DS:101C[x]` = the given byte.

@@ -7,7 +7,8 @@
 //! release's pay-off, and the weekly pass over a human squad (`01EF:0000`). The screen itself is T202's.
 //!
 //! [designed] The wage table and the role table come from `GuestWorld::ds` (`finance::WageTables`, T237).
-//! Unread, so stopped: `06E8:3082` (the 10-week notice),
+//! [confirmed: F387 item 1] [designed: owner-approved planning decision] The 10-week notice `06E8:3082` asks "offer him a contract (Y/N)"; the headless week
+//! presses the oracle's key N, which does nothing (no screen, no mark, no draw). Unread, so stopped:
 //! `06E8:3B6B` (a young player's last week), `1B55:67BD` (the release's squad change).
 use super::contracts;
 use super::finance::{self, WageTables};
@@ -18,7 +19,7 @@ use onenil_campaign::guest::{GuestWorld, Region};
 /// The task that ports this file.
 pub const OWNER: &str = "T191";
 /// The routine the first call reaches.
-pub const ROUTINE: &str = "06E8:3082";
+pub const ROUTINE: &str = "0AB9:C0A3";
 
 const RECORD: usize = 0x5E;
 const PENDING_CONTRACTS: usize = 0x3A;
@@ -274,7 +275,7 @@ pub fn post_hire(world: &mut GuestWorld, t: &WageTables, m: usize, staff: usize)
 /// [confirmed: F207 item 9, F326 items 3-4 (T331, the routine run as machine code), `01EF:0000`] the weekly pass over one squad list of manager `m`: an empty
 /// word is skipped and the walk goes on. For each player, first the sale list: marked for sale, the week's parity that of `p8[5]` and `p15[8]` above 0, he is
 /// appended (`453D`; the player `DS:D142[k]`, already listed by `01B2`, is not: see `human_branch`). Then each contract above 0 falls by one; at 10 weeks the
-/// notice `06E8:3082` (unread: stops); a contract that reaches 0 releases a player under 18 (`06E8:3B6B`, unread: stops) and for an older one opens the
+/// notice `06E8:3082` is answered N (nothing happens); a contract that reaches 0 releases a player under 18 (`06E8:3B6B`, unread: stops) and for an older one opens the
 /// contract screen (`ask`), marking him `p15[0xD] := 2` if no contract is signed. A stop restores the world.
 pub fn squad_pass(
     world: &mut GuestWorld,
@@ -303,9 +304,6 @@ pub fn squad_pass(
                 continue;
             }
             world.set_u8(Region::Players15, p15(pid, 0xC), counter - 1);
-            if counter == 11 {
-                return Err(Unported("06E8:3082"));
-            }
             if counter == 1 {
                 let age = world.u8(Region::Players8, p8(pid, 1));
                 if age < 18 {
