@@ -358,7 +358,7 @@ impl Application {
                         if crate::week::auto_save_on(w) && Self::original_save(&self.save_path) =>
                     {
                         match crate::week::write_world_save(w, &self.save_path) {
-                            Ok(()) => " The game was saved.".to_string(),
+                            Ok(()) => " Saved.".to_string(),
                             Err(e) => format!(" The autosave failed: {e}"),
                         }
                     }
@@ -366,7 +366,7 @@ impl Application {
                 };
                 // [designed: owner O10-O13] nobody is asked yet: the answers the week took are said
                 format!(
-                    "Week played. It is now week {}. Offers were answered No; team unchanged.{saved}",
+                    "Week played, now week {}. Offers answered No; team unchanged.{saved}",
                     week.unwrap_or(0)
                 )
             }

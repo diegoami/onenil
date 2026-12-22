@@ -131,7 +131,7 @@ with tempfile.TemporaryDirectory(prefix='onenil-t199-') as tmp:
         key('Down'); key('Down'); step('menu-play', lambda s: s['menus'][0] == 0)
         for week in range(1, 5):
             key('Return')
-            step(f'week-{week}', lambda s: f'It is now week {week}.' in s['message'])
+            step(f'week-{week}', lambda s: f'now week {week}.' in s['message'])
         shot('4-after-week-4')
         key('F7'); step('saved', lambda s: s['message'] == 'Game saved.')
         saved_sha = sha((tmp / 'SAVE1.1-0').read_bytes())

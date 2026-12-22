@@ -220,14 +220,12 @@ pub fn play_world_week(
     let (first, second) = world.humans();
     if first != 0 && second != 0 {
         return Err(
-            "Two-manager weeks are not played in this prototype (owner decision O5); nothing changed."
-                .into(),
+            "Two-manager weeks are not played here (owner decision O5); nothing changed.".into(),
         );
     }
     if watch_match_on(world) {
         return Err(
-            "Watching a match is not in the window yet: turn Watch match off in Game configuration; nothing changed."
-                .into(),
+            "Turn Watch match off in Game configuration: watching is not in the window yet.".into(),
         );
     }
     let mut machine = match carried.filter(|m| still_current(m, world)) {
