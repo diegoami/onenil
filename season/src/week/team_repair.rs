@@ -108,16 +108,58 @@ pub fn repair_club(world: &mut GuestWorld, club: u8) -> Result<bool, Unported> {
         world.set_u16(Region::Clubs62, base + 2 * o, slots[i]);
         world.set_u16(Region::Clubs62, base + 2 * i, slots[o]);
         if let Err(e) = computer_team::sort_club(world, club) {
-            let stop = match e {
-                TeamError::Unported(at) => Unported(at),
-                TeamError::Formation(_) => Unported("1998:0C7A"),
-            };
-            return restore(world, stop);
+            return restore(world, stop_of(e));
         }
     }
-    let count = words(world, club).iter().filter(|&&id| id != 0).count() as u8;
-    world.set_u8(Region::Clubs62, base + COUNT, count);
+    if let Err(stop) = leave_screen(world, club) {
+        return restore(world, stop);
+    }
     Ok(true)
+}
+
+/// The manager's second list: twenty words at the game record's `+0x28 m + 0x30`.
+const SECOND_LIST: usize = 0x30;
+const MANAGER_RECORD: usize = 0x28;
+
+/// [confirmed: `0AB9:D128`-`D1D4`, F169, F170 item 2] what every exit of the squad screen does: `+0x32` becomes the
+/// count of the occupied words of the squad and of the manager's second list, then `1B55:7777` sorts that second list
+/// with the human club. An empty slot writes its sort key 14 into player record 0, so an empty list leaves 14 there.
+fn leave_screen(world: &mut GuestWorld, club: u8) -> Result<(), Unported> {
+    let base = RECORD * (usize::from(club) - 1);
+    let mut count = words(world, club).iter().filter(|&&id| id != 0).count();
+    let Some(m) = (0..2).find(|&m| world.u8(Region::HumanClubs, m) == club) else {
+        world.set_u8(Region::Clubs62, base + COUNT, count as u8);
+        return Ok(());
+    };
+    let at = MANAGER_RECORD * (m + 1) + SECOND_LIST;
+    let second: [u16; WORDS] = std::array::from_fn(|k| world.u16(Region::State, at + 2 * k));
+    count += second.iter().filter(|&&id| id != 0).count();
+    world.set_u8(Region::Clubs62, base + COUNT, count as u8);
+    if !second.iter().all(|&id| a_player(world, id)) {
+        return Ok(());
+    }
+    let mut squad = computer_team::load_squad(world, club).map_err(stop_of)?;
+    squad.slots = second;
+    for &id in second.iter().filter(|&&id| id != 0) {
+        let record = std::array::from_fn(|i| world.u8(Region::Players8, 8 * usize::from(id) + i));
+        squad.p8.insert(id, record);
+    }
+    squad.sort_first_eleven(true);
+    for (k, &id) in squad.slots.iter().enumerate() {
+        world.set_u16(Region::State, at + 2 * k, id);
+    }
+    for id in second.into_iter().chain([0]) {
+        let key = squad.p8(id)[6];
+        world.set_u8(Region::Players8, 8 * usize::from(id) + 6, key);
+    }
+    Ok(())
+}
+
+fn stop_of(e: TeamError) -> Unported {
+    match e {
+        TeamError::Unported(at) => Unported(at),
+        TeamError::Formation(_) => Unported("1998:0C7A"),
+    }
 }
 
 /// The rule differential's entry (`tools/diff_rules.py`; `tools/diff/T241.py`): `plan id1 .. id20 fitness1 status1 .. fitness20 status20` (the bytes of the
