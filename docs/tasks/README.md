@@ -321,3 +321,4 @@ One line per task: `- [T<nn>](T<nn>.md): <title> (#<issue>).`
 - [T234 The library and runtime callees the watched path reaches](T234.md) (issue to open; [playable season](../playable-season.md), gate G; [watched coverage](../watched-coverage.md)).
 - [T241 The native week's human team repair: first-eligible-remaining-v2 (O8)](T241.md) (#415; [playable season](../playable-season.md), gates C and E).
 - [T244 CI's checks in parallel jobs, every check kept](T244.md) (#427; [playable season](../playable-season.md), all gates).
+- [T247 The cup and European weeks in the week's pipeline (01EF:4ACD, 4A8F, 1B55:3D6D)](T247.md) (#438; [playable season](../playable-season.md), gates C and D).
