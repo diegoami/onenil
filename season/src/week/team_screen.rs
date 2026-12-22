@@ -74,7 +74,7 @@ fn ratings(world: &GuestWorld, ds: &mut [u8], club: u8) -> Result<(), Unported> 
     Ok(())
 }
 
-/// `0AB9:D29E()` (F457): both clubs' line-ups. A human club's eleven must have exactly one goalkeeper and no more than three of any other class, and no player who cannot play while `DS:D18` is 0.
+/// `0AB9:D29E()` (F457): both clubs' line-ups. A human club's eleven must have exactly one goalkeeper and no more than three of any other class, and no player who cannot play, nor an empty place (`4F89(0)`, `D359`-`D39E`), while `DS:D18` is 0.
 fn lineups_accepted(world: &GuestWorld, ds: &[u8]) -> bool {
     (0..2usize).all(|i| {
         let club = word(ds, D6E4 + 2 * i);
@@ -88,9 +88,7 @@ fn lineups_accepted(world: &GuestWorld, ds: &[u8]) -> bool {
             let id = squad_word(world, club, k);
             if id == 0 {
                 counters[14] += 1;
-                continue;
-            }
-            if !cannot_play(world, id) {
+            } else if !cannot_play(world, id) {
                 let class = usize::from(world.u8(Region::Players8, 8 * usize::from(id) + 6));
                 if let Some(c) = counters.get_mut(class) {
                     *c += 1;
@@ -198,4 +196,45 @@ pub fn diff(input: &str) -> Option<String> {
     out.extend((0..4).map(|k| word(&ds, 0xD676 + 4 * k)));
     out.push(u16::from(accepted));
     Some(out.iter().map(u16::to_string).collect::<Vec<_>>().join(" "))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::machine::Machine;
+    use onenil_campaign::exe::Exe;
+    use onenil_campaign::world::{League, SAVE_SIZE};
+
+    /// [confirmed: F457 item 3, `D359`-`D39E`] an empty place refuses the line-up while `DS:D18` is 0, and not after.
+    #[test]
+    fn an_empty_place_is_refused_until_the_match_has_started() {
+        let mut save = vec![0u8; SAVE_SIZE];
+        save[1..3].copy_from_slice(&1995u16.to_le_bytes());
+        let n = 40usize;
+        let mut data = vec![0u8; 16_299 + n + 1 + 7_844 + 3_921 * 2 + 176 * 2 + 528 + 3_920 * 2];
+        data[..3].copy_from_slice(&save[..3]);
+        data[4..6].copy_from_slice(&(n as u16).to_le_bytes());
+        let mut m = Machine::load(
+            std::sync::Arc::new(Exe::synthetic(&[])),
+            League::new(data).unwrap(),
+            save,
+        )
+        .unwrap();
+        m.world.set_u8(Region::HumanClubs, 0, 3);
+        // ten players: a goalkeeper, then three of each of the classes 1 to 3; the eleventh place is empty
+        for k in 0..10usize {
+            let id = k + 1;
+            m.world.set_u16(Region::Clubs62, 62 * 2 + 2 * k, id as u16);
+            let class = if k == 0 { 0 } else { 1 + (k - 1) / 3 };
+            m.world.set_u8(Region::Players8, 8 * id + 6, class as u8);
+            m.world.set_u8(Region::Players15, 15 * id + 8, 100);
+        }
+        let mut ds = m.ds_image();
+        set_word(&mut ds, D6E4, 3);
+        set_word(&mut ds, D6E6, 9);
+        ds[0x0D18] = 0;
+        assert!(!lineups_accepted(&m.world, &ds));
+        ds[0x0D18] = 1;
+        assert!(lineups_accepted(&m.world, &ds));
+    }
 }
