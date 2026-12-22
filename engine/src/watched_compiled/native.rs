@@ -1,0 +1,154 @@
+//! [designed: T174] A generated (compiled from the listing) routine run over the season machine's memory:
+//! the data segment and the far blocks are placed in one flat image, their far pointer cells written, and
+//! the result copied back. Only bytes placed here are known: a read of any other is an error, never a zero.
+use super::{compiled::Cpu, match_graph};
+use crate::{Draw, Engine};
+
+/// The flat image: the data segment at 0, the blocks from `BASE`, the screen pages, the stack at `B0000`.
+const LEN: usize = 0x110000;
+const BASE: usize = 0x10000;
+const PAGES: [usize; 5] = [0x90000, 0x91000, 0x92000, 0x93000, 0xB8000];
+/// `(far pointer cell, screen page)`: the screen and video pointers the start writes.
+const SCREENS: [(usize, usize); 8] = [
+    (0xD08A, 0x90000),
+    (0xD08E, 0x91000),
+    (0xD092, 0x92000),
+    (0xD096, 0x93000),
+    (0xD09A, 0xB8000),
+    (0xDD58, 0x90000),
+    (0xDD5C, 0x91000),
+    (0xDD60, 0x93000),
+];
+const DS_LEN: usize = 0x10000;
+
+/// One far block of the machine.
+pub struct Block {
+    /// The offset in the data segment of the block's far pointer cell.
+    pub slot: u16,
+    pub bytes: Vec<u8>,
+}
+
+/// The routines this entry runs.
+#[derive(Clone, Copy)]
+pub enum Routine {
+    /// `0AB9:DBC6`: the extra event of a match step (F361); near, `ret 2`.
+    ExtraEvent,
+}
+
+/// What a run cannot know and the machine must say.
+pub struct Cells<'a> {
+    /// Data segment ranges `(from, to)` that nothing in the machine holds.
+    pub unknown: &'a [(usize, usize)],
+    /// `(block slot, offset)` of the byte the pointer `DS:D0C0` names.
+    pub mode: (u16, usize),
+}
+
+/// A run's draws, or why it stopped (`blocks` and `ds` are then left as they were).
+pub fn run(
+    routine: Routine,
+    ds: &mut [u8],
+    blocks: &mut [Block],
+    cells: &Cells<'_>,
+) -> Result<Vec<Draw>, String> {
+    let mut image = vec![0u8; LEN];
+    let mut known = vec![false; LEN];
+    image[..DS_LEN].copy_from_slice(&ds[..DS_LEN]);
+    known[..DS_LEN].fill(true);
+    for &(from, to) in cells.unknown {
+        known[from..to].fill(false);
+    }
+    let mut at = BASE;
+    let mut places = Vec::with_capacity(blocks.len());
+    for b in blocks.iter() {
+        if at + b.bytes.len() > PAGES[0] {
+            return Err("the blocks do not fit below the screen pages".into());
+        }
+        image[at..at + b.bytes.len()].copy_from_slice(&b.bytes);
+        known[at..at + b.bytes.len()].fill(true);
+        places.push(at);
+        at = (at + b.bytes.len() + 15) & !15;
+    }
+    for page in PAGES {
+        for i in 0..2000 {
+            image[page + 2 * i] = b' ';
+            image[page + 2 * i + 1] = 7;
+        }
+        image[page + 0x90E] = 9;
+        known[page..page + 4000].fill(true);
+    }
+    // the cells this entry writes: the machine's own bytes come back afterwards
+    let mut injected: Vec<(usize, usize)> = Vec::new();
+    let mut put = |off: usize, v: &[u8]| {
+        image[off..off + v.len()].copy_from_slice(v);
+        known[off..off + v.len()].fill(true);
+        injected.push((off, v.len()));
+    };
+    let far = |a: usize| {
+        let mut v = [0u8; 4];
+        v[..2].copy_from_slice(&((a & 15) as u16).to_le_bytes());
+        v[2..].copy_from_slice(&((a >> 4) as u16).to_le_bytes());
+        v
+    };
+    for (b, &a) in blocks.iter().zip(&places) {
+        put(usize::from(b.slot), &far(a));
+    }
+    for (slot, page) in SCREENS {
+        put(slot, &far(page));
+    }
+    let mode = blocks
+        .iter()
+        .position(|b| b.slot == cells.mode.0)
+        .map(|i| places[i] + cells.mode.1)
+        .ok_or("no block holds the mode byte")?;
+    put(0xD0C0, &far(mode));
+    // `DS:DE84`: the pointer to the seed word `DS:A51C`
+    put(0xDE84, &[0x1C, 0xA5, 0, 0]);
+    // no key pending and no mouse
+    for off in [0xDD64, 0xDE8C, 0xDE8E] {
+        put(off, &[0, 0]);
+    }
+    put(0xF91F, &[0]);
+    // [confirmed: F261 item 4, F289] `DS:A52A` is the processor flag of the runtime's long multiply: both
+    // its paths give the same low 32 bits, so its value does not matter
+    put(0xA52A, &[0]);
+
+    let engine = Engine {
+        image: image.into_boxed_slice().into(),
+    };
+    let mut c = Cpu::new(engine);
+    c.known = known;
+    c.flat_memory = true;
+    c.inner_sites = true;
+    c.code_base = 0xD79C;
+    c.r[9] = c.code_base.wrapping_add(0x0AB9);
+    c.r[11] = 0;
+    c.r[10] = 0xB000;
+    c.r[5] = 0xFE00;
+    c.r[4] = 0xFDF4;
+    c.stack_bounds = Some((0xBEDF4, 0xBFE0A));
+    c.watch_trace = Some(vec![]);
+    let result = match routine {
+        Routine::ExtraEvent => c
+            .push(0)
+            .and_then(|()| c.invoke(match_graph::p_0ab9_dbc6, false, 0x0AB9, 0xDBC6, 0xDFEC)),
+    };
+    if let Err(e) = result {
+        return Err(match c.missing.get() {
+            Some(m) => format!("{e}; unknown byte {:05X}", m.address),
+            None => e,
+        });
+    }
+    let keep: Vec<(usize, Vec<u8>)> = injected
+        .iter()
+        .map(|&(o, n)| (o, ds[o..o + n].to_vec()))
+        .collect();
+    ds[..DS_LEN].copy_from_slice(&c.e.image[0..DS_LEN]);
+    for (o, v) in keep {
+        ds[o..o + v.len()].copy_from_slice(&v);
+    }
+    for (b, &a) in blocks.iter_mut().zip(&places) {
+        let n = b.bytes.len();
+        b.bytes.copy_from_slice(&c.e.image[a..a + n]);
+    }
+    Ok(std::mem::take(&mut c.draws))
+}

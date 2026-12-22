@@ -10,6 +10,7 @@
 use onenil_campaign::guest::Region;
 use onenil_campaign::world::League;
 use onenil_season::machine::Machine;
+use onenil_season::week::menu;
 use onenil_season::{guest_rng, Inputs};
 
 fn main() {
@@ -57,6 +58,10 @@ fn main() {
             println!("D {} {} {} {}", d.index, d.n, d.value, d.site);
         }
         rng.attach_trace();
+        // [confirmed: F224 item 8] the original's image is taken at the menu, which has drawn its panel
+        if result.is_ok() {
+            menu::return_to_menu(&mut machine.world);
+        }
         if let Some(dir) = &out {
             std::fs::create_dir_all(dir).unwrap();
             std::fs::write(format!("{dir}/week-{n}.1-0"), machine.world.to_save_bytes()).unwrap();

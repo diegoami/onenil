@@ -5,10 +5,11 @@
 //! For each side whose target `D085 + i` is above its counter: the target drops by the counter, and each goal of both targets draws a minute `random(DS:0D00[D0AC == 0xF])`; a goal whose minute is the clock `D0B2` is played
 //! (the scorer pick, `5C6E` and `5083`, `goal`; at most one in a step).
 //! Then `D086` := the counters and `D0C4` its swap, the week's score byte, a fitness point off every available player when the clock `D0AE` is a multiple of 5 (`093F` for an unavailable one),
-//! `DBC6` when `D6DD` and no goal (not ported), the substitution pass `6B2F` (when no goal) or `045C` and `52B6` (after one), and `78B7`: with no key pending (O10), `DB68` when `D1CC`.
+//! `DBC6` when `D6DD` and no goal (from the engine's generated code, `generated`), the substitution pass `6B2F` (when no goal) or `045C` and `52B6` (after one), and `78B7`: with no key pending (O10), `DB68` when `D1CC`.
 //! Not reproduced (screens): `26C9:0A12`, `00D6`, `1998:02DF`, and `78B7`'s text.
 use crate::week::eligibility::cannot_play;
 use crate::week::fulltime;
+use crate::week::generated;
 use crate::week::goal;
 use crate::week::headless::{chances, rate_side};
 use crate::week::match_play::{drive, event};
@@ -105,7 +106,7 @@ pub fn diff(input: &str) -> Option<String> {
     let mut words = input.split_whitespace();
     let op = words.next()?;
     if ![
-        "step", "drive", "after", "half", "tail", "pass", "close", "on",
+        "step", "drive", "after", "half", "tail", "pass", "close", "on", "dbc6",
     ]
     .contains(&op)
     {
@@ -116,7 +117,13 @@ pub fn diff(input: &str) -> Option<String> {
         .collect::<Option<Vec<u32>>>()?;
     const HEAD: usize = 4;
     let cells: usize = CELLS.iter().map(|&(_, len)| len).sum();
-    if n.len() != HEAD + cells + 4 + 22 * 23 {
+    // `dbc6` carries further cells after the players (`tools/diff/T174_dbc6.py`)
+    let extra: usize = if op == "dbc6" {
+        generated::EXTRA.iter().map(|&(_, len)| len).sum()
+    } else {
+        0
+    };
+    if n.len() != HEAD + cells + 4 + 22 * 23 + extra {
         return None;
     }
     let (seed, week) = (n[0] as u16, n[1] as u8);
@@ -182,6 +189,10 @@ pub fn diff(input: &str) -> Option<String> {
             ds[lo + k] = n[at + k] as u8;
         }
         at += len;
+    }
+    if op == "dbc6" {
+        let extra = &n[n.len() - extra..];
+        return generated::diff(&mut m.world, &mut ds, extra, &ids);
     }
     let mut rng = crate::guest_rng();
     let run = match op {
@@ -397,7 +408,7 @@ pub fn step(world: &mut GuestWorld, ds: &mut [u8], rng: &mut GameRng) -> Result<
         }
     }
     if ds[0xD6DD] != 0 && !scored {
-        return Err(Unported("0AB9:DBC6"));
+        generated::extra_event(world, ds, rng)?;
     }
     if scored {
         // `1998:045C(0, 1)` (F383: the line-up screen's own writes), then `52B6`
