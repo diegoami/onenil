@@ -106,7 +106,7 @@ pub fn diff(input: &str) -> Option<String> {
     let mut words = input.split_whitespace();
     let op = words.next()?;
     if ![
-        "step", "drive", "after", "half", "tail", "pass", "close", "on", "dbc6",
+        "step", "drive", "after", "half", "tail", "pass", "close", "on", "dbc6", "best",
     ]
     .contains(&op)
     {
@@ -118,7 +118,7 @@ pub fn diff(input: &str) -> Option<String> {
     const HEAD: usize = 4;
     let cells: usize = CELLS.iter().map(|&(_, len)| len).sum();
     // `dbc6` carries further cells after the players (`tools/diff/T174_dbc6.py`)
-    let extra: usize = if op == "dbc6" {
+    let extra: usize = if op == "dbc6" || op == "best" {
         generated::EXTRA.iter().map(|&(_, len)| len).sum()
     } else {
         0
@@ -190,15 +190,15 @@ pub fn diff(input: &str) -> Option<String> {
         }
         at += len;
     }
-    if op == "dbc6" {
+    if op == "dbc6" || op == "best" {
         let extra = &n[n.len() - extra..];
-        return generated::diff(&mut m.world, &mut ds, extra, &ids);
+        return generated::diff(&mut m.world, &mut ds, op == "best", extra, &ids);
     }
     let mut rng = crate::guest_rng();
     let run = match op {
         "step" => step,
         "drive" => drive,
-        "half" => |w: &mut GuestWorld, d: &mut [u8], _: &mut GameRng| fulltime::half_time(w, d),
+        "half" => |w: &mut GuestWorld, d: &mut [u8], r: &mut GameRng| fulltime::half_time(w, d, r),
         "tail" => |w: &mut GuestWorld, d: &mut [u8], _: &mut GameRng| fulltime::tail(w, d),
         "pass" => |w: &mut GuestWorld, d: &mut [u8], _: &mut GameRng| substitutions::pass(w, d),
         "on" => |w: &mut GuestWorld, d: &mut [u8], _: &mut GameRng| {

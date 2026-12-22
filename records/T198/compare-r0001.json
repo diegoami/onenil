@@ -1,0 +1,60 @@
+{
+ "source": "saves/post-league30/SAVE1.1-0",
+ "watch": 0,
+ "weeks": [
+  {
+   "week": 1,
+   "reached": true,
+   "native_draws": 9260,
+   "oracle_draws": 9260,
+   "native_image_sha256": "513b1e2b745af2524c6b80e4621c40eeb20ba31afd2e93f4407543042b4c6341",
+   "oracle_image_sha256": "513b1e2b745af2524c6b80e4621c40eeb20ba31afd2e93f4407543042b4c6341",
+   "divergence": null
+  },
+  {
+   "week": 2,
+   "reached": true,
+   "native_draws": 10686,
+   "oracle_draws": 10686,
+   "native_image_sha256": "f6b0f07dae4d76047a8fe975abb970683f6f9bdbf426e363c1522f9474f0748e",
+   "oracle_image_sha256": "f6b0f07dae4d76047a8fe975abb970683f6f9bdbf426e363c1522f9474f0748e",
+   "divergence": null
+  },
+  {
+   "week": 3,
+   "reached": true,
+   "native_draws": 23052,
+   "oracle_draws": 23052,
+   "native_image_sha256": "449be06447b3297dcdec7c40c6b43de14f2eecafda0987794eb75da8b7bc3c58",
+   "oracle_image_sha256": "449be06447b3297dcdec7c40c6b43de14f2eecafda0987794eb75da8b7bc3c58",
+   "divergence": null
+  },
+  {
+   "week": 4,
+   "reached": true,
+   "native_draws": 23181,
+   "oracle_draws": 23181,
+   "native_image_sha256": "ac4b3b3d67ac528588097ece62280c5c14845b8fe0fc0f99eb8ab1a496f7597b",
+   "oracle_image_sha256": "ac4b3b3d67ac528588097ece62280c5c14845b8fe0fc0f99eb8ab1a496f7597b",
+   "divergence": null
+  },
+  {
+   "week": 5,
+   "reached": true,
+   "native_draws": 22762,
+   "oracle_draws": 22762,
+   "native_image_sha256": "515db31e278b0eb4f53e8e740d0cc908462bb82ae2595e2425ef9581498f1ddc",
+   "oracle_image_sha256": "515db31e278b0eb4f53e8e740d0cc908462bb82ae2595e2425ef9581498f1ddc",
+   "divergence": null
+  },
+  {
+   "week": 6,
+   "reached": true,
+   "native_draws": 22915,
+   "oracle_draws": 22915,
+   "native_image_sha256": "21207ae99d2c4d56381469a66c4ebec50f20314052528ab36a3b5fdb6d9eb5fe",
+   "oracle_image_sha256": "21207ae99d2c4d56381469a66c4ebec50f20314052528ab36a3b5fdb6d9eb5fe",
+   "divergence": null
+  }
+ ]
+}
