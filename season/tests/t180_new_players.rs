@@ -252,3 +252,29 @@ fn the_tables_read_from_the_players_executable() {
     );
     assert_eq!(t.rows.len(), 14 * 41);
 }
+
+/// [confirmed: F451 item 2 (T456), `1B55:535B`] the rating byte is stored first (`& 0xFF`) and only then raised to `age - 6`: a base plus the second draw less the first that goes
+/// below 0 wraps to 254 or 255 and the loop does nothing (the unmasked reading raised it to `age - 6`).
+#[test]
+fn the_rating_byte_is_masked_before_the_age_loop() {
+    let mut t = diff_tables();
+    t.rating_base = [0, 0];
+    let mut wrapped = false;
+    for seed in 0..120u16 {
+        let mut w = world(15);
+        let mut rng = guest_rng();
+        rng.set_seed(w.image_mut(), seed);
+        w.set_u16(Region::Clubs62, club_rec(1, 0), 0);
+        let id = refill_records(&mut w, &mut rng, &t, 1, 1, 0);
+        let (age, r) = (
+            w.u8(Region::Players8, 8 * id + 1),
+            w.u8(Region::Players8, 8 * id + 2),
+        );
+        assert!(
+            r >= 254 || r >= age.saturating_sub(6),
+            "age {age}, rating byte {r}"
+        );
+        wrapped |= r >= 254;
+    }
+    assert!(wrapped, "a draw difference below the base wraps the byte");
+}

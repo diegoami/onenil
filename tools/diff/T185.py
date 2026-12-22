@@ -12,6 +12,7 @@ answers the same payloads through `duty::diff`.
 import importlib.util
 import random
 from pathlib import Path
+import traps  # the shared trap helper (tools/diff/traps.py)
 
 TASK = "T185"
 RULE = "week::duty"
@@ -21,6 +22,11 @@ MUTATION = ("season/src/week/duty.rs", "if rating <= threshold {", "if rating < 
 DS, SS = 0x2864, 0x9000
 SEG = {"ctry": 0x4000, "nat": 0x5000, "p8": 0x6000, "p15": 0x7000, "recs": 0x8000, "state": 0xA000}
 HOLE_SEG = 0xF000
+
+
+def trap_addresses(root):
+    """The return addresses this spec halts on, as (segment, offset); `tools/test_diff_traps.py` checks them against the listing."""
+    return [(HOLE_SEG, 0)]
 
 
 def states(n, seed):

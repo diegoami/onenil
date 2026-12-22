@@ -9,6 +9,7 @@ The oracle runs `06E8:1384(0x1B, 6)` (the group draw and the round's tail), `06E
 import importlib.util
 import random
 from pathlib import Path
+import traps  # the shared trap helper (tools/diff/traps.py)
 
 TASK = "T189"
 RULE = "week::european_groups"
@@ -21,6 +22,11 @@ T188 = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(T188)
 DS, SS, SEG, FAR_HOLE, NC = T188.DS, T188.SS, T188.SEG, T188.FAR_HOLE, T188.NC
 BASE = 2 + 2 + 1 + 16 + 176 + NC * (62 + 174 + 58) + 256 + 188
+
+
+def trap_addresses(root):
+    """The return addresses this spec halts on, as (segment, offset); `tools/test_diff_traps.py` checks them against the listing."""
+    return [(FAR_HOLE, 0)]
 
 
 def states(n, seed):

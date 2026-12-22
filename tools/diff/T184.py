@@ -15,6 +15,7 @@ archaeology's committed listing bytes under Unicorn; only the generator `232A:07
 import importlib.util
 import random
 from pathlib import Path
+import traps  # the shared trap helper (tools/diff/traps.py)
 
 TASK = "T184"
 RULE = "week::league_tail"
@@ -25,7 +26,6 @@ PLAYER_MUTATION = ("season/src/week/staff_ratings.rs", "..=-51 => -4,", "..=-51 
 
 DS, SS = 0x2864, 0x9000
 SEG = {"recs": 0x4000, "p8": 0x5000, "p15": 0x6000, "cal": 0x7000, "state": 0xA000, "dcc8": 0xB000}
-NEAR_HOLE = 0x3000
 SEED_AT = 0xE000
 IDS = 3520
 TABLES = ((0x0BE0, 0x0C00),)
@@ -58,6 +58,11 @@ def ratings_state(rng):
     for _ in range(41):
         ext += (rng.choice([rng.randrange(-200, 700), rng.randrange(0x1380, 0x3000), 0x37, 0x37 + 20, 0x37 + 80, 0x37 + 150, 0x37 + 300]) & 0xFFFF).to_bytes(2, "little")
     return "ratings %s" % bytes(blob + staff + ext).hex()
+
+
+def trap_addresses(root):
+    """The return addresses this spec halts on, as (segment, offset); `tools/test_diff_traps.py` checks them against the listing."""
+    return [(0x0AB9, traps.near(root, 0x0AB9)), traps.far(root)]
 
 
 def states(n, seed):
@@ -118,7 +123,8 @@ class Machine:
         uc.mem_map(0, 0x100000)
         for a, b in image.items():
             uc.mem_write(a, bytes([b]))
-        uc.mem_write(0xAB9 * 16 + NEAR_HOLE, b"\xf4")
+        self.hole = traps.near(root, 0x0AB9)
+        uc.mem_write(0xAB9 * 16 + self.hole, b"\xf4")
         uc.mem_write(0xF000 * 16, b"\xf4")
         self.rng_at = 0x232A * 16 + 0x076D
         uc.mem_write(self.rng_at, b"\xca\x02\x00")
@@ -214,11 +220,11 @@ class Machine:
             uc.mem_write(SEG[seg] * 16, bytes(mem).ljust(0x10000, b"\0"))
         uc.mem_write(SS * 16, bytes(0x10000))
         sp = 0xFFF0 - 2
-        uc.mem_write(SS * 16 + sp, NEAR_HOLE.to_bytes(2, "little"))
+        uc.mem_write(SS * 16 + sp, self.hole.to_bytes(2, "little"))
         for reg, v in ((X.UC_X86_REG_SS, SS), (X.UC_X86_REG_SP, sp), (X.UC_X86_REG_DS, DS), (X.UC_X86_REG_ES, DS),
                        (X.UC_X86_REG_CS, 0xAB9), (X.UC_X86_REG_BP, 0)):
             uc.reg_write(reg, v)
-        uc.emu_start(0xAB9 * 16 + 0x9840, 0xAB9 * 16 + NEAR_HOLE, count=60_000_000)
+        uc.emu_start(0xAB9 * 16 + 0x9840, 0xAB9 * 16 + self.hole, count=60_000_000)
         out = bytes(uc.mem_read(SEG["p15"] * 16, 15 * (IDS + 1)))
         seed = int.from_bytes(uc.mem_read(ds + SEED_AT, 2), "little")
         return "%d %d" % (seed, fnv(out))
