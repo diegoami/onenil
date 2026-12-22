@@ -1,8 +1,9 @@
 //! [designed: T173; lane M owns this file] The matchday's `Hooks` over the machine (`season::machine::Machine`): the routines of
 //! lane M, wired to the data segment's own cells. T173 wires `prepare` (`0AB9:E5EF`); T171 adds `headless_match` (`E8F3`) and T174
-//! `shown_match` (`E1F2`) and `result` (`E679`); the routines still unported keep the trait's default (`Unported` with their address).
+//! `shown_match` (`E1F2`) and `result` (`E679`); T174 wires `selection` (`9CAC`, T172), `squad_pass` (`1897`, T175) and `cup_tail` (`E87A`).
 use crate::week::matchday::{Fixture, Hooks};
-use crate::week::{headless, league_tail, prepare, result, shown};
+use crate::week::squad_pass::Squads;
+use crate::week::{computer_team, cup_tail, headless, league_tail, prepare, result, shown};
 use crate::{GameRng, Unported};
 use onenil_campaign::guest::GuestWorld;
 
@@ -40,6 +41,36 @@ impl Hooks for MachineHooks<'_> {
     /// `0AB9:9840`: the league week's random events (`league_tail::events`).
     fn league_events(&mut self, world: &mut GuestWorld, rng: &mut GameRng) -> Result<(), Unported> {
         league_tail::events(world, rng)
+    }
+
+    /// `0AB9:9CAC`: a computer club's selection (`computer_team::select_club`, F200, F375).
+    fn selection(&mut self, world: &mut GuestWorld, club: u8) -> Result<(), Unported> {
+        computer_team::select_club(world, club).map_err(Unported::from)
+    }
+
+    /// `1998:1897`: the pass over one club after a result (`squad_pass::Squads::pass_club`, F195).
+    fn squad_pass(
+        &mut self,
+        world: &mut GuestWorld,
+        rng: &mut GameRng,
+        club: u8,
+        goals_for: u8,
+        goals_against: u8,
+        gate: u8,
+    ) -> Result<(), Unported> {
+        Squads::new(world, rng)?.pass_club(club, goals_for.into(), goals_against.into(), gate);
+        Ok(())
+    }
+
+    /// `0AB9:E87A`: the cup weeks' tail (`cup_tail::run`, F317).
+    fn cup_tail(
+        &mut self,
+        world: &mut GuestWorld,
+        _rng: &mut GameRng,
+        list: &[u8],
+        week: u8,
+    ) -> Result<(), Unported> {
+        cup_tail::run(world, list, week)
     }
 
     /// `0AB9:E8F3`: the headless match (`headless::play`).
