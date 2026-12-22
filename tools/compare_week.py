@@ -12,7 +12,7 @@ equal, the first differing byte of the image (F03 block, offset). Each is named 
 the task whose routine range (`tools/diff/owners.json`) holds the innermost owned return address of the
 draw's call chain, and, when the native week stopped at an `Unported` step, the task that owns that stop.
 `--owner T<nn>`: exit 0 unless the first divergence is that task's (its routines draw and write as the
-original's up to the first divergence); `--fields T<nn>`: compare only the image fields that task writes.
+original's up to the first divergence) or the native week stopped: a stop (`Unported`) always exits non-zero; `--fields T<nn>`: compare only the image fields that task writes.
 """
 import argparse
 import hashlib
@@ -229,6 +229,15 @@ def diagnostic_source(week, oracle_dir, out, source):
     return folder / "SAVE1.1-0", folder
 
 
+def exit_status(native, worst, owner=None):
+    """1 when a native week stopped, whoever owns the stop; else 1 for a divergence (with `owner`, only that task's)."""
+    if any(week.get("stop") for week in native):
+        return 1
+    if owner:
+        return 1 if worst and worst["owner"] == owner else 0
+    return 1 if worst else 0
+
+
 def self_test():
     # the matchday's first draw site in the original's week 1 (archaeology T167's trace): inside 0AB9:E1F2
     chain = ["24BC:0D12", "232A:0779", "0AB9:1A01", "0AB9:E24F"]
@@ -247,6 +256,11 @@ def self_test():
     same = {"draws": [(0, 16, 7, chain[0])], "stop": "0AB9:EAB6", "image": None}
     d = compare(same, {"draws": [(0, 16, 7, chain)], "image": None})
     assert d["kind"] == "stop" and d["owner"] == "T170"
+    # a stopped week is never a pass, also when another task owns the stop; --owner still passes another task's divergence
+    assert exit_status([same], d, "T171") == 1 and exit_status([same], d) == 1
+    other = {"kind": "draw", "owner": "T174"}
+    assert exit_status([ok], other, "T171") == 0 and exit_status([ok], other, "T174") == 1 and exit_status([ok], other) == 1
+    assert exit_status([ok], None, "T171") == 0
     # one draw differs in value: reported at its index, owned by the site's task
     a = {"draws": [(0, 16, 7, chain[0]), (1, 16, 99, chain[0])], "stop": None, "image": None}
     d = compare(a, {"draws": [(0, 16, 7, chain), (1, 16, 11, chain)], "image": None})
@@ -386,9 +400,7 @@ def main():
         out.parent.mkdir(parents=True, exist_ok=True)
         mark = {"diagnostic": True, "from_week": a.from_week} if a.from_week else {}
         out.write_text(json.dumps({"source": a.source, "watch": a.watch, **mark, "weeks": rows}, indent=1, default=str) + "\n")
-    if a.owner:
-        return 1 if worst and worst["owner"] == a.owner else 0
-    return 1 if worst else 0
+    return exit_status(native, worst, a.owner)
 
 
 if __name__ == "__main__":
