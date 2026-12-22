@@ -22,7 +22,7 @@
 //!
 //! The matchday's transients are the walk's own (`Report`): the list, `DS:D084`, and the match gate `DS:D6DD`,
 //! which `E5EF` sets and which is an argument and a result here (the week's machine state is T237's).
-use crate::week::schedule_kind;
+use crate::week::{schedule_kind, team_repair};
 use crate::{GameRng, Inputs, Unported};
 use onenil_campaign::guest::{GuestWorld, Region};
 
@@ -222,6 +222,7 @@ pub fn play_week(
     for i in 0..list.len() {
         let f = fixture(i, world);
         if unplayed(world, f.club, week) && flagged(world, f.club, f.opponent) {
+            repair_human_teams(world, &f)?;
             gate = hooks.prepare(world, &f, true)?;
             hooks.shown_match(world, rng, &f)?;
             hooks.result(world, rng, &f)?;
@@ -231,6 +232,7 @@ pub fn play_week(
     for i in 0..list.len() {
         let f = fixture(i, world);
         if unplayed(world, f.club, week) {
+            repair_human_teams(world, &f)?;
             gate = hooks.prepare(world, &f, false)?;
             hooks.selection(world, f.club)?;
             hooks.selection(world, f.opponent)?;
@@ -256,6 +258,21 @@ pub fn play_week(
         hooks.cup_tail(world, rng)?;
     }
     Ok(Report { list, d084 })
+}
+
+/// [designed: owner O8, T241] before a fixture's preparation, a human club whose first eleven the original would refuse is repaired by
+/// `first-eligible-remaining-v2` (`team_repair`): the headless week has nobody to choose.
+fn repair_human_teams(world: &mut GuestWorld, f: &Fixture) -> Result<(), Unported> {
+    let humans = [
+        world.u8(Region::HumanClubs, 0),
+        world.u8(Region::HumanClubs, 1),
+    ];
+    for club in [f.club, f.opponent] {
+        if club != 0 && humans.contains(&club) {
+            team_repair::repair_club(world, club)?;
+        }
+    }
+    Ok(())
 }
 
 /// Step 2 of the week: `0AB9:EAB6` on the week the world holds, with the ported routines and the other
