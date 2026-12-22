@@ -25,6 +25,7 @@ pub mod lineup_sort;
 pub mod managers;
 pub mod market;
 pub mod marking;
+pub mod match_play;
 pub mod matchday;
 pub mod new_players;
 pub mod pause;
