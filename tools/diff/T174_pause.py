@@ -9,6 +9,7 @@ and the match screen (`1998:045C`, F383, not ported here) are `retf n` stubs, an
 import importlib.util
 import random
 from pathlib import Path
+import traps  # the shared trap helper (tools/diff/traps.py)
 
 TASK = "T174-DB68"
 RULE = "week::pause"
@@ -16,7 +17,11 @@ RULE = "week::pause"
 MUTATION = ("season/src/week/pause.rs", "ds[0xD1CC] = 1;\n    Ok(())", "ds[0xD1CC] = 0;\n    Ok(())")
 
 DS, SS = 0x2864, 0x9000
-HOLE = 0xF000
+
+
+def trap_addresses(root):
+    """The return addresses this spec halts on, as (segment, offset); `tools/test_diff_traps.py` checks them against the listing."""
+    return [(0x0AB9, traps.near(root, 0x0AB9)), traps.far(root)]
 
 
 def states(n, seed):
@@ -53,7 +58,8 @@ class Machine:
         uc.mem_write(0x232A * 16 + 0x041B, b"\xca\x0e\x00")       # 041B(7 words): retf 14
         uc.mem_write(0x1998 * 16 + 0x045C, b"\xca\x04\x00")       # 045C(2 words): retf 4
         uc.mem_write(0xF000 * 16, b"\xf4")
-        uc.mem_write(0x0AB9 * 16 + HOLE, b"\xf4")
+        self.hole = traps.near(root, 0x0AB9)
+        uc.mem_write(0x0AB9 * 16 + self.hole, b"\xf4")
         self.unported = False
         uc.hook_add(unicorn.UC_HOOK_CODE, self._hook, begin=0x1998 * 16 + 0x045C, end=0x1998 * 16 + 0x045C)
         self.uc = uc
@@ -76,13 +82,13 @@ class Machine:
         uc.mem_write(SS * 16, bytes(0x10000))
         sp = 0xFFF0 - 2
         if near:
-            uc.mem_write(SS * 16 + sp, HOLE.to_bytes(2, "little"))
+            uc.mem_write(SS * 16 + sp, self.hole.to_bytes(2, "little"))
         else:
             sp -= 2
             uc.mem_write(SS * 16 + sp, (0).to_bytes(2, "little") + (0xF000).to_bytes(2, "little"))
         for reg, val in ((X.UC_X86_REG_SS, SS), (X.UC_X86_REG_SP, sp), (X.UC_X86_REG_DS, DS), (X.UC_X86_REG_ES, DS), (X.UC_X86_REG_CS, entry[0]), (X.UC_X86_REG_BP, 0)):
             uc.reg_write(reg, val)
-        end = entry[0] * 16 + HOLE if near else 0xF000 * 16
+        end = entry[0] * 16 + self.hole if near else 0xF000 * 16
         uc.emu_start(entry[0] * 16 + entry[1], end, count=100000)
         return ds
 
