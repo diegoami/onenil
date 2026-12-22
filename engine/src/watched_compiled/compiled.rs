@@ -583,12 +583,14 @@ impl Cpu {
         let slot = index.wrapping_sub(rd(self, 0x0D56 + side, 8)?);
         let (p8o, p8s) = self.far(ds, 0xD7BA)?;
         let pos = self.peek(p8s, p8o.wrapping_add(8 * player).wrapping_add(6), 8)?;
+        let first = self.peek(p8s, p8o.wrapping_add(8 * player).wrapping_add(7), 8)?;
+        let gate = rd(self, 0xD6DD, 8)?;
         let (p15o, p15s) = self.far(ds, 0xD7BE)?;
         let form = self.peek(p15s, p15o.wrapping_add(15 * player).wrapping_add(6), 8)?;
         let (cfo, cfs) = self.far(ds, 0xD7D2)?;
         let week = self.peek(cfs, cfo, 8)?;
         let flag = rd(self, 0xD0A1, 8)?;
-        let line = format!("{pc:04X} week {week} clubs {} {} side {side} human {} rec {index} slot {slot} player {player} pos {pos} form {form} type {kind} al {al} actor {actor} flag {flag}\n",
+        let line = format!("{pc:04X} week {week} clubs {} {} side {side} human {} rec {index} slot {slot} player {player} pos {pos} form {form} type {kind} al {al} actor {actor} flag {flag} first {first} gate {gate}\n",
             rd(self, 0xD6E4, 8)?, rd(self, 0xD6E6, 8)?, u8::from(human));
         std::fs::OpenOptions::new().create(true).append(true).open(path).and_then(|mut f| f.write_all(line.as_bytes())).map_err(|e| e.to_string())
     }
