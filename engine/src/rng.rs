@@ -88,6 +88,24 @@ impl GameRng {
         self.trace.get_or_insert_with(Vec::new);
     }
 
+    /// [designed: T174] Draws another stepper made over the same seed word join this stream, each as
+    /// `(site, n, value, seed_before, seed_after)`.
+    pub fn absorb(&mut self, records: impl IntoIterator<Item = (String, u16, u16, u16, u16)>) {
+        for (site, n, value, seed_before, seed_after) in records {
+            if let Some(trace) = &mut self.trace {
+                trace.push(DrawRecord {
+                    index: self.draws,
+                    site,
+                    n,
+                    value,
+                    seed_before,
+                    seed_after,
+                });
+            }
+            self.draws += 1;
+        }
+    }
+
     /// Take the recorded draws, leaving an attached empty trace; `None` if none is attached.
     pub fn take_trace(&mut self) -> Option<Vec<DrawRecord>> {
         self.trace.as_mut().map(std::mem::take)

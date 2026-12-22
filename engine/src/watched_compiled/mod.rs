@@ -29,6 +29,7 @@ mod lineup_validation;
 // those records. The lints are allowed here, with this reason, instead.
 #[allow(unused_mut, unreachable_code, unused_imports)]
 mod match_graph;
+pub mod native;
 // [designed:T82] Compile-check the closure before exposing a live-image entry.
 pub mod post_match;
 #[allow(dead_code)]
