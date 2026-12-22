@@ -1,7 +1,7 @@
 """[designed: T174; the rules are archaeology's F329 (`0AB9:DD02`)] One step of a match against the listing run as machine code.
 
 The oracle runs `0AB9:DD02` from archaeology's committed listing bytes under Unicorn (docs/handover.md, "Running a routine from the listing's bytes") with `50EB`, `D983`, `076D` (the seed word), `4F89`, `01C5`, `093F`, `6B2F`, `78B7` and `DB68` run for real.
-Stubs: the screen calls (`26C9:0A12`, `00D6`, `1998:02DF`, `232A:022E`, `041B`, `07C9`, `26C9:0BD2`), `24BC:0C58` answers no key (O10); `DBC6` runs for real; a run that reaches `087B`, `6A7A` or `AEB8` (not ported) answers `unported <address>`, as the port does.
+Stubs: the screen calls (`26C9:0A12`, `00D6`, `1998:02DF`, `232A:022E`, `041B`, `07C9`, `26C9:0BD2`), `24BC:0C58` answers no key (O10); `DBC6` runs for real; `6A7A` runs for real; a run that reaches `087B` or `AEB8` (not ported) answers `unported <address>`, as the port does.
 The port answers the same payloads through `week::short_step::diff`.
 
   step  seed week humanA humanB  D6E4(4) 0D56(2) 0D29 D0AC D0AE(2) D0B2(2) D0B4(2) D0C4(2) D6DD D6DE(2) D6E0(2) D6E2 D1CC D074(2) 0D32(2) D146(80) scene(25 x 23)  staff(4)  22 players x (8 + 15 bytes)
@@ -23,11 +23,11 @@ CELLS = [(0xD6E4, 4), (0x0D56, 2), (0x0D29, 1), (0xD0AC, 1), (0xD0AE, 2), (0xD0B
          (0xD074, 2), (0x0D32, 2), (0xD146, 80), (0xCCEF, 25 * 23), (0xD09F, 2), (0xD0B7, 1), (0xD0B9, 1), (0xD1CA, 1), (0xD0CC, 4), (0xD1CB, 1), (0xD0AD, 1), (0xD197, 40), (0xD0E3, 0x45)]
 A, B = 3, 9
 IDS = list(range(1, 12)) + list(range(21, 32))
-STOPS = {(0x1998, 0x087B): "1998:087B", (0x0AB9, 0x6A7A): "0AB9:6A7A"}
+STOPS = {(0x1998, 0x087B): "1998:087B"}
 # screen calls: (segment, offset) -> the stub's bytes (`ret n` / `retf n`)
 STUBS = {(0x26C9, 0x0A12): b"\xca\x0a\x00", (0x0AB9, 0x00D6): b"\xc2\x04\x00", (0x1998, 0x02DF): b"\xca\x04\x00", (0x232A, 0x022E): b"\xcb", (0x232A, 0x041B): b"\xca\x0e\x00",
          (0x232A, 0x07C9): b"\xca\x04\x00", (0x26C9, 0x0BD2): b"\xca\x08\x00", (0x24BC, 0x0C58): b"\x31\xc0\xcb", (0x1998, 0x045C): b"\xca\x04\x00", (0x0AB9, 0xADD0): b"\xc2\x04\x00",
-         (0x1998, 0x01E0): b"\xca\x02\x00", (0x0AB9, 0x09BD): b"\xc2\x06\x00"}
+         (0x1998, 0x01E0): b"\xca\x02\x00", (0x232A, 0x052F): b"\xca\x08\x00", (0x1B55, 0x0EE3): b"\xca\x06\x00", (0x24BC, 0x19A6): b"\xca\x02\x00", (0x0AB9, 0x09BD): b"\xc2\x06\x00"}
 SCORED = ((0xD09F, 1), (0xD128, 2), (0xD0E3, 0x45), (0xD0D6, 20), (0xD197, 40), (0xD0CC, 4), (0xCCEF, 25 * 23))
 
 
@@ -61,6 +61,8 @@ def states(n, seed):
             rec = [rng.randrange(256) for _ in range(25)]
             rec[0xE], rec[0xF] = rng.choice(IDS), 0
             rec[7] = index                 # a record's byte 7 is its own number
+            if index in (1, 12):           # the records the substitution point asks about hold players who can play, so a
+                rec[0xE] = 2 if index == 1 else 22          # human side's notice opens no team screen (that is `T174_team_screen`'s)
             if index in (3, 13):          # every circle `1D3A` can walk holds one of them
                 rec[0xE] = 2 if index == 3 else 22
             scene += rec
@@ -142,7 +144,7 @@ class Machine:
         ds = DS * 16
         uc.mem_write(ds, bytes(0x10000))
         uc.mem_write(ds, bytes(self.data))
-        for ptr, seg in ((0xD7BA, "p8"), (0xD7BE, "p15"), (0xD7C2, "recs"), (0xD7CE, "scores"), (0xDCC8, "staff"), (0xD7D2, "state"), (0xDD58, "screen"), (0xDD60, "screen")):
+        for ptr, seg in ((0xD7BA, "p8"), (0xD7BE, "p15"), (0xD7C2, "recs"), (0xD7CE, "scores"), (0xDCC8, "staff"), (0xD7D2, "state"), (0xDD58, "screen"), (0xDD5C, "screen"), (0xDD60, "screen")):
             uc.mem_write(ds + ptr, (0).to_bytes(2, "little") + SEG[seg].to_bytes(2, "little"))
         uc.mem_write(ds + 0xDCBA, bytes(humans))
         uc.mem_write(ds + 0xDE84, (0xA51C).to_bytes(2, "little") + DS.to_bytes(2, "little"))

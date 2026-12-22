@@ -1,0 +1,46 @@
+{
+ "task": "T198",
+ "kind": "where the port stops on each stored save, for the milestone review",
+ "build": {
+  "what": "a local merge, never pushed, of main and the open branches",
+  "main": "4793bb19",
+  "branches": {"task/T241-repair-164f": "b130b687", "task/T174-extratime": "1cc7ba94", "task/T194-season-end-players": "98c82a29", "task/T191-human-contracts": "6cb93bbf", "task/T174-final-winner": "7a252d42", "task/T198-season-end-pipeline": "3cb95995"}
+ },
+ "run": "season/examples/week.rs <save> <league of its header> --weeks 130 --watch 0, the player's 1-0.EXE beside the save",
+ "stops_are_not_checked_against_the_original": "these are stops of the port; the calls before them are not compared here",
+ "saves": {
+  "interrupted-week-file": {"calls": 130, "stop": null},
+  "league-one-verified": {"calls": 130, "stop": null},
+  "league10": {"calls": 64, "stop": "0AB9:1AE2 (the frame word)"},
+  "league16": {"calls": 29, "stop": "0AB9:1AE2 (the frame word)"},
+  "league24": {"calls": 38, "stop": "0AB9:1AE2 (the frame word)"},
+  "post-league30": {"calls": 27, "stop": "0AB9:1AE2 (the frame word)"},
+  "post-league30-t115": {"calls": 63, "stop": "0AB9:1AE2 (the frame word)"},
+  "post-league30-t116": {"calls": 63, "stop": "0AB9:1AE2 (the frame word)"},
+  "cup-winner": {"calls": 34, "stop": "O8 (no eligible player in slots 11-19)"},
+  "league-four-reloaded": {"calls": 64, "stop": "O8 (no eligible player in slots 11-19)"},
+  "league8": {"calls": 117, "stop": "O8 (no eligible player in slots 11-19)"},
+  "league12-cup-qf": {"calls": 80, "stop": "0AB9:D29E (a refused line-up asks the player)"},
+  "new-season": {"calls": 11, "stop": "0AB9:D29E (a refused line-up asks the player)"},
+  "post-purchase-t126": {"calls": 25, "stop": "0AB9:D29E (a refused line-up asks the player)"},
+  "pre-league28": {"calls": 82, "stop": "0AB9:D29E (a refused line-up asks the player)"}
+ },
+ "d29e": {
+  "when": "all four before the match: D5D6(1) from E1F2, DS:0D18 = 0",
+  "kind": "the eleven's make-up; every one of the eleven places is occupied and every player in it can play",
+  "rule_the_repair_does_not_apply": "0AB9:D29E (F457) wants exactly one player of class 0 (goalkeeper) and at most three of each other class (player byte +6); first-eligible-remaining-v2 looks only at who can play",
+  "only_goalkeeper_injured_in_match": "none of the four",
+  "cases": {
+   "new-season": {"call": 11, "refused_for": "two goalkeepers", "how": "one outfield starter suspended; the only eligible bench player is the reserve goalkeeper", "legal_eleven_from_eligible_players": false},
+   "league12-cup-qf": {"call": 80, "refused_for": "two goalkeepers", "how": "one outfield starter suspended; the only eligible bench player is the reserve goalkeeper", "legal_eleven_from_eligible_players": false},
+   "pre-league28": {"call": 82, "refused_for": "two goalkeepers", "how": "two outfield starters cannot play; the two eligible bench players are one outfield player and the reserve goalkeeper", "legal_eleven_from_eligible_players": false},
+   "post-purchase-t126": {"call": 25, "refused_for": "four players of class 2", "how": "three starters cannot play; the first eligible bench players in order are taken", "legal_eleven_from_eligible_players": true}
+  },
+  "legal_eleven_note": "judged with each player's class as stored; whether the screens let the human change a class was not looked at"
+ },
+ "found_on_the_way": {
+  "what": "the port's lineups_accepted (season/src/week/team_screen.rs) accepts up to three empty starting places; the original does not while DS:0D18 is 0",
+  "evidence": "seg_0AB9_20.asm D359-D363 jumps to D39E, where the DS:0D18 test calls 1B55:4F89 for an empty place too, and 4F89(0) answers cannot play",
+  "effect_on_this_record": "none: the repair fills empty places before the screen's check"
+ }
+}
