@@ -5,9 +5,9 @@
 //!
 //! The draws go through the game's stream, in the listing's order (the draw's `random(n)`, named by its return address).
 //!
-//! The European Cup's group draw `06E8:120B` (week 22) and final `06E8:117C` (week 53) are T189's `european_groups`, called from `round`. Not here: `1B55:3D6D(week)`, which the week
-//! handler's `4A8F` reaches in week 12 (a routine of the human managers' draw screen that draws numbers and writes calendar entries: unread, so week 12
-//! stops with `Unported("1B55:3D6D")` before anything changes); and the draw screens `06E8:1B31` (text and a key, no state).
+//! The European Cup's group draw `06E8:120B` (week 22) and final `06E8:117C` (week 53) are T189's `european_groups`, called from `round`. `1B55:3D6D(week)`,
+//! the friendly pairing, runs after the rounds of the weeks 10 to 22 (F523) and after the domestic cups' draws (`cups`). The draw screens
+//! `06E8:1B31` are text and a key, no state.
 use crate::{GameRng, Inputs, Unported};
 use onenil_campaign::guest::{GuestWorld, Region};
 
@@ -72,6 +72,10 @@ impl<'a> European<'a> {
         Ok(Self { world, rng, tables })
     }
 
+    fn record(&self, club: u8, k: usize) -> u8 {
+        self.world
+            .u8(Region::Clubs62, CLUB_RECORD * (usize::from(club) - 1) + k)
+    }
     fn cal(&self, club: u8, week: u8, k: usize) -> u8 {
         self.world.u8(
             Region::Clubs174,
@@ -175,6 +179,74 @@ impl<'a> European<'a> {
             2,
             (flag << 4).wrapping_add(self.tables.venue_second[single]),
         );
+    }
+
+    /// [confirmed: F387 item 2, F314 (`1B55:3C82`), F435 (`3CE5`)] `1B55:3D6D(week)`, the pairing of friendlies: the table
+    /// order is replaced by the clubs in the order of their rank byte `+0x33`, `3C82` swaps six pairs of 8-club blocks by
+    /// `random(3)`, `random(30)` picks the pairs of places of the 16 x 16 table `DS:1163 ..`, and for each and each of the 11
+    /// offsets `DS:1264 ..` the two clubs meet (`3B99`, kind 2) unless both are of level 5 or more, either has an opponent
+    /// that week, or one is a human's and the game record's `+0xF5` is 0. The table order is restored.
+    pub fn friendlies(&mut self, week: u8) -> Result<(), Unported> {
+        const NO_TABLES: Unported = Unported("DS:1139 tables of 1B55:3D6D (no 1-0.EXE attached)");
+        let pairs = self
+            .world
+            .ds(0x1153 + 17, 16 * 16)
+            .ok_or(NO_TABLES)?
+            .to_vec();
+        let offsets = self.world.ds(0x1264, 11).ok_or(NO_TABLES)?.to_vec();
+        let firsts = self.world.ds(0x1139, 25).ok_or(NO_TABLES)?.to_vec();
+        let seconds = self.world.ds(0x114B, 25).ok_or(NO_TABLES)?.to_vec();
+        let saved = self.world.region(Region::TableOrder).to_vec();
+        for &club in &saved {
+            let place = usize::from(self.record(club, 0x33));
+            if place == 0 || place > saved.len() {
+                return Err(Unported("1B55:3D6D (a rank byte outside 1 ... 176)"));
+            }
+            self.world.set_u8(Region::TableOrder, place - 1, club);
+        }
+        let which = usize::from(self.rng.draw(self.world.image_mut(), 3, "1B55:3C8D"));
+        for i in 1..=6 {
+            let (a, b) = (firsts[6 * which + i], seconds[6 * which + i]);
+            if !(1..=169).contains(&a) || !(1..=169).contains(&b) {
+                return Err(Unported("1B55:3C82 (a block outside the list)"));
+            }
+            let order = self.world.region_mut(Region::TableOrder);
+            for k in 0..8 {
+                order.swap(usize::from(a) - 1 + k, usize::from(b) - 1 + k);
+            }
+        }
+        let drawn = self.rng.draw(self.world.image_mut(), 0x1E, "1B55:3DC4");
+        for i in 0..16usize {
+            for j in 0..16usize {
+                let value = pairs[16 * i + j];
+                if value == 0 || u16::from(value) != drawn {
+                    continue;
+                }
+                for &offset in &offsets {
+                    let at = |k: usize| self.world.u8(Region::TableOrder, usize::from(offset) + k);
+                    let (a, c) = (at(i), at(j));
+                    let high = |club| (self.record(club, 0x37) as i8) >= 5;
+                    if (high(a) && high(c))
+                        || self.cal(a, week, 1) != 0
+                        || self.cal(c, week, 1) != 0
+                    {
+                        continue;
+                    }
+                    let human = (0..2).any(|k| {
+                        let h = self.world.u8(Region::HumanClubs, k);
+                        h == a || h == c
+                    });
+                    if human && self.world.u8(Region::State, 0xF5) == 0 {
+                        continue;
+                    }
+                    self.write_pair(0, 2, week, a, c);
+                }
+            }
+        }
+        self.world
+            .region_mut(Region::TableOrder)
+            .copy_from_slice(&saved);
+        Ok(())
     }
 
     /// `1B55:4A8F(club, v)`: the ratings of the club's first two staff entries rise by `v`, clamped to 1 ..= 0xB0.
@@ -304,7 +376,7 @@ impl<'a> European<'a> {
         self.round(7, week)?;
         self.round(8, week)?;
         if (0x0A..=0x16).contains(&week) {
-            return Err(Unported("1B55:3D6D"));
+            self.friendlies(week)?;
         }
         Ok(())
     }
@@ -389,18 +461,94 @@ pub fn sort_groups(world: &mut GuestWorld) {
 }
 
 /// The European part of step 4 (`01EF:4DB1`-`4E0A`): by the week just played, 12 -> `4A8F(0x14, 1)`, 22 -> `4A8F(0x1B, 1)`, 33 -> `4A8F(0x27, 0)`,
-/// 43 -> `4A8F(0x30, 0)`, 53 -> `1384(0x39, 6)`. Week 12 stops (see the module comment) before anything changes; the group draw (22) and the final (53) are T189's `european_groups`.
+/// 43 -> `4A8F(0x30, 0)`, 53 -> `1384(0x39, 6)`; the group draw (22) and the final (53) are T189's `european_groups`.
 pub fn run(world: &mut GuestWorld, rng: &mut GameRng, _inputs: &Inputs) -> Result<(), Unported> {
     let week = world.u8(Region::State, 0);
+    if !matches!(week, 12 | 22 | 33 | 43 | 53) {
+        return Ok(());
+    }
     let mut eu = European::new(world, rng)?;
     match week {
-        12 => Err(Unported("1B55:3D6D")),
+        12 => eu.after_week(0x14, true),
         22 => eu.after_week(0x1B, true),
         33 => eu.after_week(0x27, false),
         43 => eu.after_week(0x30, false),
         53 => eu.round(6, 0x39),
         _ => Ok(()),
     }
+}
+
+/// The pairing's differential (`tools/diff/T247.py`): `friendly seed week h1 h2 f5 salt` answers an FNV of the calendars,
+/// the table order and the seed. The tables, ranks, levels and calendars follow the formulas the spec shares.
+pub fn friendly_diff(input: &str) -> Option<String> {
+    let mut it = input.split_whitespace();
+    if it.next()? != "friendly" {
+        return None;
+    }
+    let v: Vec<u32> = it.map(|t| t.parse().ok()).collect::<Option<_>>()?;
+    let [seed, week, h1, h2, f5, salt] = v[..] else {
+        return None;
+    };
+    let t = friendly_tables(salt);
+    let spans: Vec<(usize, &[u8])> = t.iter().map(|(o, b)| (*o, b.as_slice())).collect();
+    let exe = onenil_campaign::exe::Exe::synthetic(&spans);
+    let mut w = super::blank_world().with_exe(std::sync::Arc::new(exe));
+    for k in 0..176u32 {
+        w.set_u8(Region::TableOrder, k as usize, friendly_order(salt, k));
+    }
+    for c in 1..=176u32 {
+        let at = CLUB_RECORD * (c as usize - 1);
+        w.set_u8(Region::Clubs62, at + 0x33, friendly_rank(salt, c));
+        w.set_u8(Region::Clubs62, at + 0x37, ((c * salt) % 9) as u8);
+        if (c * 3 + salt) % 11 == 0 {
+            let cal = 174 * (c as usize - 1) + 3 * (week as usize - 1) + 1;
+            w.set_u8(Region::Clubs174, cal, 1);
+        }
+    }
+    w.set_u16(Region::Seed, 0, seed as u16);
+    w.set_u8(Region::HumanClubs, 0, h1 as u8);
+    w.set_u8(Region::HumanClubs, 1, h2 as u8);
+    w.set_u8(Region::State, 0xF5, f5 as u8);
+    let mut rng = crate::guest_rng();
+    European::new(&mut w, &mut rng)
+        .ok()?
+        .friendlies(week as u8)
+        .ok()?;
+    let mut bytes = w.region(Region::Clubs174).to_vec();
+    bytes.extend_from_slice(w.region(Region::TableOrder));
+    let mut hash = 0x811C_9DC5u32;
+    for b in bytes {
+        hash = (hash ^ u32::from(b)).wrapping_mul(0x0100_0193);
+    }
+    Some(format!("{hash} {}", w.u16(Region::Seed, 0)))
+}
+
+fn friendly_order(salt: u32, k: u32) -> u8 {
+    (1 + (k * 7 + salt) % 176) as u8
+}
+
+/// a permutation of 1 ... 176
+fn friendly_rank(salt: u32, c: u32) -> u8 {
+    (1 + (c * 5 + salt) % 176) as u8
+}
+
+/// The synthetic data-segment tables of the pairing (no original byte): the 3 x 6 block places of `3C82`, a 16 x 16 table
+/// of draw values and 11 offsets.
+fn friendly_tables(salt: u32) -> Vec<(usize, Vec<u8>)> {
+    let block = |k: u32, shift: u32| (1 + 8 * ((k * 3 + salt + shift) % 22)) as u8;
+    let firsts: Vec<u8> = (0..25).map(|k| block(k, 0)).collect();
+    let seconds: Vec<u8> = (0..25).map(|k| block(k, 9)).collect();
+    let pairs: Vec<u8> = (0..256u32).map(|k| ((k * 13 + salt) % 41) as u8).collect();
+    let offsets: Vec<u8> = (0..11).map(|t| (16 * t) as u8).collect();
+    vec![
+        (0x113C, vec![1, 2]),
+        (0x113E, vec![0, 2]),
+        (0x1139 + 7, firsts[7..].to_vec()),
+        (0x114B + 7, seconds[7..].to_vec()),
+        (0x1153 + 17, pairs),
+        (0x1264, offsets),
+        (0x108A, vec![0; 20]),
+    ]
 }
 
 /// The differential's world from its blob (`DIFF_BLOB` bytes), shared with T189's.

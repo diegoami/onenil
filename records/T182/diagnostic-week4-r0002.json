@@ -1,0 +1,32 @@
+{
+ "source": "One-Nil96/SAVE1.1-0",
+ "watch": 0,
+ "diagnostic": true,
+ "from_week": 4,
+ "weeks": [
+  {
+   "week": 4,
+   "reached": true,
+   "native_draws": 5745,
+   "oracle_draws": 22695,
+   "native_image_sha256": "e6e1d6626b66893801afd202ede31897cdc212f23509c0db33cba22e3d56d7d0",
+   "oracle_image_sha256": "8d326ad475b8904aa153d994ee921b78f22317af1938960d3315c3f15864fbe7",
+   "divergence": {
+    "kind": "draw",
+    "index": 5745,
+    "bound": 886,
+    "value": 623,
+    "site": [
+     "24BC:0D12",
+     "232A:0779",
+     "0AB9:D9BD",
+     "0AB9:E964"
+    ],
+    "native": null,
+    "site_owner": "T174",
+    "owner": "T172",
+    "stopped_at": "0AB9:9CAC"
+   }
+  }
+ ]
+}

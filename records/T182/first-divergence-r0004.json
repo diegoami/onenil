@@ -1,0 +1,28 @@
+{
+ "source": "One-Nil96/SAVE1.1-0",
+ "watch": 0,
+ "weeks": [
+  {
+   "week": 1,
+   "reached": true,
+   "native_draws": 255,
+   "oracle_draws": 23006,
+   "divergence": {
+    "kind": "draw",
+    "index": 255,
+    "bound": 2,
+    "value": 1,
+    "site": [
+     "24BC:0D4F",
+     "0AB9:8750",
+     "0AB9:E2D4",
+     "0AB9:EBE2"
+    ],
+    "native": null,
+    "site_owner": "T174",
+    "owner": "T173",
+    "stopped_at": "0AB9:9EF3"
+   }
+  }
+ ]
+}

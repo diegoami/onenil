@@ -658,19 +658,27 @@ fn the_formation_byte_and_roles_of_every_computer_club_in_the_season_end_save() 
     );
 }
 
+/// F178 item 2 with `53FB` (F178, F289) and `4E0C` (F210) read: a computer club with players is prepared: the strategy byte is the formation's, and the bits of byte +0xA of
+/// every squad player's record follow his class (`p8[6]`): bit 5 (0x10) for the classes 0 to 4.
 #[test]
-fn a_club_with_players_is_refused_at_the_unread_routine_before_anything_changes() {
+fn a_club_with_players_is_prepared_with_the_bits_of_53fb() {
     let Some(root) = originals() else {
         eprintln!("skipped: no saves under .cache (rule 14)");
         return;
     };
     let mut w = world_of(&root, &root.join("saves/post-league30/SAVE1.1-0"));
-    let before = w.image().to_vec();
-    assert_eq!(
-        prepare_computer_club(&mut w, 1),
-        Err(TeamError::Unported("1B55:4E0C"))
-    );
-    assert_eq!(w.image(), &before[..]);
+    prepare_computer_club(&mut w, 1).unwrap();
+    let squad = load_squad(&w, 1).unwrap();
+    let tab = squad.tables.formation_byte(formation_index(&w, 1));
+    assert_eq!(w.u8(Region::Clubs62, 0x39), tab);
+    let mut seen = 0;
+    for &id in squad.slots.iter().filter(|&&id| id != 0) {
+        let class = w.u8(Region::Players8, 8 * usize::from(id) + 6);
+        let bits = w.u8(Region::Players15, 15 * usize::from(id) + 0xA);
+        assert_eq!(bits & 0x10 != 0, class <= 4, "player {id}, class {class}");
+        seen += 1;
+    }
+    assert!(seen >= 11);
 }
 
 #[test]

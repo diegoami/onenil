@@ -4,7 +4,7 @@
 use onenil_campaign::guest::{GuestWorld, Region};
 use onenil_campaign::world::{League, SAVE_SIZE};
 use onenil_season::week::league_round::*;
-use onenil_season::{guest_rng, Inputs, Unported};
+use onenil_season::{guest_rng, Inputs};
 
 /// [rule 17] The synthetic executable of this test: the schedule bytes of the weeks it uses, as the test states them.
 fn exe() -> onenil_campaign::exe::Exe {
@@ -232,7 +232,7 @@ fn the_places_are_written_for_each_of_the_five_divisions() {
 }
 
 #[test]
-fn the_round_end_runs_on_a_league_week_and_stops_at_the_cup_and_european_routines() {
+fn the_round_end_runs_on_a_league_week_and_passes_the_cup_and_european_ones() {
     let mut w = world();
     set_row(&mut w, 2, 4, 0, 0);
     w.set_u8(Region::State, 0, 5); // a league week
@@ -243,15 +243,10 @@ fn the_round_end_runs_on_a_league_week_and_stops_at_the_cup_and_european_routine
         w.set_u8(Region::State, 0, week);
         run(&mut w, &mut guest_rng(), &Inputs::default())
     };
-    assert_eq!(stop(2), Ok(()), "a friendly calls nothing here");
-    assert_eq!(stop(8), Err(Unported("06E8:15E2")));
-    assert_eq!(stop(37), Err(Unported("06E8:1B31")));
-    assert_eq!(stop(10), Err(Unported("06E8:1615")));
-    assert_eq!(
-        stop(27),
-        Err(Unported("01EF:41EC")),
-        "a European week from 23 to 56 starts with 41EC"
-    );
+    // T247: the cup and European weeks' parts of `4ACD` are draw pages; nothing stops
+    for week in [2u8, 8, 37, 10, 27] {
+        assert_eq!(stop(week), Ok(()), "week {week}");
+    }
 }
 
 #[test]

@@ -10,6 +10,7 @@ fn rules() -> Vec<(&'static str, Rule)> {
     vec![
         ("week", onenil_season::week::diff),
         ("season_end::clubs", onenil_season::season_end::clubs::diff),
+        ("new_game", onenil_season::new_game::diff),
         ("season_end::head", onenil_season::season_end::head::diff),
         (
             "season_end::history",
@@ -21,6 +22,7 @@ fn rules() -> Vec<(&'static str, Rule)> {
         ),
         ("transfers", onenil_season::transfers::diff),
         ("week::awards", onenil_season::week::awards::diff),
+        ("week::team_repair", onenil_season::week::team_repair::diff),
         (
             "week::computer_team",
             onenil_season::week::computer_team::diff,
@@ -30,6 +32,10 @@ fn rules() -> Vec<(&'static str, Rule)> {
         ("week::duty", onenil_season::week::duty::diff),
         ("week::eligibility", onenil_season::week::eligibility::diff),
         ("week::european", onenil_season::week::european::diff),
+        (
+            "week::friendlies",
+            onenil_season::week::european::friendly_diff,
+        ),
         (
             "week::european_groups",
             onenil_season::week::european_groups::diff,
@@ -45,17 +51,32 @@ fn rules() -> Vec<(&'static str, Rule)> {
             onenil_season::week::human_squads::diff,
         ),
         ("week::income", onenil_season::week::income::diff),
+        ("week::lineup_sort", onenil_season::week::lineup_sort::diff),
+        ("week::scene_codes", onenil_season::week::scene_codes::diff),
+        ("week::team_screen", onenil_season::week::team_screen::diff),
+        ("week::team_setup", onenil_season::week::team_setup::diff),
+        ("week::cup_tail", onenil_season::week::cup_tail::diff),
+        ("week::kit_colours", onenil_season::week::kit_colours::diff),
         (
             "week::league_round",
             onenil_season::week::league_round::diff,
         ),
         ("week::league_tail", onenil_season::week::league_tail::diff),
         ("week::managers", onenil_season::week::managers::diff),
+        ("week::marking", onenil_season::week::marking::diff),
+        ("week::match_play", onenil_season::week::match_play::diff),
+        (
+            "week::substitutions",
+            onenil_season::week::substitutions::diff,
+        ),
         ("week::market", onenil_season::week::market::diff),
         ("week::matchday", onenil_season::week::matchday::diff),
         ("week::new_players", onenil_season::week::new_players::diff),
+        ("week::pause", onenil_season::week::pause::diff),
         ("week::prepare", onenil_season::week::prepare::diff),
         ("week::result", onenil_season::week::result::diff),
+        ("week::short_step", onenil_season::week::short_step::diff),
+        ("week::generated", onenil_season::week::short_step::diff),
         ("week::shown", onenil_season::week::shown::diff),
         ("week::squad_pass", onenil_season::week::squad_pass::diff),
         (

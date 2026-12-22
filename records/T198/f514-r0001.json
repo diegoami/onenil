@@ -1,0 +1,90 @@
+{
+ "source": "archaeology F514 (T519): the season end and season 2's weeks 1-4 from F426's week-56 image of the shipped career, Watch match off",
+ "archaeology_commit": "b88abac86ace2caf183a7208dae593561fb66d68",
+ "calls": [
+  {
+   "call": 1,
+   "week_before": 56,
+   "week_after": 57,
+   "class": null,
+   "draws": 6515,
+   "repairs": 0,
+   "policy": "first-eligible-remaining-v2",
+   "start_image_sha256": "24c123d55aa339786cfb3949923306b9feadc33a574026fe3b7408787ede345f",
+   "image_sha256": "987f3a9233b0421e26c36560620d541baa2081157a55cfbf72b8961035f53122",
+   "image_size": 194426,
+   "stopped": null,
+   "record": "runs/T519/call-01-r0001.json"
+  },
+  {
+   "call": 2,
+   "week_before": 57,
+   "week_after": 0,
+   "class": null,
+   "draws": 10695,
+   "repairs": 0,
+   "policy": "first-eligible-remaining-v2",
+   "start_image_sha256": "987f3a9233b0421e26c36560620d541baa2081157a55cfbf72b8961035f53122",
+   "image_sha256": "b6976fa4605c695acc32e12212ade7cf28cd48e7fd7e27eda4d56503dcd82814",
+   "image_size": 194426,
+   "stopped": null,
+   "record": "runs/T519/call-02-r0001.json"
+  },
+  {
+   "call": 3,
+   "week_before": 0,
+   "week_after": 1,
+   "class": 1,
+   "draws": 22446,
+   "repairs": 1,
+   "policy": "first-eligible-remaining-v2",
+   "start_image_sha256": "b6976fa4605c695acc32e12212ade7cf28cd48e7fd7e27eda4d56503dcd82814",
+   "image_sha256": "3e87ad8901ff615729abb414b01958d6c8260e2c5f5c4c1e3e2604f3659b9daf",
+   "image_size": 194426,
+   "stopped": null,
+   "record": "runs/T519/call-03-r0001.json"
+  },
+  {
+   "call": 4,
+   "week_before": 1,
+   "week_after": 2,
+   "class": 1,
+   "draws": 22440,
+   "repairs": 0,
+   "policy": "first-eligible-remaining-v2",
+   "start_image_sha256": "3e87ad8901ff615729abb414b01958d6c8260e2c5f5c4c1e3e2604f3659b9daf",
+   "image_sha256": "819cc3c28f969d3fdc044ea273bc3ef9e3c3d870e7585c34bc17fc9185133125",
+   "image_size": 194426,
+   "stopped": null,
+   "record": "runs/T519/call-04-r0001.json"
+  },
+  {
+   "call": 5,
+   "week_before": 2,
+   "week_after": 3,
+   "class": 1,
+   "draws": 22752,
+   "repairs": 0,
+   "policy": "first-eligible-remaining-v2",
+   "start_image_sha256": "819cc3c28f969d3fdc044ea273bc3ef9e3c3d870e7585c34bc17fc9185133125",
+   "image_sha256": "f8d253ac7765ec175f12169b5ad325c50680a63ccaad2276bdd79c9fbded1b2a",
+   "image_size": 194426,
+   "stopped": null,
+   "record": "runs/T519/call-05-r0001.json"
+  },
+  {
+   "call": 6,
+   "week_before": 3,
+   "week_after": 4,
+   "class": 1,
+   "draws": 22936,
+   "repairs": 0,
+   "policy": "first-eligible-remaining-v2",
+   "start_image_sha256": "f8d253ac7765ec175f12169b5ad325c50680a63ccaad2276bdd79c9fbded1b2a",
+   "image_sha256": "df5639be630c3b753b910958c10f47a4ab5e23cb47eacad19942f8d87d0744b3",
+   "image_size": 194426,
+   "stopped": null,
+   "record": "runs/T519/call-06-r0001.json"
+  }
+ ]
+}

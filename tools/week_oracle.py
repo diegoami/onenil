@@ -103,13 +103,13 @@ def parse_weeks(text):
     return list(range(int(lo), int(hi or lo) + 1))
 
 
-def play(root, source, weeks, watch, out_dir):
+def play(root, source, weeks, watch, out_dir, team_policy=None):
     """Play weeks 1..max(weeks) from `source`; returns one row per week played with its image digest."""
     sys.path[:0] = [str(root / "runtime/emul"), str(root / "tools/data")]
     import configuration as cfg
     import oracle
     raw = (CACHE / source).read_bytes()
-    o = oracle.Oracle(raw)
+    o = oracle.Oracle(raw, team_policy=team_policy)
     setting = cfg.set_watch(o, watch) if watch is not None else None
     rows = []
     for _ in range(max(weeks)):
@@ -129,7 +129,7 @@ def play(root, source, weeks, watch, out_dir):
                      "image_sha256": info["image_sha256"], "trace_sha256": trace_digest,
                      "seconds": round(time.monotonic() - started)})
         print(f"  week {len(rows)}: {info['draws']} draws {info['image_sha256'][:12]} ({rows[-1]['seconds']} s)", flush=True)
-    return {"source": source, "source_sha256": sha(raw), "watch": watch, "pin": PIN,
+    return {"source": source, "source_sha256": sha(raw), "watch": watch, "team_policy": team_policy, "pin": PIN,
             "start_state_sha256": oracle.START,
             "setting_after_sha256": setting["after_sha256"] if setting else None, "weeks": rows}
 
@@ -144,17 +144,50 @@ def expected(root, source, watch):
     raise SystemExit(f"week_oracle: archaeology's T167 record has no pair from {source}")
 
 
-def main():
+def build_parser():
     ap = argparse.ArgumentParser()
+    ap.add_argument("--self-test", action="store_true")
     ap.add_argument("--research-root", default=os.environ.get("ONENIL_RESEARCH", str(REPO / ".cache/research")))
-    ap.add_argument("--source", required=True)
+    ap.add_argument("--source")
     ap.add_argument("--weeks", default="1-4")
     ap.add_argument("--watch", type=int, choices=[0, 1])
+    ap.add_argument("--team-policy", choices=["first-eligible-remaining-v1", "first-eligible-remaining-v2"],
+                    help="the declared repair of a human club's refused team (archaeology runtime/emul/team_selection.py); "
+                         "default none: a week that needs one stops. [designed: owner, 2026-12-20] v2 for Gate C")
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--run", action="store_true")
     ap.add_argument("--record")
+    ap.add_argument("--out", default="T168", help="the folder under <originals>/oracle/ for the images and traces (default T168)")
     ap.add_argument("--dump", metavar="DS@POINT", help="dump the data segment and far blocks at `start` or a routine entry SEG:OFF")
+    return ap
+
+
+def self_test():
+    """[T187] The declared team policy is off unless named: weeks that need no repair are the same with or without the flag, and a
+    week that needs one stops (oracle.NeedsInput) rather than choosing silently."""
+    import inspect
+    ap = build_parser()
+    assert ap.parse_args(["--source", "x"]).team_policy is None
+    assert ap.parse_args(["--source", "x", "--team-policy", "first-eligible-remaining-v2"]).team_policy == "first-eligible-remaining-v2"
+    assert inspect.signature(play).parameters["team_policy"].default is None
+    assert ap.parse_args(["--source", "x"]).out == "T168"
+    try:
+        ap.parse_args(["--source", "x", "--team-policy", "made-up"])
+    except SystemExit:
+        pass
+    else:
+        raise AssertionError("an unknown team policy was accepted")
+    print("self-test PASS")
+    return 0
+
+
+def main():
+    ap = build_parser()
     a = ap.parse_args()
+    if a.self_test:
+        return self_test()
+    if not a.source:
+        ap.error("--source is required")
     if not (CACHE / a.source).is_file():
         print(f"skipped: {a.source} is not under {CACHE} (ONENIL_ORIGINALS)")
         return 0
@@ -173,7 +206,7 @@ def main():
     weeks = parse_weeks(a.weeks)
     lock = open(CACHE / "capture.lock", "w")
     fcntl.flock(lock, fcntl.LOCK_EX)
-    result = play(root, a.source, weeks, a.watch, CACHE / "oracle" / "T168")
+    result = play(root, a.source, weeks, a.watch, CACHE / "oracle" / a.out, a.team_policy)
     if a.record:
         Path(a.record).write_text(json.dumps(result, indent=1, sort_keys=True) + "\n")
     if a.check:

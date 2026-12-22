@@ -1,12 +1,12 @@
 //! T180: new and replacement players (F187, F188, F189, F172). Synthetic worlds and tables: no original byte.
+use onenil_campaign::exe::Exe;
 use onenil_campaign::guest::{GuestWorld, Region};
 use onenil_season::guest_rng;
 use onenil_season::week::blank_world;
 use onenil_season::week::new_players::{
-    close_squad, contract_term, diff_tables, free_id, leave, rating_after_age, refill,
-    refill_records, Tables,
+    contract_term, diff_tables, free_id, leave, rating_after_age, refill, refill_records, Tables,
 };
-use onenil_season::Unported;
+use std::sync::Arc;
 
 fn club_rec(club: usize, at: usize) -> usize {
     62 * (club - 1) + at
@@ -128,24 +128,30 @@ fn a_goalkeeper_refill_fills_the_leavers_slot() {
     }
 }
 
-/// [confirmed: F189 item 2] a squad under 14 is refilled; at 14 an outfield leaver is not replaced and the squad closes.
-/// The refill ends with `53FB`, whose `4E0C` no finding reads: the refill stops before it changes anything (A12).
+/// [confirmed: F189 item 2, F188, F359 item 2] a squad under 14 is refilled (the refill ends with `53FB`, which reads `4E0C`); at 14 an outfield leaver is not
+/// replaced and the squad closes.
 #[test]
 fn a_small_squad_refills_and_a_full_one_closes_up() {
     let t = diff_tables();
     let mut w = world(13);
     let mut rng = guest_rng();
-    let before = words(&w);
-    assert_eq!(
-        leave(&mut w, &mut rng, &t, 1, 13),
-        Err(Unported("1B55:4E0C"))
+    leave(&mut w, &mut rng, &t, 1, 13).unwrap();
+    let id = w.u16(Region::Clubs62, club_rec(1, 2 * 12));
+    assert!(
+        id != 0 && id != 13,
+        "a new player in the leaver's slot, {id}"
     );
-    assert_eq!(words(&w), before, "nothing changed");
-    assert_eq!(rng.draw_count(), 0, "no draw");
     assert_eq!(
-        refill(&mut w, &mut rng, &t, 1, 13, 1),
-        Err(Unported("1B55:4E0C"))
+        w.u8(Region::Clubs62, club_rec(1, 0x32)),
+        13,
+        "the size is unchanged"
     );
+    assert_eq!(
+        w.u8(Region::Players8, 8 * usize::from(id) + 6),
+        1 + (12 % 5),
+        "the leaver's position"
+    );
+    assert!(refill(&mut w, &mut rng, &t, 1, 13, 1).is_ok());
     // 16 players, an outfield leaver in slot 14: the later words move down, the size falls by one
     let mut w = world(16);
     leave(&mut w, &mut rng, &t, 1, 14).unwrap();
@@ -155,52 +161,41 @@ fn a_small_squad_refills_and_a_full_one_closes_up() {
     assert_eq!(words(&w), expected);
 }
 
-/// [confirmed: F189 items 2-3] a goalkeeper leaving a club whose quota (level 0: two in this table) is not met is to be replaced:
-/// the decision is taken, and the replacement stops at `4E0C` with the squad unchanged.
+/// [confirmed: F189 items 2-3, F188] a goalkeeper leaving a club whose quota (level 0: two in this table) is not met is replaced by a new goalkeeper.
 #[test]
 fn a_goalkeeper_is_replaced_when_the_quota_is_short() {
     let t = diff_tables();
     let mut w = world(16);
-    let before = words(&w);
-    // the quota of level 0 is 2 in diff_tables; slot 1's player is the only goalkeeper, and he leaves
-    assert!(onenil_season::week::new_players::refills(
-        &{
-            let mut x = w.clone();
-            x.set_u16(Region::Clubs62, club_rec(1, 0), 0);
-            x
-        },
-        &t,
-        1,
-        0
-    ));
-    assert_eq!(
-        leave(&mut w, &mut guest_rng(), &t, 1, 1),
-        Err(Unported("1B55:4E0C"))
-    );
-    assert_eq!(words(&w), before);
+    leave(&mut w, &mut guest_rng(), &t, 1, 1).unwrap();
+    let id = usize::from(w.u16(Region::Clubs62, club_rec(1, 0)));
+    assert!(id > 16, "a new player in slot 1, {id}");
+    assert_eq!(w.u8(Region::Players8, 8 * id + 7), 0, "a goalkeeper");
+    assert_eq!(w.u8(Region::Clubs62, club_rec(1, 0x32)), 16);
 }
 
-/// [confirmed: F189 item 4] a starter's closing needs the substitute picker `0AB9:9882`, which is not ported.
+/// [confirmed: F189 item 4, F200 item 6, F391 item 2] a starter's closing: `DS:D076` holds the last bench slot of each group, `9882` picks by the leaver's row,
+/// and with no pick the last filled slot from 12 up is taken; the substitute takes the leaver's byte `+6`.
 #[test]
-fn a_starter_closing_stops_at_the_unread_picker() {
+fn a_starter_closing_takes_the_picker_or_the_last_reserve() {
     let t = diff_tables();
-    let mut w = world(16);
-    let before = words(&w);
-    let r = leave(&mut w, &mut guest_rng(), &t, 1, 5);
-    assert_eq!(r, Err(Unported("0AB9:9882")));
-    assert_eq!(words(&w), before, "the stop leaves the squad as it was");
-    // with the picker's answer given, the squad closes and the substitute takes the leaver's byte +6
-    let p6 = w.u8(Region::Players8, 8 * 5 + 6);
-    w.set_u16(Region::Clubs62, club_rec(1, 2 * 4), 0);
-    close_squad(&mut w, 1, 5, 13, p6).unwrap();
-    assert_eq!(
-        w.u16(Region::Clubs62, club_rec(1, 2 * 4)),
-        13,
-        "the substitute stands in the slot"
-    );
-    assert_eq!(w.u8(Region::Players8, 8 * 13 + 6), p6);
-    assert_eq!(w.u8(Region::Clubs62, club_rec(1, 0x32)), 15);
-    assert!(words(&w)[15..].iter().all(|&x| x == 0));
+    // the row of the leaver's position (byte +6 = 5) asks for group 2; the style string is empty; a row of no groups for the fallback
+    for (row, substitute) in [([1u8, 2], 12u16), ([0, 0], 16)] {
+        let mut w = world(16).with_exe(Arc::new(Exe::synthetic(&[
+            (0x0BF6 + 8 * 5, &row),
+            (0x0D9A, &[0]),
+        ])));
+        let p6 = w.u8(Region::Players8, 8 * 5 + 6);
+        assert_eq!(p6, 5);
+        leave(&mut w, &mut guest_rng(), &t, 1, 5).unwrap();
+        assert_eq!(
+            w.u16(Region::Clubs62, club_rec(1, 2 * 4)),
+            substitute,
+            "the substitute stands in the slot"
+        );
+        assert_eq!(w.u8(Region::Players8, 8 * usize::from(substitute) + 6), p6);
+        assert_eq!(w.u8(Region::Clubs62, club_rec(1, 0x32)), 15);
+        assert!(!words(&w).contains(&5));
+    }
 }
 
 /// [confirmed: F187 item 2.9, F172 item 2] the contract terms by age, and the penalty on the rating.
@@ -251,4 +246,79 @@ fn the_tables_read_from_the_players_executable() {
         "no divisor is zero"
     );
     assert_eq!(t.rows.len(), 14 * 41);
+}
+
+/// [confirmed: F451 item 2 (T456), `1B55:535B`] the rating byte is stored first (`& 0xFF`) and only then raised to `age - 6`: a base plus the second draw less the first that goes
+/// below 0 wraps to 254 or 255 and the loop does nothing (the unmasked reading raised it to `age - 6`).
+#[test]
+fn the_rating_byte_is_masked_before_the_age_loop() {
+    let mut t = diff_tables();
+    t.rating_base = [0, 0];
+    let mut wrapped = false;
+    for seed in 0..120u16 {
+        let mut w = world(15);
+        let mut rng = guest_rng();
+        rng.set_seed(w.image_mut(), seed);
+        w.set_u16(Region::Clubs62, club_rec(1, 0), 0);
+        let id = refill_records(&mut w, &mut rng, &t, 1, 1, 0);
+        let (age, r) = (
+            w.u8(Region::Players8, 8 * id + 1),
+            w.u8(Region::Players8, 8 * id + 2),
+        );
+        assert!(
+            r >= 254 || r >= age.saturating_sub(6),
+            "age {age}, rating byte {r}"
+        );
+        wrapped |= r >= 254;
+    }
+    assert!(wrapped, "a draw difference below the base wraps the byte");
+}
+
+/// [confirmed: the listing, `seg_1B55_*.asm`: each label is the return address of the draw's call] the trace labels of the refill and of the contract term,
+/// as the original's trace names them.
+#[test]
+fn the_draw_labels_are_the_listings_return_addresses() {
+    let t = diff_tables();
+    let mut w = world(15);
+    let mut rng = guest_rng();
+    rng.set_seed(w.image_mut(), 7);
+    w.set_u16(Region::Clubs62, club_rec(1, 0), 0);
+    rng.attach_trace();
+    refill_records(&mut w, &mut rng, &t, 1, 1, 0);
+    let sites: Vec<String> = rng
+        .take_trace()
+        .unwrap()
+        .into_iter()
+        .map(|d| d.site)
+        .collect();
+    assert_eq!(
+        sites[..8],
+        [
+            "1B55:5E6B",
+            "1B55:6203",
+            "1B55:6211",
+            "1B55:6219",
+            "1B55:5378",
+            "1B55:5380",
+            "1B55:5C4A",
+            "1B55:5C58"
+        ]
+    );
+    // the four branches of `6557` by age against r
+    for (age, r, site) in [
+        (20u8, 30u8, "1B55:65C4"),
+        (23, 30, "1B55:65FF"),
+        (30, 40, "1B55:664E"),
+        (30, 28, "1B55:667D"),
+    ] {
+        let mut rng = guest_rng();
+        rng.attach_trace();
+        contract_term(&mut rng, w.image_mut(), &t, age, r);
+        let trace = rng.take_trace().unwrap();
+        assert_eq!(
+            trace.first().map(|d| d.site.as_str()),
+            Some(site),
+            "age {age}, r {r}"
+        );
+    }
 }

@@ -217,7 +217,7 @@ fn a_human_club_in_the_draw_is_paid_the_cups_prize() {
     assert_eq!(w.i32(Region::Managers, 0x22), 40 * 1000);
 }
 
-/// The stops, before anything changes: the rounds whose draw calls `1B55:3D6D`, a week that is no round, too few winners.
+/// The stops, before anything changes: too few winners (also in the rounds that pair friendlies), a week that is no round.
 #[test]
 fn the_unread_draw_screen_and_bad_pools_stop_cleanly() {
     let mut w = world(|_| 9);
@@ -229,7 +229,7 @@ fn the_unread_draw_screen_and_bad_pools_stop_cleanly() {
                 rng: &mut guest_rng()
             }
             .round(week, kind),
-            Err(Unported("1B55:3D6D"))
+            Err(Unported("06E8:0A44"))
         );
     }
     assert_eq!(
@@ -258,7 +258,7 @@ fn the_week_handler_draws_the_next_round() {
     w.set_u8(Region::State, 0, 8);
     assert_eq!(
         run(&mut w, &mut guest_rng(), &Inputs::default()),
-        Err(Unported("1B55:3D6D"))
+        Err(Unported("06E8:0A44"))
     );
     for week in [37u8, 51, 5, 12] {
         let mut w = world(|_| 9);
