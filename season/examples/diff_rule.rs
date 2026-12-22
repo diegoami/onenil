@@ -33,6 +33,10 @@ fn rules() -> Vec<(&'static str, Rule)> {
         ("week::eligibility", onenil_season::week::eligibility::diff),
         ("week::european", onenil_season::week::european::diff),
         (
+            "week::friendlies",
+            onenil_season::week::european::friendly_diff,
+        ),
+        (
             "week::european_groups",
             onenil_season::week::european_groups::diff,
         ),

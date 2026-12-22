@@ -3,7 +3,7 @@
 //! (`seg_06E8_01.asm` 08A3-0C20, `seg_06E8_02.asm` 106A, `seg_01EF_07.asm` 4D70-4DAF, `seg_1B55_03.asm` 1735).
 //!
 //! `3B99`, `08A3`, `4B1C` and `34B1` are T188's (`week::european::European`): one rule, one implementation. The tie-break flag's writer is unread (A6): `1735` reads its effect.
-//! Stops, before anything changes: the rounds whose draw calls `1B55:3D6D(week)` (the weeks 14, 18, 25 of kind 3 and 29, 35, 41 of kind 4: unread, A16).
+//! The rounds of the weeks 14, 18, 25 (kind 3) and 29, 35, 41 (kind 4) also pair the week's friendlies, `1B55:3D6D` (F387).
 use crate::week::european::European;
 use crate::{GameRng, Inputs, Unported};
 use onenil_campaign::guest::{GuestWorld, LeagueRegion, Region};
@@ -90,7 +90,7 @@ impl Cups<'_> {
             .collect()
     }
 
-    /// `06E8:0AD1(week, kind)`: draws the round of `week`. Stops where the draw's screen calls `1B55:3D6D`, or where the pool is not the round's size (the original draws
+    /// `06E8:0AD1(week, kind)`: draws the round of `week`. Stops where the pool is not the round's size (the original draws
     /// the stale bytes of its scratch buffer).
     pub fn round(&mut self, week: u8, kind: u8) -> Result<(), Unported> {
         let (n, pool, first) = match (kind, week) {
@@ -112,9 +112,6 @@ impl Cups<'_> {
             }
             _ => return Err(Unported("06E8:0AD1")),
         };
-        if !first && matches!(week, 14 | 18 | 25 | 29 | 35 | 41) {
-            return Err(Unported("1B55:3D6D"));
-        }
         if pool.len() < usize::from(n) {
             return Err(Unported("06E8:0A44"));
         }
@@ -139,6 +136,10 @@ impl Cups<'_> {
         let mut eu = European::new(self.world, self.rng)?;
         eu.draw(1, kind, week, &mut arr, n);
         if !first {
+            // the draw's page: `1B55:3D6D` for the rounds of the weeks 14, 18, 25, 29, 35 and 41 (F474)
+            if matches!(week, 14 | 18 | 25 | 29 | 35 | 41) {
+                eu.friendlies(week)?;
+            }
             for m in 1..=usize::from(eu.world.u8(Region::State, 3)) {
                 eu.prize(m, week, kind);
             }

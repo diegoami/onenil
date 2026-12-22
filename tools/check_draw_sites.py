@@ -30,7 +30,6 @@ EXCEPTIONS = {
     "1B55:1A1C": "week/headless.rs: DECIDER, the routine an Unported names",
     "1998:022B": "week/headless.rs: STALE_LOCAL, the routine an Unported names",
     "26C9:181A": "new_game.rs: RANDOMIZE, the routine an Unported names",
-    "1B55:3D6D": "european.rs: a wrong draw site, nothing calls it yet; lane E takes it with the cup weeks",
 }
 
 LINE = re.compile(r"^([0-9A-F]{4})  ((?:[0-9A-F]{2} )+)\s*(.*)$")
@@ -88,7 +87,7 @@ def self_test():
     # the call's own address, a later instruction, the return of a call that is no draw and a routine's entry
     for bad in ("1B55:28BD", "1B55:28CA", "1B55:28CD", "1B55:2700"):
         assert flagged({"a.rs": f'rng.draw(w, 50, "{bad}");'}, returns) == [("a.rs", 1, bad)], bad
-    assert flagged({"a.rs": '"1B55:3D6D"\n#[cfg(test)]\nmod t { "1B55:28BD" }'}, returns) == []
+    assert flagged({"a.rs": '"26C9:181A"\n#[cfg(test)]\nmod t { "1B55:28BD" }'}, returns) == []
     print("self-test PASS")
     return 0
 
