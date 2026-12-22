@@ -28,6 +28,7 @@ EXCEPTIONS = {
     "06E8:1B31": "week/league_round.rs: the cup routine an Unported names",
     "06E8:30CB": "season_end/players.rs: CONTRACT, the routine an Unported names",
     "1B55:1A1C": "week/headless.rs: DECIDER, the routine an Unported names",
+    "1998:022B": "week/headless.rs: STALE_LOCAL, the routine an Unported names",
     "26C9:181A": "new_game.rs: RANDOMIZE, the routine an Unported names",
     "1B55:3D6D": "european.rs: a wrong draw site, nothing calls it yet; lane E takes it with the cup weeks",
 }
