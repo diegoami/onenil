@@ -545,7 +545,7 @@ impl Cpu {
                 .unwrap()
                 .push(serde_json::json!({"tick":self.watch_tick,"clock":clock}));
         }
-        if self.inner_sites && self.pc.0 == 0x0AB9 && matches!(self.pc.1, 0x2CCD | 0x2D4B | 0x53D7 | 0x215D | 0x2EBD | 0x3EFE | 0x6DC0 | 0x7A02) {
+        if self.inner_sites && self.pc.0 == 0x0AB9 && matches!(self.pc.1, 0x2CCD | 0x2D4B | 0x53D7 | 0x215D | 0x2EBD | 0x3EFE | 0x6DC0 | 0x7A02 | 0x21CD) {
             self.shot_log()?;
         }
         if self.fuel == 0 {
@@ -568,7 +568,7 @@ impl Cpu {
                 let off = self.peek(self.r[10], self.r[4].wrapping_add(4), 16)?;
                 off.wrapping_sub(0xCCEF) / 25
             }
-            0x2D4B => {
+            0x2D4B | 0x21CD => {
                 let off = self.peek(self.r[10], self.r[5].wrapping_add(6), 16)?;
                 off.wrapping_sub(0xCCEF) / 25
             }
@@ -590,7 +590,8 @@ impl Cpu {
         let (cfo, cfs) = self.far(ds, 0xD7D2)?;
         let week = self.peek(cfs, cfo, 8)?;
         let flag = rd(self, 0xD0A1, 8)?;
-        let line = format!("{pc:04X} week {week} clubs {} {} side {side} human {} rec {index} slot {slot} player {player} pos {pos} form {form} type {kind} al {al} actor {actor} flag {flag} first {first} gate {gate}\n",
+        let drawn = self.draws.len();
+        let line = format!("{pc:04X} week {week} clubs {} {} side {side} human {} rec {index} slot {slot} player {player} pos {pos} form {form} type {kind} al {al} actor {actor} flag {flag} first {first} gate {gate} draw {drawn}\n",
             rd(self, 0xD6E4, 8)?, rd(self, 0xD6E6, 8)?, u8::from(human));
         std::fs::OpenOptions::new().create(true).append(true).open(path).and_then(|mut f| f.write_all(line.as_bytes())).map_err(|e| e.to_string())
     }
