@@ -85,7 +85,8 @@ pub fn refused(world: &GuestWorld, club: u8) -> bool {
             .any(|&id| id == 0 || cannot_play(world, id))
 }
 
-/// The repair of a refused team, as the original's screen would leave it: each exchange followed by the human club's sort (`1B55:7777`), then the recount of
+/// The repair of a refused team, as the original's screen would leave it: the first eleven in `0AB9:164F`'s order before the
+/// first exchange and after each one, then the recount of
 /// `+0x32`. Nothing happens to a team the original accepts. A team v2 cannot repair leaves the world as it was. Returns whether anything changed.
 pub fn repair_club(world: &mut GuestWorld, club: u8) -> Result<bool, Unported> {
     if !refused(world, club) {

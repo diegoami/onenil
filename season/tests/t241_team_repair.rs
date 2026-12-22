@@ -188,7 +188,7 @@ fn the_screen_keeps_the_order_164f_gives() {
     assert_eq!(after[11], 2590);
 }
 
-/// [confirmed: the oracle in `post-league30`'s second season] an eleven with an empty place is refused too
+/// [confirmed: F457 item 3, F423; the oracle in `post-league30`'s second season] an eleven with an empty place is refused too
 /// ("insufficient players"), and v2 moves the first eligible bench player into it.
 #[test]
 fn an_empty_place_alone_is_refused_and_filled() {
