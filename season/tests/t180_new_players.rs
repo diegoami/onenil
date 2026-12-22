@@ -278,3 +278,52 @@ fn the_rating_byte_is_masked_before_the_age_loop() {
     }
     assert!(wrapped, "a draw difference below the base wraps the byte");
 }
+
+/// [confirmed: the listing, `seg_1B55_*.asm`: each label is the return address of the draw's call] the trace labels of the refill and of the contract term,
+/// as the original's trace names them.
+#[test]
+fn the_draw_labels_are_the_listings_return_addresses() {
+    let t = diff_tables();
+    let mut w = world(15);
+    let mut rng = guest_rng();
+    rng.set_seed(w.image_mut(), 7);
+    w.set_u16(Region::Clubs62, club_rec(1, 0), 0);
+    rng.attach_trace();
+    refill_records(&mut w, &mut rng, &t, 1, 1, 0);
+    let sites: Vec<String> = rng
+        .take_trace()
+        .unwrap()
+        .into_iter()
+        .map(|d| d.site)
+        .collect();
+    assert_eq!(
+        sites[..8],
+        [
+            "1B55:5E6B",
+            "1B55:6203",
+            "1B55:6211",
+            "1B55:6219",
+            "1B55:5378",
+            "1B55:5380",
+            "1B55:5C4A",
+            "1B55:5C58"
+        ]
+    );
+    // the four branches of `6557` by age against r
+    for (age, r, site) in [
+        (20u8, 30u8, "1B55:65C4"),
+        (23, 30, "1B55:65FF"),
+        (30, 40, "1B55:664E"),
+        (30, 28, "1B55:667D"),
+    ] {
+        let mut rng = guest_rng();
+        rng.attach_trace();
+        contract_term(&mut rng, w.image_mut(), &t, age, r);
+        let trace = rng.take_trace().unwrap();
+        assert_eq!(
+            trace.first().map(|d| d.site.as_str()),
+            Some(site),
+            "age {age}, r {r}"
+        );
+    }
+}

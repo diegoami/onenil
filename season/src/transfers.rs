@@ -127,8 +127,8 @@ pub fn transfer_value(world: &GuestWorld, t: &Tables, pid: usize, code: i32) -> 
 
 /// [confirmed: F208 item 2, `1B55:49D7`] the code plus `random(6)` less `random(6)`, within 4 ... 255.
 fn noisy_code(world: &mut GuestWorld, rng: &mut GameRng, code: i32) -> i32 {
-    let r1 = rng.draw(world.image_mut(), 6, "1B55:4A0D") as i32;
-    let r2 = rng.draw(world.image_mut(), 6, "1B55:4A22") as i32;
+    let r1 = rng.draw(world.image_mut(), 6, "1B55:49F4") as i32;
+    let r2 = rng.draw(world.image_mut(), 6, "1B55:49FC") as i32;
     (code + r1 - r2).clamp(4, 255)
 }
 
