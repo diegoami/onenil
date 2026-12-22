@@ -385,13 +385,19 @@ fn clubs_without_a_fixture_step_their_injured_players_only() {
 }
 
 #[test]
-fn step_six_is_refused_at_the_unread_routine_before_anything_changes() {
+fn step_six_runs_the_managers_pass_and_then_the_clubs_without_a_fixture() {
     let mut w = world();
-    squad(&mut w, 1, 14);
-    let before = w.image().to_vec();
-    let r = run(&mut w, &mut GameRng::engine(), &Inputs::default());
-    assert_eq!(r, Err(Unported("1998:16B1")));
-    assert_eq!(w.image(), &before[..]);
+    let ids = squad(&mut w, 1, 14);
+    // the manager 1 runs club 1; his second squad holds one player, with no injury days left (`p15[8]` 0: the form drops by one)
+    w.set_u8(Region::State, 0, 4);
+    w.set_u8(Region::HumanClubs, 0, 1);
+    w.set_u16(Region::State, 0x28 + 0x30, ids[0]);
+    set15(&mut w, ids[0], 6, 9);
+    set15(&mut w, ids[0], 8, 0);
+    set15(&mut w, ids[0], 0xE, 120);
+    let mut rng = guest_rng();
+    assert_eq!(run(&mut w, &mut rng, &Inputs::default()), Ok(()));
+    assert_eq!(p15(&w, ids[0], 6), 8);
 }
 
 // --- the corpus -------------------------------------------------------------------------------------
