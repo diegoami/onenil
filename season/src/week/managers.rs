@@ -5,8 +5,9 @@
 //! `m` has a club and his balance (`1B55:3673`: the funds less the pending purchases and contracts plus the pending sales)
 //! is negative with a size above the club's overdraft facility (`1B55:364E`, twice its value).
 //!
-//! [confirmed: `static/1-0-exe/week.md` item 8] the week's step 8 asks it per human manager and, over the limit, runs the
-//! forced sale `1B55:378A`: not ported yet, so the step stops there as `Unported("1B55:378A")`.
+//! [confirmed: `static/1-0-exe/week.md` item 8, F322] the week's step 8 asks it for both managers and, over the limit, runs
+//! the forced sale `1B55:378A`: every player over 17 with a contract left, in the club's squad and in the manager's second
+//! list, is marked for sale. It draws nothing and asks nothing; its line ("transfer-listed", Escape) is a screen.
 //!
 //! [confirmed: archaeology F320, `01EF:29CE` and `1B55:26BD`] step 10 runs the board for both managers. It does nothing with
 //! the game record's byte `0xF3` 0 or without a club. Below 20 it counts the weeks in the manager's counter; then, in the
@@ -51,12 +52,30 @@ pub fn over_the_facility(world: &GuestWorld, m: usize) -> bool {
     balance < 0 && i64::from(balance).abs() > i64::from(finance::overdraft_facility(world, club))
 }
 
-/// Step 8: the debt test per human manager; over the limit the forced sale (`378A`) is not ported.
+/// [confirmed: F322 items 2 and 3, `1B55:378A` with its worker `3714`] the forced sale of manager `m`: over the club's 20
+/// words and then the second list's 20 (`D7D2 + 0x28 m + 0x30`), an empty word skipped, a player above 17 with a contract
+/// left and no mark 2 gets the mark 2 (`p15[0xD]`).
+pub fn forced_sale(world: &mut GuestWorld, m: usize) {
+    let club = usize::from(world.u8(Region::HumanClubs, m - 1));
+    let squad: [u16; 20] =
+        std::array::from_fn(|k| world.u16(Region::Clubs62, 62 * (club - 1) + 2 * k));
+    let second: [u16; 20] =
+        std::array::from_fn(|k| world.u16(Region::State, 0x28 * m + 0x30 + 2 * k));
+    for id in squad.into_iter().chain(second).map(usize::from) {
+        if id != 0
+            && world.u8(Region::Players8, 8 * id + 1) > 17
+            && world.u8(Region::Players15, 15 * id + 0xC) != 0
+        {
+            world.set_u8(Region::Players15, 15 * id + 0xD, 2);
+        }
+    }
+}
+
+/// Step 8: the debt test for both managers; over the limit the forced sale.
 pub fn run(world: &mut GuestWorld, _rng: &mut GameRng, _inputs: &Inputs) -> Result<(), Unported> {
-    let managers = usize::from(world.u8(Region::State, 3));
-    for m in 1..=managers.min(2) {
+    for m in 1..=2 {
         if over_the_facility(world, m) {
-            return Err(Unported("1B55:378A"));
+            forced_sale(world, m);
         }
     }
     Ok(())
@@ -181,6 +200,8 @@ pub fn jobs(world: &mut GuestWorld, rng: &mut GameRng) -> Result<(), Unported> {
 
 /// The rule differential's entry (`tools/diff_rules.py`, `tools/diff/T181.py`).
 ///
+/// `sale m salt` answers an FNV of the marks of the players 0 ... 299; the words, ages, contracts and marks follow the
+/// formulas the spec shares.
 /// `board m week switch e0 e1 e2 club skill x` answers the three entry bytes, or `leave`.
 /// `jobs seed salt n week h1 h2 offer1 offer2 w1 w2` answers `offer1 offer2 seed`; the clubs, staff and table order
 /// follow the formulas the spec shares. The table `DS:0F9C ... 109B` is the synthetic `7 i mod 23`.
@@ -192,6 +213,40 @@ pub fn diff(input: &str) -> Option<String> {
     let exe = onenil_campaign::exe::Exe::synthetic(&[(0x0F9C, &table)]);
     let mut w = super::blank_world().with_exe(std::sync::Arc::new(exe));
     match tag {
+        "sale" if v.len() == 2 => {
+            let (m, salt) = (v[0] as usize, v[1]);
+            let club = 7;
+            w.set_u8(Region::HumanClubs, m - 1, club);
+            let word = |k: u32| {
+                if (k + salt) % 7 == 0 {
+                    0
+                } else {
+                    ((k * salt + 3) % 300) as u16
+                }
+            };
+            for k in 0..20u32 {
+                let at = 62 * (usize::from(club) - 1) + 2 * k as usize;
+                w.set_u16(Region::Clubs62, at, word(k));
+                w.set_u16(
+                    Region::State,
+                    0x28 * m + 0x30 + 2 * k as usize,
+                    word(k + 20),
+                );
+            }
+            for id in 0..300u32 {
+                let i = id as usize;
+                w.set_u8(Region::Players8, 8 * i + 1, ((id * salt) % 40) as u8);
+                w.set_u8(Region::Players15, 15 * i + 0xC, ((id * 7 + salt) % 3) as u8);
+                w.set_u8(Region::Players15, 15 * i + 0xD, ((id + salt) % 4) as u8);
+            }
+            forced_sale(&mut w, m);
+            let mut hash = 0x811C_9DC5u32;
+            for i in 0..300usize {
+                let mark = w.u8(Region::Players15, 15 * i + 0xD);
+                hash = (hash ^ u32::from(mark)).wrapping_mul(0x0100_0193);
+            }
+            Some(hash.to_string())
+        }
         "board" if v.len() == 9 => {
             let (m, club) = (v[0] as usize, v[6] as usize);
             w.set_u8(Region::State, 0, v[1] as u8);
