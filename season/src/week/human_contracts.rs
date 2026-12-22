@@ -9,6 +9,7 @@
 //! [designed] The wage table and the role table come from `GuestWorld::ds` (`finance::WageTables`, T237).
 //! Unread, so stopped: `06E8:3082` (the 10-week notice),
 //! `06E8:3B6B` (a young player's last week), `1B55:67BD` (the release's squad change).
+use super::contracts;
 use super::finance::{self, WageTables};
 use super::staff_ratings;
 use crate::{GameRng, Inputs, Unported};
@@ -95,14 +96,14 @@ pub fn new_offer(
         rng.draw(world.image_mut(), 4, "0AB9:C11B") as i32
     };
     let offered = if counter <= 10 { code } else { code.max(p9) };
-    let r1 = rng.draw(world.image_mut(), 6, "1B55:4A0D") as i32;
-    let r2 = rng.draw(world.image_mut(), 6, "1B55:4A22") as i32;
+    let r1 = rng.draw(world.image_mut(), 6, "1B55:49F4") as i32;
+    let r2 = rng.draw(world.image_mut(), 6, "1B55:49FC") as i32;
     let mut demanded = (i32::from(code) + r1 - r2).clamp(4, 255) as u8;
     if counter > 10 {
         demanded = demanded.max(offered);
     }
     let clause = world.u8(Region::Players15, p15(pid, 0xB)) & 1 == 1;
-    let rounds = rng.draw(world.image_mut(), 3, "0AB9:C22A") as u8 + 2;
+    let rounds = rng.draw(world.image_mut(), 3, "0AB9:C227") as u8 + 2;
     Offer {
         length,
         offered,
@@ -270,9 +271,11 @@ pub fn post_hire(world: &mut GuestWorld, t: &WageTables, m: usize, staff: usize)
     world.set_i32(Region::Managers, at, v);
 }
 
-/// [confirmed: F207 item 9, `01EF:0000`] the weekly pass over one squad list of manager `m` (ids until a 0 word): each contract above 0 falls
-/// by one; at 10 weeks the notice `06E8:3082` (unread: stops); a contract that reaches 0 releases a player under 18 (`06E8:3B6B`, unread:
-/// stops) and for an older one opens the contract screen (`ask`), marking him `p15[0xD] := 2` if no contract is signed. A stop restores the world.
+/// [confirmed: F207 item 9, F326 items 3-4 (T331, the routine run as machine code), `01EF:0000`] the weekly pass over one squad list of manager `m`: an empty
+/// word is skipped and the walk goes on. For each player, first the sale list: marked for sale, the week's parity that of `p8[5]` and `p15[8]` above 0, he is
+/// appended (`453D`; the player `DS:D142[k]`, already listed by `01B2`, is not: see `human_branch`). Then each contract above 0 falls by one; at 10 weeks the
+/// notice `06E8:3082` (unread: stops); a contract that reaches 0 releases a player under 18 (`06E8:3B6B`, unread: stops) and for an older one opens the
+/// contract screen (`ask`), marking him `p15[0xD] := 2` if no contract is signed. A stop restores the world.
 pub fn squad_pass(
     world: &mut GuestWorld,
     rng: &mut GameRng,
@@ -280,10 +283,21 @@ pub fn squad_pass(
     m: usize,
     ids: &[usize],
     ask: &mut dyn FnMut(&Offer) -> Option<Answer>,
+    list: &mut Vec<u16>,
 ) -> Result<(), Unported> {
     let backup = world.clone();
+    let week = world.u8(Region::State, 0);
     let result = (|| {
-        for &pid in ids.iter().take_while(|&&id| id != 0) {
+        for &pid in ids.iter().filter(|&&id| id != 0) {
+            let (mark, fit, b5) = (
+                world.u8(Region::Players15, p15(pid, 0xD)),
+                world.u8(Region::Players15, p15(pid, 8)),
+                world.u8(Region::Players8, p8(pid, 5)),
+            );
+            if contracts::listed_this_week(week, b5, mark, fit) && list.len() < contracts::LIST_MAX
+            {
+                list.push(pid as u16);
+            }
             let counter = world.u8(Region::Players15, p15(pid, 0xC));
             if counter == 0 {
                 continue;
@@ -311,12 +325,15 @@ pub fn squad_pass(
 }
 
 /// The human branch of the contracts pass (`01EF:0000`, the hook of `contracts::weekly_pass`): manager `m`'s first squad (the club's words)
-/// and second squad (the game record's reserve words), with the default answer (the screen's answers come with T202).
+/// and second squad (the game record's reserve words), with the default answer (the screen's answers come with T202), appending to the week's sale list.
+/// **Not appended (a gap, F326 item 3):** `01B2` first lists the word `DS:D142[m]`, the best player of the manager's last match (`0AB9:B42E`); that cell is
+/// written by the match engine, which this port does not do, and it is not in the save. F326's run of weeks 1-6 saw it 0 throughout.
 pub fn human_branch(
     world: &mut GuestWorld,
     rng: &mut GameRng,
     t: &WageTables,
     m: u8,
+    list: &mut Vec<u16>,
 ) -> Result<(), Unported> {
     let m = usize::from(m);
     let club = usize::from(world.u8(Region::HumanClubs, m - 1));
@@ -326,8 +343,8 @@ pub fn human_branch(
     let second: Vec<usize> = (1..=20)
         .map(|s| usize::from(world.u16(Region::State, 0x28 * m + 0x2E + 2 * s)))
         .collect();
-    squad_pass(world, rng, t, m, &first, &mut accept_default)?;
-    squad_pass(world, rng, t, m, &second, &mut accept_default)
+    squad_pass(world, rng, t, m, &first, &mut accept_default, list)?;
+    squad_pass(world, rng, t, m, &second, &mut accept_default, list)
 }
 
 /// The step's stop: the weekly pass is `contracts::weekly_pass`'s hook; this routine has no step of its own.
