@@ -13,6 +13,8 @@ original bytes: rule 14); records hold digests, draw counts and the digest of th
 `trace-<n>-<week>.jsonl`, hold draw index, bound, value and call chain: decoded values, kept in `.cache` too).
 `--check` compares the run with archaeology's committed T167 record for the shipped save (image sha256
 and draws per week). Needs ONENIL_ORIGINALS (or `.cache`); takes the capture lock (archaeology rule 18).
+Timing: an ordinary week of the shipped save takes 40 to 100 s; week 12 (a European tie the human watches live even with
+Watch match off, archaeology F426) takes about 45 minutes and is not stuck.
 """
 import argparse
 import fcntl
