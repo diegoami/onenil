@@ -1,0 +1,148 @@
+{
+ "schema": "onenil-t207-scorers-1",
+ "what": "[confirmed by equality] the scorers of the shown matches of the shipped save's weeks 1-4 with Watch match on, natively; each week's draw count and image digest equal the original's (archaeology T403, T407), so the goals are the original's by derivation. Decoded values only.",
+ "source": "One-Nil96/SAVE1.1-0",
+ "watch_match": 1,
+ "built_from": {
+  "T207": "9fdb7a24dec0af567306dab19be9096f8ef05486",
+  "merged_with": {
+   "task/T191-human-contracts": "6cb93bbf3b903f482941b649e3fc120ebb7ab920"
+  },
+  "why": "week 4's transfer market, after the match, needs T191 for its image to be equal; the matches do not"
+ },
+ "command": "cargo run --release --manifest-path season/Cargo.toml --example scorers -- .cache/One-Nil96/SAVE1.1-0 .cache/One-Nil96/ENGL-95.DAT --weeks 4 --watch 1",
+ "weeks": [
+  {
+   "week": 1,
+   "draws": 176134,
+   "image_sha256": "f3aa2e4f076891fca47ca686664502a0f69ed79bdd67de0910bf0ed932225e29",
+   "goals": [
+    {
+     "side": 0,
+     "club": 17,
+     "human": false,
+     "scorer": 329,
+     "p8_6": 11,
+     "p8_7": 11
+    },
+    {
+     "side": 0,
+     "club": 17,
+     "human": false,
+     "scorer": 325,
+     "p8_6": 4,
+     "p8_7": 4
+    },
+    {
+     "side": 0,
+     "club": 17,
+     "human": false,
+     "scorer": 329,
+     "p8_6": 11,
+     "p8_7": 11
+    },
+    {
+     "side": 0,
+     "club": 17,
+     "human": false,
+     "scorer": 330,
+     "p8_6": 12,
+     "p8_7": 12
+    },
+    {
+     "side": 1,
+     "club": 130,
+     "human": true,
+     "scorer": 2591,
+     "p8_6": 13,
+     "p8_7": 13
+    }
+   ]
+  },
+  {
+   "week": 2,
+   "draws": 187221,
+   "image_sha256": "c0c3a6a336e4cc8c53f947fff6f4058a0fd3e37b3977fa9a1fc5863f154c4e7e",
+   "goals": [
+    {
+     "side": 0,
+     "club": 130,
+     "human": true,
+     "scorer": 2590,
+     "p8_6": 12,
+     "p8_7": 12
+    },
+    {
+     "side": 1,
+     "club": 176,
+     "human": false,
+     "scorer": 3510,
+     "p8_6": 12,
+     "p8_7": 12
+    }
+   ]
+  },
+  {
+   "week": 3,
+   "draws": 183207,
+   "image_sha256": "cc464890dc1e5c50f1ed101a09ea695505069b9d7f22ae8d1e18e28b202f8ad6",
+   "goals": [
+    {
+     "side": 1,
+     "club": 28,
+     "human": false,
+     "scorer": 556,
+     "p8_6": 13,
+     "p8_7": 13
+    },
+    {
+     "side": 1,
+     "club": 28,
+     "human": false,
+     "scorer": 551,
+     "p8_6": 13,
+     "p8_7": 13
+    },
+    {
+     "side": 1,
+     "club": 28,
+     "human": false,
+     "scorer": 556,
+     "p8_6": 13,
+     "p8_7": 13
+    }
+   ]
+  },
+  {
+   "week": 4,
+   "draws": 188948,
+   "image_sha256": "7cc8b1ba31e50ff2996258e0cb524e5ef5499f1b0611f786621de209f1dc777f",
+   "goals": [
+    {
+     "side": 0,
+     "club": 49,
+     "human": false,
+     "scorer": 976,
+     "p8_6": 13,
+     "p8_7": 13
+    },
+    {
+     "side": 1,
+     "club": 130,
+     "human": true,
+     "scorer": 2588,
+     "p8_6": 10,
+     "p8_7": 10
+    },
+    {
+     "side": 1,
+     "club": 130,
+     "human": true,
+     "scorer": 2586,
+     "p8_6": 5,
+     "p8_7": 5
+    }
+   ]
+  }
+ ]
+}
