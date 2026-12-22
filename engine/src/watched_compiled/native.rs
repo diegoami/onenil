@@ -113,6 +113,7 @@ pub fn run(
             0x7C3F => match_graph::p_0ab9_7c3f,
             0x7D53 => match_graph::p_0ab9_7d53,
             0x7CD4 => match_graph::p_0ab9_7cd4,
+            0xB42E => match_graph::p_0ab9_b42e,
             _ => panic!("no entry"),
         };
         let result = c.invoke(proc, false, 0x0AB9, routine, 0x7E69);

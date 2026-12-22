@@ -96,7 +96,8 @@ pub fn second_half(
             crate::week::watched::call(world, ds, rng, 0x7CD4)?;
         }
         crate::week::watched::call(world, ds, rng, 0x7D53)?;
-        return Err(Unported("0AB9:B42E"));
+        // SPIKE: `B42E` from the generated code; the result screen that follows (F327: any ordinary key ends it) holds no data
+        crate::week::watched::call(world, ds, rng, 0xB42E)?;
     }
     Ok(())
 }
