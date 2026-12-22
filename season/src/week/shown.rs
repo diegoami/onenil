@@ -21,6 +21,7 @@ use crate::week::eligibility::cannot_play;
 use crate::week::income;
 use crate::week::kit_colours::kit_colours_ds;
 use crate::week::lineup_sort::lineup_sort;
+use crate::week::match_play::end_and_play;
 use crate::week::matchday::Fixture;
 use crate::week::pause::pause_prompt;
 use crate::week::scene_fill::entry_setup;
@@ -169,7 +170,7 @@ pub fn play(
         ds[0xD0B8] = 1;
         pause_prompt(ds)?;
     }
-    Err(Unported("0AB9:E008"))
+    end_and_play(world, ds, rng)
 }
 
 /// `0AB9:A23C(side)` (F338): one side's strategy flags.
