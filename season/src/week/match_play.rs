@@ -6,6 +6,7 @@
 //! 1 ..= 0x6A4, the record `A52A + 6 n` := code, the two team words, side, and the byte after it := 0xFF; an appended event draws the last records (`09BD`, a display) and copies the far pointer `DS:D08A` to `D09A`.
 use crate::week::fulltime;
 use crate::week::headless::needs_decider;
+use crate::week::lines;
 use crate::week::short_step;
 use crate::week::squad_pass::Squads;
 use crate::week::substitutions;
@@ -123,9 +124,9 @@ pub fn drive(world: &mut GuestWorld, ds: &mut [u8], rng: &mut GameRng) -> Result
     substitutions::pass(world, ds)?;
     substitutions::available_actor(world, ds)?;
     if ds[0xD074] == 0 {
-        // the watched form (`D074` clear): `1C7E(1)`, then `75E5` (not ported)
+        // the watched form (`D074` clear): `1C7E(1)`, then `75E5`
         set_actions(ds, 1);
-        return Err(Unported("0AB9:75E5"));
+        lines::reset(ds);
     }
     ds[0xCF53] = 0;
     loop {

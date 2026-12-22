@@ -53,6 +53,7 @@ fn rules() -> Vec<(&'static str, Rule)> {
         ("week::team_setup", onenil_season::week::team_setup::diff),
         ("week::cup_tail", onenil_season::week::cup_tail::diff),
         ("week::kit_colours", onenil_season::week::kit_colours::diff),
+        ("week::lines", onenil_season::week::lines::diff),
         (
             "week::league_round",
             onenil_season::week::league_round::diff,

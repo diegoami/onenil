@@ -24,6 +24,7 @@ pub mod income;
 pub mod kit_colours;
 pub mod league_round;
 pub mod league_tail;
+pub mod lines;
 pub mod lineup_sort;
 pub mod managers;
 pub mod market;
