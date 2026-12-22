@@ -129,7 +129,7 @@ with tempfile.TemporaryDirectory(prefix='onenil-t199-') as tmp:
         key('Return'); step('watch-off', lambda s: not s['watch_match']); shot('3-watch-off')
         key('Escape'); step('back', lambda s: s['screen'] == 'Main')
         key('Down'); key('Down'); step('menu-play', lambda s: s['menus'][0] == 0)
-        for week in range(2, 6):
+        for week in range(1, 5):
             key('Return')
             step(f'week-{week}', lambda s: f'It is now week {week}.' in s['message'])
         shot('4-after-week-4')
