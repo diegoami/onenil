@@ -259,8 +259,6 @@ jobs:
     name: Warnings are errors
     runs-on: ubuntu-24.04
     steps:
-      - name: Deliberate failure (T244 done-when 2), reverted in the next commit
-        run: "false"
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
