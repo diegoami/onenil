@@ -166,3 +166,22 @@ fn the_second_list_is_sorted_and_counted() {
     );
     assert_eq!(w.u8(Region::Players8, 8 * 101 + 6), 2);
 }
+
+/// [confirmed: `0AB9:CC34`, F169] the screen sorts the first eleven on entry, so the order of players of one position
+/// after the repair comes from the sorted list: the incoming player takes the outgoing one's sorted place.
+#[test]
+fn the_screen_sorts_before_the_first_exchange() {
+    let mut w = world(ids(2581, 18));
+    // 2581 and 2583 and the bench's 2592 play position 3; the suspended 2582 plays position 2; the rest follow
+    for k in 0..18u16 {
+        let position = match k {
+            0 | 2 | 11 => 3,
+            1 => 2,
+            _ => 5,
+        };
+        w.set_u8(Region::Players8, 8 * usize::from(2581 + k) + 6, position);
+    }
+    suspend(&mut w, 2582);
+    assert_eq!(repair_club(&mut w, CLUB), Ok(true));
+    assert_eq!(words(&w)[..3], [2592, 2581, 2583]);
+}

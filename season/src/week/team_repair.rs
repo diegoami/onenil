@@ -94,6 +94,10 @@ pub fn repair_club(world: &mut GuestWorld, club: u8) -> Result<bool, Unported> {
         *world = backup.clone();
         Err(stop)
     };
+    // [confirmed: `0AB9:CC34`, F169] on entry the screen sorts the first eleven, before any exchange
+    if let Err(e) = computer_team::sort_club(world, club) {
+        return restore(world, stop_of(e));
+    }
     loop {
         let slots = words(world, club);
         let step = match choose(&slots, &|id| {
