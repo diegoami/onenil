@@ -3,14 +3,15 @@
 //!
 //! `D0B8` := 1, `D0B0` := 0; the counters of the two sides are the bytes `D0C5` and `D0C4`; `D086` := 0; `50EB(D6E6, 0, D29)`, `50EB(D6E4, 1, 0)`; `D983` with `DS:0CFE[D0AC == 0xF]` chances.
 //! For each side whose target `D085 + i` is above its counter: the target drops by the counter, and each goal of both targets draws a minute `random(DS:0D00[D0AC == 0xF])`; a goal whose minute is the clock `D0B2` is played
-//! (the scorer pick, `5C6E` and `5083`: not ported, `Unported`).
+//! (the scorer pick, `5C6E` and `5083`, `goal`; at most one in a step).
 //! Then `D086` := the counters and `D0C4` its swap, the week's score byte, a fitness point off every available player when the clock `D0AE` is a multiple of 5 (`093F` for an unavailable one),
-//! `DBC6` when `D6DD` and no goal (not ported), the substitution pass `6B2F` (when no goal), and `78B7`: with no key pending (O10), `DB68` when `D1CC`.
+//! `DBC6` when `D6DD` and no goal (not ported), the substitution pass `6B2F` (when no goal) or `045C` and `52B6` (after one), and `78B7`: with no key pending (O10), `DB68` when `D1CC`.
 //! Not reproduced (screens): `26C9:0A12`, `00D6`, `1998:02DF`, and `78B7`'s text.
 use crate::week::eligibility::cannot_play;
+use crate::week::goal;
 use crate::week::headless::{chances, rate_side};
 use crate::week::match_play::{drive, event};
-use crate::week::pause::pause_prompt;
+use crate::week::pause::{line_up_screen, pause_prompt};
 use crate::week::substitutions;
 use crate::{GameRng, Unported};
 use onenil_campaign::guest::{GuestWorld, Region};
@@ -28,6 +29,33 @@ fn set_word(ds: &mut [u8], at: usize, v: u16) {
     let b = v.to_le_bytes();
     ds[at & 0xFFFF] = b[0];
     ds[(at + 1) & 0xFFFF] = b[1];
+}
+
+/// The scorer of the side `other` (F329): a place drawn from the table `DS:0CDF` until its player can play, then `1B55:5C6E` (the slot of the player) and `5083`.
+fn scorer(
+    world: &mut GuestWorld,
+    ds: &mut [u8],
+    rng: &mut GameRng,
+    other: usize,
+    minute: u8,
+) -> Result<(), Unported> {
+    let club = 62 * (usize::from(ds[0xD6E4 + 2 * other]).wrapping_sub(1));
+    let squad = |world: &GuestWorld, k: usize| {
+        world.u16(Region::Clubs62, (club + 2 * k).wrapping_sub(2) & 0xFFFF)
+    };
+    for _ in 0..0x1000 {
+        let n = rng.draw(world.image_mut(), 0x1E, "0AB9:DE5C");
+        let who = usize::from(ds[0x0CDF + usize::from(n)]);
+        let id = squad(world, who);
+        if cannot_play(world, id) {
+            continue;
+        }
+        let place = (1..=20).find(|&k| squad(world, k) == id).unwrap_or(0) as u8;
+        let actor = ds[0x0D56 + other].wrapping_add(place);
+        ds[0xD09F] = actor;
+        return goal::goal(world, ds, rng, other as u8, actor, minute);
+    }
+    Err(Unported("0AB9:DE55 (no scorer)"))
 }
 
 /// `0AB9:7B7B` (F279 item 3): one tick of the clock; true when the half or the match has ended.
@@ -74,7 +102,7 @@ pub fn diff(input: &str) -> Option<String> {
     use onenil_campaign::world::{League, SAVE_SIZE};
     let mut words = input.split_whitespace();
     let op = words.next()?;
-    if op != "step" && op != "drive" {
+    if !["step", "drive", "after"].contains(&op) {
         return None;
     }
     let n: Vec<u32> = words
@@ -134,7 +162,11 @@ pub fn diff(input: &str) -> Option<String> {
         at += len;
     }
     let mut rng = crate::guest_rng();
-    let run = if op == "step" { step } else { drive };
+    let run = match op {
+        "step" => step,
+        "drive" => drive,
+        _ => goal::after_goal,
+    };
     match run(&mut m.world, &mut ds, &mut rng) {
         Ok(()) => {}
         Err(Unported(addr)) => return Some(format!("unported {addr}")),
@@ -160,6 +192,15 @@ pub fn diff(input: &str) -> Option<String> {
         out.push(m.world.u8(Region::Players15, 15 * id + 8));
     }
     out.extend_from_slice(&m.world.u16(Region::Seed, 0).to_le_bytes());
+    for (lo, len) in SCORED {
+        out.extend_from_slice(&ds[lo..lo + len]);
+    }
+    for &id in &ids {
+        out.extend((0..15).map(|k| m.world.u8(Region::Players15, 15 * id + k)));
+    }
+    for club in [3usize, 9] {
+        out.extend((0..62).map(|k| m.world.u8(Region::Clubs62, 62 * (club - 1) + k)));
+    }
     if op == "drive" {
         for (lo, len) in DRIVEN {
             out.extend_from_slice(&ds[lo..lo + len]);
@@ -167,6 +208,17 @@ pub fn diff(input: &str) -> Option<String> {
     }
     Some(out.iter().map(|b| format!("{b:02x}")).collect())
 }
+
+/// The cells a goal and `52B6` write: the actor, the goal list and counts, the scene's copies, the strategy flags and the scene records.
+const SCORED: [(usize, usize); 7] = [
+    (0xD09F, 1),
+    (0xD128, 2),
+    (0xD0E3, 0x45),
+    (0xD0D6, 20),
+    (0xD197, 40),
+    (0xD0CC, 4),
+    (0xCCEF, 25 * 23),
+];
 
 /// The further cells `drive`'s answer carries: the clock's, `D0BA`, `CF53`, the events' `D146`, `D1C0`, `0380` and first records.
 const DRIVEN: [(usize, usize); 11] = [
@@ -184,7 +236,7 @@ const DRIVEN: [(usize, usize); 11] = [
 ];
 
 /// The data-segment cells the differential's payload carries, in its order.
-const CELLS: [(usize, usize); 17] = [
+const CELLS: [(usize, usize); 22] = [
     (0xD6E4, 4),
     (0x0D56, 2),
     (0x0D29, 1),
@@ -202,6 +254,11 @@ const CELLS: [(usize, usize); 17] = [
     (0x0D32, 2),
     (0xD146, 80),
     (0xCCEF, 25 * 23),
+    (0xD09F, 2),
+    (0xD0B7, 1),
+    (0xD0B9, 1),
+    (0xD1CA, 1),
+    (0xD0CC, 4),
 ];
 
 /// `0AB9:DD02`.
@@ -215,7 +272,9 @@ pub fn step(world: &mut GuestWorld, ds: &mut [u8], rng: &mut GameRng) -> Result<
     rate_side(world, ds, ds[0xD6E4], 1, false)?;
     let late = usize::from(ds[0xD0AC] == 0xF);
     chances(world, rng, ds, u16::from(ds[0x0CFE + late]));
-    // at most one goal is played in a step, and playing it is not ported: the scheduling only draws
+    // at most one goal is played in a step
+    let mut counters = counters;
+    let mut scored = false;
     let mut minutes = [0u8; 11 * 2 + 256];
     for i in 1..=2usize {
         if ds[0xD085 + i] <= counters[i - 1] {
@@ -230,10 +289,17 @@ pub fn step(world: &mut GuestWorld, ds: &mut [u8], rng: &mut GameRng) -> Result<
         }
         for k in 1..=2usize {
             for j in 1..=usize::from(ds[0xD085 + k]) {
-                if u16::from(minutes[11 * k + j]) == word(ds, 0xD0B2) && counters[k - 1] < 0xF {
-                    return Err(Unported("1B55:5C6E"));
+                let minute = minutes[11 * k + j];
+                if !scored && u16::from(minute) == word(ds, 0xD0B2) && counters[k - 1] < 0xF {
+                    let other = usize::from(k == 1);
+                    counters[k - 1] += 1;
+                    scorer(world, ds, rng, other, minute)?;
+                    scored = true;
                 }
             }
+        }
+        if scored {
+            break;
         }
     }
     set_word(ds, 0xD086, u16::from_le_bytes(counters));
@@ -262,10 +328,16 @@ pub fn step(world: &mut GuestWorld, ds: &mut [u8], rng: &mut GameRng) -> Result<
             }
         }
     }
-    if ds[0xD6DD] != 0 {
+    if ds[0xD6DD] != 0 && !scored {
         return Err(Unported("0AB9:DBC6"));
     }
-    substitutions::pass(world, ds)?;
+    if scored {
+        // `1998:045C(0, 1)` (F383: the line-up screen's own writes), then `52B6`
+        line_up_screen(ds);
+        goal::after_goal(world, ds, rng)?;
+    } else {
+        substitutions::pass(world, ds)?;
+    }
     // `78B7`, no key pending (O10)
     if ds[0xD1CC] != 0 {
         pause_prompt(ds)?;
