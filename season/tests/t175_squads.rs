@@ -5,7 +5,7 @@ use onenil_campaign::exe::Exe;
 use onenil_campaign::guest::{GuestWorld, Region};
 use onenil_campaign::world::{League, SAVE_SIZE};
 use onenil_season::week::squad_pass::*;
-use onenil_season::{guest_rng, GameRng, Inputs, Unported};
+use onenil_season::{guest_rng, Inputs};
 use std::path::{Path, PathBuf};
 
 /// [designed: T237] The few bytes of the data segment the pass reads in these scenarios, stated here
