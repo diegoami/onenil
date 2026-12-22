@@ -160,6 +160,7 @@ pub(crate) const EXTRA: [(usize, usize); 6] = [
 pub(crate) fn diff(
     world: &mut GuestWorld,
     ds: &mut [u8],
+    best: bool,
     extra: &[u32],
     ids: &[usize],
 ) -> Option<String> {
@@ -171,6 +172,14 @@ pub(crate) fn diff(
         at += len;
     }
     let mut rng = crate::guest_rng();
+    // `best`: `B42E` (`tools/diff/T207.py`), the best player of a match, and the cells it writes
+    if best {
+        if let Err(Unported(addr)) = run(world, ds, &mut rng, Routine::Best) {
+            return Some(format!("unported {addr}"));
+        }
+        let out: Vec<u8> = ds[0xD142..0xD142 + 84].to_vec();
+        return Some(out.iter().map(|b| format!("{b:02x}")).collect());
+    }
     if let Err(Unported(addr)) = extra_event(world, ds, &mut rng) {
         return Some(format!("unported {addr}"));
     }
