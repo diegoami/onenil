@@ -8,7 +8,7 @@
 //! `0x30 + 0x28 m`), the players' initials (`Initials`) and the staff table (`Dcc8`, the stray decrement).
 //!
 //! What is not here: the notice screens `06E8:2FB1` (a text and a key, no state: F171 item 4-6), and the human contract decision
-//! `06E8:30CB` (`3082`, not read), which `run` refuses before it changes anything.
+//! `06E8:30CB` (F171 item 4, F387 item 1): the headless week presses N (owner O13), which releases the player.
 use crate::{GameRng, Inputs, Unported};
 use onenil_campaign::guest::{GuestWorld, Region};
 
@@ -16,9 +16,6 @@ use onenil_campaign::guest::{GuestWorld, Region};
 pub const OWNER: &str = "T194";
 /// The routine the first call reaches.
 pub const ROUTINE: &str = "06E8:32E3";
-/// The human contract decision of a retiring-soon player (`06E8:30CB`, F171 item 4): not ported.
-pub const CONTRACT: &str = "06E8:30CB";
-
 const CLUB_RECORD: usize = 62;
 const CLUBS: usize = 176;
 /// [designed: T237, CLAUDE.md rule 17] The data-segment tables of this part, read from the player's own
@@ -298,19 +295,10 @@ impl<'a> Players<'a> {
         Ok(id)
     }
 
-    /// Whether the pass would reach the human contract decision `06E8:30CB` for this list (F171 item 4).
-    pub fn reaches_contract(&self, list: List) -> bool {
-        (1..=20).any(|slot| {
-            let id = self.word(list, slot);
-            if id == 0 {
-                return false;
-            }
-            let (age, r) = (self.p8(id, 1).wrapping_add(1), self.p8(id, 2));
-            i32::from(age) < i32::from(r) + 6
-                && i32::from(age) != i32::from(r) + 5
-                && age > 17
-                && self.p15(id, 0xD) == 1
-        })
+    /// The club's squad count (byte `+0x32`) falls by one (30F0-30FA).
+    fn drop_count(&mut self, club: u8) {
+        let at = CLUB_RECORD * usize::from(club.wrapping_sub(1)) + 0x32;
+        self.world.add_u8(Region::Clubs62, at, 0xFF);
     }
 
     /// `06E8:3123(list, caller's frame)`: the ageing of one list of twenty squad words; `human` is the caller's flag.
@@ -333,8 +321,14 @@ impl<'a> Players<'a> {
                     self.age_penalty(id);
                     let v = self.p8(id, 4);
                     self.set_p15(id, 9, v);
+                } else if i32::from(age) != i32::from(r) + 5 && age > 17 && self.p15(id, 0xD) == 1 {
+                    // [confirmed: F171 item 4, F387 item 1] `30CB` asks "offer him a contract (Y/N)"; the headless week
+                    // presses N, the oracle's key: `67BD` releases him and the club's count falls by one
+                    let club = self.p8(id, 0);
+                    self.release(list, slot);
+                    self.drop_count(club);
                 }
-                // a human club's stayer: the notice at `a = r + 5` (a screen) or the contract decision (refused by `run`)
+                // a human club's stayer at `a = r + 5` only sees the notice (a screen)
             } else if !human {
                 let (club, position) = (self.p8(id, 0), self.p8(id, 6));
                 // the replacement takes the slot, then the old id's records are zeroed (3295, 329D)
@@ -376,33 +370,11 @@ impl<'a> Players<'a> {
         }
         Ok(())
     }
-
-    /// The lists the contract decision could be reached from, before anything changes.
-    fn reaches_any_contract(&self) -> bool {
-        (0..CLUBS).any(|i| {
-            let club = self.world.u8(Region::TableOrder, i);
-            if club == 0 || usize::from(club) > CLUBS || !self.is_human(club) {
-                return false;
-            }
-            let m = if club == self.world.u8(Region::HumanClubs, 0) {
-                1
-            } else {
-                2
-            };
-            self.reaches_contract(List::Club(club))
-                || self.reaches_contract(List::State(0x30 + 0x28 * m))
-        })
-    }
 }
 
 /// The season end's ageing (`06E8:32E3`, called by the new season's state head `01EF:2CD1`, week.md step 10).
-/// It stops with `Unported("06E8:30CB")`, before changing anything, when a human club's player would reach the contract decision.
 pub fn run(world: &mut GuestWorld, rng: &mut GameRng, _inputs: &Inputs) -> Result<(), Unported> {
-    let mut players = Players::new(world, rng)?;
-    if players.reaches_any_contract() {
-        return Err(Unported(CONTRACT));
-    }
-    players.age_all()
+    Players::new(world, rng)?.age_all()
 }
 
 fn fnv(bytes: &[u8]) -> u32 {
@@ -476,9 +448,6 @@ pub fn diff(input: &str) -> Option<String> {
         rng: &mut rng,
         tables: Tables::from_exe(diff_exe()?)?,
     };
-    if human && players.reaches_contract(List::Club(club)) {
-        return Some("unported".into());
-    }
     players.pass(List::Club(club), human).ok()?;
     let mut out: Vec<String> = (1..=20)
         .map(|k| w.u16(Region::Clubs62, at + 2 * (k - 1)).to_string())
