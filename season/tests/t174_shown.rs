@@ -266,8 +266,8 @@ fn both_settings_of_watch_match_reach_the_match_and_only_watch_off_runs_the_hold
         let mut m = world(44);
         m.world.set_u8(Region::State, 0xF2, watch);
         let (r, ds) = run(&mut m);
-        // after the substitution pass and `1D3A`, `7C3F` with `D074` set plays one step `DD02` and stops at `7B7B`; with it clear, `1C7E(1)`
-        let stop = if watch == 0 { "0AB9:7B7B" } else { "0AB9:1C7E" };
+        // after the substitution pass and `1D3A`, `7C3F` with `D074` set runs the minute loop to the half and stops at `7D53`; with it clear, `1C7E(1)`
+        let stop = if watch == 0 { "0AB9:7D53" } else { "0AB9:1C7E" };
         assert_eq!(r, Err(Unported(stop)), "watch {watch}");
         let held = (ds[0xD074], ds[0xD075], ds[0xDD64]) == (1, 1, 4);
         assert_eq!(held, watch == 0, "watch {watch}");

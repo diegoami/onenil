@@ -9,6 +9,7 @@
 //! Not reproduced (screens): `26C9:0A12`, `00D6`, `1998:02DF`, and `78B7`'s text.
 use crate::week::eligibility::cannot_play;
 use crate::week::headless::{chances, rate_side};
+use crate::week::match_play::{drive, event};
 use crate::week::pause::pause_prompt;
 use crate::week::substitutions;
 use crate::{GameRng, Unported};
@@ -29,12 +30,51 @@ fn set_word(ds: &mut [u8], at: usize, v: u16) {
     ds[(at + 1) & 0xFFFF] = b[1];
 }
 
-/// The rule differential's entry (`tools/diff_rules.py`; the spec is `tools/diff/T174_dd02.py`, which names the payload).
+/// `0AB9:7B7B` (F279 item 3): one tick of the clock; true when the half or the match has ended.
+///
+/// Nothing while `D0B8` is 0; a pause `D0B0` counts down. `D0B9` is set when `D0AE + D0B4` is 0; else `D0AE` drops (`D0B4` once `D0AE` is 0) and `D0B2` rises below 0x80. `D0B0` := `D0D28`.
+/// The end is `D0AE` = the signed byte `D0AC`, or `D0B9`: the event 0x3F (`D0B9`) or 0x40 (`1E14`), `CF51` := 0. The clock's display (`00D6`) and the whistle (`1998:01E0`, `00D6`) are not reproduced.
+pub fn clock(world: &GuestWorld, ds: &mut [u8]) -> bool {
+    if ds[0xD0B8] == 0 {
+        return false;
+    }
+    let pause = word(ds, 0xD0B0);
+    if pause > 0 {
+        set_word(ds, 0xD0B0, pause - 1);
+        return false;
+    }
+    let (left, added) = (word(ds, 0xD0AE), word(ds, 0xD0B4));
+    ds[0xD0B9] = u8::from(left.wrapping_add(added) == 0);
+    if ds[0xD0B9] == 0 {
+        if left > 0 {
+            set_word(ds, 0xD0AE, left - 1);
+        } else {
+            set_word(ds, 0xD0B4, added.wrapping_sub(1));
+        }
+        let elapsed = word(ds, 0xD0B2);
+        if elapsed < 0x80 {
+            set_word(ds, 0xD0B2, elapsed + 1);
+        }
+    }
+    let length = u16::from(ds[0x0D28]);
+    set_word(ds, 0xD0B0, length);
+    let half = i32::from(ds[0xD0AC] as i8);
+    if i32::from(word(ds, 0xD0AE)) != half && ds[0xD0B9] == 0 {
+        return false;
+    }
+    let code = if ds[0xD0B9] != 0 { 0x3F } else { 0x40 };
+    event(world, ds, 1, 0, 0, code);
+    set_word(ds, 0xCF51, 0);
+    true
+}
+
+/// The rule differential's entry (`tools/diff_rules.py`; the specs are `tools/diff/T174_dd02.py` and `T174_drive.py`, which name the payloads).
 pub fn diff(input: &str) -> Option<String> {
     use crate::machine::Machine;
     use onenil_campaign::world::{League, SAVE_SIZE};
     let mut words = input.split_whitespace();
-    if words.next()? != "step" {
+    let op = words.next()?;
+    if op != "step" && op != "drive" {
         return None;
     }
     let n: Vec<u32> = words
@@ -94,7 +134,8 @@ pub fn diff(input: &str) -> Option<String> {
         at += len;
     }
     let mut rng = crate::guest_rng();
-    match step(&mut m.world, &mut ds, &mut rng) {
+    let run = if op == "step" { step } else { drive };
+    match run(&mut m.world, &mut ds, &mut rng) {
         Ok(()) => {}
         Err(Unported(addr)) => return Some(format!("unported {addr}")),
     }
@@ -119,8 +160,28 @@ pub fn diff(input: &str) -> Option<String> {
         out.push(m.world.u8(Region::Players15, 15 * id + 8));
     }
     out.extend_from_slice(&m.world.u16(Region::Seed, 0).to_le_bytes());
+    if op == "drive" {
+        for (lo, len) in DRIVEN {
+            out.extend_from_slice(&ds[lo..lo + len]);
+        }
+    }
     Some(out.iter().map(|b| format!("{b:02x}")).collect())
 }
+
+/// The further cells `drive`'s answer carries: the clock's, `D0BA`, `CF53`, the events' `D146`, `D1C0`, `0380` and first records.
+const DRIVEN: [(usize, usize); 11] = [
+    (0xD0AE, 2),
+    (0xD0B2, 2),
+    (0xD0B4, 2),
+    (0xD0B9, 2),
+    (0xCF51, 2),
+    (0xCF53, 1),
+    (0xD09F, 1),
+    (0xD146, 80),
+    (0xD1C0, 4),
+    (0x0380, 2),
+    (0xA530, 56),
+];
 
 /// The data-segment cells the differential's payload carries, in its order.
 const CELLS: [(usize, usize); 17] = [
