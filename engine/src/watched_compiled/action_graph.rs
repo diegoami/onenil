@@ -117161,6 +117161,10 @@ pub(super) fn p_24bc_126d(c: &mut Cpu) -> Result<(), String> {
     }
 }
 pub(super) fn p_24bc_19a6(c: &mut Cpu) -> Result<(), String> {
+    // [designed] not generated: the season machine holds no clock (`projections::delay_wait`)
+    if c.inner_sites {
+        return super::projections::delay_wait(c);
+    }
     let mut label = 6566u16;
     loop {
         match label {
