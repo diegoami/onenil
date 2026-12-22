@@ -12,7 +12,7 @@
 //! [confirmed: archaeology F320, `01EF:29CE` and `1B55:26BD`] step 10 runs the board for both managers. It does nothing with
 //! the game record's byte `0xF3` 0 or without a club. Below 20 it counts the weeks in the manager's counter; then, in the
 //! entry's week, it takes the expectation; in week 58 it dismisses a manager whose entry is above the expectation plus 5 at a
-//! club of skill above 3 (`01EF:291E`, not ported: `Unported`).
+//! club of skill above 3 (`01EF:291E`, `week::leave`).
 //!
 //! [confirmed: archaeology F316, `01EF:3A66`; F271 `3622`; F255 item 3 `6C6B`] step 11 runs the job offers: a pending offer
 //! is answered and cleared; else, while the week is below `0x37`, a manager without a club draws `random(5)`, and from week 7
@@ -97,33 +97,55 @@ pub fn expectation(world: &GuestWorld, club: usize) -> Result<u16, Unported> {
     Ok(0x11_u16.wrapping_sub(skill).wrapping_add(add))
 }
 
-/// [confirmed: F320 item 2, `01EF:29CE(m)`] the board's look at manager `m` (1 or 2).
-pub fn board(world: &mut GuestWorld, m: usize) -> Result<(), Unported> {
+/// [confirmed: F320 item 2.3, `01EF:2A7F`-`2AAC`] `29CE(m)` with its dismissal: `291E` (`week::leave`), then the class byte of
+/// the staff entry indexed by the byte at `DS:DCB9 +` the manager's staff word becomes its half plus one. That byte is the
+/// human clubs' (`DCBA`, `DCBB`) or a byte of the block at `DCBC`.
+pub fn board(world: &mut GuestWorld, rng: &mut GameRng, m: usize) -> Result<(), Unported> {
+    if !verdict(world, m)? {
+        return Ok(());
+    }
+    crate::week::leave::leaving(world, rng, m)?;
+    let manager = usize::from(world.u16(Region::State, 3 + 2 * m));
+    let index = match manager {
+        0 => return Err(Unported("01EF:2A94 (the byte at DS:DCB9)")),
+        1 | 2 => world.u8(Region::HumanClubs, manager - 1),
+        k if k - 3 < Region::Dcbc.size() => world.u8(Region::Dcbc, k - 3),
+        _ => return Err(Unported("01EF:2A94 (past the block at DS:DCBC)")),
+    };
+    let at = 4 * usize::from(index) + 2;
+    let class = world.u8(Region::Dcc8, at);
+    world.set_u8(Region::Dcc8, at, (class >> 1).wrapping_add(1));
+    Ok(())
+}
+
+/// [confirmed: F320 item 2, `01EF:29CE(m)`] the board's look at manager `m` (1 or 2): the counter, the expectation, and in
+/// week 58 whether the manager is dismissed.
+pub fn verdict(world: &mut GuestWorld, m: usize) -> Result<bool, Unported> {
     let club = usize::from(world.u8(Region::HumanClubs, m - 1));
     if world.u8(Region::State, 0xF3) == 0 || club == 0 {
-        return Ok(());
+        return Ok(false);
     }
     let entry = 0x18 + 3 * m;
     let counter = world.u8(Region::State, entry + 1);
     if counter < 0x14 {
         world.set_u8(Region::State, entry + 1, counter + 1);
-        return Ok(());
+        return Ok(false);
     }
     let week = world.u8(Region::State, 0);
     if week == world.u8(Region::State, entry + 2) {
         let v = expectation(world, club)?;
         world.set_u8(Region::State, entry, v as u8);
-        return Ok(());
+        return Ok(false);
     }
     if week != 0x3A {
-        return Ok(());
+        return Ok(false);
     }
     let v = expectation(world, club)?.wrapping_add(5) as i16;
     let held = i16::from(world.u8(Region::State, entry));
     if held <= v || world.u8(Region::Clubs62, 62 * (club - 1) + 0x36) <= 3 {
-        return Ok(());
+        return Ok(false);
     }
-    Err(Unported("01EF:291E"))
+    Ok(true)
 }
 
 // ---- the job offers (01EF:3A66) ----
@@ -259,10 +281,10 @@ pub fn diff(input: &str) -> Option<String> {
                 w.set_u8(Region::Clubs62, 62 * (club - 1) + 0x36, v[7] as u8);
                 w.set_u8(Region::Clubs62, 62 * (club - 1) + 0x37, v[8] as u8);
             }
-            Some(match board(&mut w, m) {
-                Err(Unported("01EF:291E")) => "leave".into(),
+            Some(match verdict(&mut w, m) {
+                Ok(true) => "leave".into(),
                 Err(e) => e.0.into(),
-                Ok(()) => (0..3)
+                Ok(false) => (0..3)
                     .map(|k| w.u8(Region::State, 0x18 + 3 * m + k).to_string())
                     .collect::<Vec<_>>()
                     .join(" "),

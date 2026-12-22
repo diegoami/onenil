@@ -25,6 +25,7 @@ pub mod income;
 pub mod kit_colours;
 pub mod league_round;
 pub mod league_tail;
+pub mod leave;
 pub mod lineup_sort;
 pub mod managers;
 pub mod market;
@@ -193,6 +194,17 @@ pub fn advance(
     advance_with(world, rng, inputs, &mut matchday::Native)
 }
 
+/// The season's last week (`DS:A26A` kind 10).
+const LAST_WEEK: u8 = 0x3A;
+
+/// [confirmed: F523 item 8.7, `01EF:4E71`-`4EAD`] [designed: owner O13] the season's end, after the board in week 58: the
+/// question whether to save the full seasonal information is answered N (so `1B55:7991` is not called), then the clubs'
+/// scores and ranks (`25FD`) and the new season's head (`2CD1`, which leaves the week 0 and counts the season).
+fn season_turn(world: &mut GuestWorld, rng: &mut GameRng, inputs: &Inputs) -> Result<(), Unported> {
+    crate::season_end::clubs::run(world, rng, inputs)?;
+    crate::season_end::head::run(world, rng, inputs)
+}
+
 /// [designed: T173] `advance` with the matchday's hooks given: the machine (`Machine::advance`) passes its own
 /// (`hooks::MachineHooks`); `advance` passes the defaults, which refuse with the routines' addresses.
 pub fn advance_with(
@@ -217,10 +229,15 @@ pub fn advance_with(
     managers::run(world, rng, inputs)?;
     duty::run(world, rng, inputs)?;
     for manager in 1..=2 {
-        managers::board(world, manager)?;
+        managers::board(world, rng, manager)?;
+    }
+    if world.u8(Region::State, STATE_WEEK) == LAST_WEEK {
+        season_turn(world, rng, inputs)?;
     }
     managers::jobs(world, rng)?;
     awards::run(world, rng, inputs)?;
+    // 4D08 item 10 (F523): the manager's slot is 1 again
+    world.set_u8(Region::State, STATE_FLAG, 1);
     step13_flags(world);
     report.steps_run.push(13);
     Ok(report)

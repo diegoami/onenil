@@ -124,7 +124,7 @@ fn excluded(world: &GuestWorld) -> [usize; 2] {
 }
 
 /// [confirmed: F222 item 3, `01EF:2DDA`] sack: an entry other than 0 remembers its club and goes to the pool; the club's word of its kind clears.
-fn sack(world: &mut GuestWorld, id: usize, club: usize) {
+pub(crate) fn sack(world: &mut GuestWorld, id: usize, club: usize) {
     if id == 0 {
         return;
     }
@@ -136,7 +136,7 @@ fn sack(world: &mut GuestWorld, id: usize, club: usize) {
 }
 
 /// [confirmed: F222 item 3, `01EF:2E1C`] hire: the entry takes the club (the club it had is remembered) and is the club's word of its kind.
-fn hire(world: &mut GuestWorld, id: usize, club: usize) {
+pub(crate) fn hire(world: &mut GuestWorld, id: usize, club: usize) {
     let team = world.u8(Region::Dcc8, 4 * id);
     if team != 0 {
         world.set_u8(Region::Dcc8, 4 * id + 1, team);
@@ -148,7 +148,7 @@ fn hire(world: &mut GuestWorld, id: usize, club: usize) {
 
 /// [confirmed: F222 item 4, `01EF:2E68(kind)`] the pool entry: from `window + draw - 1` the first entry with no club that is
 /// neither of the two human managers' entries; past the window it starts again at its first entry.
-fn pool(world: &mut GuestWorld, rng: &mut GameRng, t: &Tables, kind: usize) -> usize {
+pub(crate) fn pool(world: &mut GuestWorld, rng: &mut GameRng, t: &Tables, kind: usize) -> usize {
     let draw = usize::from(rng.draw(world.image_mut(), 0xC7, "01EF:2E7E"));
     let base = usize::from(t.windows[kind]);
     let ex = excluded(world);
@@ -167,7 +167,7 @@ fn pool(world: &mut GuestWorld, rng: &mut GameRng, t: &Tables, kind: usize) -> u
 
 /// [confirmed: F222 item 5, `01EF:23B9`] a computer club with both words set puts the better of its two staff members first: the
 /// 4-byte entries, the names and the two other tables' bytes are exchanged, the first's kind byte is 0, the second's 1.
-fn order(world: &mut GuestWorld, club: usize) {
+pub(crate) fn order(world: &mut GuestWorld, club: usize) {
     if is_human(world, club) {
         return;
     }
