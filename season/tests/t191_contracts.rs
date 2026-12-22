@@ -301,22 +301,43 @@ fn the_weekly_pass_over_a_squad() {
         ),
         (0, 2)
     );
-    // a young player's last week is unread
+    // a young player's last week: the wage screen draws the demand twice, and Esc releases him
     let mut w = world();
     w.set_u8(Region::Players8, 41, 17);
     w.set_u8(Region::Players15, 75 + 0xC, 1);
+    w.set_u16(Region::Clubs62, 0, 5);
+    w.set_u8(Region::Clubs62, 0x32, 12);
+    let mut rng = guest_rng();
+    rng.attach_trace();
+    squad_pass(
+        &mut w,
+        &mut rng,
+        &t,
+        1,
+        &[5],
+        &mut |_| panic!("not the senior contract screen"),
+        &mut Vec::new(),
+    )
+    .unwrap();
+    let draws: Vec<(String, u16)> = rng
+        .take_trace()
+        .unwrap()
+        .into_iter()
+        .map(|r| (r.site, r.n))
+        .collect();
     assert_eq!(
-        squad_pass(
-            &mut w,
-            &mut guest_rng(),
-            &t,
-            1,
-            &[5],
-            &mut accept_default,
-            &mut Vec::new()
-        ),
-        Err(Unported("06E8:3B6B"))
+        draws,
+        [("1B55:49F4".to_string(), 6), ("1B55:49FC".to_string(), 6)]
     );
+    assert_eq!(
+        (
+            w.u8(Region::Players8, 41),
+            w.u8(Region::Players15, 75 + 0xD)
+        ),
+        (0, 0)
+    );
+    assert_eq!(w.u16(Region::Clubs62, 0), 0);
+    assert_eq!(w.u8(Region::Clubs62, 0x32), 11);
 }
 
 // ---- the witnessed default renewals, from the player's own executable ----
