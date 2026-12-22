@@ -17,12 +17,15 @@
 //! [designed: T174] `D1D0..D3` hold the platform's interrupt vector, which this rebuild does not model: they are written with the value the week oracle's harness answers (`F000:CBE0`). A shown match that reaches a
 //! callee no finding reads stops there with `Unported(addr)`: here `0AB9:D5D6` (the editor, F22 only names it); `1B55:284E` and the match proper `E008` follow.
 use crate::week::computer_team;
+use crate::week::eligibility::cannot_play;
 use crate::week::income;
 use crate::week::kit_colours::kit_colours_ds;
 use crate::week::lineup_sort::lineup_sort;
 use crate::week::matchday::Fixture;
+use crate::week::pause::pause_prompt;
 use crate::week::scene_fill::entry_setup;
 use crate::week::staff_ratings;
+use crate::week::team_screen::team_screen;
 use crate::{GameRng, Inputs, Unported};
 use onenil_campaign::guest::{GuestWorld, Region};
 
@@ -138,8 +141,35 @@ pub fn play(
     ds[0xD1CC] = 0;
     ds[0xD074] = 0;
     ds[0xD075] = 0;
-    // `0AB9:D5D6(1)`: not read
-    Err(Unported("0AB9:D5D6"))
+    // `0AB9:D5D6(1)` on O10's path (F285, F494)
+    team_screen(world, ds)?;
+    // F380 item 5: each side's squad bytes `DS:D197 + 20 side + place` := `p15[6]` of the players; the substitutes beyond the eleven who cannot play lower `DS:D6E0 + side`
+    for side in 0..2usize {
+        let club = usize::from(word(ds, D6E4 + 2 * side) as u8);
+        if !(1..=176).contains(&club) {
+            return Err(Unported("0AB9:E1F2 (no club)"));
+        }
+        let squad =
+            |w: &GuestWorld, k: usize| w.u16(Region::Clubs62, 62 * (club - 1) + 2 * (k - 1));
+        for k in 1..=20usize {
+            let id = squad(world, k);
+            if id != 0 {
+                ds[0xD197 + 20 * side + k] = world.u8(Region::Players15, 15 * usize::from(id) + 6);
+            }
+        }
+        let n = usize::from(ds[0xD6E0 + side]);
+        for k in 12..=n + 11 {
+            if k <= 20 && cannot_play(world, squad(world, k)) {
+                ds[0xD6E0 + side] = ds[0xD6E0 + side].wrapping_sub(1);
+            }
+        }
+    }
+    // F380 item 6: with the byte `+0xF2` of `DS:D7D2`'s record 0, the hold and `DB68`
+    if world.u8(Region::State, 0xF2) == 0 {
+        ds[0xD0B8] = 1;
+        pause_prompt(ds)?;
+    }
+    Err(Unported("0AB9:E008"))
 }
 
 /// `0AB9:A23C(side)` (F338): one side's strategy flags.

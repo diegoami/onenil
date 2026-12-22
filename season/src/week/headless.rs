@@ -56,7 +56,7 @@ pub(crate) fn bonus(world: &GuestWorld, club: u8) -> u16 {
 }
 
 /// `1B55:50EB(club, side, flag)` (F09 items 1-2): the side's four values from the club's eleven.
-fn rate_side(
+pub(crate) fn rate_side(
     world: &GuestWorld,
     ds: &mut [u8],
     club: u8,

@@ -1,7 +1,7 @@
 """[designed: T174; the rules are archaeology's F324 (`0AB9:DB68`, `1998:0B76`)] The pause prompt `0AB9:DB68` and the substitutions' count `1998:0B76` against the listing run as machine code.
 
 The oracle runs `0AB9:DB68` and `1998:0B76` from archaeology's committed listing bytes under Unicorn (docs/handover.md, "Running a routine from the listing's bytes"); the two display calls the prompt makes (`232A:041B`)
-and the match screen (`1998:045C`, F383, not ported here) are `retf n` stubs, and a run that reaches `045C` answers `unported`, as the port does. The port answers the same payloads through `week::pause::diff`.
+and the line-up screen (`1998:045C`, F383: its own writes `DD64`, `DE88` are not compared) are `retf n` stubs. The port answers the same payloads through `week::pause::diff`.
 
   pause  D074 D075 D0AE(2) D0B9 D0B8 D1CC D6DD  table(256 bytes from 0D58 - 128)
   -> `D074 D075 D1CC` after `DB68` and `0B76`'s word
@@ -60,12 +60,7 @@ class Machine:
         uc.mem_write(0xF000 * 16, b"\xf4")
         self.hole = traps.near(root, 0x0AB9)
         uc.mem_write(0x0AB9 * 16 + self.hole, b"\xf4")
-        self.unported = False
-        uc.hook_add(unicorn.UC_HOOK_CODE, self._hook, begin=0x1998 * 16 + 0x045C, end=0x1998 * 16 + 0x045C)
         self.uc = uc
-
-    def _hook(self, uc, address, size, user):
-        self.unported = True
 
     def _start(self, v, entry, near):
         uc, X = self.uc, self.X
@@ -94,13 +89,9 @@ class Machine:
 
     def run(self, v):
         uc = self.uc
-        self.unported = False
         ds = self._start(v, (0x1998, 0x0B76), False)
         count = uc.reg_read(self.X.UC_X86_REG_AX) & 0xFFFF
-        self.unported = False
         ds = self._start(v, (0x0AB9, 0xDB68), True)
-        if self.unported:
-            return "unported"
         d = bytes(uc.mem_read(ds, 0x10000))
         return "%d %d %d %d" % (d[0xD074], d[0xD075], d[0xD1CC], count)
 
