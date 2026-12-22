@@ -3,8 +3,8 @@
 //! tests read the player's own saves and skip without them (rule 14).
 use onenil_campaign::guest::{GuestWorld, Region};
 use onenil_campaign::world::{League, SAVE_SIZE};
-use onenil_season::season_end::players::{aged_rating, run, List, Players, CONTRACT};
-use onenil_season::{guest_rng, Inputs, Unported};
+use onenil_season::season_end::players::{aged_rating, run, Players};
+use onenil_season::{guest_rng, Inputs};
 
 /// [designed: T237] The data-segment bytes these scenarios read, stated here: the age and rating bases,
 /// five contract terms and a few name classes; no table of the original is copied.
@@ -93,25 +93,28 @@ fn age_all(w: &mut GuestWorld) {
     Players::new(w, &mut rng).unwrap().age_all().unwrap();
 }
 
+/// [confirmed: F171 item 4, F387 item 1] a human club's player who stays, over 17, with the contract flag 1 is asked about a
+/// contract (`30CB`); the headless N releases him: his records and his word are zeroed and the count falls. At the notice age
+/// (`a == r + 5`) he is only shown a screen.
 #[test]
-fn the_step_is_ported_and_stops_where_the_contract_decision_would_be() {
+fn the_youth_question_is_answered_no_and_releases_him() {
     let mut w = world();
     assert!(run(&mut w, &mut guest_rng(), &Inputs::default()).is_ok());
-    // a human club's player who stays, over 17, with the contract flag 1: 06E8:30CB (3082 is not read)
     let mut w = world();
     w.set_u8(Region::HumanClubs, 0, 5);
     player(&mut w, 5, 0, 81, 24, 26, 120, 3);
     w.set_u8(Region::Players15, 15 * 81 + 0xD, 1);
-    let before = w.image().to_vec();
-    assert_eq!(
-        run(&mut w, &mut guest_rng(), &Inputs::default()),
-        Err(Unported(CONTRACT))
-    );
-    assert_eq!(w.image(), &before[..], "nothing changed before the refusal");
-    // the same player at the notice age (a == r + 5) is only a screen
+    w.set_u8(Region::Clubs62, 62 * 4 + 0x32, 12);
+    run(&mut w, &mut guest_rng(), &Inputs::default()).unwrap();
+    assert_eq!(w.u16(Region::Clubs62, 62 * 4), 0);
+    assert_eq!(w.u8(Region::Clubs62, 62 * 4 + 0x32), 11);
+    assert_eq!((p8(&w, 81, 0), p8(&w, 81, 1), p15(&w, 81, 0xD)), (0, 0, 0));
+    let mut w = world();
+    w.set_u8(Region::HumanClubs, 0, 5);
     player(&mut w, 5, 0, 81, 30, 26, 120, 3);
     w.set_u8(Region::Players15, 15 * 81 + 0xD, 1);
-    assert!(run(&mut w, &mut guest_rng(), &Inputs::default()).is_ok());
+    run(&mut w, &mut guest_rng(), &Inputs::default()).unwrap();
+    assert_eq!(w.u16(Region::Clubs62, 62 * 4), 81);
 }
 
 /// F171 item 2, F172 item 1: the ageing of a stayer, and the draw order (the fitness first, then `p15[6]`).
@@ -258,19 +261,6 @@ fn a_human_managers_second_list_is_aged_too() {
     assert_eq!(w.u8(Region::State, 4), 2);
 }
 
-#[test]
-fn contract_check_is_per_list() {
-    let mut w = world();
-    w.set_u8(Region::HumanClubs, 0, 5);
-    player(&mut w, 5, 0, 81, 24, 26, 120, 3);
-    w.set_u8(Region::Players15, 15 * 81 + 0xD, 1);
-    let mut rng = guest_rng();
-    let p = Players::new(&mut w, &mut rng).unwrap();
-    assert!(p.reaches_contract(List::Club(5)));
-    assert!(!p.reaches_contract(List::Club(6)));
-    assert!(p.is_human(5) && !p.is_human(6));
-}
-
 // --- the corpus (the player's own saves; skipped without them, rule 14) ---------------------------------
 
 fn originals() -> Option<std::path::PathBuf> {
@@ -323,18 +313,10 @@ fn the_ageing_rules_hold_on_every_saved_squad() {
         eprintln!("skipped: no saves under .cache (rule 14)");
         return;
     };
-    let (mut stayers, mut computer_retirees, mut human_retirees, mut refused) = (0, 0, 0, 0);
+    let (mut stayers, mut computer_retirees, mut human_retirees, mut released) = (0, 0, 0, 0);
     for (name, saved) in corpus(&root) {
         let mut w = saved.clone();
-        if run(&mut w, &mut guest_rng(), &Inputs::default()) == Err(Unported(CONTRACT)) {
-            assert_eq!(
-                w.image(),
-                saved.image(),
-                "{name}: nothing changed before the refusal"
-            );
-            refused += 1;
-            continue;
-        }
+        run(&mut w, &mut guest_rng(), &Inputs::default()).unwrap();
         let humans = [
             saved.u8(Region::HumanClubs, 0),
             saved.u8(Region::HumanClubs, 1),
@@ -347,6 +329,17 @@ fn the_ageing_rules_hold_on_every_saved_squad() {
                 }
                 let (age, r) = (p8(&saved, id, 1).wrapping_add(1), p8(&saved, id, 2));
                 let human = humans.contains(&(c as u8));
+                // `30CB` answered N releases him
+                if human
+                    && age > 17
+                    && p15(&saved, id, 0xD) == 1
+                    && i32::from(age) < i32::from(r) + 6
+                    && i32::from(age) != i32::from(r) + 5
+                {
+                    released += 1;
+                    assert_eq!(w.u16(Region::Clubs62, 62 * (c - 1) + 2 * slot), 0);
+                    continue;
+                }
                 if i32::from(age) < i32::from(r) + 6 {
                     stayers += 1;
                     assert_eq!(p8(&w, id, 1), age, "{name}: club {c} id {id}");
@@ -386,8 +379,8 @@ fn the_ageing_rules_hold_on_every_saved_squad() {
             }
         }
     }
-    eprintln!("stayers {stayers}, computer retirees {computer_retirees}, human retirees {human_retirees}, refused {refused}");
-    assert!(stayers > 0 || refused > 0);
+    eprintln!("stayers {stayers}, computer retirees {computer_retirees}, human retirees {human_retirees}, released {released}");
+    assert!(stayers > 0 || released > 0);
 }
 
 /// F176/F177 against the pair: from the week-56 game the pass retires the same human player the original's week-0 save

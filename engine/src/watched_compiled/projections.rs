@@ -140,8 +140,9 @@ pub(super) fn menu_template(c: &mut Cpu) -> Result<(), String> {
         && c.watch_tick > 0
         && c.watch_pending.is_none()
         && c.read(c.r[11], 0xD0AE, 16)? == 0;
+    // [confirmed:T41] the copy writes only the destination page: on the season machine's path, any template and caller
     if c.watch_trace.is_none()
-        || !(((supported || editor_template) && header == 0xDD5C) || footer)
+        || !(c.inner_sites || ((supported || editor_template) && header == 0xDD5C) || footer)
         || header_segment != c.r[11]
         || template_segment != c.r[11]
     {
@@ -373,11 +374,14 @@ pub(super) fn menu_fixture_title(c: &mut Cpu) -> Result<(), String> {
     let week = c.read(ss, sp.wrapping_add(4), 8)?;
     let stage = c.read(ss, sp.wrapping_add(6), 8)?;
     let (output, segment) = c.far(ss, sp.wrapping_add(8))?;
-    if c.watch_trace.is_none()
-        || c.call_chain().last().copied() != Some((0x0AB9, 0xD75D))
-        || !matches!((week, stage), (6, 0) | (1, 1) | (54, 0))
-        || segment != ss
-        || output != c.r[5].wrapping_sub(0x106)
+    // [confirmed:T41] `142B` writes only its own scratch and the title's text: on the season machine's path, where no
+    // screen is read back, the call writes nothing
+    if !c.inner_sites
+        && (c.watch_trace.is_none()
+            || c.call_chain().last().copied() != Some((0x0AB9, 0xD75D))
+            || !matches!((week, stage), (6, 0) | (1, 1) | (54, 0))
+            || segment != ss
+            || output != c.r[5].wrapping_sub(0x106))
     {
         return Err("fixture title outside proven presentation caller/arguments".into());
     }
@@ -399,14 +403,32 @@ pub(super) fn continue_menu_key(c: &mut Cpu) -> Result<(), String> {
         && c.watch_tick > 0
         && c.watch_pending.is_none()
         && c.read(c.r[11], 0xD0AE, 16)? == 0;
+    // [designed: owner O9] in the penalty shoot-out (`E008`'s call of `8434`, on the season machine's path) the human
+    // answers each screen with Return: the first name of the list, from the top
+    let shoot_out = c.inner_sites && chain.contains(&(0x0AB9, 0xE101)) && !halftime;
     if c.watch_trace.is_none()
-        || !(halftime || final_screen || (players && c.replacement.is_some()))
+        || !(halftime || final_screen || shoot_out || (players && c.replacement.is_some()))
     {
         return Err("external menu input outside proven halftime/final controller".into());
     }
     let ss = c.r[10];
     let ds = c.r[11];
     c.pc = (0x24BC, 0x0C1A);
+    // [confirmed: listing `24BC:0C1A`-`0C3B`] a key pushed back (`DS:DE8E` counts them, `DE90 ..` holds them) is taken
+    // first, the queue moved down
+    if shoot_out && c.read(ds, 0xDE8E, 16)? != 0 {
+        let key = c.read(ds, 0xDE90, 16)?;
+        for k in 0..9u16 {
+            let next = c.read(ds, 0xDE92 + 2 * k, 16)?;
+            c.write(ds, 0xDE90 + 2 * k, 16, next)?;
+        }
+        let left = c.read(ds, 0xDE8E, 16)? - 1;
+        c.write(ds, 0xDE8E, 16, left)?;
+        c.write(ds, 0xDE88, 16, key)?;
+        c.write(ds, 0xDE8A, 16, key)?;
+        c.r[0] = key;
+        return c.ret(true, 0);
+    }
     if c.read(ds, 0xDE8E, 16)? != 0 || c.read(ds, 0xDE8C, 16)? != 0 {
         return Err("external menu input requires empty original key queues".into());
     }
@@ -421,6 +443,8 @@ pub(super) fn continue_menu_key(c: &mut Cpu) -> Result<(), String> {
         // [confirmed:T41/final-footer-r0001] Original Week.play presses n;
         // E1C8 uppercases it and E1EA exits the finished match screen.
         (110, None, "finish_match")
+    } else if shoot_out {
+        (2, None, "shoot_out")
     } else {
         // At0C17 entry BP belongs to099B;its saved BP is the0F8B frame.
         let menu_bp = c.read(ss, c.r[5], 16)?;

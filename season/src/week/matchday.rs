@@ -22,7 +22,7 @@
 //!
 //! The matchday's transients are the walk's own (`Report`): the list, `DS:D084`, and the match gate `DS:D6DD`,
 //! which `E5EF` sets and which is an argument and a result here (the week's machine state is T237's).
-use crate::week::schedule_kind;
+use crate::week::{schedule_kind, team_repair};
 use crate::{GameRng, Inputs, Unported};
 use onenil_campaign::guest::{GuestWorld, Region};
 
@@ -54,6 +54,10 @@ pub struct Report {
 
 /// The routines the matchday calls that other tasks port. The defaults refuse with the routine's address.
 pub trait Hooks {
+    /// `DS:D142[1]`, `[2]`: the best player of each human manager's last match (`0AB9:B42E`), 0 when none was watched.
+    fn best_players(&mut self) -> [u16; 2] {
+        [0, 0]
+    }
     /// `0AB9:E5EF(shown)`: the preparation of a fixture; returns the match gate `DS:D6DD`.
     fn prepare(
         &mut self,
@@ -114,8 +118,14 @@ pub trait Hooks {
     ) -> Result<(), Unported> {
         Err(Unported("1998:1897"))
     }
-    /// `0AB9:E87A`: the cup weeks' tail.
-    fn cup_tail(&mut self, _world: &mut GuestWorld, _rng: &mut GameRng) -> Result<(), Unported> {
+    /// `0AB9:E87A`: the cup weeks' tail, over the week's fixture list.
+    fn cup_tail(
+        &mut self,
+        _world: &mut GuestWorld,
+        _rng: &mut GameRng,
+        _list: &[u8],
+        _week: u8,
+    ) -> Result<(), Unported> {
         Err(Unported("0AB9:E87A"))
     }
 }
@@ -222,6 +232,7 @@ pub fn play_week(
     for i in 0..list.len() {
         let f = fixture(i, world);
         if unplayed(world, f.club, week) && flagged(world, f.club, f.opponent) {
+            repair_human_teams(world, &f)?;
             gate = hooks.prepare(world, &f, true)?;
             hooks.shown_match(world, rng, &f)?;
             hooks.result(world, rng, &f)?;
@@ -231,6 +242,7 @@ pub fn play_week(
     for i in 0..list.len() {
         let f = fixture(i, world);
         if unplayed(world, f.club, week) {
+            repair_human_teams(world, &f)?;
             gate = hooks.prepare(world, &f, false)?;
             hooks.selection(world, f.club)?;
             hooks.selection(world, f.opponent)?;
@@ -253,9 +265,24 @@ pub fn play_week(
             hooks.squad_pass(world, rng, club, goals_for, goals_against, gate)?;
         }
     } else {
-        hooks.cup_tail(world, rng)?;
+        hooks.cup_tail(world, rng, &list, week)?;
     }
     Ok(Report { list, d084 })
+}
+
+/// [designed: owner O8, T241] before a fixture's preparation, a human club whose first eleven the original would refuse is repaired by
+/// `first-eligible-remaining-v2` (`team_repair`): the headless week has nobody to choose.
+fn repair_human_teams(world: &mut GuestWorld, f: &Fixture) -> Result<(), Unported> {
+    let humans = [
+        world.u8(Region::HumanClubs, 0),
+        world.u8(Region::HumanClubs, 1),
+    ];
+    for club in [f.club, f.opponent] {
+        if club != 0 && humans.contains(&club) {
+            team_repair::repair_club(world, club)?;
+        }
+    }
+    Ok(())
 }
 
 /// Step 2 of the week: `0AB9:EAB6` on the week the world holds, with the ported routines and the other
@@ -374,7 +401,13 @@ pub fn diff(input: &str) -> Option<String> {
             self.0.push(format!("Q{club}:{goals_for}:{goals_against}"));
             Ok(())
         }
-        fn cup_tail(&mut self, _: &mut GuestWorld, _: &mut GameRng) -> Result<(), Unported> {
+        fn cup_tail(
+            &mut self,
+            _: &mut GuestWorld,
+            _: &mut GameRng,
+            _: &[u8],
+            _: u8,
+        ) -> Result<(), Unported> {
             self.0.push("T".into());
             Ok(())
         }

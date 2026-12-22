@@ -11,13 +11,8 @@
 //! [designed] The match gate `DS:D6DD` is a transient of the matchday (`0AB9:E5EF`), not a field of the
 //! save: it is an argument here. [confirmed: F195] a byte of goals-for of `0xFF` is the "no result" value.
 //!
-//! `1998:15FA` is `Squads::no_fixture_pass`; `human_squads.rs` (a stub of T169) is left as it is: its routine,
-//! `1998:15FA`, is called from here, and `16B1` is the unread one.
-//!
-//! Not ported: `1998:16B1`, the human managers' weekly pass (step 6), which no finding reads (F194: "`16B1`:
-//! not read"; the oracle's anchor says only that it moves byte +6 and calls `14A5`, `154E`, `12BE`);
-//! `run` returns `Unported("1998:16B1")` before it changes anything. The third caller of `1897`,
-//! `0AB9:ED56`, is not read either (F195).
+//! Step 6 (`run`) is `1998:16B1` for the two managers (`Squads::manager_pass`, F359, T174) and then `1998:15FA` (`Squads::no_fixture_pass`); `human_squads.rs` (a stub of T169) is left as it is. The third caller of `1897`,
+//! `0AB9:ED56`, is not read (F195).
 use crate::{GameRng, Inputs, Unported};
 use onenil_campaign::guest::{GuestWorld, Region};
 
@@ -447,6 +442,51 @@ impl<'a> Squads<'a> {
         }
     }
 
+    /// `1998:16B1(m)` (F359 item 3), manager `m` = 1, 2: nothing without a club. For each non-empty slot 1 ..= 20 of the manager's second squad (`[DS:D7D2] + 0x28 m + 0x2E + 2 k`):
+    /// the form `p15[6]` (less 1 when `p15[8]` is 0, else `random(2)` less `random(DS:0D74[young])`, the latter drawn first; `0DAE`), the fitness step `14A5` (its flag: the match day for the young, a rest day for the others), and on a match day `154E(young)` and `12BE`.
+    pub fn manager_pass(&mut self, m: usize) -> Result<(), Unported> {
+        let club = usize::from(self.world.u8(Region::HumanClubs, m - 1));
+        if club == 0 {
+            return Ok(());
+        }
+        let week = usize::from(self.world.u8(Region::State, 0));
+        let at = (174 * club + 3 * week).wrapping_sub(176);
+        let match_day = self
+            .world
+            .region(Region::Clubs174)
+            .get(at)
+            .copied()
+            .unwrap_or(0)
+            != 0;
+        for k in 1..=20usize {
+            let id = self.world.u16(Region::State, 0x28 * m + 0x2E + 2 * k);
+            if id == 0 {
+                continue;
+            }
+            let young = self.p8(id, 1) < 0x12;
+            let form = self.p15(id, 6);
+            let next = if self.p15(id, 8) == 0 {
+                i32::from(form as i8) - 1
+            } else {
+                let weight = self
+                    .world
+                    .ds(0x0D74 + usize::from(young), 1)
+                    .ok_or(Unported("DS:0D74 (no 1-0.EXE attached)"))?[0];
+                let against = self.draw(u16::from(weight), "1998:17A9");
+                let for_it = self.draw(2, "1998:17B1");
+                i32::from(form as i8) + i32::from(for_it) - i32::from(against)
+            };
+            // `0DAE` clamps the signed low byte to 1 ..= 32
+            self.set_p15(id, 6, form_clamp(i32::from(next as u8 as i8)));
+            self.player_step(id, young == match_day);
+            if match_day {
+                self.rating_step(id, young);
+                self.card_pass(id);
+            }
+        }
+        Ok(())
+    }
+
     /// `1998:15FA` (week.md step 6, second half): for every club 1 ..= 176 without a fixture this week (the
     /// opponent byte of its calendar entry is 0), every non-empty slot whose `p15[8]` is 0 takes the injury
     /// step and, if it recovers, `p15[8] := p15[7]`.
@@ -480,10 +520,14 @@ impl<'a> Squads<'a> {
     }
 }
 
-/// Step 6 (`01EF:4D08`): `1998:16B1` for the human managers, then `1998:15FA`. `16B1` is not read by any
-/// finding: the step is refused at it, before anything changes.
-pub fn run(_world: &mut GuestWorld, _rng: &mut GameRng, _inputs: &Inputs) -> Result<(), Unported> {
-    Err(Unported(ROUTINE))
+/// Step 6 (`01EF:4D08`, 4E14-4E2C): `1998:16B1` for the managers 1 and 2 (F359), then `1998:15FA`.
+pub fn run(world: &mut GuestWorld, rng: &mut GameRng, _inputs: &Inputs) -> Result<(), Unported> {
+    let mut squads = Squads::new(world, rng)?;
+    for m in 1..=2 {
+        squads.manager_pass(m)?;
+    }
+    squads.no_fixture_pass();
+    Ok(())
 }
 
 /// [designed: T237] The differential reads the data-segment bytes from the player's own `1-0.EXE` in
@@ -496,12 +540,70 @@ fn diff_exe() -> Option<&'static onenil_campaign::exe::Exe> {
         .as_ref()
 }
 
+/// `16B1`'s differential (the spec is `tools/diff/T174_16b1.py`): `manager m seed week club opponent staff`, the manager's 20 squad words, then 20 players x (8 + 15 bytes); the answer is the 20 players' rows and the seed.
+fn diff_manager(input: &str) -> Option<String> {
+    use crate::machine::Machine;
+    use onenil_campaign::world::{League, SAVE_SIZE};
+    let n: Vec<u32> = input
+        .split_whitespace()
+        .skip(1)
+        .map(|w| w.parse().ok())
+        .collect::<Option<Vec<u32>>>()?;
+    if n.len() != 6 + 20 + 20 * 23 {
+        return None;
+    }
+    let (m, seed, week, club) = (n[0] as usize, n[1] as u16, n[2] as u8, n[3] as u8);
+    let (opponent, staff) = (n[4] as u8, n[5] as u8);
+    let mut save = vec![0u8; SAVE_SIZE];
+    save[0] = 9;
+    save[1..3].copy_from_slice(&1995u16.to_le_bytes());
+    let pool = 40usize;
+    let mut data = vec![0u8; 16_299 + pool + 1 + 7_844 + 3_921 * 2 + 176 * 2 + 528 + 3_920 * 2];
+    data[..3].copy_from_slice(&save[..3]);
+    data[4..6].copy_from_slice(&(pool as u16).to_le_bytes());
+    let exe = std::sync::Arc::new(onenil_campaign::exe::Exe::for_differential()?);
+    let mut machine = Machine::load(exe, League::new(data).ok()?, save).ok()?;
+    machine.set_u16(0xA51C, seed);
+    let world = &mut machine.world;
+    world.set_u8(Region::State, 0, week);
+    world.set_u8(Region::HumanClubs, m - 1, club);
+    if club != 0 {
+        let at = 174 * (usize::from(club) - 1) + 3 * (usize::from(week) - 1) + 1;
+        world.set_u8(Region::Clubs174, at, opponent);
+    }
+    // every player's club is 3: its record names the staff entry 5
+    world.set_u16(Region::Clubs62, CLUB_RECORD * 2 + CLUB_STAFF, 5);
+    world.set_u8(Region::Dcc8, 4 * 5 + 2, staff);
+    for k in 0..20usize {
+        world.set_u16(Region::State, 0x28 * m + 0x30 + 2 * k, n[6 + k] as u16);
+        let rec = &n[26 + 23 * k..26 + 23 * (k + 1)];
+        for i in 0..8 {
+            world.set_u8(Region::Players8, 8 * (k + 1) + i, rec[i] as u8);
+        }
+        for i in 0..15 {
+            world.set_u8(Region::Players15, 15 * (k + 1) + i, rec[8 + i] as u8);
+        }
+    }
+    let mut rng = crate::guest_rng();
+    Squads::new(world, &mut rng).ok()?.manager_pass(m).ok()?;
+    let mut out = Vec::new();
+    for k in 1..=20usize {
+        out.extend((0..8).map(|i| machine.world.u8(Region::Players8, 8 * k + i)));
+        out.extend((0..15).map(|i| machine.world.u8(Region::Players15, 15 * k + i)));
+    }
+    out.extend_from_slice(&machine.world.u16(Region::Seed, 0).to_le_bytes());
+    Some(out.iter().map(|b| format!("{b:02x}")).collect())
+}
+
 /// The rule differential's entry (`tools/diff_rules.py`, T168; the spec is `tools/diff/T175.py`): one payload
 /// line, one answer line, on the arithmetic of F194 and F195 (the shape of archaeology's `runs/T197` and
 /// `runs/T198`): `clamp age rating physio v`, `rest age rating physio v r3 r2`, `play age rating physio v r2 r8`,
 /// `injury v injury age rating physio r2 r8 rd`, `cards b`, `form v`, `reserve position group slot human`,
 /// `scorer group weight_draw rating_draw`.
 pub fn diff(input: &str) -> Option<String> {
+    if input.starts_with("manager ") {
+        return diff_manager(input);
+    }
     let t = &Tables::from_exe(diff_exe()?)?;
     let mut words = input.split_whitespace();
     let op = words.next()?;

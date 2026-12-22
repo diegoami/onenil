@@ -13,6 +13,7 @@ The oracle runs `06E8:1384` with `1081`, `102E`, `08A3`, `1B55:1ADA` (`17F9`, `1
 import importlib.util
 import random
 from pathlib import Path
+import traps  # the shared trap helper (tools/diff/traps.py)
 
 TASK = "T188"
 RULE = "week::european"
@@ -39,6 +40,11 @@ def _adv(cal, score, c, w1, w2):
     if gf == ga and (sc(c, away) & 15) > (sc(c, home) >> 4):
         return True
     return gf == ga and (sc(c, away) & 15) == (sc(c, home) >> 4) and cal[c][w2 - 1][2] >> 4 == 8
+
+
+def trap_addresses(root):
+    """The return addresses this spec halts on, as (segment, offset); `tools/test_diff_traps.py` checks them against the listing."""
+    return [(FAR_HOLE, 0)]
 
 
 def states(n, seed):

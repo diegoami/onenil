@@ -10,7 +10,6 @@ use onenil_season::week::blank_world;
 use onenil_season::week::finance::WageTables;
 use onenil_season::week::human_contracts::{new_offer, sign};
 use onenil_season::week::new_players::diff_tables as player_tables;
-use onenil_season::Unported;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -223,11 +222,65 @@ fn the_arrival_overflows_into_the_managers_own_list() {
     assert!(squad_is_full(&w, 1));
 }
 
-/// [confirmed: F208 item 4] sales are unported (A7); a bid on the other human manager's player is the two-manager path (O5).
+/// Player 3 of the human's club 1, with `contract` years left, and the percentages `DS:037A ..` (110, 100, 90).
+fn sale_world(contract: u8) -> GuestWorld {
+    let mut w = world().with_exe(Arc::new(Exe::synthetic(&[(0x37A, &[110, 100, 90])])));
+    w.set_u8(Region::Players8, 8 * 3, 1);
+    w.set_u8(Region::Players8, 8 * 3 + 4, 120);
+    w.set_u8(Region::Players8, 8 * 3 + 7, 3);
+    w.set_u8(Region::Players15, 15 * 3 + 0xC, contract);
+    w.set_u8(Region::Players15, 15 * 3 + 0xD, 2);
+    w
+}
+
+fn sell_3(w: &mut GuestWorld) -> (bool, Vec<String>) {
+    let mut rng = guest_rng();
+    rng.attach_trace();
+    let sold = sale(w, &mut rng, &diff_tables(), &player_tables(), 3, 2).unwrap();
+    let sites = rng.take_trace().unwrap().into_iter().map(|r| r.site);
+    (sold, sites.collect())
+}
+
+/// [confirmed: F208 item 4] [designed: owner O11] with a contract left the headless N keeps the player: the price's two draws and
+/// nothing else changes.
 #[test]
-fn sales_and_the_other_managers_player_stop() {
+fn a_computer_clubs_offer_is_refused_while_the_contract_runs() {
+    let mut w = sale_world(2);
+    let before = w.clone();
+    let (sold, sites) = sell_3(&mut w);
+    assert!(!sold);
+    assert_eq!(sites, ["1B55:49F4", "1B55:49FC"]);
+    w.set_u16(Region::Seed, 0, before.u16(Region::Seed, 0));
+    assert_eq!(w, before);
+}
+
+/// [confirmed: F208 item 4, F209 item 6] with no contract left the sale goes ahead at 110, 100 or 90 %; with one, the chairman overrules a debt
+/// over the facility. The player moves to the buyer, his word is zeroed, the count falls, the offer is posted and logged.
+#[test]
+fn a_sale_moves_the_player_and_posts_the_offer() {
+    for (contract, debt) in [(0u8, false), (2, true)] {
+        let mut w = sale_world(contract);
+        if debt {
+            w.set_i32(Region::Managers, 0x52, -2_000_000_000);
+        }
+        let (sold, sites) = sell_3(&mut w);
+        assert!(sold);
+        assert_eq!(sites.contains(&"06E8:3649".to_string()), contract == 0);
+        assert_eq!(w.u8(Region::Players8, 8 * 3), 2);
+        assert_eq!(w.u16(Region::Clubs62, rec(1, 4)), 0);
+        assert_eq!(w.u8(Region::Clubs62, rec(1, 0x32)), 13);
+        assert_eq!(w.u8(Region::Clubs62, rec(2, 0x32)), 17);
+        assert_eq!(w.u8(Region::Players8, 8 * 3 + 6), 3);
+        let posted = w.i32(Region::Managers, 0x2A);
+        assert!(posted > 0);
+        assert_eq!(w.i32(Region::Dce2, ENTRY + 7), posted);
+        assert_eq!(w.u8(Region::Dce2, ENTRY + 4), 2, "the buyer");
+    }
+}
+
+#[test]
+fn a_bid_on_the_other_managers_player_stops() {
     let t = player_tables();
-    assert_eq!(sale(&mut world(), 3), Err(Unported("1B55:36EA")));
     let mut w = world();
     w.set_u8(Region::HumanClubs, 1, 2);
     let before = w.clone();
@@ -245,8 +298,8 @@ fn exe() -> Option<Exe> {
 
 /// [confirmed: F125, F208, `runs/T211`] the witnessed Gould purchase: J Gould (age 26, goalkeeper, wage 740 = 2 W[141]): the default bid is
 /// `W[141] x 1000` = 370,000; the contract's signing fee is `100 x W[141]` = 37,000 and its wage 740; the bid of 70,000 is refused (below every price the rule
-/// asks of him). The postings are re-derived from the rule. **Not re-derived: that the club accepted 370,000**: the rule's price for his state (the club formula `070C`
-/// for a place of the human club up to 16) is 825,000 or more, above the accepted bid (a finding discrepancy, reported to the planning session).
+/// asks of him). The postings are re-derived from the rule. The club's acceptance of 370,000 is
+/// `the_witnessed_gould_price_is_a_draw_of_350000_and_360000` (F407: the price I had read as 825,000 took the branch `070C` that this state does not take).
 #[test]
 fn the_witnessed_gould_purchase() {
     let Some(exe) = exe() else {
@@ -288,20 +341,122 @@ fn the_witnessed_gould_purchase() {
     );
 }
 
-/// [derived: F355 C10, rule 12] the human's bid is not answered: the price rule as read contradicts the witnessed Gould purchase, so the answer stops
-/// naming `01EF:0B1F` and F208 item 2, before any change or draw.
+/// [confirmed: F208 item 3, F407] the club's answer is `bid >= price` with the price drawn each time: two draws of `random(6)` (the branch `070C` is not taken for a
+/// place above the player's code less 0x50), a different price on another opening, and nothing written.
 #[test]
-fn the_clubs_answer_to_a_bid_stops() {
-    let (mut w, t) = (world(), diff_tables());
-    let before = w.image().to_vec();
-    let mut rng = guest_rng();
-    rng.attach_trace();
-    let stop = answer(&mut w, &mut rng, &t, 1, 62, 370_000).unwrap_err();
+fn the_clubs_answer_is_the_drawn_price() {
+    let t = diff_tables();
+    let mut seen = std::collections::BTreeSet::new();
+    for seed in 0..80u16 {
+        let mut w = world();
+        w.set_u8(Region::Clubs62, rec(1, 0x36), 100); // the place: 141 - 0x50 < 100, the plain branch
+        w.set_u8(Region::Players15, 15 * 62 + 0xD, 2);
+        let mut rng = guest_rng();
+        rng.set_seed(w.image_mut(), seed);
+        let mut priced = w.clone();
+        let mut same = guest_rng();
+        same.set_seed(priced.image_mut(), seed);
+        let price = asking_price(&mut priced, &mut same, &t, 1, 62);
+        rng.attach_trace();
+        let before = w.region(Region::Players8).to_vec();
+        assert_eq!(
+            answer(&mut w, &mut rng, &t, 1, 62, price),
+            true,
+            "at the price"
+        );
+        assert_eq!(rng.take_trace().unwrap().len(), 2, "49D7: two draws");
+        assert_eq!(w.region(Region::Players8), &before[..], "nothing written");
+        let mut w2 = priced.clone();
+        let mut rng2 = guest_rng();
+        rng2.set_seed(w2.image_mut(), seed);
+        assert!(
+            !answer(&mut w2, &mut rng2, &t, 1, 62, price - 1),
+            "a bid below the price is refused"
+        );
+        seen.insert(price);
+    }
     assert!(
-        stop.0.contains("01EF:0B1F") && stop.0.contains("F208 item 2"),
-        "{}",
-        stop.0
+        seen.len() > 3,
+        "the price is a draw, re-rolled each opening: {seen:?}"
     );
-    assert!(w.image() == &before[..], "no change");
-    assert_eq!(rng.take_trace().unwrap().len(), 0, "no draw");
+}
+
+/// [confirmed: F407 (T412), `runs/T412/gould-r0001.json`] the witnessed Gould state: the branch `070C` is not taken (`265B` of the human club is above 141 - 0x50) and the
+/// mark is not 0 (`342F` leaves the price as it is); the bid screen's price is a draw, **360,000 the first time and 350,000 the second** in the replay, the default bid
+/// 370,000 is accepted (`bid >= price`) and 70,000 is refused. The draw itself is the machine's: the test shows that the rule reaches those two prices, in that order from one
+/// running stream, and that every price it can ask is above 70,000 and no more than 440,000.
+#[test]
+fn the_witnessed_gould_price_is_a_draw_of_350000_and_360000() {
+    let Some(exe) = exe() else {
+        eprintln!("skipped: no One-Nil96/1-0.EXE");
+        return;
+    };
+    let mut w = world().with_exe(Arc::new(exe));
+    let t = Tables::from_world(&w).unwrap();
+    w.set_u8(Region::Clubs62, rec(1, 0x33), 100); // with the place 11: 265B = 0xB1 - 100 + 0x10 - 11 = 82, above 141 - 0x50 = 61
+    w.set_u8(Region::Players15, 15 * 62 + 0xD, 2);
+    assert_eq!(default_bid(&w, &t, 62), 370_000);
+    let mut sequence = None;
+    let mut prices = std::collections::BTreeSet::new();
+    for seed in 0..4000u16 {
+        let mut x = w.clone();
+        let mut rng = guest_rng();
+        rng.set_seed(x.image_mut(), seed);
+        let first = asking_price(&mut x, &mut rng, &t, 1, 62);
+        let second = asking_price(&mut x, &mut rng, &t, 1, 62);
+        prices.insert(first);
+        prices.insert(second);
+        if (first, second) == (360_000, 350_000) && sequence.is_none() {
+            sequence = Some(seed);
+        }
+    }
+    let seed = sequence.expect("a running stream gives 360,000 then 350,000, as in the replay");
+    assert!(
+        prices.iter().all(|&p| p > 70_000 && p <= 440_000),
+        "{prices:?}"
+    );
+    let mut x = w.clone();
+    let mut rng = guest_rng();
+    rng.set_seed(x.image_mut(), seed);
+    assert!(
+        answer(&mut x, &mut rng, &t, 1, 62, 370_000),
+        "370,000 against 360,000"
+    );
+    assert!(
+        !answer(&mut x, &mut rng, &t, 1, 62, 70_000),
+        "70,000 against 350,000"
+    );
+    let mut y = w.clone();
+    let mut rng = guest_rng();
+    rng.set_seed(y.image_mut(), seed);
+    assert_eq!(asking_price(&mut y, &mut rng, &t, 1, 62), 360_000);
+    assert!(
+        answer(&mut y, &mut rng, &t, 1, 62, 370_000),
+        "370,000 against 350,000"
+    );
+}
+
+/// [confirmed: F208 item 2, F204 items 1-2, F407] the `place` in the price rule is `265B(club)` = `0xB1 - rank + 0x10 - place`, not the place byte: a club of rank 100 at
+/// place 11 has 82, above 141 - 0x50 = 61, so the price is the plain draw on the code (the place byte 11 would take the club formula `070C`).
+#[test]
+fn the_price_branch_compares_with_265b() {
+    let t = diff_tables();
+    for seed in 0..40u16 {
+        let mut w = world();
+        w.set_u8(Region::Clubs62, rec(1, 0x33), 100);
+        w.set_u8(Region::Players15, 15 * 62 + 0xD, 2);
+        let mut draws = w.clone();
+        let mut rng = guest_rng();
+        rng.set_seed(draws.image_mut(), seed);
+        let r1 = i32::from(rng.draw(draws.image_mut(), 6, "r1"));
+        let r2 = i32::from(rng.draw(draws.image_mut(), 6, "r2"));
+        let plain = transfer_value(&w, &t, 62, (141 + r1 - r2).clamp(4, 255));
+        let mut rng = guest_rng();
+        rng.set_seed(w.image_mut(), seed);
+        assert_eq!(
+            asking_price(&mut w, &mut rng, &t, 1, 62),
+            plain,
+            "seed {seed}"
+        );
+    }
 }

@@ -10,6 +10,7 @@ committed listing bytes under Unicorn. Only the generator `232A:076D` and the dr
 import importlib.util
 import random
 from pathlib import Path
+import traps  # the shared trap helper (tools/diff/traps.py)
 
 TASK = "T186"
 RULE = "week::cups"
@@ -23,6 +24,11 @@ NC = 48
 ROUNDS = {(3, 8): (64, 0), (3, 14): (32, 8), (3, 18): (16, 14), (3, 25): (8, 18), (3, 31): (4, 25), (3, 37): (2, 31),
           (4, 23): (64, 0), (4, 29): (32, 23), (4, 35): (16, 29), (4, 41): (8, 35), (4, 46): (4, 41), (4, 51): (2, 46)}
 KEYS = [(3, 8), (3, 14), (3, 18), (3, 25), (3, 31), (3, 37), (4, 0x17), (4, 29), (4, 35), (4, 41), (4, 46), (4, 51)]
+
+
+def trap_addresses(root):
+    """The return addresses this spec halts on, as (segment, offset); `tools/test_diff_traps.py` checks them against the listing."""
+    return [(FAR_HOLE, 0)]
 
 
 def states(n, seed):

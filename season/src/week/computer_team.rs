@@ -148,6 +148,12 @@ impl Squad {
         self.p15.get(&id).copied().unwrap_or([0; 15])
     }
 
+    /// Attach a player outside the twenty slots (the man a match substitution takes off), so that `find` reads his record.
+    pub fn attach(&mut self, id: u16, p8: P8, p15: P15) {
+        self.p8.insert(id, p8);
+        self.p15.insert(id, p15);
+    }
+
     fn p8_mut(&mut self, id: u16) -> &mut P8 {
         self.p8.entry(id).or_insert([0; 8])
     }
@@ -265,6 +271,13 @@ impl Squad {
         self.p8_mut(s[r])[6] = old[7];
         let snapshot = *s;
         self.register(d, &snapshot, r);
+    }
+
+    /// `fallback` over the slots 12 ..= `n` (`A94B` passes `1998:0B76`'s count).
+    pub fn fallback_among(&self, s: &[u16; 21], position: u8, n: usize) -> usize {
+        let mut squad = self.clone();
+        squad.n = n.min(20);
+        squad.fallback(s, position)
     }
 
     /// [confirmed: F200 item 9, `1B55:500B`] The replacement for a position among slots 12 ..= n: the first
@@ -559,18 +572,90 @@ pub fn sort_and_roles(world: &mut GuestWorld, club: u8) -> Result<(), TeamError>
     Ok(())
 }
 
+/// [confirmed: F210 (`1B55:4E0C`, read with `4E0C-4E7E`)] `1B55:4E0C(id)`: the player's hardness byte: under age 0x12, `max(0, p8[5] - 1 - 3 (0x12 - age))` (`24BC:04C0` the signed
+/// maximum), else `p8[5] - (p8[3] & 1)` (a byte).
+pub fn hardness(world: &GuestWorld, id: u16) -> u8 {
+    let p8 = |k: usize| world.u8(Region::Players8, 8 * usize::from(id) + k);
+    if p8(1) < 0x12 {
+        let v = i32::from(p8(5)) - 1 - 3 * (0x12 - i32::from(p8(1)));
+        v.max(0) as u8
+    } else {
+        p8(5).wrapping_sub(p8(3) & 1)
+    }
+}
+
+/// [confirmed: F178 item 2, F289 item 2] `1B55:53FB(id)` (with `53C6`): bits of the byte `+0xA` of the player's 15-byte record (`232A:00D5` sets the bit `n - 1`, `00F8` clears it):
+/// a hardness below 4 sets bit 8 (0x80) and clears bit 4 (0x08) (`53C6`); then by the position class `p8[6]`: 0, 1, 3 or 4 sets 5 and 1 (0x10, 0x01), 2 sets 5, 6 and 2
+/// (0x10, 0x20, 0x02), any other class nothing more.
+pub fn bits_53fb(world: &mut GuestWorld, id: u16) {
+    let at = 15 * usize::from(id) + 0xA;
+    let mut b = world.u8(Region::Players15, at);
+    if hardness(world, id) < 4 {
+        b = (b | 0x80) & !0x08;
+    }
+    match world.u8(Region::Players8, 8 * usize::from(id) + 6) {
+        0 | 1 | 3 | 4 => b |= 0x10 | 0x01,
+        2 => b |= 0x10 | 0x20 | 0x02,
+        _ => {}
+    }
+    world.set_u8(Region::Players15, at, b);
+}
+
+/// The ids of a club's twenty squad words (0 an empty slot), None for a word beyond the player file.
+fn slot_ids(world: &GuestWorld, club: u8) -> Option<Vec<u16>> {
+    let base = record(club);
+    let ids: Vec<u16> = (0..WORDS)
+        .map(|k| world.u16(Region::Clubs62, base + 2 * k))
+        .collect();
+    ids.iter().all(|&id| id <= 3920).then_some(ids)
+}
+
+/// [confirmed: F178 item 2, `1998:0C23-0C77`] `1998:0C23(club, byte)`: the club's strategy byte `rec[0x39]` := `byte`, then `53FB` for each of the twenty slots with a player.
+pub fn set_strategy_byte(world: &mut GuestWorld, club: u8, byte: u8) -> Result<(), TeamError> {
+    let ids = slot_ids(world, club).ok_or(TeamError::Unported("1998:0C23"))?;
+    world.set_u8(Region::Clubs62, record(club) + FORMATION, byte);
+    for id in ids.into_iter().filter(|&id| id != 0) {
+        bits_53fb(world, id);
+    }
+    Ok(())
+}
+
+/// [confirmed: F375 item 2] `0AB9:9EF3(club)`: for k = 1 ..= n (the squad count, byte `+0x32`), a nonempty squad word's player has byte `+0xA` of his 15-byte record cleared and `53FB` called.
+pub fn reset_club(world: &mut GuestWorld, club: u8) -> Result<(), TeamError> {
+    let base = record(club);
+    let n = usize::from(world.u8(Region::Clubs62, base + COUNT));
+    let len = world.region(Region::Clubs62).len();
+    for k in 1..=n {
+        if base + 2 * (k - 1) + 1 >= len {
+            return Err(TeamError::Unported("0AB9:9EF3"));
+        }
+        let id = world.u16(Region::Clubs62, base + 2 * (k - 1));
+        if id > 3920 {
+            return Err(TeamError::Unported("0AB9:9EF3"));
+        }
+        if id != 0 {
+            world.set_u8(Region::Players15, 15 * usize::from(id) + 0xA, 0);
+            bits_53fb(world, id);
+        }
+    }
+    Ok(())
+}
+
 /// `1998:0C7A` for one club of a fixture: nothing for a human club; for a computer club the clear of byte
-/// +0xA, the formation byte, `53FB` per player, the sort and the roles.
-/// [designed] `53FB` asks `1B55:4E0C` first and no finding reads it: a club with a player in it is refused
-/// with `Unported("1B55:4E0C")` before anything changes.
+/// +0xA of the twenty slots' records, the formation byte with `53FB` per player (`0C23`), the sort and the roles
+/// ([confirmed: F178 item 2]; `53FB` and `4E0C` are read: F178, F289, F210).
 pub fn prepare_computer_club(world: &mut GuestWorld, club: u8) -> Result<(), TeamError> {
     if is_human(world, club) {
         return Ok(());
     }
     let squad = load_squad(world, club)?;
-    if squad.slots.iter().any(|&id| id != 0) {
-        return Err(TeamError::Unported(ROUTINE));
+    let a = formation_index(world, club);
+    let ids = slot_ids(world, club).ok_or(TeamError::Unported("1998:0C7A"))?;
+    for &id in ids.iter().filter(|&&id| id != 0) {
+        world.set_u8(Region::Players15, 15 * usize::from(id) + 0xA, 0);
     }
+    let tab = squad.tables.formation_byte(a);
+    set_strategy_byte(world, club, tab)?;
     sort_and_roles(world, club)
 }
 

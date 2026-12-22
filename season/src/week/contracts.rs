@@ -121,8 +121,8 @@ pub fn run(world: &mut GuestWorld, rng: &mut GameRng, _inputs: &Inputs) -> Resul
     let t = Tables::from_world(world).ok_or(Unported("DS:1313 (no 1-0.EXE attached)"))?;
     let wages = super::finance::WageTables::from_world(world)
         .ok_or(Unported("DS:9828 (no 1-0.EXE attached)"))?;
-    weekly_pass(world, rng, &t, &mut |w, r, m, _list| {
-        super::human_contracts::human_branch(w, r, &wages, m)
+    weekly_pass(world, rng, &t, &mut |w, r, m, list| {
+        super::human_contracts::human_branch(w, r, &wages, m, list, [0, 0])
     })?;
     Ok(())
 }

@@ -6,8 +6,9 @@
 //! 4. when the listed club's status nibble is 1 and the match needs a decider (`D904`): `D983(3)`, the score byte again and, if still level, a
 //!    coin (`24BC:0D1C(2)`) gives the calendar status nibble 8 to one side.
 //!
-//! [designed: T171] `D904`'s two-legged test `1B55:1A1C` (kinds other than 3, 4 and the 6/7 finals) is not read by any finding (F196 item 5): a
-//! match that reaches it stops with `Unported("1B55:1A1C")`, before anything changes. The tables `DS:12BE` (the position class), `12CC` (the home
+//! [confirmed: F454 item 5] `D904`'s two-legged test `1A1C(club, first, week)` (kinds other than 3, 4 and the 6/7 finals): `022B` maps the weeks 12, 22, 33, 43, 53 to 10, 20, 27, 39, 48; `17F9` adds the club's two score
+//! bytes' nibbles (the low sum and the high sum must be equal) and `19CD` picks the leg weeks by the venue nibble: the high nibble of the home leg's byte equals the low nibble of the away leg's. [designed] For any other week `022B` returns an
+//! uninitialised stack word that no finding knows: the match stops with `Unported("1998:022B")`, before anything changes. The tables `DS:12BE` (the position class), `12CC` (the home
 //! divisors) are read from the player's executable (T237); `4B4A` is T172's `Squad::value` (mode 0).
 use crate::week::computer_team::load_squad;
 use crate::week::matchday::Fixture;
@@ -20,6 +21,8 @@ pub const OWNER: &str = "T171";
 pub const ROUTINE: &str = "0AB9:E8F3";
 /// The routine no finding reads.
 pub const DECIDER: &str = "1B55:1A1C";
+/// The word `1998:022B` returns for a week it does not map: an uninitialised stack local.
+pub const STALE_LOCAL: &str = "1998:022B";
 
 /// `DS:D674 + 4 k + 2 s`: value `k` (0 goalkeeper, 1 defence, 2 midfield, 3 attack) of side `s`.
 pub const VALUES: usize = 0xD674;
@@ -46,7 +49,7 @@ fn set_word(ds: &mut [u8], at: usize, v: u16) {
 }
 
 /// `1B55:4A37(club)` (F09 item 2): 16 plus the first staff entry's byte +2 shifted right 5 and the second's shifted right 4.
-fn bonus(world: &GuestWorld, club: u8) -> u16 {
+pub(crate) fn bonus(world: &GuestWorld, club: u8) -> u16 {
     let at = 62 * (usize::from(club) - 1);
     let staff = |k: usize| {
         let entry = usize::from(world.u16(Region::Clubs62, at + k));
@@ -56,7 +59,7 @@ fn bonus(world: &GuestWorld, club: u8) -> u16 {
 }
 
 /// `1B55:50EB(club, side, flag)` (F09 items 1-2): the side's four values from the club's eleven.
-fn rate_side(
+pub(crate) fn rate_side(
     world: &GuestWorld,
     ds: &mut [u8],
     club: u8,
@@ -109,7 +112,7 @@ fn rate_side(
 }
 
 /// `0AB9:D983(k)` (F07 item 2): `k` chances for each side, three contests each; `DS:D086 + s` gains 1 for three won.
-fn chances(world: &mut GuestWorld, rng: &mut GameRng, ds: &mut [u8], k: u16) {
+pub(crate) fn chances(world: &mut GuestWorld, rng: &mut GameRng, ds: &mut [u8], k: u16) {
     let sites = [
         ("0AB9:D9BD", "0AB9:D9CC"),
         ("0AB9:D9E4", "0AB9:D9F3"),
@@ -148,18 +151,57 @@ fn set_score(world: &mut GuestWorld, club: u8, week: u8, ds: &[u8]) {
     );
 }
 
-/// `0AB9:D904(club, week)` (F196 item 5): does the match need a decider? `Err` for the unread two-legged test.
-fn needs_decider(world: &GuestWorld, club: u8, week: u8) -> Result<bool, Unported> {
+/// `1998:022B(week)` (F454 item 5): the week of the first leg, for the weeks 12, 22, 33, 43 and 53; any other week returns the word the stack held (an uninitialised local), which no finding knows.
+pub fn first_leg(week: u8) -> Result<u8, Unported> {
+    match week {
+        12 => Ok(10),
+        22 => Ok(20),
+        33 => Ok(27),
+        43 => Ok(39),
+        53 => Ok(48),
+        _ => Err(Unported(STALE_LOCAL)),
+    }
+}
+
+fn score_byte(world: &GuestWorld, club: u8, week: u8) -> u8 {
+    world.u8(
+        Region::Clubs58,
+        58 * (usize::from(club) - 1) + usize::from(week) - 1,
+    )
+}
+
+/// `1B55:1A1C(club, first, week)` (F454 item 5, `17F9`, `19CD`): the two legs' goals add up level and the away goals too.
+fn two_legs_level(world: &GuestWorld, club: u8, first: u8, week: u8) -> bool {
+    let (b1, b2) = (
+        score_byte(world, club, first),
+        score_byte(world, club, week),
+    );
+    let low = (b1 & 0xF).wrapping_add(b2 & 0xF);
+    let high = (b1 >> 4).wrapping_add(b2 >> 4);
+    if low != high {
+        return false;
+    }
+    // `19CD(flag)`: the leg week in which the club's venue nibble is `flag`
+    let pick = |flag: u8| {
+        if cal(world, club, first, 2) & 0xF == flag {
+            first
+        } else {
+            week
+        }
+    };
+    let (home, away) = (pick(1), pick(0));
+    score_byte(world, club, home) >> 4 == score_byte(world, club, away) & 0xF
+}
+
+/// `0AB9:D904(club, week)` (F196 item 5, F454): does the match need a decider? `Err` for a week `022B` does not map.
+pub(crate) fn needs_decider(world: &GuestWorld, club: u8, week: u8) -> Result<bool, Unported> {
     let kind = cal(world, club, week, 0);
     if matches!(kind, 3 | 4) || (kind == 6 && week == 0x39) || (kind == 7 && week == 0x30) {
         // `1B55:17C2`: the unpacked score byte has equal nibbles
-        let score = world.u8(
-            Region::Clubs58,
-            58 * (usize::from(club) - 1) + usize::from(week) - 1,
-        );
+        let score = score_byte(world, club, week);
         return Ok(score & 0xF == score >> 4);
     }
-    Err(Unported(DECIDER))
+    Ok(two_legs_level(world, club, first_leg(week)?, week))
 }
 
 /// `0AB9:E8F3` for one fixture, on the machine's data segment.
@@ -223,7 +265,7 @@ pub fn diff(input: &str) -> Option<String> {
     let n: Vec<u32> = words
         .map(|w| w.parse().ok())
         .collect::<Option<Vec<u32>>>()?;
-    if n.len() != 11 + 22 * 23 {
+    if n.len() != 11 + 22 * 23 + 2 {
         return None;
     }
     let (seed, week, kind) = (n[0] as u16, n[1] as u8, n[2] as u8);
@@ -270,6 +312,21 @@ pub fn diff(input: &str) -> Option<String> {
     for (e, b2) in [5usize, 6, 7, 8].into_iter().zip(&n[7..11]) {
         m.world.set_u8(Region::Dcc8, 4 * e + 2, *b2 as u8);
     }
+    // the first leg's score byte and calendar byte of club 3 at the five weeks `022B` maps to (placed independently of `first_leg`, so a wrong table is read as an unset week)
+    for first in [10u8, 20, 27, 39, 48] {
+        if first != week {
+            m.world.set_u8(
+                Region::Clubs58,
+                58 * 2 + usize::from(first) - 1,
+                n[11 + 22 * 23] as u8,
+            );
+            m.world.set_u8(
+                Region::Clubs174,
+                174 * 2 + 3 * (usize::from(first) - 1) + 2,
+                n[12 + 22 * 23] as u8,
+            );
+        }
+    }
     let mut ds = m.ds_image();
     ds[0xD4FB + 1] = 3;
     let fixture = Fixture {
@@ -281,7 +338,7 @@ pub fn diff(input: &str) -> Option<String> {
     let mut rng = crate::guest_rng();
     match play(&mut m.world, &mut ds, &mut rng, &fixture) {
         Ok(()) => {}
-        Err(Unported(DECIDER)) => return Some("unported".into()),
+        Err(Unported(DECIDER | STALE_LOCAL)) => return Some("unported".into()),
         Err(_) => return None,
     }
     let mut out: Vec<u32> = vec![u32::from(ds[GOALS]), u32::from(ds[GOALS + 1])];

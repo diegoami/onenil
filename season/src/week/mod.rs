@@ -7,12 +7,16 @@ use onenil_campaign::guest::{GuestWorld, Region};
 pub mod awards;
 pub mod computer_team;
 pub mod contracts;
+pub mod cup_tail;
 pub mod cups;
 pub mod duty;
 pub mod eligibility;
 pub mod european;
 pub mod european_groups;
 pub mod finance;
+pub mod fulltime;
+pub mod generated;
+pub mod goal;
 pub mod headless;
 pub mod hooks;
 pub mod human_contracts;
@@ -21,15 +25,30 @@ pub mod income;
 pub mod kit_colours;
 pub mod league_round;
 pub mod league_tail;
+pub mod leave;
+pub mod lineup_sort;
 pub mod managers;
 pub mod market;
+pub mod marking;
+pub mod match_play;
 pub mod matchday;
+pub mod menu;
 pub mod new_players;
+pub mod pause;
 pub mod prepare;
+pub mod proximity;
 pub mod result;
+pub mod scene_codes;
+pub mod scene_fill;
+pub mod short_step;
 pub mod shown;
 pub mod squad_pass;
 pub mod staff_ratings;
+pub mod substitute;
+pub mod substitutions;
+pub mod team_repair;
+pub mod team_screen;
+pub mod team_setup;
 pub mod watched;
 
 /// A step of `01EF:4D08`: its number in week.md, name, the routine it calls first, whether it is
@@ -175,6 +194,17 @@ pub fn advance(
     advance_with(world, rng, inputs, &mut matchday::Native)
 }
 
+/// The season's last week (`DS:A26A` kind 10).
+const LAST_WEEK: u8 = 0x3A;
+
+/// [confirmed: F523 item 8.7, `01EF:4E71`-`4EAD`] [designed: owner O13] the season's end, after the board in week 58: the
+/// question whether to save the full seasonal information is answered N (so `1B55:7991` is not called), then the clubs'
+/// scores and ranks (`25FD`) and the new season's head (`2CD1`, which leaves the week 0 and counts the season).
+fn season_turn(world: &mut GuestWorld, rng: &mut GameRng, inputs: &Inputs) -> Result<(), Unported> {
+    crate::season_end::clubs::run(world, rng, inputs)?;
+    crate::season_end::head::run(world, rng, inputs)
+}
+
 /// [designed: T173] `advance` with the matchday's hooks given: the machine (`Machine::advance`) passes its own
 /// (`hooks::MachineHooks`); `advance` passes the defaults, which refuse with the routines' addresses.
 pub fn advance_with(
@@ -191,12 +221,23 @@ pub fn advance_with(
     // the later steps call their stubs in the original's order once step 2 is ported
     league_round::run(world, rng, inputs)?;
     cups::run(world, rng, inputs)?;
+    // 4D08 (F523 item 8): a cup week draws its next round, any other week may run a European round
+    european::run(world, rng, inputs)?;
     finance::run(world, rng, inputs)?;
     squad_pass::run(world, rng, inputs)?;
-    market::run(world, rng, inputs)?;
+    market::run_with(world, rng, inputs, hooks.best_players())?;
     managers::run(world, rng, inputs)?;
     duty::run(world, rng, inputs)?;
+    for manager in 1..=2 {
+        managers::board(world, rng, manager)?;
+    }
+    if world.u8(Region::State, STATE_WEEK) == LAST_WEEK {
+        season_turn(world, rng, inputs)?;
+    }
+    managers::jobs(world, rng)?;
     awards::run(world, rng, inputs)?;
+    // 4D08 item 10 (F523): the manager's slot is 1 again
+    world.set_u8(Region::State, STATE_FLAG, 1);
     step13_flags(world);
     report.steps_run.push(13);
     Ok(report)

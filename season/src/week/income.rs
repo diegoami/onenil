@@ -126,12 +126,12 @@ fn tv_radio(world: &mut GuestWorld, rng: &mut GameRng, t: &Tables, m: usize) {
     let level = usize::from(world.u8(Region::Clubs62, rec(club, 0x37))).min(4);
     let mut tv = kind != 0;
     if kind == 0 {
-        tv = rng.chance(world.image_mut(), u16::from(t.tv_n[level]), "06E8:0327");
+        tv = rng.chance(world.image_mut(), u16::from(t.tv_n[level]), "06E8:0325");
     }
     if tv {
         set(world, m, TV, 10_000);
     }
-    if tv || kind != 0 || rng.chance(world.image_mut(), u16::from(t.radio_n[level]), "06E8:036D") {
+    if tv || kind != 0 || rng.chance(world.image_mut(), u16::from(t.radio_n[level]), "06E8:036B") {
         set(world, m, RADIO, 1_000);
     }
 }
@@ -193,7 +193,7 @@ pub fn rows_with(world: &mut GuestWorld, rng: &mut GameRng, t: &Tables, m: usize
 /// `trunc((31 - place) * table * fans * factor / 30)`. `d6dd` is the friendly flag (`DS:D6DD`, F161).
 fn support(world: &mut GuestWorld, rng: &mut GameRng, t: &Tables, club: usize, d6dd: bool) -> i32 {
     let week = world.u8(Region::State, 0);
-    let draw = rng.draw(world.image_mut(), 999, "1B55:27A9");
+    let draw = rng.draw(world.image_mut(), 999, "1B55:27B1");
     let [kind, _, flags] = entry(world, club, week);
     let fans = i32::from(world.u8(Region::D936, club - 1));
     let venue = flags & 0xF;
@@ -226,12 +226,12 @@ pub fn post_match(
     if flags & 0xF == 1 {
         let cap = i32::from(world.u8(Region::D9e6, home - 1)) * 1000;
         if cap < attendance {
-            attendance = cap + 1 - i32::from(rng.draw(world.image_mut(), 50, "1B55:28DC"));
+            attendance = cap + 1 - i32::from(rng.draw(world.image_mut(), 50, "1B55:28C2"));
         }
     } else {
         let limit = i32::from(t.limit[usize::from(matches!(kind, 3 | 4))]);
         if limit < attendance / 1000 {
-            attendance = limit * 1000 - i32::from(rng.draw(world.image_mut(), 500, "1B55:2969"));
+            attendance = limit * 1000 - i32::from(rng.draw(world.image_mut(), 500, "1B55:294F"));
         }
     }
     let level = usize::from(world.u8(Region::Clubs62, rec(home, 0x37))).min(7);

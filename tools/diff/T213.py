@@ -9,6 +9,7 @@ nothing is stubbed. The port answers the same payloads through `week::kit_colour
 import importlib.util
 import random
 from pathlib import Path
+import traps  # the shared trap helper (tools/diff/traps.py)
 
 TASK = "T213"
 RULE = "week::kit_colours"
@@ -17,7 +18,11 @@ MUTATION = ("season/src/week/kit_colours.rs", "if machine.u8(COLOURS + 1) == mac
             "if machine.u8(COLOURS + 1) == machine.u8(COLOURS + 2) {")
 
 DS = 0x2864
-HOLE = 0xF000
+
+
+def trap_addresses(root):
+    """The return addresses this spec halts on, as (segment, offset); `tools/test_diff_traps.py` checks them against the listing."""
+    return [(0x0AB9, traps.near(root, 0x0AB9))]
 
 
 def states(n, seed):
@@ -48,7 +53,8 @@ class Machine:
         uc.mem_map(0, 0x100000)
         for a, b in image.items():
             uc.mem_write(a, bytes([b]))
-        uc.mem_write(0x0AB9 * 16 + HOLE, b"\xf4")
+        self.hole = traps.near(root, 0x0AB9)
+        uc.mem_write(0x0AB9 * 16 + self.hole, b"\xf4")
         self.uc = uc
 
     def run(self, v):
@@ -62,11 +68,11 @@ class Machine:
         uc.mem_write(ds + 0xDA93 + 3 * away, bytes(v[5:8]))
         uc.mem_write(0x9000 * 16, bytes(0x10000))
         sp = 0xFFF0 - 2
-        uc.mem_write(0x9000 * 16 + sp, HOLE.to_bytes(2, "little"))
+        uc.mem_write(0x9000 * 16 + sp, self.hole.to_bytes(2, "little"))
         for reg, val in ((X.UC_X86_REG_SS, 0x9000), (X.UC_X86_REG_SP, sp), (X.UC_X86_REG_DS, DS), (X.UC_X86_REG_ES, DS),
                          (X.UC_X86_REG_CS, 0x0AB9), (X.UC_X86_REG_BP, 0)):
             uc.reg_write(reg, val)
-        uc.emu_start(0x0AB9 * 16 + 0x88DA, 0x0AB9 * 16 + HOLE, count=1000)
+        uc.emu_start(0x0AB9 * 16 + 0x88DA, 0x0AB9 * 16 + self.hole, count=1000)
         return " ".join(str(b) for b in bytes(uc.mem_read(ds + 0xD0C8, 4)))
 
 

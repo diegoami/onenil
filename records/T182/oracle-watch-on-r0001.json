@@ -1,0 +1,19 @@
+{
+ "pin": "0b8565b1b31432bd286cd6d908b0e7c960b02b8e",
+ "setting_after_sha256": "6ef61bcf78af17a78cbbdc50b68839be169552464b4f2ee9eec5ea9b3740bc36",
+ "source": "One-Nil96/SAVE1.1-0",
+ "source_sha256": "6ef61bcf78af17a78cbbdc50b68839be169552464b4f2ee9eec5ea9b3740bc36",
+ "start_state_sha256": "cf7eb2d04211ba883219dc2418b60410ff0fdd473eeb5d40698288414905779f",
+ "team_policy": null,
+ "watch": 1,
+ "weeks": [
+  {
+   "draws": 176134,
+   "image_sha256": "f3aa2e4f076891fca47ca686664502a0f69ed79bdd67de0910bf0ed932225e29",
+   "seconds": 6993,
+   "trace_sha256": "46a451dff1436feffe62d077c29cfa4b7b7442d350c595e73a908e9e7cb5b330",
+   "week": 1,
+   "week_byte": 1
+  }
+ ]
+}

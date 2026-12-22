@@ -244,7 +244,7 @@ The files that conflict in onenil, and how the backlog keeps them out of the lan
   file per later task, so a port edits only its own file.
 - `.github/workflows/ci.yml`: only T167, T168 and T169 add lines; every later rule check runs
   through `cargo test` (new test files need no line) and `diff_rules.py --all` (a new spec file,
-  `tools/diff/T<nn>.py`, needs no line).
+  `tools/diff/T<nn>.py`, needs no line). T244 splits it into parallel jobs, every check kept.
 - `docs/tasks/README.md`: this backlog adds all its lines now; tasks do not edit it (the watched
   ports T205 lists add theirs, one session at a time).
 - `docs/campaign-state.md`: tasks write `docs/season/T<nn>.md` instead.
@@ -283,3 +283,41 @@ are worth starting in archaeology now, beside Gate A.
 - **O6** [designed: owner] **A new game is part of this milestone** (Gate N).
 - **O7** Iteration 2's data source stays the owner's decision when iteration 1 is complete
   (CLAUDE.md rule 17); this backlog does not touch it.
+- **O8** [designed: owner, 2026-12-20] **The human club's team-selection repair** uses archaeology's
+  `first-eligible-remaining-v2` (`runtime/emul/team_selection.py`, `POLICY_V2`): when the original
+  refuses the human's first team ("has an ineligible player in the first team"), the first
+  eligible remaining player replaces each ineligible starter, and an empty starter slot is filled
+  too. It is a declared input of every oracle run that reaches such a refusal (first met at the
+  shipped save's week 7, T187), named in its record, and the rule a headless native week applies
+  for the human club.
+- **O9** [designed: owner, 2026-12-21] **The human club's penalty shoot-out order**, when no human
+  is choosing (oracle runs and a headless native week), is the original's default answer to the
+  order screen: Return, which takes the first-team list from the top, in order. It picks an order
+  and makes no draw. It is a declared input of every oracle run that reaches a shoot-out of the
+  human club (first met in the shipped save's week 25, archaeology F426), named in its record.
+- **O10** [designed: owner, 2026-12-21] **The human's team screen before a match**
+  (`0AB9:D5D6(1)`, the "PLAY GAME … Change tactics" menu), when no human is choosing (oracle runs
+  and a headless native week), is answered "play without changes": Down until PLAY GAME is
+  highlighted, then Return; Change tactics and the side view are never opened. It is the rule of
+  archaeology's `runtime/emul/match.py` `Week` loop, which every week oracle uses (T167, T168,
+  T423, T444); a native port answers `Unported` on any other key path.
+- **O11** [designed: owner, 2026-12-22] **A computer club's offer for one of the human's players**
+  (`06E8:36EA`, "Do you agree to sell ... (Y/N) ?"), when no human is choosing (oracle runs and a
+  headless native week), is always answered N. It is the key archaeology's `runtime/emul/match.py`
+  `Week` loop presses (its "(y/n)" branch; the shipped save's week 6, player 2590, kept). N does
+  not mean "never sold": the original's rule still sells a player with no contract left, and the
+  chairman overrules N when the debt is beyond the overdraft limit (`1B55:36B5`; F208 item 4). In
+  the played game the question is the player's.
+- **O12** [designed: owner, 2026-12-22] **Another club's job offer to the human manager**
+  (`01EF:3A66`, "Do you want to join (Y/N)"), when no human is choosing (oracle runs and a headless
+  native week), is always answered N, the key archaeology's `runtime/emul/match.py` `Week` loop
+  presses at any "(y/n)". In the played game the question is the player's.
+- **O13** [designed: owner, 2026-12-22] **When no human is choosing, the week declines.** In oracle
+  runs and in a headless native week, every "(Y/N)" question is answered N (the general rule of O11
+  and O12; archaeology's `Week` loop presses n at any "(y/n)"), and the wage screen of a human
+  club's player of 17 or less whose contract has run out (`06E8:3B6B`, "TRIAL PERIOD IS NOW OVER")
+  is left with Esc. What follows is the original's: N at the 10-week notice `06E8:3082` changes
+  nothing; N at the youth player's question `06E8:30CB` and Esc at `3B6B` release him
+  (`1B55:67BD`). No recorded week of the original reached `3B6B` (F426, F507, F519), so its key is
+  this decision, not an observation. The PLAYER CONTRACT screen `0AB9:C0A3` is not a (Y/N)
+  question: it keeps the oracle's Return. In the played game every question is the player's.
