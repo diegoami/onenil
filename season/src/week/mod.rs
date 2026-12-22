@@ -37,6 +37,7 @@ pub mod scene_fill;
 pub mod shown;
 pub mod squad_pass;
 pub mod staff_ratings;
+pub mod substitutions;
 pub mod team_screen;
 pub mod team_setup;
 pub mod watched;
