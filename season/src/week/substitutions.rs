@@ -2,9 +2,10 @@
 //! The per-side substitution pass `6B2F` and the move to an available actor `1D3A`, the first two steps of the match driver `7C3F` (F364).
 //! `6B2F`, for each side `s`: `n(s)` = `1B55:4759(s)` = `DS:D6E0[s]` + `DS:D6DD` - `DS:D6DE[s]` (a word).
 //! A human side: `a` = `4F89` of the player of the record after the side's first; only when `DS:D6E2` is set, and unless `a` = 0 with `DS:D0AE + DS:D0B4` = 0 or `n` = 0: `DS:D0BA` := 1 when `n`, then `6A7A(a, s)` (not ported: `Unported`).
-//! A computer side with `n` non-zero: for the places 11 down to 2, a player without status bit 5 (`p15[0xB]`), with signed `p15[8]` above 0, while `1 < DS:D0AE < 0x23` and the signed word `DS:D146 + 40 s + 2 place` is below `0x5A - DS:D0AE`, gets `A94B` (not ported: `Unported`).
+//! A computer side with `n` non-zero: for the places 11 down to 2, a player without status bit 5 (`p15[0xB]`), with signed `p15[8]` above 0, while `1 < DS:D0AE < 0x23` and the signed word `DS:D146 + 40 s + 2 place` is below `0x5A - DS:D0AE`, gets `A94B` (`substitute`).
 //! `1D3A`: while the player of the actor's record (`DS:D09F`) cannot play, `D09F` takes the next place 2 ..= 11 of its side, in a circle.
 use crate::week::eligibility::cannot_play;
+use crate::week::substitute::substitute;
 use crate::Unported;
 use onenil_campaign::guest::{GuestWorld, Region};
 
@@ -37,7 +38,7 @@ fn left(ds: &[u8], side: usize) -> u16 {
 }
 
 /// `0AB9:6B2F`.
-pub fn pass(world: &GuestWorld, ds: &mut [u8]) -> Result<(), Unported> {
+pub fn pass(world: &mut GuestWorld, ds: &mut [u8]) -> Result<(), Unported> {
     for side in 0..2usize {
         let base = usize::from(ds[D056 + side]);
         if is_human(world, ds[0xD6E4 + 2 * side]) {
@@ -70,7 +71,11 @@ pub fn pass(world: &GuestWorld, ds: &mut [u8]) -> Result<(), Unported> {
             }
             let score = word(ds, 0xD146 + 40 * side + 2 * place) as i16;
             if i32::from(score) < 0x5A - i32::from(clock) {
-                return Err(Unported("0AB9:A94B"));
+                let record = usize::from(ds[SCENE + 25 * (base + place) + 7]);
+                substitute(world, ds, false, side, record)?;
+                if ds[0xD6E0 + side] == 0 {
+                    break;
+                }
             }
         }
     }
@@ -162,7 +167,7 @@ pub fn diff(input: &str) -> Option<String> {
         at += len;
     }
     let r = if op == "subs" {
-        pass(&m.world, &mut ds)
+        pass(&mut m.world, &mut ds)
     } else {
         available_actor(&m.world, &mut ds)
     };

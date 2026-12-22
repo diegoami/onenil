@@ -149,7 +149,7 @@ fn set_score(world: &mut GuestWorld, club: u8, week: u8, ds: &[u8]) {
 }
 
 /// `0AB9:D904(club, week)` (F196 item 5): does the match need a decider? `Err` for the unread two-legged test.
-fn needs_decider(world: &GuestWorld, club: u8, week: u8) -> Result<bool, Unported> {
+pub(crate) fn needs_decider(world: &GuestWorld, club: u8, week: u8) -> Result<bool, Unported> {
     let kind = cal(world, club, week, 0);
     if matches!(kind, 3 | 4) || (kind == 6 && week == 0x39) || (kind == 7 && week == 0x30) {
         // `1B55:17C2`: the unpacked score byte has equal nibbles
