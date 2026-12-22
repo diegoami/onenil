@@ -73,7 +73,7 @@ fn count_goal(world: &mut GuestWorld, id: u16) {
 }
 
 /// `0AB9:67D0(rec, flag, delta)`: the form moves by `delta` inside 1 ..= 255; with `flag`, the scene's copy `DS:D197` takes it, at most 0x20.
-fn move_form(world: &mut GuestWorld, ds: &mut [u8], rec: usize, flag: bool, delta: i16) {
+pub(crate) fn move_form(world: &mut GuestWorld, ds: &mut [u8], rec: usize, flag: bool, delta: i16) {
     let at = 15 * usize::from(player(ds, rec)) + 6;
     let form = i16::from(world.u8(Region::Players15, at) as i8).wrapping_add(delta);
     let form = form.clamp(1, 255) as u8;
@@ -162,7 +162,7 @@ fn restart(world: &mut GuestWorld, ds: &mut [u8], rng: &mut GameRng) -> Result<(
         ds[rec + 8] = ds[rec + 0xA].wrapping_mul(d);
         ds[rec + 9] = ds[rec + 0xB].wrapping_mul(d);
         let base = ds[D056 + usize::from(actor < 12)];
-        let n = rng.draw(world.image_mut(), 10, "0AB9:4FD8") as u8;
+        let n = rng.draw(world.image_mut(), 10, "0AB9:4FDF") as u8;
         ds[ACTOR] = base.wrapping_add(n).wrapping_add(1);
         substitutions::available_actor(world, ds)?;
     }
@@ -173,20 +173,20 @@ fn restart(world: &mut GuestWorld, ds: &mut [u8], rng: &mut GameRng) -> Result<(
         return Ok(());
     }
     // the watched match: an aim for the actor
-    let coin = |world: &mut GuestWorld, rng: &mut GameRng| {
-        usize::from(rng.draw(world.image_mut(), 2, "0AB9:500F") == 1)
+    let coin = |world: &mut GuestWorld, rng: &mut GameRng, site: &'static str| {
+        usize::from(rng.draw(world.image_mut(), 2, site) == 1)
     };
-    if coin(world, rng) == 1 {
-        let n = rng.draw(world.image_mut(), 25, "0AB9:5019") as u8;
+    if coin(world, rng, "0AB9:5012") == 1 {
+        let n = rng.draw(world.image_mut(), 25, "0AB9:501D") as u8;
         let d = crate::week::scene_codes::direction(ds, rec) as u8;
         ds[rec + 9] = n.wrapping_add(10).wrapping_mul(d);
-        let step = ds[0xA338 + coin(world, rng)];
+        let step = ds[0xA338 + coin(world, rng, "0AB9:503A")];
         ds[rec + 8] = step.wrapping_mul(7);
     } else {
         let d = crate::week::scene_codes::direction(ds, rec) as u8;
         ds[rec + 9] = d.wrapping_mul(36);
-        let n = rng.draw(world.image_mut(), 5, "0AB9:5064") as u8;
-        let step = ds[0xA338 + coin(world, rng)];
+        let n = rng.draw(world.image_mut(), 5, "0AB9:5069") as u8;
+        let step = ds[0xA338 + coin(world, rng, "0AB9:506F")];
         ds[rec + 8] = step.wrapping_mul(n);
     }
     Ok(())
@@ -195,8 +195,15 @@ fn restart(world: &mut GuestWorld, ds: &mut [u8], rng: &mut GameRng) -> Result<(
 /// `0AB9:A34D`, `A3D6`, `A464`: `count` draws `random(range)`, each setting or clearing one of the club's strategy flags.
 fn flags(world: &mut GuestWorld, rng: &mut GameRng, club: u8, count: usize, range: u16, set: bool) {
     let at = 62 * (usize::from(club) - 1) + 0x39;
+    // each draw is named by its call's return address: `A34D` sets or clears three of six, `A3D6` sets and `A464` clears five of five
+    let site = match (count, set) {
+        (3, true) => "0AB9:A38C",
+        (3, false) => "0AB9:A3A4",
+        (_, true) => "0AB9:A417",
+        (_, false) => "0AB9:A4A5",
+    };
     for _ in 0..count {
-        let n = rng.draw(world.image_mut(), range, "0AB9:A387");
+        let n = rng.draw(world.image_mut(), range, site);
         let byte = world.u8(Region::Clubs62, at);
         let byte = if (1..=8).contains(&n) {
             if set {
@@ -295,4 +302,89 @@ pub fn after_goal(
         move_form(world, ds, rec, false, delta);
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    //! Each draw is named by the return address of its call in the listing: `compare_week` matches draws by that name.
+    use super::*;
+    use crate::machine::Machine;
+    use onenil_campaign::exe::Exe;
+    use onenil_campaign::world::{League, SAVE_SIZE};
+    use std::collections::BTreeSet;
+
+    fn machine() -> Machine {
+        let mut save = vec![0u8; SAVE_SIZE];
+        save[1..3].copy_from_slice(&1995u16.to_le_bytes());
+        let n = 40usize;
+        let mut data = vec![0u8; 16_299 + n + 1 + 7_844 + 3_921 * 2 + 176 * 2 + 528 + 3_920 * 2];
+        data[..3].copy_from_slice(&save[..3]);
+        data[4..6].copy_from_slice(&(n as u16).to_le_bytes());
+        let exe = std::sync::Arc::new(Exe::synthetic(&[]));
+        Machine::load(exe, League::new(data).unwrap(), save).unwrap()
+    }
+
+    fn sites(rng: &mut GameRng) -> BTreeSet<String> {
+        rng.take_trace()
+            .unwrap()
+            .into_iter()
+            .map(|d| d.site)
+            .collect()
+    }
+
+    fn named(names: &[&str]) -> BTreeSet<String> {
+        names.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn the_strategy_flags_draws_are_named_by_their_calls() {
+        let mut m = machine();
+        let mut rng = crate::guest_rng();
+        rng.attach_trace();
+        for (count, range, set, site) in [
+            (3, 6, true, "0AB9:A38C"),
+            (3, 6, false, "0AB9:A3A4"),
+            (5, 5, true, "0AB9:A417"),
+            (5, 5, false, "0AB9:A4A5"),
+        ] {
+            flags(&mut m.world, &mut rng, 3, count, range, set);
+            assert_eq!(sites(&mut rng), named(&[site]), "count {count} set {set}");
+        }
+    }
+
+    #[test]
+    fn the_keeper_restarts_draws_are_named_by_their_calls() {
+        let mut m = machine();
+        for id in 1..=22usize {
+            m.world.set_u8(Region::Players15, 15 * id + 8, 100);
+        }
+        let mut rng = crate::guest_rng();
+        rng.attach_trace();
+        let mut seen = BTreeSet::new();
+        for _ in 0..64 {
+            let mut ds = m.ds_image();
+            ds[D056] = 11;
+            ds[D056 + 1] = 0;
+            ds[0xD074] = 0; // the watched form: the aim draws too
+            ds[ACTOR] = 1;
+            for i in 1..=22usize {
+                let rec = record(i);
+                ds[rec + 7] = i as u8;
+                ds[rec + 0xE..rec + 0x10].copy_from_slice(&(i as u16).to_le_bytes());
+            }
+            restart(&mut m.world, &mut ds, &mut rng).unwrap();
+            seen.extend(sites(&mut rng));
+        }
+        assert_eq!(
+            seen,
+            named(&[
+                "0AB9:4FDF",
+                "0AB9:5012",
+                "0AB9:501D",
+                "0AB9:503A",
+                "0AB9:5069",
+                "0AB9:506F"
+            ])
+        );
+    }
 }
