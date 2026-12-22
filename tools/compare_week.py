@@ -203,6 +203,19 @@ def digests(row):
             f"original {row['oracle_draws']} draws, image {row['oracle_image_sha256'][:8]}")
 
 
+def with_executable(source, out):
+    """[T198] A save with no `1-0.EXE` beside it (`saves/post-league30`): the 96 game's is put beside a copy of it in
+    `out`. A save that has one is used where it is."""
+    path = CACHE / source
+    if (path.parent / "1-0.EXE").is_file():
+        return path
+    folder = out / "with-exe"
+    folder.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(CACHE / "One-Nil96" / "1-0.EXE", folder / "1-0.EXE")
+    shutil.copyfile(path, folder / "SAVE1.1-0")
+    return folder / "SAVE1.1-0"
+
+
 def diagnostic_source(week, oracle_dir, out, source):
     """[diagnostic] The oracle's image of the week before `week`, with the executable beside it, as the native source.
     The machine's carried state is not in a save image, so such a run proves nothing for a whole-weeks check."""
@@ -301,6 +314,21 @@ def self_test():
         (d / "game" / "1-0.EXE").write_bytes(b"exe")
         source, folder = diagnostic_source(2, d, d / "native", d / "game" / "SAVE1.1-0")
         assert source.read_bytes() == b"synthetic image" and (folder / "1-0.EXE").read_bytes() == b"exe"
+    # a save without an executable beside it gets the 96 game's beside a copy; one with it is used where it is
+    with tempfile.TemporaryDirectory() as tmp:
+        global CACHE
+        was, CACHE = CACHE, Path(tmp)
+        try:
+            for folder, files in (("One-Nil96", ("1-0.EXE", "SAVE1.1-0")), ("saves", ("SAVE1.1-0",))):
+                (CACHE / folder).mkdir()
+                for name in files:
+                    (CACHE / folder / name).write_bytes(f"{folder}/{name}".encode())
+            assert with_executable("One-Nil96/SAVE1.1-0", CACHE / "out") == CACHE / "One-Nil96/SAVE1.1-0"
+            made = with_executable("saves/SAVE1.1-0", CACHE / "out")
+            assert made.read_bytes() == b"saves/SAVE1.1-0"
+            assert (made.parent / "1-0.EXE").read_bytes() == b"One-Nil96/1-0.EXE"
+        finally:
+            CACHE = was
     print("self-test PASS")
     return 0
 
@@ -335,6 +363,8 @@ def main():
     if a.from_week:
         weeks = [a.from_week]
         source, out = diagnostic_source(a.from_week, oracle_dir, out, a.source)
+    else:
+        source = with_executable(a.source, out)
     native = run_native(source, [1] if a.from_week else weeks, out, a.watch)
     fields = OWNERS[a.fields]["fields"] if a.fields else None
     worst, rows = None, []

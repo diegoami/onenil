@@ -315,14 +315,24 @@ pub fn sell(
 }
 
 /// The market step: the contracts pass builds the list (`01EF:01B2`), then each listed player is offered (`06E8:3A1D`).
-pub fn run(world: &mut GuestWorld, rng: &mut GameRng, _inputs: &Inputs) -> Result<(), Unported> {
+pub fn run(world: &mut GuestWorld, rng: &mut GameRng, inputs: &Inputs) -> Result<(), Unported> {
+    run_with(world, rng, inputs, [0, 0])
+}
+
+/// `run` with `DS:D142[1]` and `[2]`, the managers' best players of their last matches, from the machine's cells.
+pub fn run_with(
+    world: &mut GuestWorld,
+    rng: &mut GameRng,
+    _inputs: &Inputs,
+    best: [u16; 2],
+) -> Result<(), Unported> {
     let nt = PlayerTables::from_world(world).ok_or(Unported("DS:1313 (no 1-0.EXE attached)"))?;
     let t = Tables::from_world(world).ok_or(Unported("DS:A262 (no 1-0.EXE attached)"))?;
     let wages = super::finance::WageTables::from_world(world)
         .ok_or(Unported("DS:9828 (no 1-0.EXE attached)"))?;
     // [confirmed: F193, F207] the human managers' branch `01EF:0000` is `human_contracts::human_branch` (T191)
     let list = contracts::weekly_pass(world, rng, &nt, &mut |w, r, m, list| {
-        super::human_contracts::human_branch(w, r, &wages, m, list)
+        super::human_contracts::human_branch(w, r, &wages, m, list, best)
     })?;
     let league = LeagueBytes::from_world(world);
     for pid in list {
