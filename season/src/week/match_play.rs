@@ -109,6 +109,13 @@ pub fn end_and_play(
     fulltime::second_half(world, ds, rng, club, week, needs_decider)
 }
 
+/// `0AB9:1C7E(v)` (F260 item 8): the byte `DS:CD02 + 25 i` := `v` for the 22 records `i` = 1 ..= 22 (the record's byte `+0x13`).
+fn set_actions(ds: &mut [u8], v: u8) {
+    for i in 1..=22usize {
+        ds[0xCD02 + 25 * i] = v;
+    }
+}
+
 /// `0AB9:7C3F` (F364): the match driver, to the half's end. Only the short form (`DS:D074` set) is ported.
 pub fn drive(world: &mut GuestWorld, ds: &mut [u8], rng: &mut GameRng) -> Result<(), Unported> {
     ds[0xD0BA] = 0;
@@ -116,7 +123,9 @@ pub fn drive(world: &mut GuestWorld, ds: &mut [u8], rng: &mut GameRng) -> Result
     substitutions::pass(world, ds)?;
     substitutions::available_actor(world, ds)?;
     if ds[0xD074] == 0 {
-        return Err(Unported("0AB9:1C7E"));
+        // the watched form (`D074` clear): `1C7E(1)`, then `75E5` (not ported)
+        set_actions(ds, 1);
+        return Err(Unported("0AB9:75E5"));
     }
     ds[0xCF53] = 0;
     loop {

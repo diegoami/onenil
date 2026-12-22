@@ -122,7 +122,7 @@ fn the_machines_week_one_gets_past_the_preparation() {
     let mut m = Machine::load(Arc::new(exe), League::new(league).unwrap(), save).unwrap();
     assert_eq!(
         m.advance(&mut guest_rng(), &Inputs::default()),
-        Err(Unported("0AB9:1C7E"))
+        Err(Unported("0AB9:75E5"))
     );
     assert_eq!(m.u8(GATE), 0, "week 1 is a friendly: the gate is closed");
 }
