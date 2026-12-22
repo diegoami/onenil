@@ -21,6 +21,8 @@ const SCREENS: [(usize, usize); 8] = [
 ];
 const DS_LEN: usize = 0x10000;
 
+thread_local!(static KEPT: std::cell::RefCell<Vec<Vec<u8>>> = const { std::cell::RefCell::new(Vec::new()) });
+
 /// One far block of the machine.
 pub struct Block {
     /// The offset in the data segment of the block's far pointer cell.
@@ -82,6 +84,11 @@ pub fn run(
         image[page + 0x90E] = 9;
         known[page..page + 4000].fill(true);
     }
+    KEPT.with(|k| {
+        for (page, bytes) in PAGES.iter().zip(k.borrow().iter()) {
+            image[*page..*page + 4000].copy_from_slice(bytes);
+        }
+    });
     // the cells this entry writes: the machine's own bytes come back afterwards
     let mut injected: Vec<(usize, usize)> = Vec::new();
     let mut put = |off: usize, v: &[u8]| {
@@ -148,6 +155,7 @@ pub fn run(
             None => e,
         });
     }
+    KEPT.with(|k| *k.borrow_mut() = PAGES.iter().map(|&p| c.e.image[p..p + 4000].to_vec()).collect());
     let keep: Vec<(usize, Vec<u8>)> = injected
         .iter()
         .map(|&(o, n)| (o, ds[o..o + n].to_vec()))
