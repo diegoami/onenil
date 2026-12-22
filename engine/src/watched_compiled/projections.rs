@@ -374,8 +374,10 @@ pub(super) fn menu_fixture_title(c: &mut Cpu) -> Result<(), String> {
     let stage = c.read(ss, sp.wrapping_add(6), 8)?;
     let (output, segment) = c.far(ss, sp.wrapping_add(8))?;
     if c.watch_trace.is_none()
-        || c.call_chain().last().copied() != Some((0x0AB9, 0xD75D))
-        || !matches!((week, stage), (6, 0) | (1, 1) | (54, 0))
+        || (!c.inner_sites && c.call_chain().last().copied() != Some((0x0AB9, 0xD75D)))
+        // [confirmed:T41] `142B` writes only scratch and the title: on the season machine's path, where no screen is read
+        // back, any week and stage pass
+        || (!c.inner_sites && !matches!((week, stage), (6, 0) | (1, 1) | (54, 0)))
         || segment != ss
         || output != c.r[5].wrapping_sub(0x106)
     {

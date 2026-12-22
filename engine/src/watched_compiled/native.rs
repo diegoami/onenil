@@ -20,6 +20,10 @@ const SCREENS: [(usize, usize); 8] = [
     (0xDD60, 0x93000),
 ];
 const DS_LEN: usize = 0x10000;
+const CODE_BASE: u16 = 0xD79C;
+/// [confirmed: F236, F419] `DS:F872`, the video state the start writes (`24BC:19ED`), read by the text output: it
+/// changes what is drawn, not what is computed (`season/tests` run the shoot-out with two values).
+const VIDEO_STATE: usize = 0xF872;
 
 /// One far block of the machine.
 pub struct Block {
@@ -46,6 +50,9 @@ pub enum Routine {
 
 /// What a run cannot know and the machine must say.
 pub struct Cells<'a> {
+    /// [designed: owner, 2026-12-19, rule 17] The code segments of the player's own executable (its load image up to the
+    /// data segment): the routines read their text constants from them.
+    pub code: &'a [u8],
     /// Data segment ranges `(from, to)` that nothing in the machine holds.
     pub unknown: &'a [(usize, usize)],
     /// `(block slot, offset)` of the byte the pointer `DS:D0C0` names.
@@ -85,6 +92,13 @@ pub fn run(
         image[page + 0x90E] = 9;
         known[page..page + 4000].fill(true);
     }
+    // a segment of the listing lives at `code_base + segment`
+    let code_at = 16 * usize::from(CODE_BASE);
+    if code_at + cells.code.len() > LEN {
+        return Err("the code segments do not fit".into());
+    }
+    image[code_at..code_at + cells.code.len()].copy_from_slice(cells.code);
+    known[code_at..code_at + cells.code.len()].fill(true);
     // the cells this entry writes: the machine's own bytes come back afterwards
     let mut injected: Vec<(usize, usize)> = Vec::new();
     let mut put = |off: usize, v: &[u8]| {
@@ -117,6 +131,7 @@ pub fn run(
         put(off, &[0, 0]);
     }
     put(0xF91F, &[0]);
+    put(VIDEO_STATE, &[0, 0]);
     // [confirmed: F261 item 4, F289] `DS:A52A` is the processor flag of the runtime's long multiply: both
     // its paths give the same low 32 bits, so its value does not matter
     put(0xA52A, &[0]);
@@ -128,7 +143,7 @@ pub fn run(
     c.known = known;
     c.flat_memory = true;
     c.inner_sites = true;
-    c.code_base = 0xD79C;
+    c.code_base = CODE_BASE;
     c.r[9] = c.code_base.wrapping_add(0x0AB9);
     c.r[11] = 0;
     c.r[10] = 0xB000;
