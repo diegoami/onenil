@@ -27,6 +27,7 @@ pub mod market;
 pub mod marking;
 pub mod matchday;
 pub mod new_players;
+pub mod pause;
 pub mod prepare;
 pub mod proximity;
 pub mod result;
