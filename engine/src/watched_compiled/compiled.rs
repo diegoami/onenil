@@ -628,12 +628,13 @@ impl Cpu {
             }
         }
         if rng {
-            let count = self.frames.len();
-            let site = if self.frames[count - 1] == (0x24BC, 0x0D4F) {
-                self.frames[count - 2]
-            } else {
-                self.frames[count - 3]
-            };
+            // SPIKE: the census's label (T403): the innermost frame outside the runtime's wrappers
+            let site = *self
+                .frames
+                .iter()
+                .rev()
+                .find(|f| f.0 != 0x24BC && **f != (0x232A, 0x0779))
+                .ok_or("no draw site")?;
             let (offset, segment) = seed_pointer.unwrap();
             let seed_after = self.read(segment, offset, 16)?;
             self.draws.push(Draw {

@@ -20,8 +20,12 @@ pub fn diff(_input: &str) -> Option<String> {
 
 /// SPIKE: the generated 7C3F over the machine.
 pub fn drive(world: &mut GuestWorld, ds: &mut [u8], rng: &mut GameRng) -> Result<(), Unported> {
+    call(world, ds, rng, 0x7C3F)
+}
+
+pub fn call(world: &mut GuestWorld, ds: &mut [u8], rng: &mut GameRng, routine: u16) -> Result<(), Unported> {
     use onenil_campaign::guest::{LeagueRegion as L, Region as R};
-    use onenil_engine::watched_compiled::native::{run_7c3f, Block};
+    use onenil_engine::watched_compiled::native::{run, Block};
     let saved: [(u16, R); 18] = [
         (0xD7BA, R::Players8), (0xD7BE, R::Players15), (0xD7C2, R::Clubs62), (0xD7C6, R::Clubs12),
         (0xD7CA, R::Clubs174), (0xD7CE, R::Clubs58), (0xD7D2, R::State), (0xDCB6, R::Dcb6),
@@ -53,8 +57,8 @@ pub fn drive(world: &mut GuestWorld, ds: &mut [u8], rng: &mut GameRng) -> Result
     ];
     let before = rng.draw_count();
     let start = std::time::Instant::now();
-    let report = run_7c3f(ds, &mut blocks, (0xDCC0, 0x17), &unported);
-    eprintln!("SPIKE 7C3F: {:?} draws {}+{} in {:?}, {} run(s)", report.result, before, report.draws.len(), start.elapsed(), report.runs);
+    let report = run(routine, ds, &mut blocks, (0xDCC0, 0x17), &unported);
+    eprintln!("SPIKE {routine:04X}: {:?} draws {}+{} in {:?}, {} run(s)", report.result, before, report.draws.len(), start.elapsed(), report.runs);
     for u in &report.unknown {
         eprintln!("SPIKE unknown byte {:05X} writing={} at {:04X}:{:04X} scratch={}", u.0, u.1, u.2, u.3, u.4);
     }

@@ -23,7 +23,8 @@ pub struct Report {
     pub runs: usize,
 }
 
-pub fn run_7c3f(
+pub fn run(
+    routine: u16,
     ds: &mut [u8],
     blocks: &mut [Block],
     mode: (u16, usize),
@@ -108,7 +109,13 @@ pub fn run_7c3f(
         c.stack_bounds = Some((0xBEDF4, 0xBFE0A));
         c.watch_trace = Some(vec![]);
         c.set_fuel(usize::MAX);
-        let result = c.invoke(match_graph::p_0ab9_7c3f, false, 0x0AB9, 0x7C3F, 0x7E69);
+        let proc: super::compiled::Proc = match routine {
+            0x7C3F => match_graph::p_0ab9_7c3f,
+            0x7D53 => match_graph::p_0ab9_7d53,
+            0x7CD4 => match_graph::p_0ab9_7cd4,
+            _ => panic!("no entry"),
+        };
+        let result = c.invoke(proc, false, 0x0AB9, routine, 0x7E69);
         if result.is_err() {
             if let Some(miss) = c.missing.get() {
                 if !miss.scratch && !allowed.contains(&miss.address) {

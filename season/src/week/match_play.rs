@@ -106,7 +106,7 @@ pub fn end_and_play(
     drive(world, ds, rng)?;
     let score = word(ds, 0xD0C4);
     set_word(ds, 0xD0C6, score);
-    fulltime::half_time(world, ds)?;
+    fulltime::half_time(world, ds, rng)?;
     fulltime::second_half(world, ds, rng, club, week, needs_decider)
 }
 

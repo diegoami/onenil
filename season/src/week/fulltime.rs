@@ -40,13 +40,17 @@ fn is_human(world: &GuestWorld, club: u8) -> bool {
 }
 
 /// `0AB9:7D53()`, then `7DD3()` up to its match driver: the half-time.
-pub fn half_time(world: &mut GuestWorld, ds: &mut [u8]) -> Result<(), Unported> {
+pub fn half_time(world: &mut GuestWorld, ds: &mut [u8], rng: &mut GameRng) -> Result<(), Unported> {
     // `7D53`
     ds[0xD0B8] = 0;
     if ds[0xD074] == 0 {
-        eprintln!("SPIKE half time: watch-only 1C7E skipped");
+        return crate::week::watched::call(world, ds, rng, 0x7D53).and_then(|()| half_time_rest(world, ds));
     }
     ds[0xCF53] = 0;
+    half_time_rest(world, ds)
+}
+
+fn half_time_rest(world: &mut GuestWorld, ds: &mut [u8]) -> Result<(), Unported> {
     // `7DD3`: a rest for the tired
     for i in 1..=22usize {
         let id = usize::from(word(ds, 0xCCEF + 25 * i + 0xE));
@@ -88,7 +92,11 @@ pub fn second_half(
         return Err(Unported("0AB9:7E73"));
     }
     if ds[0xD074] == 0 {
-        return Err(Unported("0AB9:7CD4"));
+        if ds[0xD0C5] != ds[0xD0C4] {
+            crate::week::watched::call(world, ds, rng, 0x7CD4)?;
+        }
+        crate::week::watched::call(world, ds, rng, 0x7D53)?;
+        return Err(Unported("0AB9:B42E"));
     }
     Ok(())
 }

@@ -187,7 +187,7 @@ pub fn diff(input: &str) -> Option<String> {
     let run = match op {
         "step" => step,
         "drive" => drive,
-        "half" => |w: &mut GuestWorld, d: &mut [u8], _: &mut GameRng| fulltime::half_time(w, d),
+        "half" => |w: &mut GuestWorld, d: &mut [u8], r: &mut GameRng| fulltime::half_time(w, d, r),
         "tail" => |w: &mut GuestWorld, d: &mut [u8], _: &mut GameRng| fulltime::tail(w, d),
         "pass" => |w: &mut GuestWorld, d: &mut [u8], _: &mut GameRng| substitutions::pass(w, d),
         "on" => |w: &mut GuestWorld, d: &mut [u8], _: &mut GameRng| {
