@@ -119,6 +119,9 @@ fn set_actions(ds: &mut [u8], v: u8) {
 
 /// `0AB9:7C3F` (F364): the match driver, to the half's end. Only the short form (`DS:D074` set) is ported.
 pub fn drive(world: &mut GuestWorld, ds: &mut [u8], rng: &mut GameRng) -> Result<(), Unported> {
+    if ds[0xD074] == 0 {
+        return crate::week::watched::drive(world, ds, rng);
+    }
     ds[0xD0BA] = 0;
     ds[0xD0A1] = 0;
     substitutions::pass(world, ds)?;
