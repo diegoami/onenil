@@ -157,6 +157,7 @@ def build_parser():
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--run", action="store_true")
     ap.add_argument("--record")
+    ap.add_argument("--out", default="T168", help="the folder under <originals>/oracle/ for the images and traces (default T168)")
     ap.add_argument("--dump", metavar="DS@POINT", help="dump the data segment and far blocks at `start` or a routine entry SEG:OFF")
     return ap
 
@@ -169,6 +170,7 @@ def self_test():
     assert ap.parse_args(["--source", "x"]).team_policy is None
     assert ap.parse_args(["--source", "x", "--team-policy", "first-eligible-remaining-v2"]).team_policy == "first-eligible-remaining-v2"
     assert inspect.signature(play).parameters["team_policy"].default is None
+    assert ap.parse_args(["--source", "x"]).out == "T168"
     try:
         ap.parse_args(["--source", "x", "--team-policy", "made-up"])
     except SystemExit:
@@ -204,7 +206,7 @@ def main():
     weeks = parse_weeks(a.weeks)
     lock = open(CACHE / "capture.lock", "w")
     fcntl.flock(lock, fcntl.LOCK_EX)
-    result = play(root, a.source, weeks, a.watch, CACHE / "oracle" / "T168", a.team_policy)
+    result = play(root, a.source, weeks, a.watch, CACHE / "oracle" / a.out, a.team_policy)
     if a.record:
         Path(a.record).write_text(json.dumps(result, indent=1, sort_keys=True) + "\n")
     if a.check:
