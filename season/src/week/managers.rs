@@ -19,7 +19,7 @@
 //!
 //! [derived: archaeology `runtime/emul/match.py`, the week oracles press `n` at every `(Y/N)` question; O11 is the same key for
 //! the transfer question] The headless week answers **N** to the job offer's question (`01EF:3A21`): the byte clears. A yes is
-//! the move `01EF:38C0` (F255), not ported: it belongs to the shell. The announcement `39F7` and the window are screens.
+//! the move `01EF:38C0` (F255), not ported: it belongs to the shell. N is the oracle's key; the owner's answer is pending. The announcement `39F7` and the window are screens.
 use super::finance;
 use crate::{GameRng, Inputs, Unported};
 use onenil_campaign::guest::{GuestWorld, Region};
