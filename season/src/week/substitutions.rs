@@ -1,11 +1,12 @@
 //! [confirmed: archaeology F344 (`0AB9:6B2F`, T349), F284 item 4 (`0AB9:1D3A`), with `1B55:4759` and `24BC:042B` read in `seg_1B55` and `seg_24BC`]
 //! The per-side substitution pass `6B2F` and the move to an available actor `1D3A`, the first two steps of the match driver `7C3F` (F364).
 //! `6B2F`, for each side `s`: `n(s)` = `1B55:4759(s)` = `DS:D6E0[s]` + `DS:D6DD` - `DS:D6DE[s]` (a word).
-//! A human side: `a` = `4F89` of the player of the record after the side's first; only when `DS:D6E2` is set, and unless `a` = 0 with `DS:D0AE + DS:D0B4` = 0 or `n` = 0: `DS:D0BA` := 1 when `n`, then `6A7A(a, s)` (not ported: `Unported`).
+//! A human side: `a` = `4F89` of the player of the record after the side's first; only when `DS:D6E2` is set, and unless `a` = 0 with `DS:D0AE + DS:D0B4` = 0 or `n` = 0: `DS:D0BA` := 1 when `n`, then `232A:022E` (the speaker off), `6A7A(a, s)` (the notice; with no key waiting `DS:DE8A` := 1), `D5D6(1)` when `a` is not 0 (O10), and `DS:D0BA` := 0.
 //! A computer side with `n` non-zero: for the places 11 down to 2, a player without status bit 5 (`p15[0xB]`), with signed `p15[8]` above 0, while `1 < DS:D0AE < 0x23` and the signed word `DS:D146 + 40 s + 2 place` is below `0x5A - DS:D0AE`, gets `A94B` (`substitute`).
 //! `1D3A`: while the player of the actor's record (`DS:D09F`) cannot play, `D09F` takes the next place 2 ..= 11 of its side, in a circle.
 use crate::week::eligibility::cannot_play;
 use crate::week::substitute::substitute;
+use crate::week::team_screen::team_screen;
 use crate::Unported;
 use onenil_campaign::guest::{GuestWorld, Region};
 
@@ -37,8 +38,21 @@ fn left(ds: &[u8], side: usize) -> u16 {
         .wrapping_sub(u16::from(ds[0xD6DE + side]))
 }
 
+/// The team screen `D5D6(1)` as the pass calls it (the differential puts a marker here).
+type Screen = fn(&mut GuestWorld, &mut [u8]) -> Result<(), Unported>;
+
 /// `0AB9:6B2F`.
 pub fn pass(world: &mut GuestWorld, ds: &mut [u8]) -> Result<(), Unported> {
+    pass_with(world, ds, team_screen)
+}
+
+/// `0AB9:6A7A(a, s)` (F340 item 4) with no key waiting, as in a headless match: the notice is shown and restored
+/// (no data) and `DS:DE8A` := 1.
+fn notice(ds: &mut [u8]) {
+    ds[0xDE8A] = 1;
+}
+
+fn pass_with(world: &mut GuestWorld, ds: &mut [u8], screen: Screen) -> Result<(), Unported> {
     for side in 0..2usize {
         let base = usize::from(ds[D056 + side]);
         if is_human(world, ds[0xD6E4 + 2 * side]) {
@@ -53,7 +67,14 @@ pub fn pass(world: &mut GuestWorld, ds: &mut [u8]) -> Result<(), Unported> {
             if n != 0 {
                 ds[0xD0BA] = 1;
             }
-            return Err(Unported("0AB9:6A7A"));
+            // `232A:022E` switches the speaker off
+            notice(ds);
+            // `D5D6(1)` unless `DE8A` = 1 and `a` = 0 (F344 item 1); the team screen answers as before the match (O10)
+            if ds[0xDE8A] != 1 || out {
+                screen(world, ds)?;
+            }
+            ds[0xD0BA] = 0;
+            continue;
         }
         if left(ds, side) == 0 {
             continue;
@@ -104,6 +125,9 @@ pub fn available_actor(world: &GuestWorld, ds: &mut [u8]) -> Result<(), Unported
     }
     Err(Unported("0AB9:1D3A (no player)"))
 }
+
+/// A cell no routine of the pass reads, where the differential counts the team screen's calls.
+const MARKER: usize = 0xE900;
 
 /// The rule differential's entry (`tools/diff_rules.py`; the spec is `tools/diff/T174_subs.py`, which names the payload).
 pub fn diff(input: &str) -> Option<String> {
@@ -166,13 +190,19 @@ pub fn diff(input: &str) -> Option<String> {
         }
         at += len;
     }
+    // the team screen is its own rule (`T174_team_screen`): the differential counts its calls
+    ds[0xDE8A] = 0;
+    ds[MARKER] = 0;
     let r = if op == "subs" {
-        pass(&mut m.world, &mut ds)
+        pass_with(&mut m.world, &mut ds, |_, d| {
+            d[MARKER] = d[MARKER].wrapping_add(1);
+            Ok(())
+        })
     } else {
         available_actor(&m.world, &mut ds)
     };
     Some(match r {
         Err(Unported(addr)) => format!("unported {addr} {}", ds[0xD0BA]),
-        Ok(()) => format!("{} {}", ds[0xD0BA], ds[ACTOR]),
+        Ok(()) => format!("{} {} {} {}", ds[0xD0BA], ds[ACTOR], ds[0xDE8A], ds[MARKER]),
     })
 }

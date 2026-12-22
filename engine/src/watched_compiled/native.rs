@@ -20,6 +20,11 @@ const SCREENS: [(usize, usize); 8] = [
     (0xDD60, 0x93000),
 ];
 const DS_LEN: usize = 0x10000;
+const CODE_BASE: u16 = 0xD79C;
+/// [confirmed: F236, F419] `DS:F872`, the video state the start writes (`24BC:19ED`), read by the text output: it
+/// changes what is drawn, not what is computed (tried by hand with 0 and with 1: a shoot-out's draws and saved image
+/// are the same; no test holds this).
+const VIDEO_STATE: usize = 0xF872;
 
 /// One far block of the machine.
 pub struct Block {
@@ -35,16 +40,23 @@ pub enum Routine {
     ExtraEvent,
     /// `0AB9:7C3F` (F364): one half of the watched match, to its end.
     Half,
-    /// `0AB9:7D53` (F279 item 1): the pause after a half.
-    Pause,
-    /// `0AB9:7CD4` (F273): the end of a match that is not level.
+    /// `0AB9:7E73` and `7EBE` (F276): the two halves of extra time.
+    ExtraFirst,
+    ExtraSecond,
+    /// `0AB9:8434` (F276): the penalty shoot-out; near, no argument.
+    ShootOut,
+    /// `0AB9:7CD4` (F273), `7D53` (F279) and `B42E` (F326): the end of a watched match.
     Slot,
+    Pause,
     /// `0AB9:B42E` (F326 item 5): the best player of the match.
     Best,
 }
 
 /// What a run cannot know and the machine must say.
 pub struct Cells<'a> {
+    /// [designed: owner, 2026-12-19, rule 17] The code segments of the player's own executable (its load image up to the
+    /// data segment): the routines read their text constants from them.
+    pub code: &'a [u8],
     /// Data segment ranges `(from, to)` that nothing in the machine holds.
     pub unknown: &'a [(usize, usize)],
     /// `(block slot, offset)` of the byte the pointer `DS:D0C0` names.
@@ -98,6 +110,13 @@ pub fn run(
         }
         known[page..page + PAGE_LEN].fill(true);
     }
+    // a segment of the listing lives at `code_base + segment`
+    let code_at = 16 * usize::from(CODE_BASE);
+    if code_at + cells.code.len() > LEN {
+        return Err("the code segments do not fit".into());
+    }
+    image[code_at..code_at + cells.code.len()].copy_from_slice(cells.code);
+    known[code_at..code_at + cells.code.len()].fill(true);
     // the cells this entry writes: the machine's own bytes come back afterwards
     let mut injected: Vec<(usize, usize)> = Vec::new();
     let mut put = |off: usize, v: &[u8]| {
@@ -130,6 +149,11 @@ pub fn run(
         put(off, &[0, 0]);
     }
     put(0xF91F, &[0]);
+    // [designed] the runtime's screen state the start writes (F403: `24BC:19ED`, `1EEE`), read by the shoot-out's text
+    // output; both 0 and 1 were tried on a shoot-out: the same draws and saved image
+    for off in [VIDEO_STATE, 0xDE1E, 0xDE20, 0xE0DC, 0xE0DE, 0xDE82] {
+        put(off, &[0, 0]);
+    }
     // [confirmed: F261 item 4, F289] `DS:A52A` is the processor flag of the runtime's long multiply: both
     // its paths give the same low 32 bits, so its value does not matter
     put(0xA52A, &[0]);
@@ -141,7 +165,7 @@ pub fn run(
     c.known = known;
     c.flat_memory = true;
     c.inner_sites = true;
-    c.code_base = 0xD79C;
+    c.code_base = CODE_BASE;
     c.r[9] = c.code_base.wrapping_add(0x0AB9);
     c.r[11] = 0;
     c.r[10] = 0xB000;
@@ -154,8 +178,12 @@ pub fn run(
             .push(0)
             .and_then(|()| c.invoke(match_graph::p_0ab9_dbc6, false, 0x0AB9, 0xDBC6, 0xDFEC)),
         Routine::Half => c.invoke(match_graph::p_0ab9_7c3f, false, 0x0AB9, 0x7C3F, 0x7E69),
-        Routine::Pause => c.invoke(match_graph::p_0ab9_7d53, false, 0x0AB9, 0x7D53, 0xE1A8),
+        // `E008`'s calls; the return address is the listing's next instruction
+        Routine::ExtraFirst => c.invoke(match_graph::p_0ab9_7e73, false, 0x0AB9, 0x7E73, 0xE0B6),
+        Routine::ExtraSecond => c.invoke(match_graph::p_0ab9_7ebe, false, 0x0AB9, 0x7EBE, 0xE0B9),
+        Routine::ShootOut => c.invoke(match_graph::p_0ab9_8434, false, 0x0AB9, 0x8434, 0xE101),
         Routine::Slot => c.invoke(match_graph::p_0ab9_7cd4, false, 0x0AB9, 0x7CD4, 0xE1A5),
+        Routine::Pause => c.invoke(match_graph::p_0ab9_7d53, false, 0x0AB9, 0x7D53, 0xE1A8),
         Routine::Best => c.invoke(match_graph::p_0ab9_b42e, false, 0x0AB9, 0xB42E, 0xE1AB),
     };
     if let Err(e) = result {

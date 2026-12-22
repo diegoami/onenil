@@ -131,19 +131,33 @@ pub fn drive(world: &mut GuestWorld, ds: &mut [u8], rng: &mut GameRng) -> Result
     Ok(())
 }
 
+/// The cells an extra time's start writes, and the differential's screen count.
+const EXTRA_CELLS: [(usize, usize); 7] = [
+    (0xD0AC, 1),
+    (0xD0AE, 6),
+    (0xD0B9, 1),
+    (0xD09F, 1),
+    (0xD0BA, 1),
+    (0xD0AD, 1),
+    (0xE900, 1),
+];
+
 /// The rule differential's entry (`tools/diff_rules.py`; the spec is `tools/diff/T174_event.py`): `event side w8 w6 code n`, the bytes `D146 ..` (80), `D1C0 ..` (4), the records `A530 ..` (6 x 8), `D08A ..` (4), `097A ..` (64) and the two clubs' squads (20 words
 /// each); the answer is the cells after `0F94`.
 pub fn diff(input: &str) -> Option<String> {
     use crate::machine::Machine;
     use onenil_campaign::world::{League, SAVE_SIZE};
     let mut words = input.split_whitespace();
-    if words.next()? != "event" {
+    // `extra1` / `extra2`: the extra time's starts (`tools/diff/T174_extra.py`): the event payload, then `D0AD`, `D1CB`
+    let op = words.next()?;
+    let extra = usize::from(op != "event") * 2;
+    if !["event", "extra1", "extra2"].contains(&op) {
         return None;
     }
     let n: Vec<u32> = words
         .map(|w| w.parse().ok())
         .collect::<Option<Vec<u32>>>()?;
-    if n.len() != 5 + 80 + 4 + 48 + 4 + 64 + 40 {
+    if n.len() != 5 + 80 + 4 + 48 + 4 + 64 + 40 + extra {
         return None;
     }
     let mut save = vec![0u8; SAVE_SIZE];
@@ -183,7 +197,27 @@ pub fn diff(input: &str) -> Option<String> {
         }
         at += len;
     }
-    event(&m.world, &mut ds, side, w8, w6, code);
+    if op == "event" {
+        event(&m.world, &mut ds, side, w8, w6, code);
+    } else {
+        // the team screen and the driver are their own rules: the differential counts the screen
+        ds[0xD0AD] = n[n.len() - 2] as u8;
+        ds[0xD1CB] = n[n.len() - 1] as u8;
+        ds[0xE900] = 0;
+        let mut rng = crate::guest_rng();
+        crate::week::fulltime::extra_start(
+            &mut m.world,
+            &mut ds,
+            &mut rng,
+            op == "extra1",
+            |_, d| {
+                d[0xE900] += 1;
+                Ok(())
+            },
+            |_, _, _| Ok(()),
+        )
+        .ok()?;
+    }
     let mut line = String::new();
     for (lo, len) in [
         (0xD146usize, 80),
@@ -196,6 +230,13 @@ pub fn diff(input: &str) -> Option<String> {
             line.push_str(&format!("{b:02x}"));
         }
         line.push(' ');
+    }
+    if op != "event" {
+        for (lo, len) in EXTRA_CELLS {
+            for b in &ds[lo..lo + len] {
+                line.push_str(&format!("{b:02x}"));
+            }
+        }
     }
     Some(line.trim_end().to_string())
 }

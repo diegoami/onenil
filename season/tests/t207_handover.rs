@@ -53,6 +53,7 @@ fn a_read_of_a_byte_the_machine_does_not_hold_stops_with_its_address() {
         bytes: vec![0; 64],
     }];
     let cells = Cells {
+        code: &[],
         unknown: &[(0xD074, 0xD075)], // the driver's first test reads it
         mode: (0xDCC0, 0x17),
     };

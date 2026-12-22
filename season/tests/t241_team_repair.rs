@@ -122,11 +122,11 @@ fn a_roster_v2_refuses() {
     assert!(w == before, "nothing changed");
 }
 
-/// A team the original accepts is left alone, the empty places included.
+/// A team the original accepts is left alone, empty places on the bench included.
 #[test]
 fn an_accepted_team_is_not_touched() {
     let mut slots = ids(100, 18);
-    slots[3] = 0;
+    slots[13] = 0;
     let mut w = world(slots);
     let before = w.clone();
     assert_eq!(repair_club(&mut w, CLUB), Ok(false));
@@ -165,4 +165,37 @@ fn the_second_list_is_sorted_and_counted() {
         "each keeps their own position"
     );
     assert_eq!(w.u8(Region::Players8, 8 * 101 + 6), 2);
+}
+
+/// [confirmed: F335 item 6, F386 item 3] in the pre-match screen the order is `0AB9:164F`'s, not `1B55:7777`'s: it is
+/// not stable, so two players of one position can change places, and a player who cannot play goes last.
+#[test]
+fn the_screen_keeps_the_order_164f_gives() {
+    let mut w = world(ids(2581, 18));
+    for k in 0..18u16 {
+        let position = match k {
+            0 | 1 => 3,
+            2 => 2,
+            _ => 5,
+        };
+        w.set_u8(Region::Players8, 8 * usize::from(2581 + k) + 6, position);
+    }
+    suspend(&mut w, 2590);
+    assert_eq!(repair_club(&mut w, CLUB), Ok(true));
+    let after = words(&w);
+    // a stable sort would leave 2581 before 2582
+    assert_eq!(after[..3], [2583, 2582, 2581]);
+    assert_eq!(after[11], 2590);
+}
+
+/// [confirmed: F457 item 3, F423; the oracle in `post-league30`'s second season] an eleven with an empty place is refused too
+/// ("insufficient players"), and v2 moves the first eligible bench player into it.
+#[test]
+fn an_empty_place_alone_is_refused_and_filled() {
+    let mut slots = ids(2581, 18);
+    slots[9] = 0;
+    let mut w = world(slots);
+    assert!(refused(&w, CLUB));
+    assert_eq!(repair_club(&mut w, CLUB), Ok(true));
+    assert!(words(&w)[..11].iter().all(|&id| id != 0), "{:?}", words(&w));
 }
