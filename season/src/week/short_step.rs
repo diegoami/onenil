@@ -13,6 +13,7 @@ use crate::week::goal;
 use crate::week::headless::{chances, rate_side};
 use crate::week::match_play::{drive, event};
 use crate::week::pause::{line_up_screen, pause_prompt};
+use crate::week::substitute;
 use crate::week::substitutions;
 use crate::{GameRng, Unported};
 use onenil_campaign::guest::{GuestWorld, Region};
@@ -103,7 +104,7 @@ pub fn diff(input: &str) -> Option<String> {
     use onenil_campaign::world::{League, SAVE_SIZE};
     let mut words = input.split_whitespace();
     let op = words.next()?;
-    if !["step", "drive", "after", "half", "tail"].contains(&op) {
+    if !["step", "drive", "after", "half", "tail", "pass", "close"].contains(&op) {
         return None;
     }
     let n: Vec<u32> = words
@@ -148,6 +149,12 @@ pub fn diff(input: &str) -> Option<String> {
             m.world
                 .set_u16(Region::Clubs62, at + 2 * usize::from(k), first + k);
         }
+        // the bench, words 12 ..= 16: five of the other side's players
+        let bench = if club == 3 { 27u16 } else { 7 };
+        for k in 0..5u16 {
+            m.world
+                .set_u16(Region::Clubs62, at + 22 + 2 * usize::from(k), bench + k);
+        }
         m.world.set_u16(Region::Clubs62, at + 0x28, entries.0);
         m.world.set_u16(Region::Clubs62, at + 0x2A, entries.1);
     }
@@ -168,6 +175,11 @@ pub fn diff(input: &str) -> Option<String> {
         "drive" => drive,
         "half" => |w: &mut GuestWorld, d: &mut [u8], _: &mut GameRng| fulltime::half_time(w, d),
         "tail" => |w: &mut GuestWorld, d: &mut [u8], _: &mut GameRng| fulltime::tail(w, d),
+        "pass" => |w: &mut GuestWorld, d: &mut [u8], _: &mut GameRng| substitutions::pass(w, d),
+        "close" => |w: &mut GuestWorld, d: &mut [u8], _: &mut GameRng| {
+            let index = usize::from(d[0xD09F]);
+            substitute::close(w, d, index)
+        },
         _ => goal::after_goal,
     };
     match run(&mut m.world, &mut ds, &mut rng) {
@@ -209,13 +221,20 @@ pub fn diff(input: &str) -> Option<String> {
             out.extend_from_slice(&ds[lo..lo + len]);
         }
     }
-    if op == "half" || op == "tail" {
+    if op == "pass" || op == "close" {
+        out.extend_from_slice(&ds[0xD076..0xD076 + 14]);
+        out.extend_from_slice(&ds[0xD146..0xD146 + 80]);
+        out.push(ds[0xD0BA]);
+    }
+    if ["half", "tail", "pass", "close"].contains(&op) {
         for &id in &ids {
             out.extend((0..8).map(|k| m.world.u8(Region::Players8, 8 * id + k)));
         }
-        out.extend([
-            ds[0xCF53], ds[0xD0BE], ds[0xD0BF], ds[0xD0BA], ds[0x0D18], ds[0x0D91],
-        ]);
+        if op != "pass" && op != "close" {
+            out.extend([
+                ds[0xCF53], ds[0xD0BE], ds[0xD0BF], ds[0xD0BA], ds[0x0D18], ds[0x0D91],
+            ]);
+        }
     }
     Some(out.iter().map(|b| format!("{b:02x}")).collect())
 }

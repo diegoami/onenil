@@ -31,12 +31,25 @@ fn setup(m: &mut Machine) -> Vec<u8> {
     ds[0xD6E4..0xD6E8].copy_from_slice(&[130, 0, 44, 0]);
     ds[0xD6E0..0xD6E3].copy_from_slice(&[1, 1, 0]);
     ds[0xD6DD] = 0;
+    ds[0x0D58] = 5; // five reserves: `0B76` counts to 16
+    for (club, first) in [(130usize, 12usize), (44, 1)] {
+        for k in 1..=11usize {
+            m.world.set_u16(
+                Region::Clubs62,
+                62 * (club - 1) + 2 * (k - 1),
+                (first + k - 1) as u16,
+            );
+        }
+        m.world.set_u16(Region::Clubs62, 62 * (club - 1) + 22, 23);
+    }
+    m.world.set_u8(Region::Players15, 15 * 23 + 8, 100);
     ds[0xD6DE..0xD6E0].copy_from_slice(&[0, 0]);
     ds[0xD0AE..0xD0B0].copy_from_slice(&[10, 0]);
     ds[0xD146..0xD146 + 80].fill(0);
     for index in 1..=22usize {
         ds[0xCCEF + 25 * index + 0xE..0xCCEF + 25 * index + 0x10]
             .copy_from_slice(&(index as u16).to_le_bytes());
+        ds[0xCCEF + 25 * index + 7] = index as u8;
         m.world.set_u8(Region::Players15, 15 * index + 8, 100);
         m.world.set_u8(Region::Players15, 15 * index + 0xB, 0);
     }
@@ -49,14 +62,15 @@ fn setup(m: &mut Machine) -> Vec<u8> {
 fn a_computer_side_substitutes_only_inside_the_clock_window_and_with_a_substitution_left() {
     let mut m = machine();
     let mut ds = setup(&mut m);
-    assert_eq!(pass(&m.world, &mut ds), Err(Unported("0AB9:A94B")));
+    // a computer side asks for the substitution: the substitute is chosen and comes on (`AEB8`, not ported)
+    assert_eq!(pass(&mut m.world, &mut ds), Err(Unported("0AB9:AEB8")));
     for clock in [0u8, 1, 0x23] {
         ds[0xD0AE] = clock;
-        assert_eq!(pass(&m.world, &mut ds), Ok(()), "clock {clock}");
+        assert_eq!(pass(&mut m.world, &mut ds), Ok(()), "clock {clock}");
     }
     ds[0xD0AE] = 10;
     ds[0xD6E0..0xD6E2].copy_from_slice(&[0, 0]);
-    assert_eq!(pass(&m.world, &mut ds), Ok(()), "none left");
+    assert_eq!(pass(&mut m.world, &mut ds), Ok(()), "none left");
 }
 
 #[test]
@@ -65,9 +79,9 @@ fn a_human_side_opens_the_notice_only_with_offers_open() {
     let mut ds = setup(&mut m);
     m.world.set_u8(Region::HumanClubs, 0, 130);
     m.world.set_u8(Region::HumanClubs, 1, 44);
-    assert_eq!(pass(&m.world, &mut ds), Ok(()));
+    assert_eq!(pass(&mut m.world, &mut ds), Ok(()));
     ds[0xD6E2] = 1;
-    assert_eq!(pass(&m.world, &mut ds), Err(Unported("0AB9:6A7A")));
+    assert_eq!(pass(&mut m.world, &mut ds), Err(Unported("0AB9:6A7A")));
     assert_eq!(ds[0xD0BA], 1);
 }
 

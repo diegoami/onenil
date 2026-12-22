@@ -1,7 +1,7 @@
 """[designed: T174; the rules are archaeology's F329 (`0AB9:DD02`)] One step of a match against the listing run as machine code.
 
 The oracle runs `0AB9:DD02` from archaeology's committed listing bytes under Unicorn (docs/handover.md, "Running a routine from the listing's bytes") with `50EB`, `D983`, `076D` (the seed word), `4F89`, `01C5`, `093F`, `6B2F`, `78B7` and `DB68` run for real.
-Stubs: the screen calls (`26C9:0A12`, `00D6`, `1998:02DF`, `232A:022E`, `041B`, `07C9`, `26C9:0BD2`), `24BC:0C58` answers no key (O10); a run that reaches `087B`, `DBC6`, `6A7A` or `A94B` (not ported) answers `unported <address>`, as the port does.
+Stubs: the screen calls (`26C9:0A12`, `00D6`, `1998:02DF`, `232A:022E`, `041B`, `07C9`, `26C9:0BD2`), `24BC:0C58` answers no key (O10); a run that reaches `087B`, `DBC6`, `6A7A` or `AEB8` (not ported) answers `unported <address>`, as the port does.
 The port answers the same payloads through `week::short_step::diff`.
 
   step  seed week humanA humanB  D6E4(4) 0D56(2) 0D29 D0AC D0AE(2) D0B2(2) D0B4(2) D0C4(2) D6DD D6DE(2) D6E0(2) D6E2 D1CC D074(2) 0D32(2) D146(80) scene(25 x 23)  staff(4)  22 players x (8 + 15 bytes)
@@ -23,7 +23,7 @@ CELLS = [(0xD6E4, 4), (0x0D56, 2), (0x0D29, 1), (0xD0AC, 1), (0xD0AE, 2), (0xD0B
          (0xD074, 2), (0x0D32, 2), (0xD146, 80), (0xCCEF, 25 * 23), (0xD09F, 2), (0xD0B7, 1), (0xD0B9, 1), (0xD1CA, 1), (0xD0CC, 4), (0xD1CB, 1), (0xD0AD, 1), (0xD197, 40), (0xD0E3, 0x45)]
 A, B = 3, 9
 IDS = list(range(1, 12)) + list(range(21, 32))
-STOPS = {(0x1998, 0x087B): "1998:087B", (0x0AB9, 0xDBC6): "0AB9:DBC6", (0x0AB9, 0x6A7A): "0AB9:6A7A", (0x0AB9, 0xA94B): "0AB9:A94B"}
+STOPS = {(0x1998, 0x087B): "1998:087B", (0x0AB9, 0xDBC6): "0AB9:DBC6", (0x0AB9, 0x6A7A): "0AB9:6A7A", (0x0AB9, 0xAEB8): "0AB9:AEB8"}
 # screen calls: (segment, offset) -> the stub's bytes (`ret n` / `retf n`)
 STUBS = {(0x26C9, 0x0A12): b"\xca\x0a\x00", (0x0AB9, 0x00D6): b"\xc2\x04\x00", (0x1998, 0x02DF): b"\xca\x04\x00", (0x232A, 0x022E): b"\xcb", (0x232A, 0x041B): b"\xca\x0e\x00",
          (0x232A, 0x07C9): b"\xca\x04\x00", (0x26C9, 0x0BD2): b"\xca\x08\x00", (0x24BC, 0x0C58): b"\x31\xc0\xcb", (0x1998, 0x045C): b"\xca\x04\x00",
@@ -45,10 +45,12 @@ def states(n, seed):
         players = []
         for _pid in IDS:
             p8 = [rng.randrange(256) for _ in range(8)]
+            p8[0] = A if _pid <= 11 else B          # the player's club: `164F` (inside a substitution) reads it
             p8[6] = rng.randrange(1, 13)
             p8[7] = rng.randrange(14)                  # a position: the rows of `4E81`'s table hold 14
             p15 = [rng.randrange(256) for _ in range(15)]
             p15[8] = rng.choice([100, 100, 2, 1, 0, 3, 0x80, 0xFF])
+            p15[6] = rng.randrange(0x20)             # form below 0x20: `1AE2` reads no frame word (F370)
             p15[0xB] = rng.choice([0, 0, 0, 0x40, 0x80, 0x20, 0x04, 0x02])
             if _pid in (2, 3, 4, 22, 23, 24):          # the scorer's pick redraws until a player can play: never an endless loop
                 p15[8], p15[0xB] = 100, 0
@@ -57,6 +59,7 @@ def states(n, seed):
         for index in range(23):
             rec = [rng.randrange(256) for _ in range(25)]
             rec[0xE], rec[0xF] = rng.choice(IDS), 0
+            rec[7] = index                 # a record's byte 7 is its own number
             if index in (3, 13):          # every circle `1D3A` can walk holds one of them
                 rec[0xE] = 2 if index == 3 else 22
             scene += rec
@@ -142,6 +145,8 @@ class Machine:
             off = 62 * (club - 1)
             for k in range(11):
                 mem["recs"][off + 2 * k:off + 2 * k + 2] = (first + k).to_bytes(2, "little")
+            for k in range(5):          # the bench, words 12 ..= 16: five of the other side's players
+                mem["recs"][off + 22 + 2 * k:off + 24 + 2 * k] = ((27 if club == A else 7) + k).to_bytes(2, "little")
             mem["recs"][off + 0x28:off + 0x2A] = entries[0].to_bytes(2, "little")
             mem["recs"][off + 0x2A:off + 0x2C] = entries[1].to_bytes(2, "little")
         for e, b2 in zip((5, 6, 7, 8), staff):
