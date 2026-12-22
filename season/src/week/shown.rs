@@ -174,7 +174,7 @@ pub fn play(
 }
 
 /// `0AB9:A23C(side)` (F338): one side's strategy flags.
-fn strategy(
+pub(crate) fn strategy(
     world: &mut GuestWorld,
     ds: &mut [u8],
     rng: &mut GameRng,

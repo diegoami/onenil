@@ -22,6 +22,7 @@ fn rules() -> Vec<(&'static str, Rule)> {
         ),
         ("transfers", onenil_season::transfers::diff),
         ("week::awards", onenil_season::week::awards::diff),
+        ("week::team_repair", onenil_season::week::team_repair::diff),
         (
             "week::computer_team",
             onenil_season::week::computer_team::diff,
