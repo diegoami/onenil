@@ -22,7 +22,8 @@ const SCREENS: [(usize, usize); 8] = [
 const DS_LEN: usize = 0x10000;
 const CODE_BASE: u16 = 0xD79C;
 /// [confirmed: F236, F419] `DS:F872`, the video state the start writes (`24BC:19ED`), read by the text output: it
-/// changes what is drawn, not what is computed (`season/tests` run the shoot-out with two values).
+/// changes what is drawn, not what is computed (tried by hand with 0 and with 1: a shoot-out's draws and saved image
+/// are the same; no test holds this).
 const VIDEO_STATE: usize = 0xF872;
 
 /// One far block of the machine.
@@ -146,7 +147,7 @@ pub fn run(
     }
     put(0xF91F, &[0]);
     // [designed] the runtime's screen state the start writes (F403: `24BC:19ED`, `1EEE`), read by the shoot-out's text
-    // output; the draws and the saved image are the same with 0 and with 1
+    // output; both 0 and 1 were tried on a shoot-out: the same draws and saved image
     for off in [VIDEO_STATE, 0xDE1E, 0xDE20, 0xE0DC, 0xE0DE, 0xDE82] {
         put(off, &[0, 0]);
     }
