@@ -3,6 +3,7 @@
 //!
 //! Not reproduced (screens, sound, interrupts): `232A:022E`, the screen copies `26C9:0A12`, `1998:00CD`. `045C` keeps its own writes (`pause::line_up_screen`, F383).
 use crate::week::computer_team;
+use crate::week::generated::{self, Entry};
 use crate::week::match_play::drive;
 use crate::week::pause::line_up_screen;
 use crate::week::team_screen::team_screen;
@@ -40,11 +41,11 @@ fn is_human(world: &GuestWorld, club: u8) -> bool {
 }
 
 /// `0AB9:7D53()`, then `7DD3()` up to its match driver: the half-time.
-pub fn half_time(world: &mut GuestWorld, ds: &mut [u8]) -> Result<(), Unported> {
+pub fn half_time(world: &mut GuestWorld, ds: &mut [u8], rng: &mut GameRng) -> Result<(), Unported> {
     // `7D53`
     ds[0xD0B8] = 0;
     if ds[0xD074] == 0 {
-        return Err(Unported("0AB9:1C7E"));
+        generated::run(world, ds, rng, Entry::Pause)?;
     }
     ds[0xCF53] = 0;
     // `7DD3`: a rest for the tired
@@ -87,8 +88,13 @@ pub fn second_half(
     if ds[0x0D2A] != 0 && decider(world, club, week)? {
         return Err(Unported("0AB9:7E73"));
     }
+    // [confirmed: F327 step 4] the end of a watched match; any ordinary key then leaves its result screen
     if ds[0xD074] == 0 {
-        return Err(Unported("0AB9:7CD4"));
+        if ds[0xD0C5] != ds[0xD0C4] {
+            generated::run(world, ds, rng, Entry::Slot)?;
+        }
+        generated::run(world, ds, rng, Entry::Pause)?;
+        generated::run(world, ds, rng, Entry::Best)?;
     }
     Ok(())
 }

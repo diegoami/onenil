@@ -5,6 +5,7 @@
 //! `0F94(side, w8, w6, code)`: the score word `DS:D146 + 40 side + 2 w8` += the signed byte `DS:097A + code`; then `0E45`: unless the record `n` = `DS:0380` already is this event (code, the team words of `w8`, `w6`, the side), the word `DS:D1C0 + 2 side` += 1, `n` := the circular next of
 //! 1 ..= 0x6A4, the record `A52A + 6 n` := code, the two team words, side, and the byte after it := 0xFF; an appended event draws the last records (`09BD`, a display) and copies the far pointer `DS:D08A` to `D09A`.
 use crate::week::fulltime;
+use crate::week::generated::{self, Entry};
 use crate::week::headless::needs_decider;
 use crate::week::short_step;
 use crate::week::squad_pass::Squads;
@@ -105,31 +106,26 @@ pub fn end_and_play(
     drive(world, ds, rng)?;
     let score = word(ds, 0xD0C4);
     set_word(ds, 0xD0C6, score);
-    fulltime::half_time(world, ds)?;
+    fulltime::half_time(world, ds, rng)?;
     fulltime::second_half(world, ds, rng, club, week, needs_decider)
 }
 
-/// `0AB9:7C3F` (F364): the match driver, to the half's end. Only the short form (`DS:D074` set) is ported.
+/// `0AB9:7C3F` (F364): the match driver, to the half's end. The watched form (`DS:D074` clear, Watch match on) runs
+/// from the engine's generated code (`generated`); the short form is the ports here.
 pub fn drive(world: &mut GuestWorld, ds: &mut [u8], rng: &mut GameRng) -> Result<(), Unported> {
+    if ds[0xD074] == 0 {
+        return generated::run(world, ds, rng, Entry::Half);
+    }
     ds[0xD0BA] = 0;
     ds[0xD0A1] = 0;
     substitutions::pass(world, ds)?;
     substitutions::available_actor(world, ds)?;
-    if ds[0xD074] == 0 {
-        return Err(Unported("0AB9:1C7E"));
-    }
     ds[0xCF53] = 0;
     loop {
-        if ds[0xD074] == 0 {
-            return Err(Unported("0AB9:7A02"));
-        }
         short_step::step(world, ds, rng)?;
         if short_step::clock(world, ds) {
             break;
         }
-    }
-    if ds[0xD074] == 0 {
-        return Err(Unported("1998:093F"));
     }
     ds[0xD0B8] = 0;
     Ok(())

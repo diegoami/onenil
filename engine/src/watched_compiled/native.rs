@@ -33,6 +33,14 @@ pub struct Block {
 pub enum Routine {
     /// `0AB9:DBC6`: the extra event of a match step (F361); near, `ret 2`.
     ExtraEvent,
+    /// `0AB9:7C3F` (F364): one half of the watched match, to its end.
+    Half,
+    /// `0AB9:7D53` (F279 item 1): the pause after a half.
+    Pause,
+    /// `0AB9:7CD4` (F273): the end of a match that is not level.
+    Slot,
+    /// `0AB9:B42E` (F326 item 5): the best player of the match.
+    Best,
 }
 
 /// What a run cannot know and the machine must say.
@@ -43,7 +51,14 @@ pub struct Cells<'a> {
     pub mode: (u16, usize),
 }
 
+/// The bytes of the screen pages as `ds` carries them, after the data segment.
+pub const SCREENS_LEN: usize = PAGES.len() * PAGE_LEN;
+const PAGE_LEN: usize = 4000;
+
 /// A run's draws, or why it stopped (`blocks` and `ds` are then left as they were).
+///
+/// `ds` is the data segment; where it is followed by `SCREENS_LEN` more bytes, those are the screen pages,
+/// carried from one run to the next: the original keeps its drawn pitch in them and the match reads it.
 pub fn run(
     routine: Routine,
     ds: &mut [u8],
@@ -68,13 +83,20 @@ pub fn run(
         places.push(at);
         at = (at + b.bytes.len() + 15) & !15;
     }
-    for page in PAGES {
-        for i in 0..2000 {
-            image[page + 2 * i] = b' ';
-            image[page + 2 * i + 1] = 7;
+    // [designed: T207] a page not carried yet is a blank text screen
+    let carried = ds.len() >= DS_LEN + SCREENS_LEN && ds[DS_LEN + 1] != 0;
+    for (k, page) in PAGES.into_iter().enumerate() {
+        if carried {
+            let from = DS_LEN + k * PAGE_LEN;
+            image[page..page + PAGE_LEN].copy_from_slice(&ds[from..from + PAGE_LEN]);
+        } else {
+            for i in 0..PAGE_LEN / 2 {
+                image[page + 2 * i] = b' ';
+                image[page + 2 * i + 1] = 7;
+            }
+            image[page + 0x90E] = 9;
         }
-        image[page + 0x90E] = 9;
-        known[page..page + 4000].fill(true);
+        known[page..page + PAGE_LEN].fill(true);
     }
     // the cells this entry writes: the machine's own bytes come back afterwards
     let mut injected: Vec<(usize, usize)> = Vec::new();
@@ -131,6 +153,10 @@ pub fn run(
         Routine::ExtraEvent => c
             .push(0)
             .and_then(|()| c.invoke(match_graph::p_0ab9_dbc6, false, 0x0AB9, 0xDBC6, 0xDFEC)),
+        Routine::Half => c.invoke(match_graph::p_0ab9_7c3f, false, 0x0AB9, 0x7C3F, 0x7E69),
+        Routine::Pause => c.invoke(match_graph::p_0ab9_7d53, false, 0x0AB9, 0x7D53, 0xE1A8),
+        Routine::Slot => c.invoke(match_graph::p_0ab9_7cd4, false, 0x0AB9, 0x7CD4, 0xE1A5),
+        Routine::Best => c.invoke(match_graph::p_0ab9_b42e, false, 0x0AB9, 0xB42E, 0xE1AB),
     };
     if let Err(e) = result {
         return Err(match c.missing.get() {
@@ -145,6 +171,12 @@ pub fn run(
     ds[..DS_LEN].copy_from_slice(&c.e.image[0..DS_LEN]);
     for (o, v) in keep {
         ds[o..o + v.len()].copy_from_slice(&v);
+    }
+    if ds.len() >= DS_LEN + SCREENS_LEN {
+        for (k, page) in PAGES.into_iter().enumerate() {
+            let to = DS_LEN + k * PAGE_LEN;
+            ds[to..to + PAGE_LEN].copy_from_slice(&c.e.image[page..page + PAGE_LEN]);
+        }
     }
     for (b, &a) in blocks.iter_mut().zip(&places) {
         let n = b.bytes.len();
