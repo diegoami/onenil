@@ -1,0 +1,87 @@
+{
+ "source": "One-Nil96/SAVE1.1-0",
+ "watch": 0,
+ "weeks": [
+  {
+   "week": 1,
+   "reached": true,
+   "native_draws": 23006,
+   "oracle_draws": 23006,
+   "native_image_sha256": "c453de8da5236edd9d4c2eca35d95e1f74f37ee2a3ee5f59415f3e38044a285b",
+   "oracle_image_sha256": "c453de8da5236edd9d4c2eca35d95e1f74f37ee2a3ee5f59415f3e38044a285b",
+   "divergence": null
+  },
+  {
+   "week": 2,
+   "reached": true,
+   "native_draws": 22554,
+   "oracle_draws": 22554,
+   "native_image_sha256": "f087121f45374b3abdf1647351581b33be588ef0e99345b0ea423979068d4858",
+   "oracle_image_sha256": "f087121f45374b3abdf1647351581b33be588ef0e99345b0ea423979068d4858",
+   "divergence": null
+  },
+  {
+   "week": 3,
+   "reached": true,
+   "native_draws": 22643,
+   "oracle_draws": 22643,
+   "native_image_sha256": "cff8e924e66d3157fb0f9c8caae2feb11bd204d43a49e3de33f96a2eb86618a6",
+   "oracle_image_sha256": "cff8e924e66d3157fb0f9c8caae2feb11bd204d43a49e3de33f96a2eb86618a6",
+   "divergence": null
+  },
+  {
+   "week": 4,
+   "reached": true,
+   "native_draws": 22695,
+   "oracle_draws": 22695,
+   "native_image_sha256": "8d326ad475b8904aa153d994ee921b78f22317af1938960d3315c3f15864fbe7",
+   "oracle_image_sha256": "8d326ad475b8904aa153d994ee921b78f22317af1938960d3315c3f15864fbe7",
+   "divergence": null
+  },
+  {
+   "week": 5,
+   "reached": true,
+   "native_draws": 21574,
+   "oracle_draws": 21574,
+   "native_image_sha256": "d17a7abbb72d6810dd4b23cb93b90419a9f47ecee5ce17e9830533c10d8bfd5d",
+   "oracle_image_sha256": "d17a7abbb72d6810dd4b23cb93b90419a9f47ecee5ce17e9830533c10d8bfd5d",
+   "divergence": null
+  },
+  {
+   "week": 6,
+   "reached": true,
+   "native_draws": 21606,
+   "oracle_draws": 21606,
+   "native_image_sha256": "9b14398a8990ec88d6b0d0a9b61f4f0a0afae4fb2889e672f75e9202bba2cdc6",
+   "oracle_image_sha256": "9b14398a8990ec88d6b0d0a9b61f4f0a0afae4fb2889e672f75e9202bba2cdc6",
+   "divergence": null
+  },
+  {
+   "week": 7,
+   "reached": true,
+   "native_draws": 20774,
+   "oracle_draws": 20774,
+   "native_image_sha256": "aa118b459585056b0c104fc2fa00d35805d02387d405adf654a307c31687b3fd",
+   "oracle_image_sha256": "aa118b459585056b0c104fc2fa00d35805d02387d405adf654a307c31687b3fd",
+   "divergence": null
+  },
+  {
+   "week": 8,
+   "reached": true,
+   "native_draws": 13672,
+   "oracle_draws": 13672,
+   "native_image_sha256": "4c7e4a874af1ecf038b0d95e9f4a26ad598a40256926f9cbafe12d447adc9534",
+   "oracle_image_sha256": "4c7e4a874af1ecf038b0d95e9f4a26ad598a40256926f9cbafe12d447adc9534",
+   "divergence": null
+  },
+  {
+   "week": 9,
+   "reached": true,
+   "native_draws": 21510,
+   "oracle_draws": 21510,
+   "native_image_sha256": "dc3bb6bd9d053209f4ed4b50d7ed34ac532db7579d55fbbf16a2e7f0825a7d98",
+   "oracle_image_sha256": "dc3bb6bd9d053209f4ed4b50d7ed34ac532db7579d55fbbf16a2e7f0825a7d98",
+   "divergence": null
+  }
+ ]
+}
