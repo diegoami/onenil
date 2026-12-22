@@ -1,7 +1,7 @@
 //! [confirmed: archaeology F327 (`0AB9:E008`, T332), F195 (`1998:186C`), F334 (`7D86`, T339), F287 items 1-5 (`0D7E`, `0E45`, `0F42`, `0F94`; T292), F364 (`7C3F`, T369); the listings `seg_0AB9_02.asm`, `_13.asm`, `_21.asm`]
 //! The match of a shown match, as far as its callees are ported.
 //! `E008(week, club)`: for the clubs `DS:D6E4` then `DS:D6E6` their first eleven squad words go to `186C` (one more appearance when `DS:D6DD`); then `7D86()`: `DS:D09F` := `DS:0D56[D0AD] + 10`, `side` = `1CD6` (`D09F` < 12),
-//! `0F94(side, 577F(side, 1), 0, 0x3B)` (the kick-off event), then the match driver `7C3F` (F364): `D0BA`, `D0A1` := 0, `6B2F`, `1D3A` (`substitutions`), when `DS:D074` is 0 `1C7E(1)` (not ported), `CF53` := 0, and the loop, which with `D074` set calls `DD02` (`short_step`) and then `7B7B` (not ported: `Unported`).
+//! `0F94(side, 577F(side, 1), 0, 0x3B)` (the kick-off event), then the match driver `7C3F` (F364): `D0BA`, `D0A1` := 0, `6B2F`, `1D3A` (`substitutions`), when `DS:D074` is 0 `1C7E(1)` (not ported), `CF53` := 0, and the loop, which with `D074` set calls `DD02` and `7B7B` (`short_step`) until the half ends; `7D86` then copies `D0C4` to `D0C6`, and `E008`'s next callee `7D53` is not ported.
 //! `0F94(side, w8, w6, code)`: the score word `DS:D146 + 40 side + 2 w8` += the signed byte `DS:097A + code`; then `0E45`: unless the record `n` = `DS:0380` already is this event (code, the team words of `w8`, `w6`, the side), the word `DS:D1C0 + 2 side` += 1, `n` := the circular next of
 //! 1 ..= 0x6A4, the record `A52A + 6 n` := code, the two team words, side, and the byte after it := 0xFF; an appended event draws the last records (`09BD`, a display) and copies the far pointer `DS:D08A` to `D09A`.
 use crate::week::short_step;
@@ -98,7 +98,14 @@ pub fn end_and_play(
     let side = usize::from(ds[0xD09F] < 12);
     let first = first_index(world, ds, side, 1);
     event(world, ds, side, first, 0, 0x3B);
-    // `7C3F`: the match driver
+    drive(world, ds, rng)?;
+    let score = word(ds, 0xD0C4);
+    set_word(ds, 0xD0C6, score);
+    Err(Unported("0AB9:7D53"))
+}
+
+/// `0AB9:7C3F` (F364): the match driver, to the half's end. Only the short form (`DS:D074` set) is ported.
+pub fn drive(world: &mut GuestWorld, ds: &mut [u8], rng: &mut GameRng) -> Result<(), Unported> {
     ds[0xD0BA] = 0;
     ds[0xD0A1] = 0;
     substitutions::pass(world, ds)?;
@@ -107,9 +114,20 @@ pub fn end_and_play(
         return Err(Unported("0AB9:1C7E"));
     }
     ds[0xCF53] = 0;
-    // the loop: `DD02`, then `7B7B` (not ported) says whether the match is over
-    short_step::step(world, ds, rng)?;
-    Err(Unported("0AB9:7B7B"))
+    loop {
+        if ds[0xD074] == 0 {
+            return Err(Unported("0AB9:7A02"));
+        }
+        short_step::step(world, ds, rng)?;
+        if short_step::clock(world, ds) {
+            break;
+        }
+    }
+    if ds[0xD074] == 0 {
+        return Err(Unported("1998:093F"));
+    }
+    ds[0xD0B8] = 0;
+    Ok(())
 }
 
 /// The rule differential's entry (`tools/diff_rules.py`; the spec is `tools/diff/T174_event.py`): `event side w8 w6 code n`, the bytes `D146 ..` (80), `D1C0 ..` (4), the records `A530 ..` (6 x 8), `D08A ..` (4), `097A ..` (64) and the two clubs' squads (20 words

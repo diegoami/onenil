@@ -108,7 +108,7 @@ class Machine:
         self.stop = self.stops[address]
         uc.emu_stop()
 
-    def run(self, v):
+    def run(self, v, entry=0xDD02):
         uc, X = self.uc, self.X
         seed, week, humans, rest = v[0], v[1], v[2:4], v[4:]
         ds = DS * 16
@@ -146,7 +146,7 @@ class Machine:
         for reg, val in ((X.UC_X86_REG_SS, SS), (X.UC_X86_REG_SP, sp), (X.UC_X86_REG_DS, DS), (X.UC_X86_REG_ES, DS), (X.UC_X86_REG_CS, 0x0AB9), (X.UC_X86_REG_BP, 0)):
             uc.reg_write(reg, val)
         self.stop = None
-        uc.emu_start(0x0AB9 * 16 + 0xDD02, 0x0AB9 * 16 + self.hole, count=2_000_000)
+        uc.emu_start(0x0AB9 * 16 + entry, 0x0AB9 * 16 + self.hole, count=2_000_000)
         if self.stop:
             return "unported %s" % self.stop
         if uc.reg_read(X.UC_X86_REG_IP) != self.hole:
