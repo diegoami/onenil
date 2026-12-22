@@ -244,7 +244,7 @@ The files that conflict in onenil, and how the backlog keeps them out of the lan
   file per later task, so a port edits only its own file.
 - `.github/workflows/ci.yml`: only T167, T168 and T169 add lines; every later rule check runs
   through `cargo test` (new test files need no line) and `diff_rules.py --all` (a new spec file,
-  `tools/diff/T<nn>.py`, needs no line).
+  `tools/diff/T<nn>.py`, needs no line). T244 splits it into parallel jobs, every check kept.
 - `docs/tasks/README.md`: this backlog adds all its lines now; tasks do not edit it (the watched
   ports T205 lists add theirs, one session at a time).
 - `docs/campaign-state.md`: tasks write `docs/season/T<nn>.md` instead.
@@ -301,3 +301,10 @@ are worth starting in archaeology now, beside Gate A.
   highlighted, then Return; Change tactics and the side view are never opened. It is the rule of
   archaeology's `runtime/emul/match.py` `Week` loop, which every week oracle uses (T167, T168,
   T423, T444); a native port answers `Unported` on any other key path.
+- **O11** [designed: owner, 2026-12-22] **A computer club's offer for one of the human's players**
+  (`06E8:36EA`, "Do you agree to sell ... (Y/N) ?"), when no human is choosing (oracle runs and a
+  headless native week), is always answered N. It is the key archaeology's `runtime/emul/match.py`
+  `Week` loop presses (its "(y/n)" branch; the shipped save's week 6, player 2590, kept). N does
+  not mean "never sold": the original's rule still sells a player with no contract left, and the
+  chairman overrules N when the debt is beyond the overdraft limit (`1B55:36B5`; F208 item 4). In
+  the played game the question is the player's.
