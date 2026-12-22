@@ -1,4 +1,5 @@
 //! T179: the computer clubs' market (F190, F191, F192). Synthetic worlds and tables: no original byte.
+use onenil_campaign::exe::Exe;
 use onenil_campaign::guest::{GuestWorld, Region};
 use onenil_season::guest_rng;
 use onenil_season::week::blank_world;
@@ -7,6 +8,7 @@ use onenil_season::week::market::{
 };
 use onenil_season::week::new_players::diff_tables as player_tables;
 use onenil_season::{Inputs, Unported};
+use std::sync::Arc;
 
 fn rec(club: usize, at: usize) -> usize {
     62 * (club - 1) + at
@@ -226,9 +228,9 @@ fn the_arrival_and_the_displaced_teammate() {
     assert_eq!(w.u8(Region::Players15, 15 * 600 + 0xD), 0);
 }
 
-/// [confirmed: F190 item 8, F189 item 2] a transfer whose seller is left short refills the seller's slot; a human seller's player goes to the offer.
+/// [confirmed: F190 item 8, F189 item 2] a transfer whose seller is left short refills the seller's slot; a human seller's player goes to the offer (`36EA`).
 #[test]
-fn a_transfer_refills_a_short_seller_and_a_human_one_stops() {
+fn a_transfer_refills_a_short_seller_and_a_human_one_is_asked() {
     let mut w = world();
     for k in 0..13 {
         w.set_u16(Region::Clubs62, rec(1, 2 * k), (k + 1) as u16);
@@ -240,27 +242,33 @@ fn a_transfer_refills_a_short_seller_and_a_human_one_stops() {
     transfer(&mut w, &mut guest_rng(), &player_tables(), 1, 7).unwrap();
     assert_ne!(w.u16(Region::Clubs62, rec(1, 2 * 0)), 0);
     assert_eq!(w.u8(Region::Clubs62, rec(1, 0x32)), 13);
-    // a human seller's player goes to the human offer (not ported)
-    let mut w = world();
+    // a human seller's player goes to the offer: the headless N keeps one with a contract, one without is sold (O11, F208 item 4)
+    let row = row_with_five(13, 1);
+    let mut w = world().with_exe(Arc::new(Exe::synthetic(&[
+        (0x9404 + 14, &row),
+        (0xA262, &[20; 8]),
+        (0x37A, &[110, 100, 90]),
+    ])));
     w.set_u8(Region::HumanClubs, 0, 1);
+    w.set_u16(Region::Clubs62, rec(1, 0), 1);
     let l = league();
-    let mut stops = 0;
-    for seed in 0..300u16 {
-        let mut rng = guest_rng();
-        rng.set_seed(w.image_mut(), seed);
-        if sell(
-            &mut w.clone(),
-            &mut rng,
-            &diff_tables(),
-            &formation_tables(),
-            &l,
-            1,
-        ) == Err(Unported("06E8:36EA"))
-        {
-            stops += 1;
-        }
-    }
-    assert!(stops > 0, "nine attempts find a buyer for some seeds");
+    let sold = |contract: u8| {
+        let mut w = w.clone();
+        w.set_u8(Region::Players15, 15 + 0xC, contract);
+        (0..300u16)
+            .filter(|&seed| {
+                let mut w = w.clone();
+                let mut rng = guest_rng();
+                rng.set_seed(w.image_mut(), seed);
+                let nt = formation_tables();
+                sell(&mut w, &mut rng, &diff_tables(), &nt, &l, 1)
+                    .unwrap()
+                    .is_some()
+            })
+            .count()
+    };
+    assert_eq!(sold(2), 0);
+    assert!(sold(0) > 0, "nine attempts find a buyer for some seeds");
 }
 
 /// [designed: T179] the step needs the executable's tables.
@@ -273,9 +281,6 @@ fn the_step_needs_the_tables() {
 }
 
 // ---- the F451/F400 corrections of the buyer search (`2BA1`) ------------------------------------------------------------------------------------
-
-use onenil_campaign::exe::Exe;
-use std::sync::Arc;
 
 /// the formation row 1 (`DS:9404 + 14`) and what follows it, and the capacity byte below `DS:A262`, as a synthetic executable
 fn exe_with(row: &[u8], below_capacity: u8) -> Arc<Exe> {

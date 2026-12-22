@@ -10,7 +10,6 @@ use onenil_season::week::blank_world;
 use onenil_season::week::finance::WageTables;
 use onenil_season::week::human_contracts::{new_offer, sign};
 use onenil_season::week::new_players::diff_tables as player_tables;
-use onenil_season::Unported;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -223,11 +222,65 @@ fn the_arrival_overflows_into_the_managers_own_list() {
     assert!(squad_is_full(&w, 1));
 }
 
-/// [confirmed: F208 item 4] sales are unported (A7); a bid on the other human manager's player is the two-manager path (O5).
+/// Player 3 of the human's club 1, with `contract` years left, and the percentages `DS:037A ..` (110, 100, 90).
+fn sale_world(contract: u8) -> GuestWorld {
+    let mut w = world().with_exe(Arc::new(Exe::synthetic(&[(0x37A, &[110, 100, 90])])));
+    w.set_u8(Region::Players8, 8 * 3, 1);
+    w.set_u8(Region::Players8, 8 * 3 + 4, 120);
+    w.set_u8(Region::Players8, 8 * 3 + 7, 3);
+    w.set_u8(Region::Players15, 15 * 3 + 0xC, contract);
+    w.set_u8(Region::Players15, 15 * 3 + 0xD, 2);
+    w
+}
+
+fn sell_3(w: &mut GuestWorld) -> (bool, Vec<String>) {
+    let mut rng = guest_rng();
+    rng.attach_trace();
+    let sold = sale(w, &mut rng, &diff_tables(), &player_tables(), 3, 2).unwrap();
+    let sites = rng.take_trace().unwrap().into_iter().map(|r| r.site);
+    (sold, sites.collect())
+}
+
+/// [confirmed: F208 item 4] [designed: owner O11] with a contract left the headless N keeps the player: the price's two draws and
+/// nothing else changes.
 #[test]
-fn sales_and_the_other_managers_player_stop() {
+fn a_computer_clubs_offer_is_refused_while_the_contract_runs() {
+    let mut w = sale_world(2);
+    let before = w.clone();
+    let (sold, sites) = sell_3(&mut w);
+    assert!(!sold);
+    assert_eq!(sites, ["1B55:49F4", "1B55:49FC"]);
+    w.set_u16(Region::Seed, 0, before.u16(Region::Seed, 0));
+    assert_eq!(w, before);
+}
+
+/// [confirmed: F208 item 4, F209 item 6] with no contract left the sale goes ahead at 110, 100 or 90 %; with one, the chairman overrules a debt
+/// over the facility. The player moves to the buyer, his word is zeroed, the count falls, the offer is posted and logged.
+#[test]
+fn a_sale_moves_the_player_and_posts_the_offer() {
+    for (contract, debt) in [(0u8, false), (2, true)] {
+        let mut w = sale_world(contract);
+        if debt {
+            w.set_i32(Region::Managers, 0x52, -2_000_000_000);
+        }
+        let (sold, sites) = sell_3(&mut w);
+        assert!(sold);
+        assert_eq!(sites.contains(&"06E8:3649".to_string()), contract == 0);
+        assert_eq!(w.u8(Region::Players8, 8 * 3), 2);
+        assert_eq!(w.u16(Region::Clubs62, rec(1, 4)), 0);
+        assert_eq!(w.u8(Region::Clubs62, rec(1, 0x32)), 13);
+        assert_eq!(w.u8(Region::Clubs62, rec(2, 0x32)), 17);
+        assert_eq!(w.u8(Region::Players8, 8 * 3 + 6), 3);
+        let posted = w.i32(Region::Managers, 0x2A);
+        assert!(posted > 0);
+        assert_eq!(w.i32(Region::Dce2, ENTRY + 7), posted);
+        assert_eq!(w.u8(Region::Dce2, ENTRY + 4), 2, "the buyer");
+    }
+}
+
+#[test]
+fn a_bid_on_the_other_managers_player_stops() {
     let t = player_tables();
-    assert_eq!(sale(&mut world(), 3), Err(Unported("1B55:36EA")));
     let mut w = world();
     w.set_u8(Region::HumanClubs, 1, 2);
     let before = w.clone();
