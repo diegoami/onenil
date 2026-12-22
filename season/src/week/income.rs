@@ -193,7 +193,7 @@ pub fn rows_with(world: &mut GuestWorld, rng: &mut GameRng, t: &Tables, m: usize
 /// `trunc((31 - place) * table * fans * factor / 30)`. `d6dd` is the friendly flag (`DS:D6DD`, F161).
 fn support(world: &mut GuestWorld, rng: &mut GameRng, t: &Tables, club: usize, d6dd: bool) -> i32 {
     let week = world.u8(Region::State, 0);
-    let draw = rng.draw(world.image_mut(), 999, "1B55:27A9");
+    let draw = rng.draw(world.image_mut(), 999, "1B55:27B1");
     let [kind, _, flags] = entry(world, club, week);
     let fans = i32::from(world.u8(Region::D936, club - 1));
     let venue = flags & 0xF;
