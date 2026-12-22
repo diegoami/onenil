@@ -4,7 +4,8 @@ on:
     branches: [main]
   pull_request:
 jobs:
-  checks:
+  evidence:
+    name: Evidence imports
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -126,6 +127,21 @@ jobs:
           persist-credentials: false
       - name: Check the witnessed city skills screen
         run: python3 desktop/faithful/import_city_skills.py --research-root .cache/city-skills-source --check
+      - name: Check the witnessed Sevilla reference assets
+        run: |
+          python3 tools/sevilla_reference_inputs.py --research-root .cache/sevilla-source --check
+          python3 tools/test_sevilla_reference_inputs.py
+  crates:
+    name: Campaign and season tests, the RNG oracle
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: dtolnay/rust-toolchain@stable
       - name: Fetch the evidence listing for the RNG oracle
         uses: actions/checkout@v4
         with:
@@ -139,6 +155,17 @@ jobs:
           python3 tools/rng_oracle.py --research-root .cache/rng-source --check
       - run: cargo test --manifest-path campaign/Cargo.toml --locked
       - run: cargo test --manifest-path season/Cargo.toml --locked
+  differentials:
+    name: Rule differentials and the original-file check
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: dtolnay/rust-toolchain@stable
       - name: Fetch the pinned archaeology listings
         uses: actions/checkout@v4
         with:
@@ -146,6 +173,8 @@ jobs:
           ref: 0b8565b1b31432bd286cd6d908b0e7c960b02b8e
           path: .cache/research
           persist-credentials: false
+      - name: Install the pinned listing tools (the versions the one job had installed by here)
+        run: python3 -m pip install -r .cache/research/requirements.txt
       - name: Step 13 of the week against the listing run as machine code
         run: |
           python3 -m pip install unicorn
@@ -157,18 +186,48 @@ jobs:
           python3 tools/test_diff_traps.py --research-root .cache/research
           python3 tools/compare_week.py --self-test
           python3 tools/week_oracle.py --self-test
-      - name: Check the witnessed Sevilla reference assets
+      - name: Every draw site is the return address of a generator call (T182)
         run: |
-          python3 tools/sevilla_reference_inputs.py --research-root .cache/sevilla-source --check
-          python3 tools/test_sevilla_reference_inputs.py
+          python3 tools/check_draw_sites.py --self-test
+          python3 tools/check_draw_sites.py --research-root .cache/research
+      - name: No original file type and no data-segment table is tracked
+        run: |
+          python3 tools/check_originals.py --research-root .cache/research
+          python3 tools/check_originals.py --self-test --research-root .cache/research
+          python3 tools/exe_check.py --research-root .cache/research --check
+  engine:
+    name: Engine format and tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
       - run: cargo fmt --manifest-path engine/Cargo.toml -- --check
       - run: cargo test --manifest-path engine/Cargo.toml --locked
-      - name: Warnings are errors in every crate
-        run: |
-          RUSTFLAGS=-Dwarnings cargo check --manifest-path engine/Cargo.toml --locked --all-targets
-          RUSTFLAGS=-Dwarnings cargo check --manifest-path campaign/Cargo.toml --locked --all-targets
-          RUSTFLAGS=-Dwarnings cargo check --manifest-path season/Cargo.toml --locked --all-targets
-          RUSTFLAGS=-Dwarnings cargo check --manifest-path desktop/faithful/Cargo.toml --locked --all-targets
+  replays:
+    name: Engine probes and replays
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Fetch accepted interval listing
+        uses: actions/checkout@v4
+        with:
+          repository: diegoami/onenil-archaeology
+          ref: 5d91e39543e5747cf9f84356512ac1b56228505b
+          path: .cache/interval-source
+          persist-credentials: false
       - name: Replay the owned interval against both original streams
         run: |
           cargo build --manifest-path engine/Cargo.toml --release --locked --example interval_probe
@@ -200,11 +259,34 @@ jobs:
           python3 tools/test_edited_lookup_inputs.py
           python3 tools/test_edited_watched_reference.py
           python3 tools/replay_edited_watched.py --replay
-      - name: No original file type and no data-segment table is tracked
+  warnings:
+    name: Warnings are errors
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Warnings are errors in every crate
         run: |
-          python3 tools/check_originals.py --research-root .cache/research
-          python3 tools/check_originals.py --self-test --research-root .cache/research
-          python3 tools/exe_check.py --research-root .cache/research --check
+          RUSTFLAGS=-Dwarnings cargo check --manifest-path engine/Cargo.toml --locked --all-targets
+          RUSTFLAGS=-Dwarnings cargo check --manifest-path campaign/Cargo.toml --locked --all-targets
+          RUSTFLAGS=-Dwarnings cargo check --manifest-path season/Cargo.toml --locked --all-targets
+          RUSTFLAGS=-Dwarnings cargo check --manifest-path desktop/faithful/Cargo.toml --locked --all-targets
+  desktop:
+    name: Desktop checks and tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: dtolnay/rust-toolchain@stable
       - run: python3 desktop/faithful/test_capture_lock.py
       - run: python3 desktop/faithful/export_match_names.py --check
       - run: python3 -m pip install Pillow
@@ -238,3 +320,20 @@ jobs:
         run: |
           python3 desktop/faithful/check_live_desktop_records.py records/T77/window-r0003.json
           python3 desktop/faithful/check_live_desktop_records.py records/T77/window-r0004.json
+  checks:
+    name: checks
+    needs: [evidence, crates, differentials, engine, replays, warnings, desktop]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Every needed job succeeded (a skipped or cancelled one fails)
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          count=0
+          for result in $RESULTS; do
+            [ "$result" = success ] || exit 1
+            count=$((count + 1))
+          done
+          [ "$count" -eq 7 ]
