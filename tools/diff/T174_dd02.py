@@ -1,0 +1,174 @@
+"""[designed: T174; the rules are archaeology's F329 (`0AB9:DD02`)] One step of a match against the listing run as machine code.
+
+The oracle runs `0AB9:DD02` from archaeology's committed listing bytes under Unicorn (docs/handover.md, "Running a routine from the listing's bytes") with `50EB`, `D983`, `076D` (the seed word), `4F89`, `01C5`, `093F`, `6B2F`, `78B7` and `DB68` run for real.
+Stubs: the screen calls (`26C9:0A12`, `00D6`, `1998:02DF`, `232A:022E`, `041B`, `07C9`, `26C9:0BD2`), `24BC:0C58` answers no key (O10); a run that reaches `5C6E`, `087B`, `DBC6`, `6A7A` or `A94B` (not ported) answers `unported <address>`, as the port does.
+The port answers the same payloads through `week::short_step::diff`.
+
+  step  seed week humanA humanB  D6E4(4) 0D56(2) 0D29 D0AC D0AE(2) D0B2(2) D0B4(2) D0C4(2) D6DD D6DE(2) D6E0(2) D6E2 D1CC D074(2) 0D32(2) D146(80) scene(25 x 23)  staff(4)  22 players x (8 + 15 bytes)
+  -> D086(2) D0C4(2) D674(16) D0B0(2) D0B8, the score byte, the 22 records' first words, the 22 fitness bytes, the seed
+"""
+import importlib.util
+import random
+from pathlib import Path
+import traps  # the shared trap helper (tools/diff/traps.py)
+
+TASK = "T174-DD02"
+RULE = "week::short_step"
+# one comparison of the port flipped, for `diff_rules.py --mutate`: the fitness floor (a byte of 1 is left alone)
+MUTATION = ("season/src/week/short_step.rs", "if fitness as i8 > 1 {", "if fitness as i8 > 2 {")
+
+DS, SS = 0x2864, 0x9000
+SEG = {"recs": 0xA000, "p8": 0x4000, "p15": 0x5000, "scores": 0x7000, "staff": 0x8000, "state": 0xB000, "screen": 0xC000}
+CELLS = [(0xD6E4, 4), (0x0D56, 2), (0x0D29, 1), (0xD0AC, 1), (0xD0AE, 2), (0xD0B2, 2), (0xD0B4, 2), (0xD0C4, 2), (0xD6DD, 1), (0xD6DE, 2), (0xD6E0, 2), (0xD6E2, 1), (0xD1CC, 1),
+         (0xD074, 2), (0x0D32, 2), (0xD146, 80), (0xCCEF, 25 * 23)]
+A, B = 3, 9
+IDS = list(range(1, 12)) + list(range(21, 32))
+STOPS = {(0x1B55, 0x5C6E): "1B55:5C6E", (0x1998, 0x087B): "1998:087B", (0x0AB9, 0xDBC6): "0AB9:DBC6", (0x0AB9, 0x6A7A): "0AB9:6A7A", (0x0AB9, 0xA94B): "0AB9:A94B"}
+# screen calls: (segment, offset) -> the stub's bytes (`ret n` / `retf n`)
+STUBS = {(0x26C9, 0x0A12): b"\xca\x0a\x00", (0x0AB9, 0x00D6): b"\xc2\x04\x00", (0x1998, 0x02DF): b"\xca\x04\x00", (0x232A, 0x022E): b"\xcb", (0x232A, 0x041B): b"\xca\x0e\x00",
+         (0x232A, 0x07C9): b"\xca\x04\x00", (0x26C9, 0x0BD2): b"\xca\x08\x00", (0x24BC, 0x0C58): b"\x31\xc0\xcb", (0x1998, 0x045C): b"\xca\x04\x00"}
+
+
+def trap_addresses(root):
+    """The return addresses this spec halts on, as (segment, offset); `tools/test_diff_traps.py` checks them against the listing."""
+    return [(0x0AB9, traps.near(root, 0x0AB9))]
+
+
+def states(n, seed):
+    rng = random.Random(seed)
+    out = []
+    for _ in range(n):
+        week = rng.randrange(1, 59)
+        humans = rng.choice([(0, 0), (A, 0), (0, B), (A, B)])
+        players = []
+        for _pid in IDS:
+            p8 = [rng.randrange(256) for _ in range(8)]
+            p8[6] = rng.randrange(1, 13)
+            p8[7] = rng.randrange(14)                  # a position: the rows of `4E81`'s table hold 14
+            p15 = [rng.randrange(256) for _ in range(15)]
+            p15[8] = rng.choice([100, 100, 2, 1, 0, 3, 0x80, 0xFF])
+            p15[0xB] = rng.choice([0, 0, 0, 0x40, 0x80, 0x20, 0x04, 0x02])
+            if _pid in (2, 3, 4, 22, 23, 24):          # the scorer's pick redraws until a player can play: never an endless loop
+                p15[8], p15[0xB] = 100, 0
+            players += p8 + p15
+        scene = []
+        for index in range(23):
+            rec = [rng.randrange(256) for _ in range(25)]
+            rec[0xE], rec[0xF] = rng.choice(IDS), 0
+            scene += rec
+        clock = rng.choice([0, 1, 5, 10, 25, 30, 0x22, rng.randrange(1, 100)])
+        # mostly a clock no drawn minute can equal (a goal stops the step)
+        goal_clock = rng.choice([0xFFFF, 0xFFFF, 0xFFFF, rng.randrange(0, 90)])
+        scores = []
+        for _i in range(40):
+            scores += list(rng.choice([0, 1, 0x30, 0x58, 0xFFFF, rng.randrange(65536)]).to_bytes(2, "little"))
+        cells = ([A, 0, B, 0] + [0, 11] + [rng.choice([0, 1])] + [rng.choice([0, 0xF])] + list(clock.to_bytes(2, "little")) + list(goal_clock.to_bytes(2, "little")) + [0, 0]
+                 + [rng.choice([0, 1, 2, 9]), rng.choice([0, 1, 2, 9])] + [rng.choice([0, 0, 0, 1])] + [0, 0] + [rng.randrange(4), rng.randrange(4)] + [rng.choice([0, 0, 1])]
+                 + [rng.choice([0, 0, 1])] + [rng.choice([0, 1, 1]), rng.choice([0, 1])] + [rng.randrange(256), rng.randrange(256)] + scores + scene)
+        staff = [rng.randrange(256) for _ in range(4)]
+        out.append("step %d %d %d %d %s %s %s" % (rng.randrange(65536), week, humans[0], humans[1], " ".join(map(str, cells)), " ".join(map(str, staff)), " ".join(map(str, players))))
+    return out
+
+
+def _t256(root):
+    spec = importlib.util.spec_from_file_location("archaeology_t256_oracle", Path(root) / "runs/T256/oracle.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+class Machine:
+    def __init__(self, root):
+        import glob
+        import os
+        import unicorn
+        from unicorn import x86_const as X
+        self.unicorn, self.X = unicorn, X
+        t = _t256(root)
+        image = {}
+        for path in sorted(glob.glob(str(Path(root) / "static/1-0-exe/code/seg_*.asm"))):
+            name = os.path.basename(path)
+            image.update(t.listing_bytes(int(name[4:8], 16), [name]))
+        self.data = t.data_bytes(0, 0xA530)
+        uc = unicorn.Uc(unicorn.UC_ARCH_X86, unicorn.UC_MODE_16)
+        uc.mem_map(0, 0x100000)
+        for a, b in image.items():
+            uc.mem_write(a, bytes([b]))
+        for (seg, off), code in STUBS.items():
+            uc.mem_write(seg * 16 + off, code)
+        self.hole = traps.near(root, 0x0AB9)
+        uc.mem_write(0x0AB9 * 16 + self.hole, b"\xf4")
+        self.stop = None
+        for seg, off in STOPS:
+            uc.hook_add(unicorn.UC_HOOK_CODE, self._hook, begin=seg * 16 + off, end=seg * 16 + off)
+        self.stops = {seg * 16 + off: name for (seg, off), name in STOPS.items()}
+        self.uc = uc
+
+    def _hook(self, uc, address, size, user):
+        self.stop = self.stops[address]
+        uc.emu_stop()
+
+    def run(self, v):
+        uc, X = self.uc, self.X
+        seed, week, humans, rest = v[0], v[1], v[2:4], v[4:]
+        ds = DS * 16
+        uc.mem_write(ds, bytes(0x10000))
+        uc.mem_write(ds, bytes(self.data))
+        for ptr, seg in ((0xD7BA, "p8"), (0xD7BE, "p15"), (0xD7C2, "recs"), (0xD7CE, "scores"), (0xDCC8, "staff"), (0xD7D2, "state"), (0xDD58, "screen"), (0xDD60, "screen")):
+            uc.mem_write(ds + ptr, (0).to_bytes(2, "little") + SEG[seg].to_bytes(2, "little"))
+        uc.mem_write(ds + 0xDCBA, bytes(humans))
+        uc.mem_write(ds + 0xDE84, (0xA51C).to_bytes(2, "little") + DS.to_bytes(2, "little"))
+        uc.mem_write(ds + 0xA51C, seed.to_bytes(2, "little"))
+        at = 0
+        for lo, n in CELLS:
+            uc.mem_write(ds + lo, bytes(rest[at:at + n]))
+            at += n
+        staff, flat = rest[at:at + 4], rest[at + 4:]
+        mem = {k: bytearray(0x10000) for k in SEG}
+        mem["state"][0] = week
+        for k, pid in enumerate(IDS):
+            rec = flat[23 * k:23 * k + 23]
+            mem["p8"][8 * pid:8 * pid + 8] = bytes(rec[:8])
+            mem["p15"][15 * pid:15 * pid + 15] = bytes(rec[8:])
+        for club, first, entries in ((A, 1, (5, 6)), (B, 21, (7, 8))):
+            off = 62 * (club - 1)
+            for k in range(11):
+                mem["recs"][off + 2 * k:off + 2 * k + 2] = (first + k).to_bytes(2, "little")
+            mem["recs"][off + 0x28:off + 0x2A] = entries[0].to_bytes(2, "little")
+            mem["recs"][off + 0x2A:off + 0x2C] = entries[1].to_bytes(2, "little")
+        for e, b2 in zip((5, 6, 7, 8), staff):
+            mem["staff"][4 * e + 2] = b2
+        for name, m in mem.items():
+            uc.mem_write(SEG[name] * 16, bytes(m))
+        uc.mem_write(SS * 16, bytes(0x10000))
+        sp = 0xFFF0 - 2
+        uc.mem_write(SS * 16 + sp, self.hole.to_bytes(2, "little"))
+        for reg, val in ((X.UC_X86_REG_SS, SS), (X.UC_X86_REG_SP, sp), (X.UC_X86_REG_DS, DS), (X.UC_X86_REG_ES, DS), (X.UC_X86_REG_CS, 0x0AB9), (X.UC_X86_REG_BP, 0)):
+            uc.reg_write(reg, val)
+        self.stop = None
+        uc.emu_start(0x0AB9 * 16 + 0xDD02, 0x0AB9 * 16 + self.hole, count=2_000_000)
+        if self.stop:
+            return "unported %s" % self.stop
+        if uc.reg_read(X.UC_X86_REG_IP) != self.hole:
+            return "cut off at %04X:%04X" % (uc.reg_read(X.UC_X86_REG_CS), uc.reg_read(X.UC_X86_REG_IP))
+        rd = lambda a, n: bytes(uc.mem_read(a, n))
+        out = bytearray()
+        for lo, n in ((0xD086, 2), (0xD0C4, 2), (0xD674, 16), (0xD0B0, 2), (0xD0B8, 1)):
+            out += rd(ds + lo, n)
+        out += rd(SEG["scores"] * 16 + 58 * (rd(ds + 0xD6E6, 1)[0] - 1) + week - 1, 1)
+        for i in range(1, 23):
+            out += rd(ds + 0xCCEF + 25 * i, 2)
+        for pid in IDS:
+            out += rd(SEG["p15"] * 16 + 15 * pid + 8, 1)
+        out += rd(ds + 0xA51C, 2)
+        return out.hex()
+
+
+_M = {}
+
+
+def oracle(research_root, payloads):
+    key = str(research_root)
+    if key not in _M:
+        _M[key] = Machine(research_root)
+    return [_M[key].run([int(x) for x in p.split()[1:]]) for p in payloads]

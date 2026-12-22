@@ -1,0 +1,213 @@
+//! [confirmed: archaeology F329 (`0AB9:DD02`, T334), with `D983` (F454), `50EB` (F09), `076D`, `01C5` and `78B7` (F447) read in the listing]
+//! One step of a match with `DS:D074` set: `0AB9:DD02`, the goals the score still needs get their minutes, and the minute's chores.
+//!
+//! `D0B8` := 1, `D0B0` := 0; the counters of the two sides are the bytes `D0C5` and `D0C4`; `D086` := 0; `50EB(D6E6, 0, D29)`, `50EB(D6E4, 1, 0)`; `D983` with `DS:0CFE[D0AC == 0xF]` chances.
+//! For each side whose target `D085 + i` is above its counter: the target drops by the counter, and each goal of both targets draws a minute `random(DS:0D00[D0AC == 0xF])`; a goal whose minute is the clock `D0B2` is played
+//! (the scorer pick, `5C6E` and `5083`: not ported, `Unported`).
+//! Then `D086` := the counters and `D0C4` its swap, the week's score byte, a fitness point off every available player when the clock `D0AE` is a multiple of 5 (`093F` for an unavailable one),
+//! `DBC6` when `D6DD` and no goal (not ported), the substitution pass `6B2F` (when no goal), and `78B7`: with no key pending (O10), `DB68` when `D1CC`.
+//! Not reproduced (screens): `26C9:0A12`, `00D6`, `1998:02DF`, and `78B7`'s text.
+use crate::week::eligibility::cannot_play;
+use crate::week::headless::{chances, rate_side};
+use crate::week::pause::pause_prompt;
+use crate::week::substitutions;
+use crate::{GameRng, Unported};
+use onenil_campaign::guest::{GuestWorld, Region};
+
+/// The task that ports this file.
+pub const OWNER: &str = "T174";
+/// The routine that is the rule.
+pub const ROUTINE: &str = "0AB9:DD02";
+
+fn word(ds: &[u8], at: usize) -> u16 {
+    u16::from_le_bytes([ds[at & 0xFFFF], ds[(at + 1) & 0xFFFF]])
+}
+
+fn set_word(ds: &mut [u8], at: usize, v: u16) {
+    let b = v.to_le_bytes();
+    ds[at & 0xFFFF] = b[0];
+    ds[(at + 1) & 0xFFFF] = b[1];
+}
+
+/// The rule differential's entry (`tools/diff_rules.py`; the spec is `tools/diff/T174_dd02.py`, which names the payload).
+pub fn diff(input: &str) -> Option<String> {
+    use crate::machine::Machine;
+    use onenil_campaign::world::{League, SAVE_SIZE};
+    let mut words = input.split_whitespace();
+    if words.next()? != "step" {
+        return None;
+    }
+    let n: Vec<u32> = words
+        .map(|w| w.parse().ok())
+        .collect::<Option<Vec<u32>>>()?;
+    const HEAD: usize = 4;
+    let cells: usize = CELLS.iter().map(|&(_, len)| len).sum();
+    if n.len() != HEAD + cells + 4 + 22 * 23 {
+        return None;
+    }
+    let (seed, week) = (n[0] as u16, n[1] as u8);
+    let mut save = vec![0u8; SAVE_SIZE];
+    save[0] = 9;
+    save[1..3].copy_from_slice(&1995u16.to_le_bytes());
+    let pool = 40usize;
+    let mut data = vec![0u8; 16_299 + pool + 1 + 7_844 + 3_921 * 2 + 176 * 2 + 528 + 3_920 * 2];
+    data[..3].copy_from_slice(&save[..3]);
+    data[4..6].copy_from_slice(&(pool as u16).to_le_bytes());
+    let exe = std::sync::Arc::new(onenil_campaign::exe::Exe::for_differential()?);
+    let mut m = Machine::load(exe, League::new(data).ok()?, save).ok()?;
+    m.set_u16(0xA51C, seed);
+    m.world.set_u8(Region::State, 0, week);
+    for k in 0..2 {
+        m.world.set_u8(Region::HumanClubs, k, n[2 + k] as u8);
+    }
+    let staff = &n[HEAD + cells..HEAD + cells + 4];
+    let players = &n[HEAD + cells + 4..];
+    let ids: Vec<usize> = (1..=11).chain(21..=31).collect();
+    for (k, &id) in ids.iter().enumerate() {
+        let rec = &players[23 * k..23 * k + 23];
+        for i in 0..8 {
+            m.world.set_u8(Region::Players8, 8 * id + i, rec[i] as u8);
+        }
+        for i in 0..15 {
+            m.world
+                .set_u8(Region::Players15, 15 * id + i, rec[8 + i] as u8);
+        }
+    }
+    for (club, first, entries) in [(3usize, 1u16, (5u16, 6u16)), (9, 21, (7, 8))] {
+        let at = 62 * (club - 1);
+        for k in 0..11u16 {
+            m.world
+                .set_u16(Region::Clubs62, at + 2 * usize::from(k), first + k);
+        }
+        m.world.set_u16(Region::Clubs62, at + 0x28, entries.0);
+        m.world.set_u16(Region::Clubs62, at + 0x2A, entries.1);
+    }
+    for (e, b2) in [5usize, 6, 7, 8].into_iter().zip(staff) {
+        m.world.set_u8(Region::Dcc8, 4 * e + 2, *b2 as u8);
+    }
+    let mut ds = m.ds_image();
+    let mut at = HEAD;
+    for (lo, len) in CELLS {
+        for k in 0..len {
+            ds[lo + k] = n[at + k] as u8;
+        }
+        at += len;
+    }
+    let mut rng = crate::guest_rng();
+    match step(&mut m.world, &mut ds, &mut rng) {
+        Ok(()) => {}
+        Err(Unported(addr)) => return Some(format!("unported {addr}")),
+    }
+    let mut out = Vec::new();
+    for (lo, len) in [
+        (0xD086usize, 2),
+        (0xD0C4, 2),
+        (0xD674, 16),
+        (0xD0B0, 2),
+        (0xD0B8, 1),
+    ] {
+        out.extend_from_slice(&ds[lo..lo + len]);
+    }
+    out.push(m.world.u8(
+        Region::Clubs58,
+        58 * (usize::from(ds[0xD6E6]) - 1) + usize::from(week) - 1,
+    ));
+    for i in 1..=22usize {
+        out.extend_from_slice(&ds[0xCCEF + 25 * i..0xCCEF + 25 * i + 2]);
+    }
+    for &id in &ids {
+        out.push(m.world.u8(Region::Players15, 15 * id + 8));
+    }
+    out.extend_from_slice(&m.world.u16(Region::Seed, 0).to_le_bytes());
+    Some(out.iter().map(|b| format!("{b:02x}")).collect())
+}
+
+/// The data-segment cells the differential's payload carries, in its order.
+const CELLS: [(usize, usize); 17] = [
+    (0xD6E4, 4),
+    (0x0D56, 2),
+    (0x0D29, 1),
+    (0xD0AC, 1),
+    (0xD0AE, 2),
+    (0xD0B2, 2),
+    (0xD0B4, 2),
+    (0xD0C4, 2),
+    (0xD6DD, 1),
+    (0xD6DE, 2),
+    (0xD6E0, 2),
+    (0xD6E2, 1),
+    (0xD1CC, 1),
+    (0xD074, 2),
+    (0x0D32, 2),
+    (0xD146, 80),
+    (0xCCEF, 25 * 23),
+];
+
+/// `0AB9:DD02`.
+pub fn step(world: &mut GuestWorld, ds: &mut [u8], rng: &mut GameRng) -> Result<(), Unported> {
+    ds[0xD0B8] = 1;
+    set_word(ds, 0xD0B0, 0);
+    let counters = [ds[0xD0C5], ds[0xD0C4]];
+    set_word(ds, 0xD086, 0);
+    let flag = ds[0x0D29] != 0;
+    rate_side(world, ds, ds[0xD6E6], 0, flag)?;
+    rate_side(world, ds, ds[0xD6E4], 1, false)?;
+    let late = usize::from(ds[0xD0AC] == 0xF);
+    chances(world, rng, ds, u16::from(ds[0x0CFE + late]));
+    // at most one goal is played in a step, and playing it is not ported: the scheduling only draws
+    let mut minutes = [0u8; 11 * 2 + 256];
+    for i in 1..=2usize {
+        if ds[0xD085 + i] <= counters[i - 1] {
+            continue;
+        }
+        ds[0xD085 + i] -= counters[i - 1];
+        for k in 1..=2usize {
+            for j in 1..=usize::from(ds[0xD085 + k]) {
+                let bound = u16::from(ds[0x0D00 + late]);
+                minutes[11 * k + j] = rng.draw(world.image_mut(), bound, "0AB9:DDE4") as u8;
+            }
+        }
+        for k in 1..=2usize {
+            for j in 1..=usize::from(ds[0xD085 + k]) {
+                if u16::from(minutes[11 * k + j]) == word(ds, 0xD0B2) && counters[k - 1] < 0xF {
+                    return Err(Unported("1B55:5C6E"));
+                }
+            }
+        }
+    }
+    set_word(ds, 0xD086, u16::from_le_bytes(counters));
+    ds[0xD0C4] = counters[1];
+    ds[0xD0C5] = counters[0];
+    // `01C5`: the week's score byte of the side `D6E6`
+    let week = usize::from(world.u8(Region::State, 0));
+    let at = (58 * usize::from(word(ds, 0xD6E6)) + week).wrapping_sub(59);
+    let byte = (counters[1] << 4).wrapping_add(counters[0]);
+    world.set_u8(Region::Clubs58, at & 0xFFFF, byte);
+    for i in 1..=22usize {
+        let entry = 0xCCEF + 25 * i;
+        let id = word(ds, entry + 0xE);
+        if cannot_play(world, id) {
+            // `1998:093F`: the record's first word takes `DS:0D32`; with `D074` clear it draws too (not ported)
+            let v = word(ds, 0x0D32);
+            set_word(ds, entry, v);
+            if ds[0xD074] == 0 {
+                return Err(Unported("1998:087B"));
+            }
+        } else if word(ds, 0xD0AE) % 5 == 0 {
+            let at = 15 * usize::from(id) + 8;
+            let fitness = world.u8(Region::Players15, at);
+            if fitness as i8 > 1 {
+                world.set_u8(Region::Players15, at, fitness - 1);
+            }
+        }
+    }
+    if ds[0xD6DD] != 0 {
+        return Err(Unported("0AB9:DBC6"));
+    }
+    substitutions::pass(world, ds)?;
+    // `78B7`, no key pending (O10)
+    if ds[0xD1CC] != 0 {
+        pause_prompt(ds)?;
+    }
+    Ok(())
+}

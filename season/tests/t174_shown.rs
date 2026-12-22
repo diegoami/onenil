@@ -114,8 +114,8 @@ fn word(ds: &[u8], at: usize) -> u16 {
 fn the_prologue_sets_the_cells_seeds_the_match_and_fills_255_bytes() {
     let mut m = world(44);
     let (r, ds) = run(&mut m);
-    // both clubs are human: the loop passes; `86E9` runs as far as its callees are read and stops at `0AB9:6B2F`
-    assert_eq!(r, Err(Unported("0AB9:6B2F")));
+    // both clubs are human: the loop passes; `86E9` runs as far as its callees are read and stops at `0AB9:1C7E`
+    assert_eq!(r, Err(Unported("0AB9:1C7E")));
     assert_eq!(
         (word(&ds, 0xD6E6), word(&ds, 0xD6E4), ds[0x0D2A], ds[0x0D29]),
         (130, 44, 1, 1)
@@ -183,8 +183,8 @@ fn a_computer_club_is_selected_reset_and_strategised_then_the_match_starts_with_
     let mut m = world(0);
     computer_squad(&mut m, [0, 1, 2, 2, 3, 3, 4, 3, 3, 3, 3]);
     let (r, ds) = run(&mut m);
-    // `86E9` then reaches `164F`, which stops at `0AB9:6B2F` (F205 is read, not ported yet)
-    assert_eq!(r, Err(Unported("0AB9:6B2F")));
+    // `86E9` then reaches `164F` and the match as far as `0AB9:1C7E` (Watch match on in the synthetic state)
+    assert_eq!(r, Err(Unported("0AB9:1C7E")));
     // `9EF3` cleared byte +0xA, then `53FB` set its bits by the class: 0, 1, 3, 4: 0x10 + 0x01; 2: 0x10 + 0x20 + 0x02 (hardness 70: no 0x80)
     let bits = |k: u16| {
         m.world
@@ -266,7 +266,9 @@ fn both_settings_of_watch_match_reach_the_match_and_only_watch_off_runs_the_hold
         let mut m = world(44);
         m.world.set_u8(Region::State, 0xF2, watch);
         let (r, ds) = run(&mut m);
-        assert_eq!(r, Err(Unported("0AB9:6B2F")), "watch {watch}");
+        // after the substitution pass and `1D3A`, `7C3F` with `D074` set plays one step `DD02` and stops at `7B7B`; with it clear, `1C7E(1)`
+        let stop = if watch == 0 { "0AB9:7B7B" } else { "0AB9:1C7E" };
+        assert_eq!(r, Err(Unported(stop)), "watch {watch}");
         let held = (ds[0xD074], ds[0xD075], ds[0xDD64]) == (1, 1, 4);
         assert_eq!(held, watch == 0, "watch {watch}");
     }
