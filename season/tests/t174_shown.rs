@@ -65,6 +65,7 @@ fn world(second_human: u8) -> Machine {
     entry(&mut m, 130, 4, [1, 44, 0x11]);
     m.world.set_u8(Region::State, 0, 4);
     m.world.set_u8(Region::State, 1, 2);
+    m.world.set_u8(Region::State, 0xF2, 1); // not the hold: `E1F2` goes on to `E008`
     m.world.set_u8(Region::HumanClubs, 0, 130);
     m.world.set_u8(Region::HumanClubs, 1, second_human);
     // both clubs have a squad whose players belong to them (`8599` reads the club of each player)
@@ -77,6 +78,12 @@ fn world(second_human: u8) -> Machine {
             );
             m.world
                 .set_u8(Region::Players8, 8 * usize::from(first + k), club);
+            // a line-up `D29E` accepts: one goalkeeper (class 0), at most three of any other class, everyone fit
+            let class = if k == 0 { 0 } else { 1 + (k - 1) as u8 % 4 };
+            m.world
+                .set_u8(Region::Players8, 8 * usize::from(first + k) + 6, class);
+            m.world
+                .set_u8(Region::Players15, 15 * usize::from(first + k) + 8, 100);
         }
     }
     // the kit block: club 130 and 44 (three bytes a club at DS:DA93)
@@ -93,6 +100,7 @@ fn run(m: &mut Machine) -> (Result<(), Unported>, Vec<u8>) {
     // the executable's slot-base table `DS:0D56` (the synthetic one holds only the bytes the tests name)
     ds[0x0D56] = 11;
     ds[0x0D57] = 0;
+    ds[0x0D90] = 3; // the panel view (the third, `1B55:3323`)
     let mut rng = guest_rng();
     let r = play(&mut m.world, &mut ds, &mut rng, &fixture());
     (r, ds)
@@ -106,8 +114,8 @@ fn word(ds: &[u8], at: usize) -> u16 {
 fn the_prologue_sets_the_cells_seeds_the_match_and_fills_255_bytes() {
     let mut m = world(44);
     let (r, ds) = run(&mut m);
-    // both clubs are human: the loop passes; `86E9` runs as far as its callees are read and stops at `0AB9:D5D6`
-    assert_eq!(r, Err(Unported("0AB9:D5D6")));
+    // both clubs are human: the loop passes; `86E9` runs as far as its callees are read and stops at `0AB9:E008`
+    assert_eq!(r, Err(Unported("0AB9:E008")));
     assert_eq!(
         (word(&ds, 0xD6E6), word(&ds, 0xD6E4), ds[0x0D2A], ds[0x0D29]),
         (130, 44, 1, 1)
@@ -168,8 +176,8 @@ fn a_computer_club_is_selected_reset_and_strategised_then_the_match_starts_with_
     let mut m = world(0);
     computer_squad(&mut m, [0, 1, 2, 2, 3, 3, 4, 3, 3, 3, 3]);
     let (r, ds) = run(&mut m);
-    // `86E9` then reaches `164F`, which stops at `0AB9:D5D6` (F205 is read, not ported yet)
-    assert_eq!(r, Err(Unported("0AB9:D5D6")));
+    // `86E9` then reaches `164F`, which stops at `0AB9:E008` (F205 is read, not ported yet)
+    assert_eq!(r, Err(Unported("0AB9:E008")));
     // `9EF3` cleared byte +0xA, then `53FB` set its bits by the class: 0, 1, 3, 4: 0x10 + 0x01; 2: 0x10 + 0x20 + 0x02 (hardness 70: no 0x80)
     let bits = |k: u16| {
         m.world

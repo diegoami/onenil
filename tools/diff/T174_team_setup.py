@@ -1,11 +1,10 @@
 """[designed: T174; the rules are archaeology's F328 (`0AB9:1539`), F374 (`1455`), F370 (`1AE2`), F334 (`9F6E`), F284 item 6 (`577F`), F366 (`13B8`), F212/F214 (`4EBF`), F200 (`4F89`)] The per-team set-up
 loop `0AB9:1539` against the listing run as machine code.
 
-The oracle runs `0AB9:1539` from archaeology's committed listing bytes under Unicorn (docs/handover.md, "Running a routine from the listing's bytes"); nothing is stubbed except `B6BD` (the club picker
-menu, F357, not ported): a run that reaches it answers `unported`, as the port does. The states keep to what the listing defines: the unread stack words (`13B8` with no kept player, `1AE2`'s frame word) are
+The oracle runs `0AB9:1539` from archaeology's committed listing bytes under Unicorn (docs/handover.md, "Running a routine from the listing's bytes"); the club picker `B6BD` (F357) runs for real; its screen calls are `retf n` stubs and the key test `24BC:0C58` answers that no key is pending (O10: the one Return is `D5D6`'s). The states keep to what the listing defines: the unread stack words (`13B8` with no kept player, `1AE2`'s frame word) are
 avoided. The data segment is archaeology's committed hex listing. The port answers the same payloads through `week::team_setup::diff`.
 
-  setup humanA humanB  31 players x (8 + 15 bytes)  22 squad ids (clubs 3 and 9)  scene(25 x 23)  D6E4(4) 0D56(2) 09F6(6) 09FB(48) D1CE(2) 0D18 0D29 CF5E(2) CF68(2) CF5C(20)
+  setup humanA humanB F6  31 players x (8 + 15 bytes)  22 squad ids (clubs 3 and 9)  scene(25 x 23)  D6E4(4) 0D56(2) 09F6(6) 09FB(48) D1CE(2) 0D18 0D29 CF5E(2) CF68(2) CF5C(20)
   -> the scene entries, the two picks and the cache words as hex (or `unported`)
 """
 import importlib.util
@@ -18,11 +17,13 @@ RULE = "week::team_setup"
 MUTATION = ("season/src/week/team_setup.rs", "second > first", "second >= first")
 
 DS, SS = 0x2864, 0x9000
-SEG = {"recs": 0xA000, "p8": 0x4000, "p15": 0x5000}
+SEG = {"recs": 0xA000, "p8": 0x4000, "p15": 0x5000, "state": 0xC000}
 HOLE = 0xF000
 A, B = 3, 9
 CELLS = [(0xCCEF, 25 * 23), (0xD6E4, 4), (0x0D56, 2), (0x09F6, 6), (0x09FB, 48), (0xD1CE, 2), (0x0D18, 1), (0x0D29, 1), (0xCF5E, 2), (0xCF68, 2), (0xCF5C, 20)]
-B6BD = 0xB6BD
+# the screen calls of `B6BD`'s menu (address, the bytes its own `retf n` pops); `24BC:0C58` answers no key (`xor ax, ax; retf`)
+STUBS = [((0x26C9, 0x0A12), 10), ((0x232A, 0x052F), 8), ((0x1B55, 0x0EE3), 6), ((0x1B55, 0x1FF1), 6), ((0x0AB9, 0x95B3), 2), ((0x232A, 0x0203), 6), ((0x232A, 0x041B), 14), ((0x232A, 0x039D), 12),
+         ((0x24BC, 0x19A6), 2), ((0x232A, 0x0EC4), 6)]
 
 
 def states(n, seed):
@@ -70,13 +71,11 @@ def states(n, seed):
         for _ in range(10):
             cache += [rng.randrange(0, 32), 0]      # ten words (the picks are the roles-1 words of the two sides): player ids
         humans = rng.choice([(0, 0), (A, 0), (0, B), (A, B), (B, A)])
-        out.append("setup %d %d %s %s %s %s %s %s %d %d %d %d %s %s" % (
-            humans[0], humans[1], " ".join(map(str, players)), " ".join(map(str, squads)), " ".join(map(str, entries)), " ".join(map(str, d6e4)),
-            " ".join(map(str, d56)), " ".join(map(str, t09f6)), 0, 0, 0, 0, "", "") if False else
-            "setup %d %d %s %s %s %s %s %s %s %s %d %d %s %s" % (
-                humans[0], humans[1], " ".join(map(str, players)), " ".join(map(str, squads)), " ".join(map(str, entries)), " ".join(map(str, d6e4)),
-                " ".join(map(str, d56)), " ".join(map(str, t09f6)), " ".join(map(str, t09fb)), " ".join(map(str, d1ce)), d0d18, d0d29,
-                " ".join(map(str, picks)), " ".join(map(str, cache))))
+        f6 = rng.choice([0, 0, 1])
+        out.append("setup %d %d %d %s %s %s %s %s %s %s %s %d %d %s %s" % (
+            humans[0], humans[1], f6, " ".join(map(str, players)), " ".join(map(str, squads)), " ".join(map(str, entries)), " ".join(map(str, d6e4)),
+            " ".join(map(str, d56)), " ".join(map(str, t09f6)), " ".join(map(str, t09fb)), " ".join(map(str, d1ce)), d0d18, d0d29,
+            " ".join(map(str, picks)), " ".join(map(str, cache))))
     return out
 
 
@@ -102,24 +101,22 @@ class Machine:
         for a, b in image.items():
             uc.mem_write(a, bytes([b]))
         uc.mem_write(0x0AB9 * 16 + HOLE, b"\xf4")
-        self.unported = False
-        uc.hook_add(unicorn.UC_HOOK_CODE, self._hook, begin=0x0AB9 * 16 + B6BD, end=0x0AB9 * 16 + B6BD)
+        for (seg, off), n in STUBS:
+            uc.mem_write(seg * 16 + off, b"\xca" + n.to_bytes(2, "little"))
+        uc.mem_write(0x24BC * 16 + 0x0C58, b"\x31\xc0\xcb")
         self.uc = uc
-
-    def _hook(self, uc, address, size, user):
-        self.unported = True
-        uc.emu_stop()
 
     def run(self, v):
         uc, X = self.uc, self.X
-        humans, flat, squads, rest = v[:2], v[2:2 + 31 * 23], v[2 + 31 * 23:2 + 31 * 23 + 22], v[2 + 31 * 23 + 22:]
-        self.unported = False
+        humans, f6, flat, squads, rest = v[:2], v[2], v[3:3 + 31 * 23], v[3 + 31 * 23:3 + 31 * 23 + 22], v[3 + 31 * 23 + 22:]
         ds = DS * 16
         uc.mem_write(ds, bytes(0x10000))
         uc.mem_write(ds, bytes(self.data))
         for ptr, seg in ((0xD7BA, "p8"), (0xD7BE, "p15"), (0xD7C2, "recs")):
             uc.mem_write(ds + ptr, (0).to_bytes(2, "little") + SEG[seg].to_bytes(2, "little"))
         uc.mem_write(ds + 0xDCBA, bytes(humans))
+        uc.mem_write(ds + 0xD7D2, (0).to_bytes(2, "little") + SEG["state"].to_bytes(2, "little"))
+        uc.mem_write(SEG["state"] * 16 + 0xF6, bytes([f6]))
         mem = {k: bytearray(0x10000) for k in SEG}
         for pid in range(1, 32):
             rec = flat[23 * (pid - 1):23 * pid]
@@ -142,8 +139,6 @@ class Machine:
                          (X.UC_X86_REG_CS, 0x0AB9), (X.UC_X86_REG_BP, 0)):
             uc.reg_write(reg, val)
         uc.emu_start(0x0AB9 * 16 + 0x1539, 0x0AB9 * 16 + HOLE, count=5_000_000)
-        if self.unported:
-            return "unported"
         return " ".join(bytes(uc.mem_read(ds + lo, n)).hex() for lo, n in ((0xCCEF, 25 * 23), (0xCF5E, 2), (0xCF68, 2), (0xCF5C, 20)))
 
 
