@@ -128,12 +128,25 @@ pub fn run(
         slot,
         bytes: world.league_region(r).to_vec(),
     }));
+    let code = world
+        .exe()
+        .map(|e| {
+            let image = e.image();
+            &image[..image.len().min(16 * onenil_campaign::exe::DS_PARAGRAPH)]
+        })
+        .unwrap_or(&[])
+        .to_vec();
     let cells = Cells {
+        code: &code,
         unknown: &UNKNOWN,
         // [confirmed: F423] the byte `DS:D0C0` names is byte 0x17 of the block `DCC0`
         mode: (0xDCC0, 0x17),
     };
-    let draws = native::run(routine, ds, &mut blocks, &cells).map_err(|_| stopped(routine))?;
+    let draws = native::run(routine, ds, &mut blocks, &cells).map_err(|e| {
+        // the stop names only the routine: say what refused
+        eprintln!("{}: {e}", stopped(routine).0);
+        stopped(routine)
+    })?;
     for (b, &(_, r)) in blocks.iter().zip(&SAVED) {
         world.region_mut(r).copy_from_slice(&b.bytes);
     }
