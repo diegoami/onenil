@@ -132,3 +132,37 @@ fn an_accepted_team_is_not_touched() {
     assert_eq!(repair_club(&mut w, CLUB), Ok(false));
     assert!(w == before);
 }
+
+/// [confirmed: `0AB9:D1D4`, F170 item 2] leaving the screen sorts the manager's second list too: an empty one writes the
+/// empty slot's key, 14, into player record 0.
+#[test]
+fn leaving_the_screen_sorts_the_managers_second_list() {
+    let mut w = world(ids(2581, 18));
+    suspend(&mut w, 2588);
+    assert_eq!(repair_club(&mut w, CLUB), Ok(true));
+    assert_eq!(w.u8(Region::Players8, 6), 14);
+}
+
+/// The second list is put in position order, and its players count with the squad's in `+0x32`.
+#[test]
+fn the_second_list_is_sorted_and_counted() {
+    let mut w = world(ids(2581, 18));
+    suspend(&mut w, 2588);
+    // two players out of order in the second list of manager 1 (the game record's +0x28 + 0x30)
+    for (k, (id, position)) in [(100u16, 9u8), (101, 2)].into_iter().enumerate() {
+        w.set_u16(Region::State, 0x28 + 0x30 + 2 * k, id);
+        w.set_u8(Region::Players8, 8 * usize::from(id) + 6, position);
+    }
+    assert_eq!(repair_club(&mut w, CLUB), Ok(true));
+    let list: Vec<u16> = (0..3)
+        .map(|k| w.u16(Region::State, 0x28 + 0x30 + 2 * k))
+        .collect();
+    assert_eq!(list, [101, 100, 0]);
+    assert_eq!(w.u8(Region::Clubs62, BASE + 0x32), 20);
+    assert_eq!(
+        w.u8(Region::Players8, 8 * 100 + 6),
+        9,
+        "each keeps their own position"
+    );
+    assert_eq!(w.u8(Region::Players8, 8 * 101 + 6), 2);
+}
