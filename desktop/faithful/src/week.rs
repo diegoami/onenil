@@ -1,12 +1,8 @@
 //! [designed:T80] The authenticated friendly-week receipt (research T81/T82),
 //! pinned by digest: the one observed week's cash movement, transfer rows and
 //! following fixture. No value here generalises beyond that week.
-use onenil_campaign::{
-    exe::Exe,
-    guest::{GuestWorld, Region},
-    world::World,
-};
-use onenil_season::{guest_rng, week::advance, Inputs};
+use onenil_campaign::{exe::Exe, guest::Region, world::World};
+use onenil_season::{guest_rng, machine::Machine, week::menu, Inputs};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
@@ -188,12 +184,39 @@ impl WeekReceipt {
     }
 }
 
-/// [designed:T199] PLAY NEXT GAME in a world session: the native week (`season::week::advance`) on a copy of the
-/// session's guest image, with the player's own `1-0.EXE` attached when it can be found (the tables of the week are read
-/// from it, rule 17). The session's world is replaced only by a week that ran to its end: a week that stops at a routine
-/// not ported yet leaves it exactly as it was, and the stop is a stated refusal, never a panic.
-/// A second human manager is refused first (owner decision O5: two-manager paths are out of this prototype).
-pub fn play_world_week(world: &World, exe: Option<Exe>) -> Result<World, String> {
+/// [confirmed: F05] Watch match is byte `+0xF2` of the week-state record.
+const WATCH_AT: usize = 0xF2;
+
+/// [confirmed: F05] the world's own Watch match setting.
+pub fn watch_match_on(world: &World) -> bool {
+    world.save_bytes()[Region::State.offset() + WATCH_AT] != 0
+}
+
+/// [designed:T199] The configuration panel's Watch match choice, written into the world as the original keeps it, so that F7
+/// saves what the player chose.
+pub fn with_watch_match(world: &World, on: bool) -> Result<World, String> {
+    let mut bytes = world.save_bytes().to_vec();
+    bytes[Region::State.offset() + WATCH_AT] = u8::from(on);
+    World::new(bytes, world.league.clone())
+}
+
+/// [designed:T199] The machine of the last week, when it still stands for this world (the Watch match choice aside).
+fn still_current(machine: &Machine, world: &World) -> bool {
+    let (held, now) = (machine.world.to_save_bytes(), world.save_bytes());
+    let watch = Region::State.offset() + WATCH_AT;
+    held.len() == now.len() && (0..held.len()).all(|at| at == watch || held[at] == now[at])
+}
+
+/// [designed:T199] PLAY NEXT GAME in a world session: the native week on a copy of the session's machine (the world and the
+/// data-segment cells a week leaves for the next one), made from the player's own `1-0.EXE` (rule 17) when there is none to
+/// carry. The caller keeps the returned machine for the next week. A week that stops at a routine not ported yet changes
+/// nothing and says where; no panic. A second human manager is refused first (owner decision O5), and so is Watch match on:
+/// watching is not in the window yet. The questions of the week are answered No and the team plays unchanged (O10-O13).
+pub fn play_world_week(
+    world: &World,
+    exe: Option<Exe>,
+    carried: Option<&Machine>,
+) -> Result<(World, Machine), String> {
     let (first, second) = world.humans();
     if first != 0 && second != 0 {
         return Err(
@@ -201,22 +224,40 @@ pub fn play_world_week(world: &World, exe: Option<Exe>) -> Result<World, String>
                 .into(),
         );
     }
-    let mut guest = GuestWorld::load(world.save_bytes().to_vec(), world.league.clone())?;
-    if let Some(exe) = exe {
-        guest = guest.with_exe(std::sync::Arc::new(exe));
+    if watch_match_on(world) {
+        return Err(
+            "Watching a match is not in the window yet: turn Watch match off in Game configuration; nothing changed."
+                .into(),
+        );
     }
-    let mut rng = guest_rng();
+    let mut machine = match carried.filter(|m| still_current(m, world)) {
+        Some(machine) => machine.clone(),
+        None => {
+            let exe =
+                exe.ok_or("The week needs your 1-0.EXE, which was not found; nothing changed.")?;
+            Machine::load(
+                std::sync::Arc::new(exe),
+                world.league.clone(),
+                world.save_bytes().to_vec(),
+            )?
+        }
+    };
+    machine.world.set_u8(Region::State, WATCH_AT, 0);
     let inputs = Inputs {
         watch_match: false,
         answers: Vec::new(),
     };
-    match advance(&mut guest, &mut rng, &inputs) {
-        Ok(_) => World::new(guest.image().to_vec(), world.league.clone()),
-        Err(stop) => Err(format!(
+    // the generator's state is the seed word of the image, so each week takes it up where the last one left it
+    machine.advance(&mut guest_rng(), &inputs).map_err(|stop| {
+        format!(
             "The week stops at {}, which is not ported yet; nothing changed.",
             stop.0
-        )),
-    }
+        )
+    })?;
+    // [confirmed: F224 item 8] the game is back at its menu, which has drawn its panel
+    menu::return_to_menu(&mut machine.world);
+    let next = World::new(machine.world.to_save_bytes(), world.league.clone())?;
+    Ok((next, machine))
 }
 
 /// [designed:T199] The player's own `1-0.EXE` from the private cache, when there is one.

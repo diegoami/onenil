@@ -780,7 +780,7 @@ impl Controller {
                 }
                 Key::Enter
                     if self.editor.campaign.is_original_world()
-                        && ![1, 6, 7, 11].contains(&self.menu) =>
+                        && ![1, 6, 7, 11, 15].contains(&self.menu) =>
                 {
                     self.message = "This seeded/captured route is unavailable for the loaded original world in T165."
                         .into();
