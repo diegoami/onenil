@@ -111,7 +111,7 @@ pub fn buyer(
     league: &LeagueBytes,
     pid: usize,
 ) -> Result<usize, Unported> {
-    let c = usize::from(rng.draw(world.image_mut(), 0xB0, "06E8:2BE3"));
+    let c = usize::from(rng.draw(world.image_mut(), 0xB0, "06E8:2BC4"));
     let own = usize::from(world.u8(Region::Players8, p8(pid, 0)));
     if c == own || is_human(world, c) {
         return Ok(0);
@@ -145,7 +145,7 @@ pub fn buyer(
         // g(0) is the byte before the country block in the game's memory, which the league file does not hold
         return Err(Unported("06E8:2C45 (g(0): the byte before [DS:D7B6])"));
     };
-    if !same && nationality != country(c) && !rng.chance(world.image_mut(), 10, "06E8:2CA6") {
+    if !same && nationality != country(c) && !rng.chance(world.image_mut(), 10, "06E8:2CA4") {
         return Ok(0);
     }
     // 2CA8: `Pos(position, formation string)` (F400: `26C9:0BFE`; `0C6F` makes the one-byte string and ignores the stale high byte): the string is
@@ -248,7 +248,7 @@ pub fn transfer(
     arrive(world, pid, buyer);
     new_players::renew_contract(world, rng, nt, pid);
     let position = world.u8(Region::Players8, p8(pid, 7));
-    if position == 0 || rng.coin(world.image_mut(), "06E8:35EF") {
+    if position == 0 || rng.coin(world.image_mut(), "06E8:35ED") {
         displace(world, pid, buyer);
     }
     if let Err(stop) = new_players::leave(world, rng, nt, seller, pid) {

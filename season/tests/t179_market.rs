@@ -387,3 +387,26 @@ fn the_market_step_runs_the_human_managers_branch() {
         "one week off the contract"
     );
 }
+
+/// [confirmed: the listing `seg_06E8_04.asm`: return addresses of the calls at 2BBF and 2C9F] the buyer search's trace labels.
+#[test]
+fn the_buyer_draws_carry_the_listings_labels() {
+    let mut l = league();
+    for k in 1..176 {
+        l.country[k] = 2;
+    }
+    l.nationality[1] = 3; // neither: the third path draws the one in ten
+    let (seed, _) = seed_for_candidate();
+    let mut w = world();
+    let mut rng = guest_rng();
+    rng.set_seed(w.image_mut(), seed);
+    rng.attach_trace();
+    let _ = buyer(&mut w, &mut rng, &diff_tables(), &formation_tables(), &l, 1);
+    let sites: Vec<String> = rng
+        .take_trace()
+        .unwrap()
+        .into_iter()
+        .map(|d| d.site)
+        .collect();
+    assert_eq!(sites, ["06E8:2BC4", "06E8:2CA4"]);
+}

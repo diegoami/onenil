@@ -124,13 +124,13 @@ pub fn contract_term(
     if a > r + 2 {
         term(1)
     } else if a < 22 {
-        term(rng.draw(image, 2, "1B55:66A0") + 2)
+        term(rng.draw(image, 2, "1B55:65C4") + 2)
     } else if a < 25 {
-        term(rng.draw(image, 3, "1B55:66A0") + 1)
+        term(rng.draw(image, 3, "1B55:65FF") + 1)
     } else if a <= r || a == r + 1 {
-        term(rng.draw(image, 2, "1B55:66A0") + 1)
+        term(rng.draw(image, 2, "1B55:664E") + 1)
     } else {
-        term(rng.draw(image, 4, "1B55:66A0"))
+        term(rng.draw(image, 4, "1B55:667D"))
     }
 }
 
@@ -142,8 +142,8 @@ fn rating_window(
     kp: usize,
     age: u8,
 ) -> u8 {
-    let ra = rng.draw(image, 3, "1B55:53A0") as i32;
-    let rb = rng.draw(image, 3, "1B55:53A0") as i32;
+    let ra = rng.draw(image, 3, "1B55:5378") as i32;
+    let rb = rng.draw(image, 3, "1B55:5380") as i32;
     // [confirmed: F451 item 2] the byte is stored first (`& 0xFF`), the loop then raises it to `age - 6`
     let mut r = (i32::from(t.rating_base[kp]) + rb - ra) & 0xFF;
     while r + 6 < i32::from(age) {
@@ -225,7 +225,7 @@ pub fn refill_records(
     let id = free_id(world, rng, club);
     // 5E5C: the name class
     let count = u16::from(t.names[0]);
-    let class = t.names[usize::from(rng.draw(world.image_mut(), count, "1B55:617F"))];
+    let class = t.names[usize::from(rng.draw(world.image_mut(), count, "1B55:5E6B"))];
     world.set_u8(Region::Initials, id, class);
     // 61A0-61D2: clear both records, place the id
     world.region_mut(Region::Players8)[p8(id, 0)..p8(id, 8)].fill(0);
@@ -236,10 +236,10 @@ pub fn refill_records(
     world.set_u8(Region::Players8, p8(id, 0), club as u8);
     world.set_u8(Region::Players8, p8(id, 7), position);
     world.set_u8(Region::Players8, p8(id, 6), position);
-    let d5 = rng.draw(world.image_mut(), 16, "1B55:61F8") as u8;
+    let d5 = rng.draw(world.image_mut(), 16, "1B55:6203") as u8;
     world.set_u8(Region::Players8, p8(id, 5), d5);
-    let a = rng.draw(world.image_mut(), 3, "1B55:6210") as i32;
-    let b = rng.draw(world.image_mut(), 2, "1B55:6220") as i32;
+    let a = rng.draw(world.image_mut(), 3, "1B55:6211") as i32;
+    let b = rng.draw(world.image_mut(), 2, "1B55:6219") as i32;
     let age = (i32::from(t.age_base[kp]) + b - a) as u8;
     world.set_u8(Region::Players8, p8(id, 1), age);
     let r = rating_window(rng, world.image_mut(), t, kp, age);
@@ -249,9 +249,9 @@ pub fn refill_records(
     world.set_u8(Region::Players8, p8(id, 3), base);
     world.set_u8(Region::Players8, p8(id, 4), rating_after_age(age, r, base));
     // 5C2F: fitness and its copies
-    let f6 = rng.draw(world.image_mut(), 32, "1B55:5C47") as u8;
+    let f6 = rng.draw(world.image_mut(), 32, "1B55:5C4A") as u8;
     world.set_u8(Region::Players15, p15(id, 6), f6);
-    let f7 = (rng.draw(world.image_mut(), 16, "1B55:5C5B") + 8) as u8;
+    let f7 = (rng.draw(world.image_mut(), 16, "1B55:5C58") + 8) as u8;
     world.set_u8(Region::Players15, p15(id, 7), f7);
     world.set_u8(Region::Players15, p15(id, 8), f7);
     renew_contract(world, rng, t, id);
@@ -386,47 +386,47 @@ pub fn generate(
     position: u8,
 ) -> Generated {
     rng.set_seed(image, id);
-    let d5 = rng.draw(image, 16, "1B55:57BE") as u8;
+    let d5 = rng.draw(image, 16, "1B55:57BB") as u8;
     let mut age = age;
     if age == 0 {
-        let r1 = rng.draw(image, 7, "1B55:57DB") as i32;
-        let r2 = rng.draw(image, 7, "1B55:57EE") as i32;
+        let r1 = rng.draw(image, 7, "1B55:57D0") as i32;
+        let r2 = rng.draw(image, 7, "1B55:57D8") as i32;
         age = (r1 + i32::from(t.zero_age_base[kp]) - r2) as u8;
     }
     let r = rating_window(rng, image, t, kp, age);
     let rating = rating_after_age(age, r, base);
-    let d6 = rng.draw(image, 32, "1B55:589E") as u8;
-    let flagged = rng.draw(image, n, "1B55:58AC") == 1;
+    let d6 = rng.draw(image, 32, "1B55:5887") as u8;
+    let flagged = rng.draw(image, n, "1B55:58B1") == 1;
     let term = if flagged {
         0
     } else {
         contract_term(rng, image, t, age, r)
     };
-    let contract = term.wrapping_sub(rng.draw(image, 0x39, "1B55:5901") as u8);
+    let contract = term.wrapping_sub(rng.draw(image, 0x39, "1B55:58EA") as u8);
     let fitness = if u16::from(age) > u16::from(r) + 4 {
-        rng.draw(image, 25, "1B55:54D6") as u8
+        rng.draw(image, 25, "1B55:54EB") as u8
     } else {
-        rng.draw(image, 32, "1B55:54D6") as u8
+        rng.draw(image, 32, "1B55:54FB") as u8
     };
     // 5516: seeded again
     rng.set_seed(image, id);
     let mut w: u32 = 0;
     for _ in 20..=u32::from(age) {
-        if rng.draw(image, 2, "1B55:5583") == 1 {
-            w += u32::from(rng.draw(image, 32, "1B55:5570"));
+        if rng.draw(image, 2, "1B55:5575") == 1 {
+            w += u32::from(rng.draw(image, 32, "1B55:5580"));
         }
     }
     let w = w as u16;
     let mut v = 0u16;
     if w > 0 {
         if position == 0 {
-            let a = rng.draw(image, w >> 1, "1B55:55D7");
+            let a = rng.draw(image, w >> 1, "1B55:55B2");
             let b = rng.draw(image, w, "1B55:55C0");
             v = w.wrapping_add(b).wrapping_sub(a);
         } else {
             let q = w / u16::from(t.position_divisor[usize::from(position)]);
-            let a = rng.draw(image, q / 2, "1B55:5610");
-            let b = rng.draw(image, q, "1B55:561A");
+            let a = rng.draw(image, q / 2, "1B55:560C");
+            let b = rng.draw(image, q, "1B55:5615");
             let q = b.wrapping_add(q).wrapping_sub(a);
             if q > 0 && q < 0x8000 {
                 v = q;

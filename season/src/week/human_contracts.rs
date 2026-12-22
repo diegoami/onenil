@@ -95,14 +95,14 @@ pub fn new_offer(
         rng.draw(world.image_mut(), 4, "0AB9:C11B") as i32
     };
     let offered = if counter <= 10 { code } else { code.max(p9) };
-    let r1 = rng.draw(world.image_mut(), 6, "1B55:4A0D") as i32;
-    let r2 = rng.draw(world.image_mut(), 6, "1B55:4A22") as i32;
+    let r1 = rng.draw(world.image_mut(), 6, "1B55:49F4") as i32;
+    let r2 = rng.draw(world.image_mut(), 6, "1B55:49FC") as i32;
     let mut demanded = (i32::from(code) + r1 - r2).clamp(4, 255) as u8;
     if counter > 10 {
         demanded = demanded.max(offered);
     }
     let clause = world.u8(Region::Players15, p15(pid, 0xB)) & 1 == 1;
-    let rounds = rng.draw(world.image_mut(), 3, "0AB9:C22A") as u8 + 2;
+    let rounds = rng.draw(world.image_mut(), 3, "0AB9:C227") as u8 + 2;
     Offer {
         length,
         offered,
