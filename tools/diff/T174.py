@@ -12,6 +12,7 @@ answers the same payloads through `week::lineup_sort::diff`.
 import importlib.util
 import random
 from pathlib import Path
+import traps  # the shared trap helper (tools/diff/traps.py)
 
 TASK = "T174"
 RULE = "week::lineup_sort"
@@ -20,11 +21,15 @@ MUTATION = ("season/src/week/lineup_sort.rs", "if key[j] >= key[i] {", "if key[j
 
 DS, SS = 0x2864, 0x9000
 SEG = {"recs": 0xA000, "p8": 0x4000, "p15": 0x5000, "staff": 0x8000}
-HOLE = 0xF000
 MODE_SEG = 0xB000
 A, B = 3, 9
 RANGES = [(0xD09F, 2), (0xD0A2, 4), (0xD12A, 4), (0xD146, 80), (0xD197, 40), (0xCCEF, 25 * 23)]
 STUBBED = []
+
+
+def trap_addresses(root):
+    """The return addresses this spec halts on, as (segment, offset); `tools/test_diff_traps.py` checks them against the listing."""
+    return [(0x0AB9, traps.near(root, 0x0AB9))]
 
 
 def states(n, seed):
@@ -93,7 +98,8 @@ class Machine:
             uc.mem_write(a, bytes([b]))
         for off in STUBBED:
             uc.mem_write(0x0AB9 * 16 + off, b"\xc3")
-        uc.mem_write(0x0AB9 * 16 + HOLE, b"\xf4")
+        self.hole = traps.near(root, 0x0AB9)
+        uc.mem_write(0x0AB9 * 16 + self.hole, b"\xf4")
         self.uc = uc
 
     def run(self, v):
@@ -134,11 +140,11 @@ class Machine:
         uc.mem_write(ds + 0xD197, bytes(fill[25 * 23 + 80:]))
         uc.mem_write(SS * 16, bytes(0x10000))
         sp = 0xFFF0 - 2
-        uc.mem_write(SS * 16 + sp, HOLE.to_bytes(2, "little"))
+        uc.mem_write(SS * 16 + sp, self.hole.to_bytes(2, "little"))
         for reg, val in ((X.UC_X86_REG_SS, SS), (X.UC_X86_REG_SP, sp), (X.UC_X86_REG_DS, DS), (X.UC_X86_REG_ES, DS),
                          (X.UC_X86_REG_CS, 0x0AB9), (X.UC_X86_REG_BP, 0)):
             uc.reg_write(reg, val)
-        uc.emu_start(0x0AB9 * 16 + 0x164F, 0x0AB9 * 16 + HOLE, count=5_000_000)
+        uc.emu_start(0x0AB9 * 16 + 0x164F, 0x0AB9 * 16 + self.hole, count=5_000_000)
         out = []
         for club in (A, B):
             at = SEG["recs"] * 16 + 62 * (club - 1)

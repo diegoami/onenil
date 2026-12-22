@@ -227,3 +227,47 @@ fn every_unread_step_stops_naming_it() {
     assert_eq!(w.u16(Region::State, 5), 0x1234);
     assert_eq!(w.u8(Region::State, 4), 1);
 }
+
+/// F399: the seed at a clock is `hour << 8 | minute` (the seconds are never read); the title state's seed is 12:29.
+#[test]
+fn the_seed_is_the_clocks_hour_and_minute() {
+    use onenil_season::new_game::{clock_seed, Answers, TITLE_STATE_SEED};
+    assert_eq!(clock_seed(10, 0), 2_560);
+    assert_eq!(clock_seed(10, 1), 2_561);
+    assert_eq!(clock_seed(11, 0), 2_816);
+    assert_eq!(TITLE_STATE_SEED, 3_101);
+    let a = Answers::with_clocks((12, 29), (10, 0), vec![5]);
+    assert_eq!((a.start_seed, a.randomize_seed), (Some(3_101), Some(2_560)));
+}
+
+/// F351, F399, F411: the loader's pairs: player `k`'s age is the league file's R20 byte `2k - 2`, his base rating `2k - 1`; no other
+/// byte of the records changes. R20 is the last 7,840 bytes of the file, so a longer pool moves it with it.
+#[test]
+fn the_loader_puts_the_league_files_pairs_in_the_records() {
+    for n in [40usize, 70] {
+        let len = 16_299 + n + 1 + 7_844 + 3_921 * 2 + 176 * 2 + 528 + 176 + 3_920 * 2;
+        let mut data = vec![0u8; len];
+        data[4..6].copy_from_slice(&(n as u16).to_le_bytes());
+        for (i, b) in data[len - 7_840..].iter_mut().enumerate() {
+            *b = (i % 253) as u8 + 1;
+        }
+        let pairs = data[len - 7_840..].to_vec();
+        let mut save = vec![0u8; SAVE_SIZE];
+        save[..3].copy_from_slice(&data[..3]);
+        let mut w = GuestWorld::load(save, League::new(data).unwrap()).unwrap();
+        let before = w.region(Region::Players8).to_vec();
+        new_game::load_pairs(&mut w);
+        let after = w.region(Region::Players8).to_vec();
+        for k in 1..=3_920usize {
+            assert_eq!(after[8 * k + 1], pairs[2 * k - 2], "age of {k}, n = {n}");
+            assert_eq!(after[8 * k + 3], pairs[2 * k - 1], "base of {k}, n = {n}");
+        }
+        let changed: Vec<usize> = (0..before.len())
+            .filter(|&i| before[i] != after[i])
+            .collect();
+        assert!(
+            changed.iter().all(|i| matches!(i % 8, 1 | 3) && *i >= 8),
+            "only bytes +1 and +3 of players 1 ..= 3920"
+        );
+    }
+}

@@ -225,3 +225,51 @@ fn every_corpus_save_round_trips_sha256_identical() {
     );
     eprintln!("{read} corpus saves round-tripped sha256-identical");
 }
+
+/// R20 (the league file's pairs, F351/F411) is the file's last 7,840 bytes, wherever the pool ends: the offset follows the pool size
+/// (ENGL-94 59,084; ENGL-95, 30 bytes more pool, 59,114).
+#[test]
+fn the_player_pairs_are_the_last_7840_bytes_whatever_the_pool() {
+    for n in [40usize, 70] {
+        let len = 16_299 + n + 1 + 7_844 + 3_921 * 2 + 176 * 2 + 528 + 176 + 3_920 * 2;
+        let mut data = vec![0u8; len];
+        data[4..6].copy_from_slice(&(n as u16).to_le_bytes());
+        for (i, b) in data[len - 7_840..].iter_mut().enumerate() {
+            *b = (i % 251) as u8 + 1;
+        }
+        let mut save = vec![0u8; SAVE_SIZE];
+        save[..3].copy_from_slice(&data[..3]);
+        let g = GuestWorld::load(save, League::new(data.clone()).unwrap()).unwrap();
+        let pairs = g.league_region(LeagueRegion::PlayerPairs);
+        assert_eq!(pairs.len(), 7_840);
+        assert_eq!(pairs, &data[len - 7_840..], "n = {n}");
+    }
+}
+
+/// With the player's own league files: R20 is the last 7,840 bytes of each (ENGL-94 at 59,084, ENGL-95 at 59,114: F411), by the pool size.
+/// Skips without originals; holds only offsets and lengths.
+#[test]
+fn every_league_files_pairs_end_the_file() {
+    let Some(root) = originals() else {
+        eprintln!("skipped: no originals");
+        return;
+    };
+    let mut seen = 0;
+    for name in ["ENGL-94.DAT", "ENGL-95.DAT", "ITAL-94.DAT", "SCOT-94.DAT"] {
+        let Ok(data) = std::fs::read(root.join("One-Nil96").join(name)) else {
+            continue;
+        };
+        let mut save = vec![0u8; SAVE_SIZE];
+        save[..3].copy_from_slice(&data[..3]);
+        let g = GuestWorld::load(save, League::new(data.clone()).unwrap()).unwrap();
+        let pairs = g.league_region(LeagueRegion::PlayerPairs);
+        assert_eq!(pairs, &data[data.len() - 7_840..], "{name}");
+        match name {
+            "ENGL-94.DAT" => assert_eq!(data.len() - 7_840, 59_084),
+            "ENGL-95.DAT" => assert_eq!(data.len() - 7_840, 59_114),
+            _ => {}
+        }
+        seen += 1;
+    }
+    assert!(seen > 0, "originals present but no league file read");
+}
