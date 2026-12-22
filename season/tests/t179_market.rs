@@ -225,18 +225,20 @@ fn the_arrival_and_the_displaced_teammate() {
     assert_eq!(w.u8(Region::Players15, 15 * 600 + 0xD), 0);
 }
 
-/// [confirmed: F190 item 8] a transfer whose seller refill stops (`4E0C`, A12) leaves the world as it was.
+/// [confirmed: F190 item 8, F189 item 2] a transfer whose seller is left short refills the seller's slot; a human seller's player goes to the offer.
 #[test]
-fn a_transfer_that_stops_leaves_the_world_as_it_was() {
+fn a_transfer_refills_a_short_seller_and_a_human_one_stops() {
     let mut w = world();
     for k in 0..13 {
         w.set_u16(Region::Clubs62, rec(1, 2 * k), (k + 1) as u16);
     }
-    w.set_u8(Region::Clubs62, rec(1, 0x32), 13); // under 14: the seller refills, which stops
-    let before = w.clone();
-    let r = transfer(&mut w, &mut guest_rng(), &player_tables(), 1, 7);
-    assert_eq!(r, Err(Unported("1B55:4E0C")));
-    assert_eq!(w, before);
+    w.set_u8(Region::Clubs62, rec(1, 0x32), 13); // under 14: the seller refills
+    for (k, b) in [1u8, 2, 3].iter().enumerate() {
+        w.set_u8(Region::Clubs62, rec(1, 0x3B + k), *b);
+    }
+    transfer(&mut w, &mut guest_rng(), &player_tables(), 1, 7).unwrap();
+    assert_ne!(w.u16(Region::Clubs62, rec(1, 2 * 0)), 0);
+    assert_eq!(w.u8(Region::Clubs62, rec(1, 0x32)), 13);
     // a human seller's player goes to the human offer (not ported)
     let mut w = world();
     w.set_u8(Region::HumanClubs, 0, 1);
