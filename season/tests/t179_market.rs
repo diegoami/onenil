@@ -169,7 +169,8 @@ fn the_best_player_records_rise_strictly() {
     let base = 0;
     w.set_u16(Region::Players15, 15 * 3, 40); // games
     w.set_u16(Region::Players15, 15 * 3 + 2, 7);
-    w.set_u8(Region::Players8, 8 * 3 + 5, 9);
+    w.set_u8(Region::Players15, 15 * 3 + 5, 9);
+    w.set_u8(Region::Players8, 8 * 3 + 5, 200); // the 8-byte record's +5 is not what `6447` reads (F355)
     w.set_u8(Region::Players8, 8 * 3 + 7, 5);
     best_records(&mut w, 3, 1);
     let at = |w: &GuestWorld, e: usize| {
@@ -185,7 +186,7 @@ fn the_best_player_records_rise_strictly() {
     // an equal value does not replace; a goalkeeper (position 0) leaves the +0x1C and +0x22 entries alone
     w.set_u16(Region::Players15, 15 * 4, 40);
     w.set_u16(Region::Players15, 15 * 4 + 2, 70);
-    w.set_u8(Region::Players8, 8 * 4 + 5, 99);
+    w.set_u8(Region::Players15, 15 * 4 + 5, 99);
     best_records(&mut w, 4, 1);
     assert_eq!(
         (at(&w, 0x28), at(&w, 0x1C), at(&w, 0x22)),
