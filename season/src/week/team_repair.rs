@@ -73,14 +73,16 @@ fn a_player(world: &GuestWorld, id: u16) -> bool {
     15 * (usize::from(id) + 1) <= world.region(Region::Players15).len()
 }
 
-/// True when the original would refuse this club's team: an occupied starting place holds a player who cannot play.
+/// True when the original would refuse this club's team: an occupied starting place holds a player who cannot play
+/// ("has an ineligible player in the first team"), or a starting place is empty ("has insufficient players", as after
+/// a season's departures).
 pub fn refused(world: &GuestWorld, club: u8) -> bool {
     let words = words(world, club);
     // a squad with a word that names no player is not a squad of the game (a synthetic world): nothing is judged
     words.iter().all(|&id| a_player(world, id))
         && words[..STARTERS]
             .iter()
-            .any(|&id| id != 0 && cannot_play(world, id))
+            .any(|&id| id == 0 || cannot_play(world, id))
 }
 
 /// The repair of a refused team, as the original's screen would leave it: each exchange followed by the human club's sort (`1B55:7777`), then the recount of
