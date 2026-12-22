@@ -101,8 +101,8 @@ fn quota_free(world: &GuestWorld, t: &Tables, club: usize, position: u8) -> bool
     usize::from(t.quota[usize::from(position).min(13)]) > count
 }
 
-/// [confirmed: F190 items 2-7, `06E8:2BA1`] one attempt for `pid`: a candidate club `random(0xB0)`, then the five tests;
-/// 0 for no buyer.
+/// [confirmed: F190 items 2-7, F451 item 1 (T456), F400, `06E8:2BA1`] one attempt for `pid`: a candidate club `random(0xB0)`, then the tests in the order of the
+/// routine; 0 for no buyer. A read the bytes held cannot answer stops as `Unported` (nothing has been written by then: the routine writes only the draws).
 pub fn buyer(
     world: &mut GuestWorld,
     rng: &mut GameRng,
@@ -110,42 +110,70 @@ pub fn buyer(
     nt: &PlayerTables,
     league: &LeagueBytes,
     pid: usize,
-) -> usize {
+) -> Result<usize, Unported> {
     let c = usize::from(rng.draw(world.image_mut(), 0xB0, "06E8:2BE3"));
     let own = usize::from(world.u8(Region::Players8, p8(pid, 0)));
     if c == own || is_human(world, c) {
-        return 0;
+        return Ok(0);
     }
-    // 2C01: the room: the capacity of the level is at least the squad size (a club at capacity still buys)
-    let level = usize::from(world.u8(Region::Clubs62, rec(c, 0x37))).min(7);
-    let size = world.u8(Region::Clubs62, rec(c, 0x32));
-    if t.capacity[level] < size {
-        return 0;
+    // 2C01: the room: `ds[0xA262 + level]` (the level byte sign-extended: `cbw`) is at least the squad size (a club at capacity still buys)
+    let level = i16::from(world.u8(Region::Clubs62, rec(c, 0x37)) as i8);
+    let capacity = match usize::try_from(level) {
+        Ok(l) if l < t.capacity.len() => t.capacity[l],
+        _ => *world
+            .ds((0xA262 + i32::from(level)) as usize & 0xFFFF, 1)
+            .and_then(|b| b.first())
+            .ok_or(Unported("06E8:2C01 (a level byte outside DS:A262 ..)"))?,
+    };
+    if capacity < world.u8(Region::Clubs62, rec(c, 0x32)) {
+        return Ok(0);
     }
     // 2C11: the rating window
     let rank = i32::from(world.u8(Region::Clubs62, rec(c, 0x33)));
     let rating = i32::from(world.u8(Region::Players8, p8(pid, 4)));
     if (0xB1 - rank - (rating - 0x50)).abs() >= 12 {
-        return 0;
+        return Ok(0);
     }
-    // 2C45: the country: the clubs' country bytes, the player's nationality, or one in ten
+    // 2C45: the country: g(x) = [DS:D7B6][x - 1] for the player's club byte, the nationality, or one in ten (only then `0D1C`)
     let country = |club: usize| league.country[club - 1];
     let nationality = league.nationality[pid];
-    let same = own != 0 && country(own) == country(c);
+    let same = if own != 0 {
+        country(own) == country(c)
+    } else if nationality == country(c) {
+        false // the answer does not depend on g(0): the nationality passes
+    } else {
+        // g(0) is the byte before the country block in the game's memory, which the league file does not hold
+        return Err(Unported("06E8:2C45 (g(0): the byte before [DS:D7B6])"));
+    };
     if !same && nationality != country(c) && !rng.chance(world.image_mut(), 10, "06E8:2CA6") {
-        return 0;
+        return Ok(0);
     }
-    // 2CA8: the position is one of the 13 bytes of the buyer's formation row
+    // 2CA8: `Pos(position, formation string)` (F400: `26C9:0BFE`; `0C6F` makes the one-byte string and ignores the stale high byte): the string is
+    // `DS:9404 + 14 * formation`, a Pascal string whose length byte is its own (a length above 13 reads on into the next row, as the original does)
     let position = world.u8(Region::Players8, p8(pid, 7));
     let formation = usize::from(league.formation[c - 1]);
-    if !(1..=13).any(|k| nt.rows[14 * formation + k] == position) {
-        return 0;
+    let row = 14 * formation;
+    let length = usize::from(
+        *world
+            .ds(0x9404 + row, 1)
+            .or_else(|| nt.rows.get(row..row + 1))
+            .and_then(|b| b.first())
+            .ok_or(Unported("06E8:2CA8 (a formation row outside DS:9404 ..)"))?,
+    );
+    let text = world
+        .ds(0x9404 + row + 1, length)
+        .or_else(|| nt.rows.get(row + 1..row + 1 + length))
+        .ok_or(Unported(
+            "06E8:2CA8 (a formation string past the bytes held)",
+        ))?;
+    if !text.contains(&position) {
+        return Ok(0);
     }
     // 2CD6: the place
     if !quota_free(world, t, c, position) {
-        return 0;
+        return Ok(0);
     }
-    c
+    Ok(c)
 }
 
 /// [confirmed: F191 item 1, `1B55:6447`] the seller's three records of the best players it has had (the 46-byte club
@@ -245,9 +273,17 @@ pub fn sell(
     let seller = usize::from(world.u8(Region::Players8, p8(pid, 0)));
     let human = is_human(world, seller);
     let week = world.u8(Region::State, 0);
+    let backup = world.clone();
     let mut found = 0;
     for _ in 0..attempts(t, human, week) {
-        found = buyer(world, rng, t, nt, league, pid);
+        found = match buyer(world, rng, t, nt, league, pid) {
+            Ok(club) => club,
+            Err(stop) => {
+                // a stop leaves the world as it was (the candidate's draw included)
+                *world = backup;
+                return Err(stop);
+            }
+        };
         if found != 0 {
             break;
         }
@@ -293,7 +329,11 @@ pub fn diff(input: &str) -> Option<String> {
     let tag = it.next()?;
     let v: Vec<i64> = it.map(|x| x.parse().ok()).collect::<Option<_>>()?;
     let t = diff_tables();
-    let nt = new_players::diff_tables();
+    let mut nt = new_players::diff_tables();
+    // the formation strings of the differential are Pascal strings of 13 bytes (the real rows' length byte), as the oracle's `wanted_position` reads them
+    for row in 0..41 {
+        nt.rows[14 * row] = 13;
+    }
     match tag {
         "attempts" if v.len() == 2 => Some(attempts(&t, v[1] != 0, v[0] as u8).to_string()),
         "buyer" if v.len() == 11 => {
@@ -328,7 +368,7 @@ pub fn diff(input: &str) -> Option<String> {
             }
             let mut rng = crate::guest_rng();
             rng.set_seed(w.image_mut(), v[0] as u16);
-            let b = buyer(&mut w, &mut rng, &t, &nt, &league, pid);
+            let b = buyer(&mut w, &mut rng, &t, &nt, &league, pid).ok()?;
             Some(format!("{b} {}", rng.seed(w.image())))
         }
         "best" if v.len() == 7 => {

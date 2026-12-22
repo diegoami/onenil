@@ -43,10 +43,19 @@ fn candidate(seed: u16) -> usize {
     usize::from(rng.draw(w.image_mut(), 0xB0, "t"))
 }
 
+/// the formation rows as the real table has them: Pascal strings of 13 bytes (F400: `0BFE` is `Pos`, the string's own length byte decides)
+fn formation_tables() -> onenil_season::week::new_players::Tables {
+    let mut nt = player_tables();
+    for row in 0..41 {
+        nt.rows[14 * row] = 13;
+    }
+    nt
+}
+
 fn try_buy(w: &mut GuestWorld, l: &LeagueBytes, seed: u16) -> usize {
     let mut rng = guest_rng();
     rng.set_seed(w.image_mut(), seed);
-    buyer(w, &mut rng, &diff_tables(), &player_tables(), l, 1)
+    buyer(w, &mut rng, &diff_tables(), &formation_tables(), l, 1).unwrap()
 }
 
 /// find a seed whose candidate is a club that is neither the player's (1) nor the human one (2)
@@ -240,7 +249,7 @@ fn a_transfer_that_stops_leaves_the_world_as_it_was() {
             &mut w.clone(),
             &mut rng,
             &diff_tables(),
-            &player_tables(),
+            &formation_tables(),
             &l,
             1,
         ) == Err(Unported("06E8:36EA"))
@@ -258,4 +267,106 @@ fn the_step_needs_the_tables() {
         run(&mut world(), &mut guest_rng(), &Inputs::default()),
         Err(Unported("DS:1313 (no 1-0.EXE attached)"))
     );
+}
+
+// ---- the F451/F400 corrections of the buyer search (`2BA1`) ------------------------------------------------------------------------------------
+
+use onenil_campaign::exe::Exe;
+use std::sync::Arc;
+
+/// the formation row 1 (`DS:9404 + 14`) and what follows it, and the capacity byte below `DS:A262`, as a synthetic executable
+fn exe_with(row: &[u8], below_capacity: u8) -> Arc<Exe> {
+    Arc::new(Exe::synthetic(&[
+        (0x9404 + 14, row),
+        (0xA261, &[below_capacity]),
+    ]))
+}
+
+/// a row with `len` as its length byte, then 13 bytes of 9s with the position 5 at `at` (1-based in the string), then 14 bytes of 9s for the next row
+fn row_with_five(len: u8, at: usize) -> Vec<u8> {
+    let mut r = vec![len];
+    r.extend(std::iter::repeat(9).take(27));
+    r[at] = 5;
+    r
+}
+
+fn seed_c() -> (u16, usize) {
+    seed_for_candidate()
+}
+
+/// [confirmed: F451 item 1.3 (T456)] the room test reads `ds[0xA262 + level]` with the level byte sign-extended (`cbw`): a level of 0xFF is `DS:A261`, not an unsigned
+/// level clamped to 7.
+#[test]
+fn the_room_test_sign_extends_the_level() {
+    let l = league();
+    let (seed, c) = seed_c();
+    let row = row_with_five(13, 1);
+    for (capacity, buys) in [(20u8, true), (14, false)] {
+        let mut w = world().with_exe(exe_with(&row, capacity));
+        for club in 1..=176usize {
+            w.set_u8(Region::Clubs62, rec(club, 0x37), 0xFF);
+        }
+        // the squad is 15: capacity 20 passes, 14 does not (the clamped 7 would read the table's own entry)
+        assert_eq!(
+            try_buy(&mut w, &l, seed) != 0,
+            buys,
+            "capacity {capacity} for level -1 (club {c})"
+        );
+    }
+}
+
+/// [confirmed: F451 item 1.5 (T456)] the country test compares `g(P[0])` with `g(c)` for every player: a player of club 0 reads the byte before the country block, which the league
+/// file does not hold, so the answer is `Unported` unless his nationality is the buyer's country (the answer then does not depend on it); a stop leaves the world as it was.
+#[test]
+fn a_player_of_club_zero_reads_the_byte_before_the_country_block() {
+    let mut l = league();
+    l.country = vec![2; 176];
+    let (seed, c) = seed_c();
+    let row = row_with_five(13, 1);
+    let mut w = world().with_exe(exe_with(&row, 20));
+    w.set_u8(Region::Players8, 8, 0); // the player has no club
+    l.nationality[1] = 2; // the buyer's country: the answer does not depend on g(0)
+    assert_eq!(try_buy(&mut w.clone(), &l, seed), c);
+    l.nationality[1] = 3; // neither: g(0) decides, and it is not held
+    let before = w.clone();
+    let mut rng = guest_rng();
+    rng.set_seed(w.image_mut(), seed);
+    let stop = buyer(&mut w, &mut rng, &diff_tables(), &player_tables(), &l, 1).unwrap_err();
+    assert!(stop.0.contains("06E8:2C45"), "{}", stop.0);
+    // `sell` puts the world back (the candidate's draw included)
+    let mut w = before.clone();
+    w.set_u8(Region::State, 0, 10);
+    let backup = w.clone();
+    rng.set_seed(w.image_mut(), seed);
+    let backup_seeded = {
+        let mut b = backup.clone();
+        rng.set_seed(b.image_mut(), seed);
+        b
+    };
+    let stop = sell(&mut w, &mut rng, &diff_tables(), &player_tables(), &l, 1).unwrap_err();
+    assert!(stop.0.contains("06E8:2C45"), "{}", stop.0);
+    assert!(w == backup_seeded, "the world is as it was");
+}
+
+/// [confirmed: F400 (`0BFE` is `Pos`), F451 item 1.6] the position is searched in the formation Pascal string by its own length byte: a position past the length is not
+/// found, one inside is, and a length above 13 reads on into the next row.
+#[test]
+fn the_formation_string_is_read_by_its_own_length_byte() {
+    let l = league();
+    let (seed, c) = seed_c();
+    for (len, at, buys) in [
+        (13u8, 7usize, true),
+        (6, 7, false),
+        (7, 7, true),
+        (20, 16, true),
+        (20, 22, false),
+    ] {
+        let row = row_with_five(len, at);
+        let mut w = world().with_exe(exe_with(&row, 20));
+        assert_eq!(
+            try_buy(&mut w, &l, seed) != 0,
+            buys,
+            "length {len}, the position at {at} (club {c})"
+        );
+    }
 }

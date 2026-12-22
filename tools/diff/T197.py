@@ -11,6 +11,7 @@ is compared with a python rendering of that rule.
 import importlib.util
 import random
 from pathlib import Path
+import traps  # the shared trap helper (tools/diff/traps.py)
 
 TASK = "T197"
 RULE = "season_end::history"
@@ -22,6 +23,11 @@ SEG = {"hist": 0x4000, "state": 0x5000, "r12": 0x6000, "r46": 0x7000, "r62": 0x8
 FAR_HOLE = 0xF000
 NC, NP = 48, 81
 BLOB = 30 * 59 + 2 + 0x100 + 176 + 2 + 176 * (12 + 46 + 62) + NC * (174 + 58) + NP * (8 + 15 + 1)
+
+
+def trap_addresses(root):
+    """The return addresses this spec halts on, as (segment, offset); `tools/test_diff_traps.py` checks them against the listing."""
+    return [(FAR_HOLE, 0)]
 
 
 def states(n, seed):

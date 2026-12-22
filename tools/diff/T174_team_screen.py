@@ -9,6 +9,7 @@ the screen calls (`101E`, `0203`) are `retf n` stubs, the transfer value `485D` 
 import importlib.util
 import random
 from pathlib import Path
+import traps  # the shared trap helper (tools/diff/traps.py)
 
 TASK = "T174-D5D6"
 RULE = "week::team_screen"
@@ -17,12 +18,16 @@ MUTATION = ("season/src/week/team_screen.rs", "v = v.max(1);", "v = v.max(2);")
 
 DS, SS = 0x2864, 0x9000
 SEG = {"recs": 0xA000, "p8": 0x4000, "p15": 0x5000, "staff": 0x8000}
-HOLE = 0xF000
 A, B = 3, 9
 # the screen calls (address, the bytes its own `retf n` pops); `485D` answers 0 in AX and DX
 STUBS = {(0x1B55, 0x101E): b"\xca\x08\x00", (0x232A, 0x0203): b"\xca\x06\x00", (0x1B55, 0x485D): b"\x31\xc0\x31\xd2\xca\x02\x00",
          # `0098(message, word)`: AX := the word (the word, under the message's far pointer, at `[sp + 8]`)
          (0x232A, 0x0098): b"\x8b\xdc\x36\x8b\x47\x08\xca\x06\x00"}
+
+
+def trap_addresses(root):
+    """The return addresses this spec halts on, as (segment, offset); `tools/test_diff_traps.py` checks them against the listing."""
+    return [(0x0AB9, traps.near(root, 0x0AB9)), traps.far(root)]
 
 
 def states(n, seed):
@@ -84,7 +89,8 @@ class Machine:
             uc.mem_write(a, bytes([b]))
         for (seg, off), code in STUBS.items():
             uc.mem_write(seg * 16 + off, code)
-        uc.mem_write(0x0AB9 * 16 + HOLE, b"\xf4")
+        self.hole = traps.near(root, 0x0AB9)
+        uc.mem_write(0x0AB9 * 16 + self.hole, b"\xf4")
         uc.mem_write(0xF000 * 16, b"\xf4")
         self.uc = uc
 
@@ -95,10 +101,10 @@ class Machine:
             sp -= 2
             uc.mem_write(SS * 16 + sp, word.to_bytes(2, "little"))
         sp -= 2 if near else 4
-        uc.mem_write(SS * 16 + sp, HOLE.to_bytes(2, "little") if near else (0).to_bytes(2, "little") + (0xF000).to_bytes(2, "little"))
+        uc.mem_write(SS * 16 + sp, self.hole.to_bytes(2, "little") if near else (0).to_bytes(2, "little") + (0xF000).to_bytes(2, "little"))
         for reg, val in ((X.UC_X86_REG_SS, SS), (X.UC_X86_REG_SP, sp), (X.UC_X86_REG_DS, DS), (X.UC_X86_REG_ES, DS), (X.UC_X86_REG_CS, cs), (X.UC_X86_REG_BP, bp)):
             uc.reg_write(reg, val)
-        uc.emu_start(cs * 16 + ip, cs * 16 + HOLE if near else 0xF000 * 16, count=3_000_000)
+        uc.emu_start(cs * 16 + ip, cs * 16 + self.hole if near else 0xF000 * 16, count=3_000_000)
         return uc.reg_read(X.UC_X86_REG_AX) & 0xFFFF
 
     def run(self, v):
