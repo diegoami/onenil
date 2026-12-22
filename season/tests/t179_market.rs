@@ -441,7 +441,7 @@ fn a_marked_human_player_is_listed_on_his_weeks() {
             &mut w,
             &mut guest_rng(),
             &onenil_season::week::new_players::Tables::from_world(&base).unwrap(),
-            &mut |w, r, m, list| human_branch(w, r, &wages, m, list),
+            &mut |w, r, m, list| human_branch(w, r, &wages, m, list, [0, 0]),
         )
         .unwrap()
     };

@@ -286,6 +286,22 @@ pub fn squad_pass(
     ask: &mut dyn FnMut(&Offer) -> Option<Answer>,
     list: &mut Vec<u16>,
 ) -> Result<(), Unported> {
+    squad_pass_listed(world, rng, t, m, ids, ask, list, [0, 0])
+}
+
+/// `squad_pass` with `DS:D142`: a marked player who is `D142[k]` is not listed by the parity rule (`k` 1 when his club is
+/// the first human manager's, else 2: `0086`-`00AD`).
+#[allow(clippy::too_many_arguments)]
+fn squad_pass_listed(
+    world: &mut GuestWorld,
+    rng: &mut GameRng,
+    t: &WageTables,
+    m: usize,
+    ids: &[usize],
+    ask: &mut dyn FnMut(&Offer) -> Option<Answer>,
+    list: &mut Vec<u16>,
+    best: [u16; 2],
+) -> Result<(), Unported> {
     let backup = world.clone();
     let week = world.u8(Region::State, 0);
     let result = (|| {
@@ -295,7 +311,12 @@ pub fn squad_pass(
                 world.u8(Region::Players15, p15(pid, 8)),
                 world.u8(Region::Players8, p8(pid, 5)),
             );
-            if contracts::listed_this_week(week, b5, mark, fit) && list.len() < contracts::LIST_MAX
+            let k = usize::from(
+                world.u8(Region::Players8, p8(pid, 0)) != world.u8(Region::HumanClubs, 0),
+            );
+            if contracts::listed_this_week(week, b5, mark, fit)
+                && usize::from(best[k]) != pid
+                && list.len() < contracts::LIST_MAX
             {
                 list.push(pid as u16);
             }
@@ -324,14 +345,17 @@ pub fn squad_pass(
 
 /// The human branch of the contracts pass (`01EF:0000`, the hook of `contracts::weekly_pass`): manager `m`'s first squad (the club's words)
 /// and second squad (the game record's reserve words), with the default answer (the screen's answers come with T202), appending to the week's sale list.
-/// **Not appended (a gap, F326 item 3):** `01B2` first lists the word `DS:D142[m]`, the best player of the manager's last match (`0AB9:B42E`); that cell is
-/// written by the match engine, which this port does not do, and it is not in the save. F326's run of weeks 1-6 saw it 0 throughout.
+/// [confirmed: F326 items 3-5, `01EF:021C`-`022C`, `0000` 0086-00AD] before the two passes the word `DS:D142[m]`, the best player
+/// of the manager's last match (`0AB9:B42E`), is appended when it is not 0, whatever the week; the passes then do not list
+/// him again. `best` is `[D142[1], D142[2]]` from the machine's cells (0 in a machine that never watched); the cell is not
+/// in the save.
 pub fn human_branch(
     world: &mut GuestWorld,
     rng: &mut GameRng,
     t: &WageTables,
     m: u8,
     list: &mut Vec<u16>,
+    best: [u16; 2],
 ) -> Result<(), Unported> {
     let m = usize::from(m);
     let club = usize::from(world.u8(Region::HumanClubs, m - 1));
@@ -341,8 +365,12 @@ pub fn human_branch(
     let second: Vec<usize> = (1..=20)
         .map(|s| usize::from(world.u16(Region::State, 0x28 * m + 0x2E + 2 * s)))
         .collect();
-    squad_pass(world, rng, t, m, &first, &mut accept_default, list)?;
-    squad_pass(world, rng, t, m, &second, &mut accept_default, list)
+    let listed = best[(m - 1).min(1)];
+    if listed != 0 && list.len() < contracts::LIST_MAX {
+        list.push(listed);
+    }
+    squad_pass_listed(world, rng, t, m, &first, &mut accept_default, list, best)?;
+    squad_pass_listed(world, rng, t, m, &second, &mut accept_default, list, best)
 }
 
 /// The step's stop: the weekly pass is `contracts::weekly_pass`'s hook; this routine has no step of its own.
