@@ -2,7 +2,8 @@
 //! original would refuse the human's first team ("has an ineligible player in the first team"). It is a declared input, not the original's code: the
 //! original refuses and waits for the human. The rule is archaeology's `runtime/emul/team_selection.py` (`POLICY_V2`, `choose`/`plan` with
 //! `fill_empty=True`); the eligibility is the original's `1B55:4F89` (`eligibility::cannot_play`); each exchange is the original's Players screen
-//! (archaeology F163, F169, F170): the two words swapped, then `1B55:7777` sorts the first eleven, and on leaving the screen `+0x32` is recounted.
+//! (archaeology F335, F380, F28): the two words swapped, then `0AB9:164F` puts the first eleven back in order (the pre-match screen, `DS:0D91` = 1),
+//! and on leaving the screen `+0x32` is recounted and the manager's second list sorted with `1B55:7777`.
 use super::computer_team::{self, TeamError};
 use super::eligibility::cannot_play;
 use crate::Unported;
@@ -94,6 +95,9 @@ pub fn repair_club(world: &mut GuestWorld, club: u8) -> Result<bool, Unported> {
         *world = backup.clone();
         Err(stop)
     };
+    // [confirmed: F335 item 6, F380, F28] the screen is the pre-match one (`DS:0D91` is 1), where the order is kept by
+    // `0AB9:164F`: before the first exchange and after each one
+    line_up_order(world, club);
     loop {
         let slots = words(world, club);
         let step = match choose(&slots, &|id| {
@@ -107,14 +111,38 @@ pub fn repair_club(world: &mut GuestWorld, club: u8) -> Result<bool, Unported> {
         let Some((o, i)) = step else { break };
         world.set_u16(Region::Clubs62, base + 2 * o, slots[i]);
         world.set_u16(Region::Clubs62, base + 2 * i, slots[o]);
-        if let Err(e) = computer_team::sort_club(world, club) {
-            return restore(world, stop_of(e));
-        }
+        line_up_order(world, club);
     }
     if let Err(stop) = leave_screen(world, club) {
         return restore(world, stop);
     }
     Ok(true)
+}
+
+/// The order `0AB9:164F` gives the first eleven (F386 item 3): the key is the position byte `+6`, 14 for a player who
+/// cannot play or an empty place, and for each `i`, each later `j` with a smaller key swaps with `i`. Not stable.
+fn line_up_order(world: &mut GuestWorld, club: u8) {
+    let base = RECORD * (usize::from(club) - 1);
+    let mut slots = words(world, club);
+    let mut keys: [u8; STARTERS] = std::array::from_fn(|k| {
+        let id = slots[k];
+        if id == 0 || !a_player(world, id) || cannot_play(world, id) {
+            14
+        } else {
+            world.u8(Region::Players8, 8 * usize::from(id) + 6)
+        }
+    });
+    for i in 0..STARTERS - 1 {
+        for j in i + 1..STARTERS {
+            if keys[j] < keys[i] {
+                keys.swap(i, j);
+                slots.swap(i, j);
+            }
+        }
+    }
+    for (k, &id) in slots.iter().take(STARTERS).enumerate() {
+        world.set_u16(Region::Clubs62, base + 2 * k, id);
+    }
 }
 
 /// The manager's second list: twenty words at the game record's `+0x28 m + 0x30`.
