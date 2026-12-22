@@ -4,8 +4,6 @@ use onenil_campaign::guest::Region;
 use onenil_campaign::world::{League, SAVE_SIZE};
 use onenil_season::machine::Machine;
 use onenil_season::week::substitutions::{available_actor, pass};
-use onenil_season::Unported;
-
 use std::sync::Arc;
 
 fn machine() -> Machine {
@@ -91,8 +89,16 @@ fn a_human_side_opens_the_notice_only_with_offers_open() {
     m.world.set_u8(Region::HumanClubs, 1, 44);
     assert_eq!(pass(&mut m.world, &mut ds), Ok(()));
     ds[0xD6E2] = 1;
-    assert_eq!(pass(&mut m.world, &mut ds), Err(Unported("0AB9:6A7A")));
-    assert_eq!(ds[0xD0BA], 1);
+    ds[0xDE8A] = 0;
+    // both sides' players can play: the notice passes (`DE8A` := 1, no key waiting) and no team screen opens
+    assert_eq!(pass(&mut m.world, &mut ds), Ok(()));
+    assert_eq!((ds[0xDE8A], ds[0xD0BA]), (1, 0));
+    // the player the notice asks about cannot play: `D5D6(1)` opens (this world shows no third panel view, so it stops there)
+    m.world.set_u8(Region::Players15, 15 * 12 + 8, 0);
+    assert_eq!(
+        pass(&mut m.world, &mut ds),
+        Err(onenil_season::Unported("1B55:345A (view 1 or 2)"))
+    );
 }
 
 #[test]
