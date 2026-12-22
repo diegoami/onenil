@@ -65,15 +65,19 @@ def main():
         return real_press(*keys)
 
     g.press = press
+    calls = []
+    # `0AB9:D5D6` (the human's team screen): each entry with its near return address, argument and draws so far
+    g.code_hook("0AB9:D5D6", lambda _g: calls.append({"return": g.image_address(g.reg("cs"), g.stack_word(0)), "arg": g.stack_word(2) & 0xFF, "draws": o.w.draws}))
     weeks = []
     for week in range(1, a.weeks + 1):
         start = len(o.w.events)
         first_press = len(pressed)
+        first_call = len(calls)
         o.week()
         screens_ev = [e for e in o.w.events[start:] if e["kind"] == "screen"]
         weeks.append({"week": week, "waits": len(screens_ev),
                       "keys": [{"i": e["i"], "action": e.get("action"), "draws": e["draws"], "digest": e["digest"][:12]} for e in screens_ev],
-                      "presses": pressed[first_press:]})
+                      "presses": pressed[first_press:], "d5d6_entries": calls[first_call:]})
         print(f"week {week}: {len(screens_ev)} key waits, {len(pressed) - first_press} presses", flush=True)
     out = {"source": a.source, "pin": wo.PIN, "watch": 0, "weeks": weeks}
     if a.record:
