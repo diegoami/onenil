@@ -133,7 +133,6 @@ pub fn run(
     c.r[4] = 0xFDF4;
     c.stack_bounds = Some((0xBEDF4, 0xBFE0A));
     c.watch_trace = Some(vec![]);
-    c.set_fuel(2_000_000_000); // SPIKE: finite, a half needs far more than the root budget
     let result = match routine {
         Routine::ExtraEvent => c
             .push(0)
