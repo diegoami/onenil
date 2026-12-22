@@ -6,12 +6,12 @@
 //! above its price) and the purchase's postings (`R+0x32 += bid`); [confirmed: F209, `runs/T212`] the 18-byte log of `1B55:6350` (the newest first, 499
 //! entries a manager), the arrival's slot and the seller's removal.
 //!
-//! **Sales stay unported** (`06E8:36EA`: who makes the computer clubs' offers for the human's players is unread, archaeology A7): [`sale`] stops as
-//! `Unported("06E8:36EA")`. A bid on another human manager's player is a two-manager path (owner decision O5): it stops too.
+//! [confirmed: F208 item 4, F326] **Sales**: the week's market pass (`06E8:3A1D`) offers a marked player of the human's club to a computer
+//! club, `06E8:36EA` ([`sale`]). A bid on another human manager's player is a two-manager path (owner decision O5): it stops.
 //! [designed] The tables (`DS:9828` to index 256, `DS:1274`, `DS:1284`) are read through `GuestWorld::ds` (T237).
-use crate::week::market::best_records;
+use crate::week::market::{self, best_records};
 use crate::week::new_players::{self, Tables as PlayerTables};
-use crate::week::staff_ratings;
+use crate::week::{managers, staff_ratings};
 use crate::{GameRng, Inputs, Unported};
 use onenil_campaign::guest::{GuestWorld, Region};
 
@@ -290,9 +290,77 @@ pub fn purchase(
     Ok(())
 }
 
-/// [confirmed: F208 item 4] a computer club's offer for a player of the human's club (`06E8:36EA`): unread callers (A7): stops.
-pub fn sale(_world: &mut GuestWorld, _pid: usize) -> Result<(), Unported> {
-    Err(Unported(ROUTINE))
+/// [confirmed: F208 item 4, `06E8:35FB`] the offer a computer club makes for `pid`: `485D` with the code `49D7` draws; with a
+/// contract left four thirds for mark 0 (`342F`), with none 110 %, 100 % or 90 % by `random(3)` (`DS:037A ..`).
+pub fn offer(
+    world: &mut GuestWorld,
+    rng: &mut GameRng,
+    t: &Tables,
+    pid: usize,
+) -> Result<i32, Unported> {
+    let code = i32::from(world.u8(Region::Players8, p8(pid, 4)));
+    let used = noisy_code(world, rng, code);
+    let value = transfer_value(world, t, pid, used);
+    if world.u8(Region::Players15, p15(pid, 0xC)) == 0 {
+        let k = usize::from(rng.draw(world.image_mut(), 3, "06E8:3649"));
+        let percent = world
+            .ds(0x379 + k, 1)
+            .ok_or(Unported("DS:037A (no 1-0.EXE attached)"))?[0];
+        return Ok(value.wrapping_mul(i32::from(percent)) / 10);
+    }
+    Ok(if world.u8(Region::Players15, p15(pid, 0xD)) == 0 {
+        value.wrapping_mul(4) / 3
+    } else {
+        value
+    })
+}
+
+/// [confirmed: F208 item 4, F209 item 6, F326, `06E8:36EA`] the offer of `buyer` for a player of a human's club. [designed: owner
+/// O11] the headless week answers **N**: the player is kept, unless he has no contract left (any key then ends the screen and
+/// the sale goes ahead) or the chairman overrules (`36B5`: the debt is beyond the overdraft facility). A sale: the seller's
+/// best-player records and the log (`6447`), the arrival at the buyer (`3576`), his word zeroed in the seller's list (else in
+/// the manager's own), the count lowered, the offer to the pending sales and into the log, and `p8[6] := p8[7]`. The squad is
+/// not closed up (`2DC6` is not called). Returns whether he was sold.
+pub fn sale(
+    world: &mut GuestWorld,
+    rng: &mut GameRng,
+    t: &Tables,
+    nt: &PlayerTables,
+    pid: usize,
+    buyer: usize,
+) -> Result<bool, Unported> {
+    let seller = usize::from(world.u8(Region::Players8, p8(pid, 0)));
+    let m = if seller == usize::from(world.u8(Region::HumanClubs, 0)) {
+        1
+    } else {
+        2
+    };
+    let contract = world.u8(Region::Players15, p15(pid, 0xC)) > 0;
+    let amount = offer(world, rng, t, pid)?;
+    if contract && !managers::over_the_facility(world, m) {
+        return Ok(false);
+    }
+    best_records(world, pid, seller);
+    push_log(world, m, pid, seller, buyer, amount);
+    market::join(world, rng, nt, pid, buyer);
+    match (0..20).find(|&k| world.u16(Region::Clubs62, rec(seller, 2 * k)) == pid as u16) {
+        Some(k) => world.set_u16(Region::Clubs62, rec(seller, 2 * k), 0),
+        None => {
+            // 399B: with no slot found the index is 0 and the word before the list is zeroed
+            let at = (1..=20)
+                .find(|&s| world.u16(Region::State, 0x28 * m + 0x30 + 2 * (s - 1)) == pid as u16)
+                .unwrap_or(0);
+            world.set_u16(Region::State, 0x28 * m + 0x2E + 2 * at, 0);
+        }
+    }
+    let size = world.u8(Region::Clubs62, rec(seller, 0x32));
+    world.set_u8(Region::Clubs62, rec(seller, 0x32), size.wrapping_sub(1));
+    let at = RECORD * (m - 1) + 0x2A;
+    let v = world.i32(Region::Managers, at).wrapping_add(amount);
+    world.set_i32(Region::Managers, at, v);
+    let p7 = world.u8(Region::Players8, p8(pid, 7));
+    world.set_u8(Region::Players8, p8(pid, 6), p7);
+    Ok(true)
 }
 
 /// The step's stop: the transfers are the human's actions (the bid screen, T201), not a step of the week.

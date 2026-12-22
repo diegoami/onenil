@@ -246,12 +246,7 @@ pub fn transfer(
     let seller = usize::from(world.u8(Region::Players8, p8(pid, 0)));
     let backup = world.clone();
     best_records(world, pid, seller);
-    arrive(world, pid, buyer);
-    new_players::renew_contract(world, rng, nt, pid);
-    let position = world.u8(Region::Players8, p8(pid, 7));
-    if position == 0 || rng.coin(world.image_mut(), "06E8:35ED") {
-        displace(world, pid, buyer);
-    }
+    join(world, rng, nt, pid, buyer);
     if let Err(stop) = new_players::leave(world, rng, nt, seller, pid) {
         *world = backup;
         return Err(stop);
@@ -261,8 +256,25 @@ pub fn transfer(
     Ok(())
 }
 
+/// [confirmed: F192, `06E8:3576`] the player at his new club: the arrival, the new contract (the mark is cleared) and the
+/// displaced teammate (a goalkeeper, or a coin flip).
+pub fn join(
+    world: &mut GuestWorld,
+    rng: &mut GameRng,
+    nt: &PlayerTables,
+    pid: usize,
+    buyer: usize,
+) {
+    arrive(world, pid, buyer);
+    new_players::renew_contract(world, rng, nt, pid);
+    let position = world.u8(Region::Players8, p8(pid, 7));
+    if position == 0 || rng.coin(world.image_mut(), "06E8:35ED") {
+        displace(world, pid, buyer);
+    }
+}
+
 /// `06E8:3A1D` for one listed player: the attempts, then the transfer to the first buyer. A human club's player goes to
-/// the offer to the human (`36EA`: not ported).
+/// the offer to the human (`36EA`, `transfers::sale`: the headless week answers N, O11).
 pub fn sell(
     world: &mut GuestWorld,
     rng: &mut GameRng,
@@ -293,7 +305,10 @@ pub fn sell(
         return Ok(None);
     }
     if human {
-        return Err(Unported("06E8:36EA"));
+        let prices = crate::transfers::Tables::from_world(world)
+            .ok_or(Unported("DS:9828 (no 1-0.EXE attached)"))?;
+        let sold = crate::transfers::sale(world, rng, &prices, nt, pid, found)?;
+        return Ok(sold.then_some(found));
     }
     transfer(world, rng, nt, pid, found)?;
     Ok(Some(found))
