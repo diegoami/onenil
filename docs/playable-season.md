@@ -312,3 +312,12 @@ are worth starting in archaeology now, beside Gate A.
   (`01EF:3A66`, "Do you want to join (Y/N)"), when no human is choosing (oracle runs and a headless
   native week), is always answered N, the key archaeology's `runtime/emul/match.py` `Week` loop
   presses at any "(y/n)". In the played game the question is the player's.
+- **O13** [designed: owner, 2026-12-22] **When no human is choosing, the week declines.** In oracle
+  runs and in a headless native week, every "(Y/N)" question is answered N (the general rule of O11
+  and O12; archaeology's `Week` loop presses n at any "(y/n)"), and the wage screen of a human
+  club's player of 17 or less whose contract has run out (`06E8:3B6B`, "TRIAL PERIOD IS NOW OVER")
+  is left with Esc. What follows is the original's: N at the 10-week notice `06E8:3082` changes
+  nothing; N at the youth player's question `06E8:30CB` and Esc at `3B6B` release him
+  (`1B55:67BD`). No recorded week of the original reached `3B6B` (F426, F507, F519), so its key is
+  this decision, not an observation. The PLAYER CONTRACT screen `0AB9:C0A3` is not a (Y/N)
+  question: it keeps the oracle's Return. In the played game every question is the player's.

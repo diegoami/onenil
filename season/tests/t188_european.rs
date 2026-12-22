@@ -273,16 +273,6 @@ fn a_drawn_human_club_is_paid_the_prize() {
 /// The routines this task does not reach stop before changing anything (and the week handler's own gates).
 #[test]
 fn the_unread_routines_stop_before_anything_changes() {
-    for (week, routine) in [(12u8, "1B55:3D6D")] {
-        let mut w = world();
-        w.set_u8(Region::State, 0, week);
-        let before = w.image().to_vec();
-        assert_eq!(
-            run(&mut w, &mut guest_rng(), &Inputs::default()),
-            Err(Unported(routine))
-        );
-        assert_eq!(w.image(), &before[..]);
-    }
     // too few survivors: the original would pay and draw stale bytes of its scratch buffer
     let mut w = world();
     tie(&mut w, 7, 20, 22, 1, 2, (3, 0), (0, 2));

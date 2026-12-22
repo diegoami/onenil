@@ -1,0 +1,42 @@
+{
+ "source": "One-Nil96/SAVE1.1-0",
+ "watch": 0,
+ "weeks": [
+  {
+   "week": 1,
+   "reached": true,
+   "native_draws": 23006,
+   "oracle_draws": 23006,
+   "native_image_sha256": "c453de8da5236edd9d4c2eca35d95e1f74f37ee2a3ee5f59415f3e38044a285b",
+   "oracle_image_sha256": "c453de8da5236edd9d4c2eca35d95e1f74f37ee2a3ee5f59415f3e38044a285b",
+   "divergence": null
+  },
+  {
+   "week": 2,
+   "reached": true,
+   "native_draws": 22554,
+   "oracle_draws": 22554,
+   "native_image_sha256": "f087121f45374b3abdf1647351581b33be588ef0e99345b0ea423979068d4858",
+   "oracle_image_sha256": "f087121f45374b3abdf1647351581b33be588ef0e99345b0ea423979068d4858",
+   "divergence": null
+  },
+  {
+   "week": 3,
+   "reached": true,
+   "native_draws": 22643,
+   "oracle_draws": 22643,
+   "native_image_sha256": "cff8e924e66d3157fb0f9c8caae2feb11bd204d43a49e3de33f96a2eb86618a6",
+   "oracle_image_sha256": "cff8e924e66d3157fb0f9c8caae2feb11bd204d43a49e3de33f96a2eb86618a6",
+   "divergence": null
+  },
+  {
+   "week": 4,
+   "reached": true,
+   "native_draws": 22695,
+   "oracle_draws": 22695,
+   "native_image_sha256": "8d326ad475b8904aa153d994ee921b78f22317af1938960d3315c3f15864fbe7",
+   "oracle_image_sha256": "8d326ad475b8904aa153d994ee921b78f22317af1938960d3315c3f15864fbe7",
+   "divergence": null
+  }
+ ]
+}
