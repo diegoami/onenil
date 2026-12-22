@@ -71,11 +71,11 @@ impl Hooks for MachineHooks<'_> {
     fn cup_tail(
         &mut self,
         world: &mut GuestWorld,
-        _rng: &mut GameRng,
+        rng: &mut GameRng,
         list: &[u8],
         week: u8,
     ) -> Result<(), Unported> {
-        cup_tail::run(world, list, week)
+        cup_tail::run(world, rng, list, week)
     }
 
     /// `0AB9:E8F3`: the headless match (`headless::play`).

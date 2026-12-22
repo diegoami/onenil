@@ -21,7 +21,7 @@ fn machine() -> Machine {
 }
 
 #[test]
-fn the_cup_tail_ends_a_week_normally_and_stops_at_the_staff_raise_in_a_final_week() {
+fn the_cup_tail_ends_a_week_normally_and_pays_the_winner_in_a_final_week() {
     let mut m = machine();
     let at = 174 * 4 + 3 * 8; // club 5, week 9
     m.world.set_u8(Region::Clubs174, at, 2);
@@ -33,13 +33,15 @@ fn the_cup_tail_ends_a_week_normally_and_stops_at_the_staff_raise_in_a_final_wee
     };
     m.world.set_u8(Region::State, 0, 9);
     assert_eq!(hooks.cup_tail(&mut m.world, &mut rng, &[5], 9), Ok(()));
+    // the final's week 0x25: club 5 lost week 9, so its opponent, club 7, is the winner: byte +0x38 := 8, the staff raise
     m.world.set_u8(Region::State, 0, 0x25);
-    assert_eq!(
-        hooks.cup_tail(&mut m.world, &mut rng, &[5], 9),
-        Err(Unported("1B55:72D6"))
-    );
-    // nothing is due: the final week's staff raise is not reached
+    m.world.set_u8(Region::Clubs174, at + 1, 7);
+    assert_eq!(hooks.cup_tail(&mut m.world, &mut rng, &[5], 9), Ok(()));
+    assert_eq!(m.world.u8(Region::Clubs62, 62 * 6 + 0x38), 8);
+    assert_eq!(m.world.u8(Region::Clubs62, 62 * 6 + 0x35), 2);
+    // nothing is due for club 6
     assert_eq!(hooks.cup_tail(&mut m.world, &mut rng, &[6], 9), Ok(()));
+    assert_eq!(rng.draw_count(), 0);
 }
 
 #[test]

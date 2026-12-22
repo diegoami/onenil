@@ -170,7 +170,7 @@ impl<'a> Players<'a> {
     }
 
     /// `1B55:67BD(slot, list)`: the player's records zeroed, then the list word.
-    fn release(&mut self, list: List, slot: usize) {
+    pub(crate) fn release(&mut self, list: List, slot: usize) {
         let id = self.word(list, slot);
         self.clear_player(id);
         self.set_word(list, slot, 0);

@@ -301,7 +301,7 @@ fn the_first_season_stops_before_anything_changes() {
 }
 
 /// The head's order, on a world that has played one season: week 0, season 2, the history record (year 1997), the entrants, the calendar, the levels, the cups' first rounds, `+0x38` = 10,
-/// the ratings; a human manager whose club is below the fifth level stops it (`01EF:291E`).
+/// the ratings; a human manager whose club is below the fifth level leaves it (`01EF:291E`).
 #[test]
 fn a_new_season_runs_the_head_in_order() {
     let Some(mut w) = world(foreign_pool) else {
@@ -364,10 +364,8 @@ fn a_new_season_runs_the_head_in_order() {
             );
         }
     }
-    assert_eq!(
-        run(&mut w2, &mut guest_rng(), &Inputs::default()),
-        Err(Unported("01EF:291E"))
-    );
+    run(&mut w2, &mut guest_rng(), &Inputs::default()).unwrap();
+    assert_eq!(w2.u8(Region::HumanClubs, 0), 0);
 }
 
 // --- the corpus (the player's own saves; skipped without them, rule 14) ---------------------------------
