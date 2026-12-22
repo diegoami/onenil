@@ -1,12 +1,13 @@
 //! T191: the human's contracts (F207). Synthetic worlds and tables; the witnessed renewals read the player's own files.
 use onenil_campaign::exe::Exe;
 use onenil_campaign::guest::{GuestWorld, Region};
+use onenil_campaign::world::League;
 use onenil_season::guest_rng;
 use onenil_season::week::blank_world;
 use onenil_season::week::finance::{diff_tables, WageTables};
 use onenil_season::week::human_contracts::{
-    accept_default, chairman_refuses, fee, hire_bonus, judge, new_offer, payoff, post_hire,
-    release, renegotiate, sign, signing_fee, squad_pass, step_fee, Refusal,
+    accept_default, chairman_refuses, fee, hire_bonus, judge, new_offer, own_club_gate, payoff,
+    post_hire, release, renegotiate, sign, signing_fee, squad_pass, step_fee, Offer, Refusal,
 };
 use onenil_season::Unported;
 use std::path::{Path, PathBuf};
@@ -96,25 +97,22 @@ fn the_refusals_and_the_posting() {
     let mut good = offer.clone();
     good.demanded = 4; // nothing demanded
     good.offered = 200;
-    assert_eq!(judge(&w, &t, 1, 5, &good, false, 0).unwrap(), None);
+    assert_eq!(judge(&w, &t, 1, 5, &good, false, 0), None);
     let mut poor = good.clone();
     poor.offered = 0;
     poor.demanded = 255;
-    assert_eq!(
-        judge(&w, &t, 1, 5, &poor, false, 0).unwrap(),
-        Some(Refusal::Money)
-    );
+    assert_eq!(judge(&w, &t, 1, 5, &poor, false, 0), Some(Refusal::Money));
     // internationals: a code above 0xB4, no clause, the byte +5 not 8
     w.set_u8(Region::Players8, 44, 0xB5);
     let mut intl = good.clone();
     intl.clause = false;
     assert_eq!(
-        judge(&w, &t, 1, 5, &intl, false, 0).unwrap(),
+        judge(&w, &t, 1, 5, &intl, false, 0),
         Some(Refusal::Internationals)
     );
     w.set_u8(Region::Players8, 45, 8);
     assert_eq!(
-        judge(&w, &t, 1, 5, &intl, false, 0).unwrap(),
+        judge(&w, &t, 1, 5, &intl, false, 0),
         None,
         "a player of nationality 8 needs no clause"
     );
@@ -126,7 +124,7 @@ fn the_refusals_and_the_posting() {
         "-1,840,000 is the limit itself"
     );
     assert_eq!(
-        judge(&w, &t, 1, 5, &good, false, 30_000).unwrap(),
+        judge(&w, &t, 1, 5, &good, false, 30_000),
         Some(Refusal::Chairman)
     );
     // signing: the length in weeks, the code, the clause, the mark cleared, the fee alone posted
@@ -147,14 +145,49 @@ fn the_refusals_and_the_posting() {
     assert_eq!(w.i32(Region::Managers, 0x3A), 12_345);
 }
 
-/// [confirmed: F207 item 4, 3] a player of the human's own club first passes `BAF6`/`7B19` (unread): the screen stops; the fee keys stay within 0 ... 1,000,000.
+/// [confirmed: F207 item 4, F476, F204 items 1-2] a player of the human's own club passes unless `p8[4] - 0x50` is greater than `265B(club)`, that is
+/// `0xB1 - rank + 0x10 - place`; a refusal uses the rounds all at once; the fee keys stay within 0 ... 1,000,000.
 #[test]
-fn the_own_club_gate_stops_and_the_fee_keys_clamp() {
+fn the_own_club_gate_and_the_fee_keys() {
     let t = diff_tables();
     let mut w = world();
     w.set_u8(Region::Players8, 40, 1); // the human's own club
-    let r = renegotiate(&mut w, &mut guest_rng(), &t, 1, 5, 0, &mut accept_default);
-    assert_eq!(r, Err(Unported("1B55:7B19")));
+    w.set_u8(Region::Clubs62, 0x33, 100);
+    w.set_u8(Region::Clubs62, 0x36, 11); // 265B = 0xB1 - 100 + 0x10 - 11 = 82
+    for (level, refused) in [
+        (0x50u8 + 81, false),
+        (0x50 + 82, false),
+        (0x50 + 83, true),
+        (0, false),
+    ] {
+        w.set_u8(Region::Players8, 44, level);
+        assert_eq!(own_club_gate(&w, 5, 1), refused, "level {level}");
+    }
+    w.set_u8(Region::Players8, 44, 0x50 + 83);
+    let good = Offer {
+        length: 1,
+        offered: 255,
+        demanded: 4,
+        clause: true,
+        fee: 1_000_000,
+        demanded_fee: 0,
+        rounds: 4,
+    };
+    assert_eq!(
+        judge(&w, &t, 1, 5, &good, true, 0),
+        Some(Refusal::OwnClub),
+        "the gate comes first"
+    );
+    let mut asked = 0;
+    let signed = renegotiate(&mut w, &mut guest_rng(), &t, 1, 5, 0, &mut |o| {
+        asked += 1;
+        Some(o.clone())
+    });
+    assert_eq!(
+        (signed, asked),
+        (Ok(false), 1),
+        "the gate uses every round at once"
+    );
     assert_eq!(step_fee(999_995, 10), 1_000_000);
     assert_eq!(step_fee(5, -10), 0);
     // a player of another club: the default offer is judged until the rounds are used
@@ -272,7 +305,7 @@ fn exe() -> Option<Exe> {
 /// [confirmed: F207, `runs/T210`] the two renewals of the ten saves: player 2596 (week 4 to 5: counter 1 to 58, code 217 to 215, age 29 over the
 /// rating byte 26, the fee 190,000 = 100 x W[215]) and player 2592 (renewed at week 27, age 35 over 29, code 176 kept, counter 2 to 53 by week 32): both
 /// length 1 with the offered code the rating code. The offer and the posting are re-derived; the acceptance of a player of the human's own club
-/// passes `BAF6`/`7B19`, which is unread, so `judge` for them stops (Done-when 1's "witnessed twice" is met for the offer and the posting, not the gate).
+/// passes the gate (`BAF6`/`7B19`), shown on the shipped save by `the_two_witnessed_renewals_pass_the_gate_on_the_shipped_save`.
 #[test]
 fn the_two_witnessed_default_renewals() {
     let Some(exe) = exe() else {
@@ -310,5 +343,50 @@ fn the_two_witnessed_default_renewals() {
             offer.fee,
             "the fee alone is posted"
         );
+    }
+}
+
+/// [confirmed: F207 `runs/T210` (the renewals), F476, F204] on the player's own shipped save the two witnessed renewals pass the gate and the whole screen:
+/// players 2596 and 2592 of the human's club, with their witnessed codes 215 and 176 and the default answer. Skips without the originals.
+#[test]
+fn the_two_witnessed_renewals_pass_the_gate_on_the_shipped_save() {
+    let root = std::env::var_os("ONENIL_ORIGINALS")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../.cache"))
+        .join("One-Nil96");
+    let (Some(exe), Ok(save)) = (exe(), std::fs::read(root.join("SAVE1.1-0"))) else {
+        eprintln!("skipped: no originals");
+        return;
+    };
+    let league = ["ENGL-95.DAT", "ENGL-94.DAT"]
+        .iter()
+        .filter_map(|name| League::load(root.join(name)).ok())
+        .find(|l| l.bytes()[..3] == save[..3])
+        .expect("the league the save names");
+    let w = GuestWorld::load(save, league)
+        .unwrap()
+        .with_exe(Arc::new(exe));
+    let t = WageTables::from_world(&w).unwrap();
+    let club = usize::from(w.u8(Region::HumanClubs, 0));
+    for (pid, code) in [(2596usize, 215u8), (2592, 176)] {
+        assert_eq!(
+            usize::from(w.u8(Region::Players8, 8 * pid)),
+            club,
+            "player {pid} is the human's"
+        );
+        let mut x = w.clone();
+        x.set_u8(Region::Players8, 8 * pid + 4, code);
+        assert!(
+            !own_club_gate(&x, pid, club),
+            "player {pid} passes the gate"
+        );
+        let signed = renegotiate(&mut x, &mut guest_rng(), &t, 1, pid, 0, &mut accept_default);
+        assert_eq!(
+            signed,
+            Ok(true),
+            "player {pid}: the default answer is accepted"
+        );
+        assert_eq!(x.u8(Region::Players15, 15 * pid + 0xC), 58, "one year");
+        assert_eq!(x.u8(Region::Players15, 15 * pid + 9), code);
     }
 }
