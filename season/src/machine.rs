@@ -67,7 +67,8 @@ impl Machine {
             .ok_or("the executable's image does not hold the initialised data segment")?
             .to_vec();
         let world = GuestWorld::load(save, league)?.with_exe(exe);
-        let mut ds = vec![0u8; DS_SIZE];
+        // [designed: T207] the screen pages follow the segment (`native::run`): the watched match reads its pitch
+        let mut ds = vec![0u8; DS_SIZE + onenil_engine::watched_compiled::native::SCREENS_LEN];
         ds[..DS_INIT].copy_from_slice(&init);
         for (at, block) in LEAGUE_DIRECT {
             let bytes = world.league_region(block);
