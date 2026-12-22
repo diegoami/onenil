@@ -59,7 +59,14 @@ pub struct Cells<'a> {
     pub mode: (u16, usize),
 }
 
+/// The bytes of the screen pages as `ds` carries them, after the data segment.
+pub const SCREENS_LEN: usize = PAGES.len() * PAGE_LEN;
+const PAGE_LEN: usize = 4000;
+
 /// A run's draws, or why it stopped (`blocks` and `ds` are then left as they were).
+///
+/// `ds` is the data segment; where it is followed by `SCREENS_LEN` more bytes, those are the screen pages,
+/// carried from one run to the next: the original keeps its drawn pitch in them and the match reads it.
 pub fn run(
     routine: Routine,
     ds: &mut [u8],
@@ -84,13 +91,20 @@ pub fn run(
         places.push(at);
         at = (at + b.bytes.len() + 15) & !15;
     }
-    for page in PAGES {
-        for i in 0..2000 {
-            image[page + 2 * i] = b' ';
-            image[page + 2 * i + 1] = 7;
+    // [designed: T207] a page not carried yet is a blank text screen
+    let carried = ds.len() >= DS_LEN + SCREENS_LEN && ds[DS_LEN + 1] != 0;
+    for (k, page) in PAGES.into_iter().enumerate() {
+        if carried {
+            let from = DS_LEN + k * PAGE_LEN;
+            image[page..page + PAGE_LEN].copy_from_slice(&ds[from..from + PAGE_LEN]);
+        } else {
+            for i in 0..PAGE_LEN / 2 {
+                image[page + 2 * i] = b' ';
+                image[page + 2 * i + 1] = 7;
+            }
+            image[page + 0x90E] = 9;
         }
-        image[page + 0x90E] = 9;
-        known[page..page + 4000].fill(true);
+        known[page..page + PAGE_LEN].fill(true);
     }
     // a segment of the listing lives at `code_base + segment`
     let code_at = 16 * usize::from(CODE_BASE);
@@ -131,7 +145,11 @@ pub fn run(
         put(off, &[0, 0]);
     }
     put(0xF91F, &[0]);
-    put(VIDEO_STATE, &[0, 0]);
+    // [designed] the runtime's screen state the start writes (F403: `24BC:19ED`, `1EEE`), read by the shoot-out's text
+    // output; the draws and the saved image are the same with 0 and with 1
+    for off in [VIDEO_STATE, 0xDE1E, 0xDE20, 0xE0DC, 0xE0DE, 0xDE82] {
+        put(off, &[0, 0]);
+    }
     // [confirmed: F261 item 4, F289] `DS:A52A` is the processor flag of the runtime's long multiply: both
     // its paths give the same low 32 bits, so its value does not matter
     put(0xA52A, &[0]);
@@ -176,6 +194,12 @@ pub fn run(
     ds[..DS_LEN].copy_from_slice(&c.e.image[0..DS_LEN]);
     for (o, v) in keep {
         ds[o..o + v.len()].copy_from_slice(&v);
+    }
+    if ds.len() >= DS_LEN + SCREENS_LEN {
+        for (k, page) in PAGES.into_iter().enumerate() {
+            let to = DS_LEN + k * PAGE_LEN;
+            ds[to..to + PAGE_LEN].copy_from_slice(&c.e.image[page..page + PAGE_LEN]);
+        }
     }
     for (b, &a) in blocks.iter_mut().zip(&places) {
         let n = b.bytes.len();
