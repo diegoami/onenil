@@ -252,6 +252,7 @@ fn the_weekly_pass_over_a_squad() {
         1,
         &[5, 0, 99],
         &mut accept_default,
+        &mut Vec::new(),
     )
     .unwrap();
     assert_eq!(w.u8(Region::Players15, 75 + 0xC), 19);
@@ -260,20 +261,36 @@ fn the_weekly_pass_over_a_squad() {
     w.set_u8(Region::Players15, 75 + 0xC, 11);
     let before = w.clone();
     assert_eq!(
-        squad_pass(&mut w, &mut guest_rng(), &t, 1, &[5], &mut accept_default),
+        squad_pass(
+            &mut w,
+            &mut guest_rng(),
+            &t,
+            1,
+            &[5],
+            &mut accept_default,
+            &mut Vec::new()
+        ),
         Err(Unported("06E8:3082"))
     );
     assert_eq!(w, before);
     // 1 week left, age 30: the screen; refused for want of money, he is marked
     let mut w = world();
     w.set_u8(Region::Players15, 75 + 0xC, 1);
-    squad_pass(&mut w, &mut guest_rng(), &t, 1, &[5], &mut |o| {
-        Some(onenil_season::week::human_contracts::Offer {
-            offered: 0,
-            demanded: 255,
-            ..o.clone()
-        })
-    })
+    squad_pass(
+        &mut w,
+        &mut guest_rng(),
+        &t,
+        1,
+        &[5],
+        &mut |o| {
+            Some(onenil_season::week::human_contracts::Offer {
+                offered: 0,
+                demanded: 255,
+                ..o.clone()
+            })
+        },
+        &mut Vec::new(),
+    )
     .unwrap();
     assert_eq!(
         (
@@ -287,7 +304,15 @@ fn the_weekly_pass_over_a_squad() {
     w.set_u8(Region::Players8, 41, 17);
     w.set_u8(Region::Players15, 75 + 0xC, 1);
     assert_eq!(
-        squad_pass(&mut w, &mut guest_rng(), &t, 1, &[5], &mut accept_default),
+        squad_pass(
+            &mut w,
+            &mut guest_rng(),
+            &t,
+            1,
+            &[5],
+            &mut accept_default,
+            &mut Vec::new()
+        ),
         Err(Unported("06E8:3B6B"))
     );
 }
