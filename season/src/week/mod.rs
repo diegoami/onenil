@@ -25,6 +25,7 @@ pub mod income;
 pub mod kit_colours;
 pub mod league_round;
 pub mod league_tail;
+pub mod leave;
 pub mod lineup_sort;
 pub mod managers;
 pub mod market;
@@ -228,7 +229,7 @@ pub fn advance_with(
     managers::run(world, rng, inputs)?;
     duty::run(world, rng, inputs)?;
     for manager in 1..=2 {
-        managers::board(world, manager)?;
+        managers::board(world, rng, manager)?;
     }
     if world.u8(Region::State, STATE_WEEK) == LAST_WEEK {
         season_turn(world, rng, inputs)?;

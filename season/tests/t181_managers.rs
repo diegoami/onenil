@@ -6,9 +6,9 @@ use onenil_season::guest_rng;
 use onenil_season::week::blank_world;
 use onenil_season::week::finance::overdraft_facility;
 use onenil_season::week::managers::{
-    balance, board, expectation, jobs, over_the_facility, run, would_take,
+    balance, expectation, jobs, over_the_facility, run, verdict, would_take,
 };
-use onenil_season::{Inputs, Unported};
+use onenil_season::Inputs;
 
 /// club 1's value: the chairman's rating 100, rank 100, place 10: x = 0xB1 - 100 + 0x10 - 10 = 83, (100 + 83) / 2 = 91, x 10,000
 /// = 910,000, so the overdraft facility is 1,820,000.
@@ -139,15 +139,15 @@ fn the_expectation_reads_the_level_byte_signed() {
 fn the_board_counts_the_first_twenty_weeks() {
     let mut w = board_world(2, 5);
     set_entry(&mut w, [64, 19, 1]);
-    assert_eq!(board(&mut w, 1), Ok(()));
+    assert_eq!(verdict(&mut w, 1), Ok(false));
     assert_eq!(entry(&w), [64, 20, 1]);
     w.set_u8(Region::State, 0xF3, 0);
     set_entry(&mut w, [64, 3, 1]);
-    assert_eq!(board(&mut w, 1), Ok(()));
+    assert_eq!(verdict(&mut w, 1), Ok(false));
     assert_eq!(entry(&w), [64, 3, 1]);
     w.set_u8(Region::State, 0xF3, 1);
     w.set_u8(Region::HumanClubs, 0, 0);
-    assert_eq!(board(&mut w, 1), Ok(()));
+    assert_eq!(verdict(&mut w, 1), Ok(false));
     assert_eq!(entry(&w), [64, 3, 1]);
 }
 
@@ -157,16 +157,16 @@ fn the_board_takes_the_expectation_and_judges_in_week_58() {
     let mut w = board_world(2, 5);
     w.set_u8(Region::State, 0, 30);
     set_entry(&mut w, [64, 20, 30]);
-    assert_eq!(board(&mut w, 1), Ok(()));
+    assert_eq!(verdict(&mut w, 1), Ok(false));
     assert_eq!(entry(&w), [16, 20, 30]);
     w.set_u8(Region::State, 0, 0x3A);
     // the expectation is 16: an entry of 21 stays, 22 goes
     set_entry(&mut w, [21, 20, 30]);
-    assert_eq!(board(&mut w, 1), Ok(()));
+    assert_eq!(verdict(&mut w, 1), Ok(false));
     set_entry(&mut w, [22, 20, 30]);
-    assert_eq!(board(&mut w, 1), Err(Unported("01EF:291E")));
+    assert_eq!(verdict(&mut w, 1), Ok(true));
     w.set_u8(Region::Clubs62, 0x36, 3);
-    assert_eq!(board(&mut w, 1), Ok(()));
+    assert_eq!(verdict(&mut w, 1), Ok(false));
 }
 
 /// A manager (staff entry 5, rating 20), one club in the table order; club 2 takes them.

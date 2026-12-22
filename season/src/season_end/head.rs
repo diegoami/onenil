@@ -5,8 +5,8 @@
 //!
 //! The pieces are the other tasks' (`season_end::{players, clubs, history}`, `week::{cups, european}`): this file calls them in the head's order (see `docs/season/T195.md`).
 //!
-//! Stops: the first season, before anything changes (`1B55:6284`: the new game's players, T206); a human manager whose club is below the fifth level once the levels are set (`01EF:291E`,
-//! the manager leaves: `01EF:368A` is unread; the world is then half-way through the head). `1B55:6F7F` (a screen of the other human managers) is skipped as presentation.
+//! Stops: the first season, before anything changes (`1B55:6284`: the new game's players, T206). A human manager whose club is below the fifth level once the levels are set
+//! leaves it (`01EF:291E`, `week::leave`). `1B55:6F7F` (a screen of the other human managers) is skipped as presentation.
 use crate::season_end::{clubs::Clubs, history, players};
 use crate::week::cups::Cups;
 use crate::week::european::European;
@@ -376,8 +376,8 @@ impl<'a> Head<'a> {
 
     // --- 01EF:2CD1 ------------------------------------------------------------------------------------
 
-    /// `01EF:2AB4`: the human managers whose club is below the fifth level leave (`291E`: stops here); the others get a screen (`6F7F`, skipped).
-    fn managers_check(&self) -> Result<(), Unported> {
+    /// `01EF:2AB4`: the human managers whose club is below the fifth level leave (`291E`); the others get a screen (`6F7F`, skipped).
+    fn managers_check(&mut self) -> Result<(), Unported> {
         for m in 0..usize::from(self.world.u8(Region::State, 3)) {
             let club = self.world.u8(Region::HumanClubs, m);
             if club != 0
@@ -387,7 +387,7 @@ impl<'a> Head<'a> {
                     as i8
                     > 4
             {
-                return Err(Unported("01EF:291E"));
+                crate::week::leave::leaving(self.world, self.rng, m + 1)?;
             }
         }
         Ok(())
