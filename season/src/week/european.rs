@@ -299,6 +299,37 @@ impl<'a> European<'a> {
             .set_i32(Region::Managers, at, old.wrapping_add(amount) as i32);
     }
 
+    /// [confirmed: F206 item 2, F317 item 2, the listing `seg_1B55_11.asm` 72D6-73D2] `1B55:72D6`, the winner of a final held by
+    /// `club` in `week`: the club itself when `1735` says it won, or for kind 8 (two legs) when `1ADA` says it advances
+    /// over the weeks 0x30 and 0x35; else its opponent. The winner gets the staff raise `4B1C` by `raise`, byte `+0x38 :=
+    /// slot`, and a human winner the prize `34B1` (`6F7F`, the congratulations line, is a screen). Nothing is drawn or asked.
+    pub fn final_won(
+        &mut self,
+        club: u8,
+        week: u8,
+        kind: u8,
+        slot: u8,
+        raise: u8,
+    ) -> Result<(), Unported> {
+        let won = if kind == 8 {
+            self.advances(club, 0x30, 0x35)
+        } else {
+            crate::week::cups::won(self.world, club, week)
+        };
+        let winner = if won { club } else { self.cal(club, week, 1) };
+        if winner == 0 {
+            return Err(Unported("1B55:72D6 (a final without an opponent)"));
+        }
+        self.pay(winner, raise);
+        let at = CLUB_RECORD * (usize::from(winner) - 1) + 0x38;
+        self.world.set_u8(Region::Clubs62, at, slot);
+        let first = self.world.u8(Region::HumanClubs, 0);
+        if winner == first || winner == self.world.u8(Region::HumanClubs, 1) {
+            self.prize(if winner == first { 1 } else { 2 }, week, kind);
+        }
+        Ok(())
+    }
+
     /// The survivors of the round: in the club list's order, the clubs with an entry of the kind and an opponent in the first week
     /// that go through (`06E8:1081`).
     fn survivors(&self, kind: u8, w1: u8, w2: u8) -> Vec<u8> {
@@ -549,6 +580,64 @@ fn friendly_tables(salt: u32) -> Vec<(usize, Vec<u8>)> {
         (0x1264, offsets),
         (0x108A, vec![0; 20]),
     ]
+}
+
+/// The final winner's differential (`tools/diff/T174_final.py`): `final week kind slot raise club h1 h2 salt` answers an
+/// FNV of the club records, the staff table and the managers' records. The calendars, scores, records and staff follow the
+/// formulas the spec shares; the clubs are 1 ... 16 and the prize words are `7 k`.
+pub fn final_diff(input: &str) -> Option<String> {
+    let mut it = input.split_whitespace();
+    if it.next()? != "final" {
+        return None;
+    }
+    let v: Vec<u32> = it.map(|t| t.parse().ok()).collect::<Option<_>>()?;
+    let [week, kind, slot, raise, club, h1, h2, salt] = v[..] else {
+        return None;
+    };
+    let words: Vec<u8> = (0..10u16).flat_map(|k| (7 * k).to_le_bytes()).collect();
+    let exe = onenil_campaign::exe::Exe::synthetic(&[(0x108A, &words)]);
+    let mut w = super::blank_world().with_exe(std::sync::Arc::new(exe));
+    for c in 1..=16u32 {
+        let at = CLUB_RECORD * (c as usize - 1);
+        w.set_u8(Region::Clubs62, at + 0x34, ((c * salt) % 251) as u8);
+        w.set_u8(Region::Clubs62, at + 0x35, ((c + salt) % 253) as u8);
+        w.set_u16(Region::Clubs62, at + 0x28, (c * 2 - 1) as u16);
+        w.set_u16(Region::Clubs62, at + 0x2A, ((c * 2) % 30) as u16);
+        for week in [week, 0x30, 0x35] {
+            let h = c * 31 + week * 17 + salt;
+            let at = 174 * (c as usize - 1) + 3 * (week as usize - 1);
+            w.set_u8(Region::Clubs174, at, kind as u8);
+            w.set_u8(Region::Clubs174, at + 1, (1 + (c + h / 7) % 16) as u8);
+            w.set_u8(
+                Region::Clubs174,
+                at + 2,
+                (((h / 3) % 10) * 16 + h % 2) as u8,
+            );
+            let score = 58 * (c as usize - 1) + week as usize - 1;
+            w.set_u8(
+                Region::Clubs58,
+                score,
+                (((h % 4) << 4) | ((h / 5) % 4)) as u8,
+            );
+        }
+    }
+    for s in 1..=32u32 {
+        w.set_u8(Region::Dcc8, 4 * s as usize + 2, ((s * salt) % 200) as u8);
+    }
+    w.set_u8(Region::HumanClubs, 0, h1 as u8);
+    w.set_u8(Region::HumanClubs, 1, h2 as u8);
+    let mut rng = crate::guest_rng();
+    European::new(&mut w, &mut rng)
+        .ok()?
+        .final_won(club as u8, week as u8, kind as u8, slot as u8, raise as u8)
+        .ok()?;
+    let mut hash = 0x811C_9DC5u32;
+    for region in [Region::Clubs62, Region::Dcc8, Region::Managers] {
+        for &b in w.region(region) {
+            hash = (hash ^ u32::from(b)).wrapping_mul(0x0100_0193);
+        }
+    }
+    Some(hash.to_string())
 }
 
 /// The differential's world from its blob (`DIFF_BLOB` bytes), shared with T189's.

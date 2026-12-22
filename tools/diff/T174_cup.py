@@ -1,10 +1,10 @@
 """[designed: T174; the rule is archaeology's F317 (`0AB9:E87A`, `1B55:73D5`)] The cup weeks' tail against the listing run as machine code.
 
-The oracle runs `0AB9:E87A` (with `1B55:73D5` real) from archaeology's committed listing bytes under Unicorn (docs/handover.md, "Running a routine from the listing's bytes"), the data segment from archaeology's committed hex listing; a run that reaches `72D6` (not ported)
-answers `unported 1B55:72D6`, as the port does. The port answers the same payloads through `week::cup_tail::diff`.
+The oracle runs `0AB9:E87A` (with `1B55:73D5` real) from archaeology's committed listing bytes under Unicorn (docs/handover.md, "Running a routine from the listing's bytes"), the data segment from archaeology's committed hex listing; `72D6` (ported: `tools/diff/T174_final.py`) is stubbed,
+and each call answers with the club and its words. The port answers the same payloads through `week::cup_tail::diff`.
 
   cup  week state n  n list bytes  n calendar kinds (of each listed club this week)
-  -> `ok` or `unported 1B55:72D6`
+  -> `ok`, or `club kind slot raise` for each call of `72D6`
 """
 import importlib.util
 import random
@@ -14,7 +14,7 @@ import traps  # the shared trap helper (tools/diff/traps.py)
 TASK = "T174-E87A"
 RULE = "week::cup_tail"
 # one comparison of the port flipped, for `diff_rules.py --mutate`: one of the five weeks `73D5` acts on
-MUTATION = ("season/src/week/cup_tail.rs", "[0x25, 0x30, 0x33, 0x35, 0x39]", "[0x25, 0x30, 0x33, 0x35, 0x38]")
+MUTATION = ("season/src/week/cup_tail.rs", "(0x39, 6, 6, 6),", "(0x38, 6, 6, 6),")
 
 DS, SS = 0x2864, 0x9000
 SEG = {"cal": 0x6000, "state": 0xB000}
@@ -68,13 +68,18 @@ class Machine:
             uc.mem_write(a, bytes([b]))
         self.hole = traps.near(root, 0x0AB9)
         uc.mem_write(0x0AB9 * 16 + self.hole, b"\xf4")
-        self.stop = False
+        self.calls = []
         uc.hook_add(unicorn.UC_HOOK_CODE, self._hook, begin=0x1B55 * 16 + 0x72D6, end=0x1B55 * 16 + 0x72D6)
         self.uc = uc
 
     def _hook(self, uc, address, size, user):
-        self.stop = True
-        uc.emu_stop()
+        X = self.X
+        sp = uc.reg_read(X.UC_X86_REG_SP)
+        ret, frame, raise_, slot, kind = (int.from_bytes(uc.mem_read(SS * 16 + sp + 2 * i, 2), "little") for i in range(5))
+        club = uc.mem_read(SS * 16 + frame + 8, 1)[0]
+        self.calls += [club, kind & 0xFF, slot & 0xFF, raise_ & 0xFF]
+        uc.reg_write(X.UC_X86_REG_SP, sp + 2 + 8)
+        uc.reg_write(X.UC_X86_REG_IP, ret)
 
     def run(self, v):
         uc, X = self.uc, self.X
@@ -101,9 +106,9 @@ class Machine:
             uc.mem_write(SS * 16 + sp, word.to_bytes(2, "little"))
         for reg, val in ((X.UC_X86_REG_SS, SS), (X.UC_X86_REG_SP, sp), (X.UC_X86_REG_DS, DS), (X.UC_X86_REG_ES, DS), (X.UC_X86_REG_CS, 0x0AB9), (X.UC_X86_REG_BP, 0)):
             uc.reg_write(reg, val)
-        self.stop = False
+        self.calls = []
         uc.emu_start(0x0AB9 * 16 + 0xE87A, 0x0AB9 * 16 + self.hole, count=100000)
-        return "unported 1B55:72D6" if self.stop else "ok"
+        return " ".join(map(str, self.calls)) or "ok"
 
 
 _M = {}
