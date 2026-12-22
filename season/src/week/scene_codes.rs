@@ -46,7 +46,7 @@ fn side_of(index: u8) -> usize {
 }
 
 /// `1ECC(rec)`: the direction as a signed value, 1 or -1.
-fn direction(ds: &[u8], rec: usize) -> i32 {
+pub(crate) fn direction(ds: &[u8], rec: usize) -> i32 {
     let turned = i32::from(word(ds, TURN_WORD)) > i32::from(ds[TURN_BYTE] as i8);
     let side = side_of(ds[rec + 7]);
     let at = 0xA338 + (side ^ usize::from(turned));
