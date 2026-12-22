@@ -176,9 +176,10 @@ pub fn buyer(
     Ok(c)
 }
 
-/// [confirmed: F191 item 1, `1B55:6447`] the seller's three records of the best players it has had (the 46-byte club
-/// record of `[DS:DCC0]`): the games (`+0x28`), the byte `+5` (`+0x1C`, not for a goalkeeper) and the second value word
-/// (`+0x22`, not for a goalkeeper: F232), each only when strictly above the record.
+/// [confirmed: F191 item 1 with its F355 correction, `1B55:6447` (64BB-64DD)] the seller's three records of the best players
+/// it has had (the 46-byte club record of `[DS:DCC0]`): the games (`+0x28`), byte `+5` of the player's **15-byte** record
+/// (`+0x1C`, not for a goalkeeper) and the second value word (`+0x22`, not for a goalkeeper: F232), each only when strictly
+/// above the record.
 pub fn best_records(world: &mut GuestWorld, pid: usize, club: usize) {
     let base = 46 * (club - 1);
     let position = world.u8(Region::Players8, p8(pid, 7));
@@ -194,7 +195,7 @@ pub fn best_records(world: &mut GuestWorld, pid: usize, club: usize) {
     let w0 = world.u16(Region::Players15, p15(pid, 0));
     put(world, 0x28, w0);
     if position != 0 {
-        let b5 = u16::from(world.u8(Region::Players8, p8(pid, 5)));
+        let b5 = u16::from(world.u8(Region::Players15, p15(pid, 5)));
         put(world, 0x1C, b5);
         let w2 = world.u16(Region::Players15, p15(pid, 2));
         put(world, 0x22, w2);
@@ -382,8 +383,10 @@ pub fn diff(input: &str) -> Option<String> {
             w.set_u16(Region::Clubs46, base + 0x1E, v[1] as u16);
             w.set_u16(Region::Clubs46, base + 0x24, v[2] as u16);
             w.set_u16(Region::Players15, p15(pid, 0), v[3] as u16);
-            w.set_u8(Region::Players8, p8(pid, 5), v[4] as u8);
             w.set_u16(Region::Players15, p15(pid, 2), v[5] as u16);
+            // byte +5 of the 15-byte record; the 8-byte record's +5 is another byte, so that reading it shows
+            w.set_u8(Region::Players15, p15(pid, 5), v[4] as u8);
+            w.set_u8(Region::Players8, p8(pid, 5), (v[4] as u8) ^ 0x5A);
             w.set_u8(Region::Players8, p8(pid, 7), v[6] as u8);
             best_records(&mut w, pid, club);
             let at = |e: usize| {

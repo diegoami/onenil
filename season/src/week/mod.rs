@@ -7,6 +7,7 @@ use onenil_campaign::guest::{GuestWorld, Region};
 pub mod awards;
 pub mod computer_team;
 pub mod contracts;
+pub mod cup_tail;
 pub mod cups;
 pub mod duty;
 pub mod eligibility;

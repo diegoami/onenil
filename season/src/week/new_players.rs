@@ -6,11 +6,12 @@
 //! (`06E8:2DC6`: refill or close, `2D45`, the closing-up); [confirmed: F172 item 2] `5284`.
 //! Shared by the market (T179), the season end (T194) and the human sales (T192).
 //!
-//! [designed] `1B55:53FB` (the position bits of byte `+0xA`) calls `1B55:4E0C` first, which no finding reads
-//! (archaeology prerequisite A12): a refill stops as `Unported("1B55:4E0C")` before it changes anything.
+//! [confirmed: F210, F359 item 2, F178] a refill ends with `1B55:53FB` (the position bits of byte `+0xA`), which reads `1B55:4E0C`; both are
+//! `computer_team`'s (`bits_53fb`, `hardness`). A starter who leaves is replaced through `0AB9:9882` (`computer_team::Squad::find`).
 //!
 //! [designed] The tables the rules read are the executable's data segment, read through
 //! `GuestWorld::ds` (T237, rule 17): [`Tables::from_world`]. The differential builds synthetic ones.
+use super::computer_team;
 use crate::{GameRng, Inputs, Unported};
 use onenil_campaign::guest::{GuestWorld, Region};
 
@@ -199,17 +200,18 @@ pub fn free_id(world: &mut GuestWorld, rng: &mut GameRng, club: usize) -> usize 
     0
 }
 
-/// [confirmed: F188, `1B55:6170`] a new player for `slot` (1..=20) of `club`, of `position`: stops as
-/// `Unported("1B55:4E0C")` before any change, because the routine ends with `53FB`, which calls `4E0C` (unread).
+/// [confirmed: F188, F451 item 5, `1B55:6170`] a new player for `slot` (1..=20) of `club`, of `position`: `refill_records` and then `53FB`.
 pub fn refill(
-    _world: &mut GuestWorld,
-    _rng: &mut GameRng,
-    _t: &Tables,
-    _club: usize,
-    _slot: usize,
-    _position: u8,
+    world: &mut GuestWorld,
+    rng: &mut GameRng,
+    t: &Tables,
+    club: usize,
+    slot: usize,
+    position: u8,
 ) -> Result<usize, Unported> {
-    Err(Unported("1B55:4E0C"))
+    let id = refill_records(world, rng, t, club, slot, position);
+    computer_team::bits_53fb(world, id as u16);
+    Ok(id)
 }
 
 /// [confirmed: F188 items 1-6] everything of `6170` but its last step `53FB`: the id, the name class, the records and
@@ -269,6 +271,24 @@ pub fn needs_goalkeeper(world: &GuestWorld, t: &Tables, club: usize) -> bool {
         .count();
     let level = usize::from(world.u8(Region::Clubs62, rec(club, 0x37)));
     usize::from(t.quota[level.min(7)]) > keepers
+}
+
+/// [confirmed: F189 item 4 (2E5B-2EB2), F200 item 6, F391 item 2, `0AB9:9882`] the reserve slot for the starter `id` in `slot`: `DS:D076` is cleared and, for each
+/// slot from 12 to the squad size, set to that slot at the group (byte `+7`) of its player (the last wins), then `9882` picks. 0 when it finds none.
+fn substitute(world: &GuestWorld, club: usize, slot: usize, id: usize) -> Result<usize, Unported> {
+    let squad = computer_team::load_squad(world, club as u8).map_err(Unported::from)?;
+    let size = usize::from(world.u8(Region::Clubs62, rec(club, 0x32))).min(20);
+    let mut s = [0u16; 21];
+    s[1..].copy_from_slice(&squad.slots);
+    s[slot] = 0; // the leaver's word is zeroed (2DF7); his record stays readable
+    let mut d = [0usize; computer_team::GROUPS];
+    for k in 12..=size {
+        let group = usize::from(squad.p8(s[k])[7]);
+        if group < d.len() {
+            d[group] = k;
+        }
+    }
+    Ok(squad.find(&d, &s, id as u16))
 }
 
 /// [confirmed: F189 item 4, `06E8:2DC6` 2E43-2FA9] the squad closes over the leaver's slot (1-based).
@@ -342,17 +362,20 @@ pub fn leave(
     let p6 = world.u8(Region::Players8, p8(id, 6));
     world.set_u16(Region::Clubs62, rec(club, 2 * slot - 2), 0);
     if refills(world, t, club, p6) {
-        world.set_u16(Region::Clubs62, rec(club, 2 * slot - 2), id as u16);
         refill(world, rng, t, club, slot, p6)?;
         return Ok(());
     }
-    if slot <= 11 {
-        // the stop leaves the squad as it was
+    let picked = if slot <= 11 {
         world.set_u16(Region::Clubs62, rec(club, 2 * slot - 2), id as u16);
-        return Err(Unported("0AB9:9882"));
-    }
-    close_squad(world, club, slot, 0, p6);
-    Ok(())
+        let picked = substitute(world, club, slot, id)?;
+        world.set_u16(Region::Clubs62, rec(club, 2 * slot - 2), 0);
+        picked
+    } else {
+        0
+    };
+    close_squad(world, club, slot, picked, p6).ok_or(Unported(
+        "06E8:2EC0 (a starter leaves and no reserve is left)",
+    ))
 }
 
 /// One new game player's draws (`1B55:56E7` after the seed, then `5516`), as the finding orders them.

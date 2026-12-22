@@ -111,7 +111,13 @@ impl Hooks for Rec {
         self.calls.push(format!("1897 {club} {gf} {ga} {gate}"));
         Ok(())
     }
-    fn cup_tail(&mut self, _w: &mut GuestWorld, _r: &mut GameRng) -> Result<(), Unported> {
+    fn cup_tail(
+        &mut self,
+        _w: &mut GuestWorld,
+        _r: &mut GameRng,
+        _list: &[u8],
+        _week: u8,
+    ) -> Result<(), Unported> {
         self.calls.push("E87A".into());
         Ok(())
     }
