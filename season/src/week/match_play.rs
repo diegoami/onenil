@@ -105,12 +105,20 @@ pub fn end_and_play(
     drive(world, ds, rng)?;
     let score = word(ds, 0xD0C4);
     set_word(ds, 0xD0C6, score);
-    fulltime::half_time(world, ds)?;
+    fulltime::half_time(world, ds, rng)?;
     fulltime::second_half(world, ds, rng, club, week, needs_decider)
 }
 
 /// `0AB9:7C3F` (F364): the match driver, to the half's end. Only the short form (`DS:D074` set) is ported.
 pub fn drive(world: &mut GuestWorld, ds: &mut [u8], rng: &mut GameRng) -> Result<(), Unported> {
+    if ds[0xD074] == 0 {
+        return crate::week::generated::call(
+            world,
+            ds,
+            rng,
+            onenil_engine::watched_compiled::native::Routine::Half,
+        );
+    }
     ds[0xD0BA] = 0;
     ds[0xD0A1] = 0;
     substitutions::pass(world, ds)?;

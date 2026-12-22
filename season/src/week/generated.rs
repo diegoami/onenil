@@ -87,6 +87,16 @@ pub fn extra_event(
     ds: &mut [u8],
     rng: &mut GameRng,
 ) -> Result<(), Unported> {
+    call(world, ds, rng, Routine::ExtraEvent)
+}
+
+/// SPIKE: any of the entries.
+pub fn call(
+    world: &mut GuestWorld,
+    ds: &mut [u8],
+    rng: &mut GameRng,
+    routine: Routine,
+) -> Result<(), Unported> {
     for (at, r) in DIRECT {
         let b = world.region(r);
         ds[at..at + b.len()].copy_from_slice(b);
@@ -107,8 +117,10 @@ pub fn extra_event(
         // [confirmed: F423] the byte `DS:D0C0` names is byte 0x17 of the block `DCC0`
         mode: (0xDCC0, 0x17),
     };
-    let draws = native::run(Routine::ExtraEvent, ds, &mut blocks, &cells)
-        .map_err(|_| Unported("0AB9:DBC6"))?;
+    let draws = native::run(routine, ds, &mut blocks, &cells).map_err(|e| {
+        eprintln!("SPIKE {e}");
+        Unported("0AB9 (spike)")
+    })?;
     for (b, &(_, r)) in blocks.iter().zip(&SAVED) {
         world.region_mut(r).copy_from_slice(&b.bytes);
     }

@@ -33,6 +33,12 @@ pub struct Block {
 pub enum Routine {
     /// `0AB9:DBC6`: the extra event of a match step (F361); near, `ret 2`.
     ExtraEvent,
+    /// SPIKE: `0AB9:7C3F`, one half of the watched match.
+    Half,
+    /// SPIKE: `7D53`, `7CD4`, `B42E` of the watched form.
+    Pause,
+    Slot,
+    Best,
 }
 
 /// What a run cannot know and the machine must say.
@@ -127,10 +133,15 @@ pub fn run(
     c.r[4] = 0xFDF4;
     c.stack_bounds = Some((0xBEDF4, 0xBFE0A));
     c.watch_trace = Some(vec![]);
+    c.set_fuel(2_000_000_000); // SPIKE: finite, a half needs far more than the root budget
     let result = match routine {
         Routine::ExtraEvent => c
             .push(0)
             .and_then(|()| c.invoke(match_graph::p_0ab9_dbc6, false, 0x0AB9, 0xDBC6, 0xDFEC)),
+        Routine::Half => c.invoke(match_graph::p_0ab9_7c3f, false, 0x0AB9, 0x7C3F, 0x7E69),
+        Routine::Pause => c.invoke(match_graph::p_0ab9_7d53, false, 0x0AB9, 0x7D53, 0x7E69),
+        Routine::Slot => c.invoke(match_graph::p_0ab9_7cd4, false, 0x0AB9, 0x7CD4, 0x7E69),
+        Routine::Best => c.invoke(match_graph::p_0ab9_b42e, false, 0x0AB9, 0xB42E, 0x7E69),
     };
     if let Err(e) = result {
         return Err(match c.missing.get() {
