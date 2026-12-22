@@ -149,7 +149,7 @@ fn hire(world: &mut GuestWorld, id: usize, club: usize) {
 /// [confirmed: F222 item 4, `01EF:2E68(kind)`] the pool entry: from `window + draw - 1` the first entry with no club that is
 /// neither of the two human managers' entries; past the window it starts again at its first entry.
 fn pool(world: &mut GuestWorld, rng: &mut GameRng, t: &Tables, kind: usize) -> usize {
-    let draw = usize::from(rng.draw(world.image_mut(), 0xC7, "01EF:2E8B"));
+    let draw = usize::from(rng.draw(world.image_mut(), 0xC7, "01EF:2E7E"));
     let base = usize::from(t.windows[kind]);
     let ex = excluded(world);
     let mut i = base + draw - 1;
@@ -212,8 +212,8 @@ fn event(world: &mut GuestWorld, rng: &mut GameRng, t: &Tables, a: usize, b: usi
 pub fn staff_exchange(world: &mut GuestWorld, rng: &mut GameRng, t: &Tables) {
     for league in 1..=3usize {
         for kind in 0..2usize {
-            let r1 = usize::from(rng.draw(world.image_mut(), 8, "01EF:37BC"));
-            let r2 = usize::from(rng.draw(world.image_mut(), 8, "01EF:37F0"));
+            let r1 = usize::from(rng.draw(world.image_mut(), 8, "01EF:37C3"));
+            let r2 = usize::from(rng.draw(world.image_mut(), 8, "01EF:37E8"));
             let base = usize::from(t.slot_base[league]);
             let a = slot(world, base + 8 + r1);
             let b = slot(world, base + 16 + r2);
