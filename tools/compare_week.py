@@ -157,8 +157,14 @@ def run_native(source, weeks, out_dir, watch):
     return result
 
 
-def load_oracle(week):
-    d = CACHE / "oracle" / "T168"
+def trace_dirs(name, watch):
+    """[T182] The oracle's folder under `.cache/oracle` and the native one beside it. T168's holds the Watch-off traces: a Watch 1 run is refused there."""
+    if name == "T168" and watch != 0:
+        raise SystemExit("compare_week: .cache/oracle/T168 holds Watch-off traces; a Watch 1 run names its own --traces folder")
+    return CACHE / "oracle" / name, CACHE / "oracle" / f"{name}-native"
+
+
+def load_oracle(week, d):
     trace = next(d.glob(f"trace-{week:02d}-*.jsonl"))
     image = next(d.glob(f"week-{week:02d}-*.1-0")).read_bytes()
     draws = [(t["i"], t["n"], t["value"], t["site"]) for t in map(json.loads, trace.read_text().splitlines())]
@@ -206,6 +212,14 @@ def self_test():
         pass
     else:
         raise AssertionError("a --watch that differs from the record was accepted")
+    # a Watch 1 run neither reads nor overwrites T168's Watch-off traces
+    try:
+        trace_dirs("T168", 1)
+    except SystemExit:
+        pass
+    else:
+        raise AssertionError("a Watch 1 run was pointed at T168's folders")
+    assert not set(trace_dirs("T182-watch-on", 1)) & set(trace_dirs("T168", 0))
     print("self-test PASS")
     return 0
 
@@ -222,17 +236,18 @@ def main():
     ap.add_argument("--oracle-record", default=str(REPO / "records/T168/week-r0001.json"),
                     help="the record of the oracle run whose traces are compared (names its Watch match setting)")
     ap.add_argument("--record", help="write the first divergence (or the equal weeks) as a record, e.g. records/T182/first-divergence-r0001.json")
+    ap.add_argument("--traces", default="T168", help="the folder under .cache/oracle that holds the oracle's traces (week_oracle.py --out)")
     a = ap.parse_args()
     if a.self_test:
         return self_test()
-    if not (CACHE / a.source).is_file() or not list((CACHE / "oracle" / "T168").glob("trace-*.jsonl")):
+    a.watch = oracle_watch(a.oracle_record, a.watch)
+    oracle_dir, out = trace_dirs(a.traces, a.watch)
+    if not (CACHE / a.source).is_file() or not list(oracle_dir.glob("trace-*.jsonl")):
         print("skipped: no originals, or tools/week_oracle.py has not run (ONENIL_ORIGINALS)")
         return 0
     lo, _, hi = a.weeks.partition("-")
     weeks = list(range(int(lo), int(hi or lo) + 1))
-    out = CACHE / "oracle" / "T168-native"
     out.mkdir(parents=True, exist_ok=True)
-    a.watch = oracle_watch(a.oracle_record, a.watch)
     native = run_native(a.source, weeks, out, a.watch)
     fields = OWNERS[a.fields]["fields"] if a.fields else None
     worst, rows = None, []
@@ -241,7 +256,7 @@ def main():
             print(f"week {w}: not reached (the native week stopped earlier)")
             rows.append({"week": w, "reached": False})
             break
-        o = load_oracle(w)
+        o = load_oracle(w, oracle_dir)
         d = compare(native[w - 1], o, fields)
         print(describe(w, d))
         rows.append({"week": w, "reached": True, "native_draws": len(native[w - 1]["draws"]),
