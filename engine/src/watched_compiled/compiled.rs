@@ -545,7 +545,7 @@ impl Cpu {
                 .unwrap()
                 .push(serde_json::json!({"tick":self.watch_tick,"clock":clock}));
         }
-        if self.inner_sites && self.pc.0 == 0x0AB9 && matches!(self.pc.1, 0x2CCD | 0x2D4B | 0x53D7 | 0x215D | 0x2EBD | 0x3EFE | 0x6DC0 | 0x7A02 | 0x21CD) {
+        if self.inner_sites && self.pc.0 == 0x0AB9 && matches!(self.pc.1, 0x2CCD | 0x2D4B | 0x53D7 | 0x215D | 0x2EBD | 0x3EFE | 0x6DC0 | 0x21CD) {
             self.shot_log()?;
         }
         if self.fuel == 0 {
