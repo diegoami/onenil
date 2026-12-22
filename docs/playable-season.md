@@ -308,3 +308,7 @@ are worth starting in archaeology now, beside Gate A.
   not mean "never sold": the original's rule still sells a player with no contract left, and the
   chairman overrules N when the debt is beyond the overdraft limit (`1B55:36B5`; F208 item 4). In
   the played game the question is the player's.
+- **O12** [designed: owner, 2026-12-22] **Another club's job offer to the human manager**
+  (`01EF:3A66`, "Do you want to join (Y/N)"), when no human is choosing (oracle runs and a headless
+  native week), is always answered N, the key archaeology's `runtime/emul/match.py` `Week` loop
+  presses at any "(y/n)". In the played game the question is the player's.
