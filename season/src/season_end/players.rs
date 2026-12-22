@@ -8,7 +8,7 @@
 //! `0x30 + 0x28 m`), the players' initials (`Initials`) and the staff table (`Dcc8`, the stray decrement).
 //!
 //! What is not here: the notice screens `06E8:2FB1` (a text and a key, no state: F171 item 4-6), and the human contract decision
-//! `06E8:30CB` (F171 item 4, F387 item 1): the headless week presses N, which releases the player.
+//! `06E8:30CB` (F171 item 4, F387 item 1): the headless week presses N (owner O13), which releases the player.
 use crate::{GameRng, Inputs, Unported};
 use onenil_campaign::guest::{GuestWorld, Region};
 

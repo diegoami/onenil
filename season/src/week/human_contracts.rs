@@ -292,7 +292,7 @@ pub fn squad_pass(
     pass_words(world, rng, t, m, ids, words, ask, list)
 }
 
-/// [confirmed: F479 item 5, F326 item 4, `06E8:3B6B` and `01EF:0141`-`0172`] [designed: planning decision] the wage screen of a
+/// [confirmed: F479 item 5, F326 item 4, `06E8:3B6B` and `01EF:0141`-`0172`] [designed: owner O13] the wage screen of a
 /// player under 18 whose contract ran out: the demand draws `random(6)` twice (`49D7`, before any key); the headless week
 /// leaves it with Esc, so `67BD` releases him: both records and his word in the walked list are zeroed and the count of the
 /// manager's club falls by one.
