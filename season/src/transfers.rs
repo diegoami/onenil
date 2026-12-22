@@ -179,21 +179,20 @@ pub fn accepts(bid: i32, price: i32) -> bool {
     bid >= price
 }
 
-/// The computer club's answer to the human's bid (`01EF:0841`: the bid against `asking_price`). It stops: F208 item 2's price rule, as read,
-/// gives the witnessed Gould purchase a price (825,000 or more) above the 370,000 the original accepted (F125, `runs/T50`), so a witness contradicts
-/// the rule and, by rule 12, the comparison is not engine truth until archaeology's run (F407) settles it. `asking_price` and `accepts` stay as the
-/// pieces the differential checks; nothing composes them here. The stop comes before any change or draw.
+/// [confirmed: F208 items 2 and 3, F407 (T412: the Gould purchase replayed as machine code), `01EF:0B1F`, `0841`-`0858`] the computer club's answer to the
+/// human manager `m`'s bid for `pid`: the bid is accepted when it is at or above the club's price (`01EF:0844`: `bid >= price`). The price is **drawn each time
+/// the bid screen opens** (`49D7` then `485D` at `0B7F`: the code plus `random(6)` less `random(6)`; F407 saw 360,000 and then 350,000 for one player), and is the club
+/// formula `070C` only where the branch `p8[4] - 0x50 >= place` is taken (not in the witnessed Gould state: `asking_price`).
 pub fn answer(
-    _world: &mut GuestWorld,
-    _rng: &mut GameRng,
-    _t: &Tables,
-    _m: usize,
-    _pid: usize,
-    _bid: i32,
-) -> Result<bool, Unported> {
-    Err(Unported(
-        "01EF:0B1F (the asking price, F208 item 2: contradicted by the witnessed Gould purchase)",
-    ))
+    world: &mut GuestWorld,
+    rng: &mut GameRng,
+    t: &Tables,
+    m: usize,
+    pid: usize,
+    bid: i32,
+) -> bool {
+    let price = asking_price(world, rng, t, m, pid);
+    accepts(bid, price)
 }
 
 /// [confirmed: F209 item 2, `1B55:6350`] push a log entry for `pid` into manager `m`'s block: everything moves one place down (the oldest falls out),
