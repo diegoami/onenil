@@ -266,10 +266,23 @@ fn both_settings_of_watch_match_reach_the_match_and_only_watch_off_runs_the_hold
         let mut m = world(44);
         m.world.set_u8(Region::State, 0xF2, watch);
         let (r, ds) = run(&mut m);
-        // after the substitution pass and `1D3A`, `7C3F` with `D074` set runs the minute loop to the half and stops at `7D53`; with it clear, `1C7E(1)`
-        let stop = if watch == 0 { "0AB9:7D53" } else { "0AB9:1C7E" };
+        // after the substitution pass and `1D3A`, `7C3F` with `D074` set runs the minute loop to the half and plays both halves; the leg is drawn (status nibble 1), so `D904` asks the two-legged test, whose `1998:022B` maps no first leg for week 4 (F454); with it clear, `1C7E(1)`
+        let stop = if watch == 0 { "1998:022B" } else { "0AB9:1C7E" };
         assert_eq!(r, Err(Unported(stop)), "watch {watch}");
         let held = (ds[0xD074], ds[0xD075], ds[0xDD64]) == (1, 1, 4);
         assert_eq!(held, watch == 0, "watch {watch}");
     }
+}
+
+#[test]
+fn an_undrawn_shown_match_is_played_to_the_end_and_leaves_its_score() {
+    let mut m = world(44);
+    entry(&mut m, 130, 4, [1, 44, 0x01]); // the status nibble 0: no leg to decide
+    m.world.set_u8(Region::State, 0xF2, 0);
+    let (r, ds) = run(&mut m);
+    assert_eq!(r, Ok(()));
+    // `E008`'s result: `D086` is `D0C4` swapped, and the week's score byte of the club holds both
+    assert_eq!((ds[0xD086], ds[0xD087]), (ds[0xD0C5], ds[0xD0C4]));
+    let score = m.world.u8(Region::Clubs58, 58 * 129 + 3);
+    assert_eq!(score, (ds[0xD087] << 4) | ds[0xD086]);
 }

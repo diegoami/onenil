@@ -1,9 +1,11 @@
 //! [confirmed: archaeology F327 (`0AB9:E008`, T332), F195 (`1998:186C`), F334 (`7D86`, T339), F287 items 1-5 (`0D7E`, `0E45`, `0F42`, `0F94`; T292), F364 (`7C3F`, T369); the listings `seg_0AB9_02.asm`, `_13.asm`, `_21.asm`]
 //! The match of a shown match, as far as its callees are ported.
 //! `E008(week, club)`: for the clubs `DS:D6E4` then `DS:D6E6` their first eleven squad words go to `186C` (one more appearance when `DS:D6DD`); then `7D86()`: `DS:D09F` := `DS:0D56[D0AD] + 10`, `side` = `1CD6` (`D09F` < 12),
-//! `0F94(side, 577F(side, 1), 0, 0x3B)` (the kick-off event), then the match driver `7C3F` (F364): `D0BA`, `D0A1` := 0, `6B2F`, `1D3A` (`substitutions`), when `DS:D074` is 0 `1C7E(1)` (not ported), `CF53` := 0, and the loop, which with `D074` set calls `DD02` and `7B7B` (`short_step`) until the half ends; `7D86` then copies `D0C4` to `D0C6`, and `E008`'s next callee `7D53` is not ported.
+//! `0F94(side, 577F(side, 1), 0, 0x3B)` (the kick-off event), then the match driver `7C3F` (F364): `D0BA`, `D0A1` := 0, `6B2F`, `1D3A` (`substitutions`), when `DS:D074` is 0 `1C7E(1)` (not ported), `CF53` := 0, and the loop, which with `D074` set calls `DD02` and `7B7B` (`short_step`) until the half ends; `7D86` then copies `D0C4` to `D0C6`, and the half-time and second half follow (`fulltime`).
 //! `0F94(side, w8, w6, code)`: the score word `DS:D146 + 40 side + 2 w8` += the signed byte `DS:097A + code`; then `0E45`: unless the record `n` = `DS:0380` already is this event (code, the team words of `w8`, `w6`, the side), the word `DS:D1C0 + 2 side` += 1, `n` := the circular next of
 //! 1 ..= 0x6A4, the record `A52A + 6 n` := code, the two team words, side, and the byte after it := 0xFF; an appended event draws the last records (`09BD`, a display) and copies the far pointer `DS:D08A` to `D09A`.
+use crate::week::fulltime;
+use crate::week::headless::needs_decider;
 use crate::week::short_step;
 use crate::week::squad_pass::Squads;
 use crate::week::substitutions;
@@ -76,6 +78,8 @@ pub fn end_and_play(
     world: &mut GuestWorld,
     ds: &mut [u8],
     rng: &mut GameRng,
+    club: u8,
+    week: u8,
 ) -> Result<(), Unported> {
     let gate = ds[0xD6DD];
     let mut players = Vec::new();
@@ -101,7 +105,8 @@ pub fn end_and_play(
     drive(world, ds, rng)?;
     let score = word(ds, 0xD0C4);
     set_word(ds, 0xD0C6, score);
-    Err(Unported("0AB9:7D53"))
+    fulltime::half_time(world, ds)?;
+    fulltime::second_half(world, ds, rng, club, week, needs_decider)
 }
 
 /// `0AB9:7C3F` (F364): the match driver, to the half's end. Only the short form (`DS:D074` set) is ported.
