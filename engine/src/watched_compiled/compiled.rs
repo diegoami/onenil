@@ -591,7 +591,8 @@ impl Cpu {
         let week = self.peek(cfs, cfo, 8)?;
         let flag = rd(self, 0xD0A1, 8)?;
         let drawn = self.draws.len();
-        let line = format!("{pc:04X} week {week} clubs {} {} side {side} human {} rec {index} slot {slot} player {player} pos {pos} form {form} type {kind} al {al} actor {actor} flag {flag} first {first} gate {gate} draw {drawn}\n",
+        let chain = self.frames.iter().map(|f| format!("{:04X}", f.1)).collect::<Vec<_>>().join(",");
+        let line = format!("{pc:04X} week {week} clubs {} {} side {side} human {} rec {index} slot {slot} player {player} pos {pos} form {form} type {kind} al {al} actor {actor} flag {flag} first {first} gate {gate} draw {drawn} chain {chain}\n",
             rd(self, 0xD6E4, 8)?, rd(self, 0xD6E6, 8)?, u8::from(human));
         std::fs::OpenOptions::new().create(true).append(true).open(path).and_then(|mut f| f.write_all(line.as_bytes())).map_err(|e| e.to_string())
     }
