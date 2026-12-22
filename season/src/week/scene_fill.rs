@@ -35,12 +35,16 @@ pub fn scene_fill(world: &GuestWorld, ds: &mut [u8], rec: usize, role: u8) -> Re
     ds[rec + 0xE..rec + 0x10].copy_from_slice(&id.to_le_bytes());
     let p8 = |k: usize| world.u8(Region::Players8, 8 * usize::from(id) + k);
     let club_of = p8(0);
-    if club_of == 0 || club_of > 176 {
-        return Err(Unported("1B55:4A37 (the player's club out of range)"));
-    }
-    let rating = bonus(world, club_of);
     let own = world.u16(Region::Players15, 15 * usize::from(id));
-    let mut v = own.min(rating) as u8;
+    // [confirmed: listing 85E6-860F; Gate A's measurement] the minimum is of the two words zero-extended. For a club
+    // byte 0 (an empty place's player 0) `4A37(0)` reads words before the club block, which this rebuild does not hold;
+    // its result is at least 16, so a word of 0 is the minimum whatever it reads
+    let least = match club_of {
+        0 if own == 0 => 0,
+        1..=176 => own.min(bonus(world, club_of)),
+        _ => return Err(Unported("1B55:4A37 (the player's club out of range)")),
+    };
+    let mut v = least as u8;
     match p8(1) {
         a if a > 18 => v = v.wrapping_add(0x20),
         18 => v = v.wrapping_add(0x10),

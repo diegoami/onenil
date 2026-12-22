@@ -49,6 +49,8 @@ def states(n, seed):
                 if pid:
                     classes[pid] = plan[k]
         players = []
+        # in about half the states every player in a squad is fit, so a line-up is refused for its make-up alone (an empty place)
+        fit = rng.random() < 0.5
         for pid in range(1, 32):
             club = A if pid <= 15 else B
             p8 = [club, rng.choice([16, 17, 18, 19, 20, 33]), rng.randrange(256), rng.randrange(256), rng.randrange(120), rng.randrange(120),
@@ -58,6 +60,8 @@ def states(n, seed):
             p15[7] = rng.choice([0, 10, 50, 99, 0x7F, 0x80, 0xFF])
             p15[8] = rng.choice([100, 100, 100, 100, 100, 1, 0, 0x80])
             p15[0xB] = rng.choice([0, 0, 0, 0, 0, 0, 0x80, 0x20, 0x04, 0x02, 0x01])
+            if fit:
+                p15[8], p15[0xB] = 100, 0
             players += p8 + p15
         staff = [rng.randrange(256) for _ in range(4)]
         levels = [rng.choice([0, 0, 1, 64]), rng.choice([0, 0, 1, 64])]

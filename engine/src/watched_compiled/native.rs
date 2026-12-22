@@ -20,6 +20,11 @@ const SCREENS: [(usize, usize); 8] = [
     (0xDD60, 0x93000),
 ];
 const DS_LEN: usize = 0x10000;
+const CODE_BASE: u16 = 0xD79C;
+/// [confirmed: F236, F419] `DS:F872`, the video state the start writes (`24BC:19ED`), read by the text output: it
+/// changes what is drawn, not what is computed (tried by hand with 0 and with 1: a shoot-out's draws and saved image
+/// are the same; no test holds this).
+const VIDEO_STATE: usize = 0xF872;
 
 /// One far block of the machine.
 pub struct Block {
@@ -33,17 +38,36 @@ pub struct Block {
 pub enum Routine {
     /// `0AB9:DBC6`: the extra event of a match step (F361); near, `ret 2`.
     ExtraEvent,
+    /// `0AB9:7E73` and `7EBE` (F276): the two halves of extra time.
+    ExtraFirst,
+    ExtraSecond,
+    /// `0AB9:8434` (F276): the penalty shoot-out; near, no argument.
+    ShootOut,
+    /// `0AB9:7CD4` (F273), `7D53` (F279) and `B42E` (F326): the end of a watched match.
+    Slot,
+    Pause,
+    Best,
 }
 
 /// What a run cannot know and the machine must say.
 pub struct Cells<'a> {
+    /// [designed: owner, 2026-12-19, rule 17] The code segments of the player's own executable (its load image up to the
+    /// data segment): the routines read their text constants from them.
+    pub code: &'a [u8],
     /// Data segment ranges `(from, to)` that nothing in the machine holds.
     pub unknown: &'a [(usize, usize)],
     /// `(block slot, offset)` of the byte the pointer `DS:D0C0` names.
     pub mode: (u16, usize),
 }
 
+/// The bytes of the screen pages as `ds` carries them, after the data segment.
+pub const SCREENS_LEN: usize = PAGES.len() * PAGE_LEN;
+const PAGE_LEN: usize = 4000;
+
 /// A run's draws, or why it stopped (`blocks` and `ds` are then left as they were).
+///
+/// `ds` is the data segment; where it is followed by `SCREENS_LEN` more bytes, those are the screen pages,
+/// carried from one run to the next: the original keeps its drawn pitch in them and the match reads it.
 pub fn run(
     routine: Routine,
     ds: &mut [u8],
@@ -68,14 +92,28 @@ pub fn run(
         places.push(at);
         at = (at + b.bytes.len() + 15) & !15;
     }
-    for page in PAGES {
-        for i in 0..2000 {
-            image[page + 2 * i] = b' ';
-            image[page + 2 * i + 1] = 7;
+    // [designed: T207] a page not carried yet is a blank text screen
+    let carried = ds.len() >= DS_LEN + SCREENS_LEN && ds[DS_LEN + 1] != 0;
+    for (k, page) in PAGES.into_iter().enumerate() {
+        if carried {
+            let from = DS_LEN + k * PAGE_LEN;
+            image[page..page + PAGE_LEN].copy_from_slice(&ds[from..from + PAGE_LEN]);
+        } else {
+            for i in 0..PAGE_LEN / 2 {
+                image[page + 2 * i] = b' ';
+                image[page + 2 * i + 1] = 7;
+            }
+            image[page + 0x90E] = 9;
         }
-        image[page + 0x90E] = 9;
-        known[page..page + 4000].fill(true);
+        known[page..page + PAGE_LEN].fill(true);
     }
+    // a segment of the listing lives at `code_base + segment`
+    let code_at = 16 * usize::from(CODE_BASE);
+    if code_at + cells.code.len() > LEN {
+        return Err("the code segments do not fit".into());
+    }
+    image[code_at..code_at + cells.code.len()].copy_from_slice(cells.code);
+    known[code_at..code_at + cells.code.len()].fill(true);
     // the cells this entry writes: the machine's own bytes come back afterwards
     let mut injected: Vec<(usize, usize)> = Vec::new();
     let mut put = |off: usize, v: &[u8]| {
@@ -108,6 +146,11 @@ pub fn run(
         put(off, &[0, 0]);
     }
     put(0xF91F, &[0]);
+    // [designed] the runtime's screen state the start writes (F403: `24BC:19ED`, `1EEE`), read by the shoot-out's text
+    // output; both 0 and 1 were tried on a shoot-out: the same draws and saved image
+    for off in [VIDEO_STATE, 0xDE1E, 0xDE20, 0xE0DC, 0xE0DE, 0xDE82] {
+        put(off, &[0, 0]);
+    }
     // [confirmed: F261 item 4, F289] `DS:A52A` is the processor flag of the runtime's long multiply: both
     // its paths give the same low 32 bits, so its value does not matter
     put(0xA52A, &[0]);
@@ -119,7 +162,7 @@ pub fn run(
     c.known = known;
     c.flat_memory = true;
     c.inner_sites = true;
-    c.code_base = 0xD79C;
+    c.code_base = CODE_BASE;
     c.r[9] = c.code_base.wrapping_add(0x0AB9);
     c.r[11] = 0;
     c.r[10] = 0xB000;
@@ -131,6 +174,13 @@ pub fn run(
         Routine::ExtraEvent => c
             .push(0)
             .and_then(|()| c.invoke(match_graph::p_0ab9_dbc6, false, 0x0AB9, 0xDBC6, 0xDFEC)),
+        // `E008`'s calls; the return address is the listing's next instruction
+        Routine::ExtraFirst => c.invoke(match_graph::p_0ab9_7e73, false, 0x0AB9, 0x7E73, 0xE0B6),
+        Routine::ExtraSecond => c.invoke(match_graph::p_0ab9_7ebe, false, 0x0AB9, 0x7EBE, 0xE0B9),
+        Routine::ShootOut => c.invoke(match_graph::p_0ab9_8434, false, 0x0AB9, 0x8434, 0xE101),
+        Routine::Slot => c.invoke(match_graph::p_0ab9_7cd4, false, 0x0AB9, 0x7CD4, 0xE1A5),
+        Routine::Pause => c.invoke(match_graph::p_0ab9_7d53, false, 0x0AB9, 0x7D53, 0xE1A8),
+        Routine::Best => c.invoke(match_graph::p_0ab9_b42e, false, 0x0AB9, 0xB42E, 0xE1AB),
     };
     if let Err(e) = result {
         return Err(match c.missing.get() {
@@ -145,6 +195,12 @@ pub fn run(
     ds[..DS_LEN].copy_from_slice(&c.e.image[0..DS_LEN]);
     for (o, v) in keep {
         ds[o..o + v.len()].copy_from_slice(&v);
+    }
+    if ds.len() >= DS_LEN + SCREENS_LEN {
+        for (k, page) in PAGES.into_iter().enumerate() {
+            let to = DS_LEN + k * PAGE_LEN;
+            ds[to..to + PAGE_LEN].copy_from_slice(&c.e.image[page..page + PAGE_LEN]);
+        }
     }
     for (b, &a) in blocks.iter_mut().zip(&places) {
         let n = b.bytes.len();
