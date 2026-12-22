@@ -54,6 +54,10 @@ pub struct Report {
 
 /// The routines the matchday calls that other tasks port. The defaults refuse with the routine's address.
 pub trait Hooks {
+    /// `DS:D142[1]`, `[2]`: the best player of each human manager's last match (`0AB9:B42E`), 0 when none was watched.
+    fn best_players(&mut self) -> [u16; 2] {
+        [0, 0]
+    }
     /// `0AB9:E5EF(shown)`: the preparation of a fixture; returns the match gate `DS:D6DD`.
     fn prepare(
         &mut self,
