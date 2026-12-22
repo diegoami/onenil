@@ -4,7 +4,7 @@
 //! Not reproduced (screens, sound, interrupts): `232A:022E`, the screen copies `26C9:0A12`, `1998:00CD`. `045C` keeps its own writes (`pause::line_up_screen`, F383).
 use crate::week::computer_team;
 use crate::week::generated::{self, Entry};
-use crate::week::match_play::drive;
+use crate::week::match_play::{drive, event};
 use crate::week::pause::line_up_screen;
 use crate::week::team_screen::team_screen;
 use crate::{GameRng, Unported};
@@ -87,8 +87,15 @@ pub fn second_half(
     world.set_u8(Region::Clubs58, at, (score[1] << 4).wrapping_add(score[0]));
     // [confirmed: F327 item 3] a drawn leg: extra time, then the shoot-out
     if ds[0x0D2A] != 0 && decider(world, club, week)? {
-        generated::run(world, ds, rng, Entry::ExtraFirst)?;
-        generated::run(world, ds, rng, Entry::ExtraSecond)?;
+        // with `D074` set the halves are the short form's driver, the ports; the watched form runs from the generated code
+        if ds[0xD074] == 0 {
+            generated::run(world, ds, rng, Entry::ExtraFirst)?;
+            generated::run(world, ds, rng, Entry::ExtraSecond)?;
+        } else {
+            for first in [true, false] {
+                extra_start(world, ds, rng, first, team_screen, drive)?;
+            }
+        }
         let score = [ds[0xD0C5], ds[0xD0C4]];
         ds[0xD086] = score[0];
         ds[0xD087] = score[1];
@@ -122,6 +129,43 @@ fn winner(world: &mut GuestWorld, ds: &[u8], club: u8, week: u8) {
     };
     let venue = world.u8(Region::Clubs174, at);
     world.set_u8(Region::Clubs174, at, (venue & 0x0F).wrapping_add(0x80));
+}
+
+/// The team screen and the match driver as the extra time's starts call them (the differential puts markers here).
+pub type Screen = fn(&mut GuestWorld, &mut [u8]) -> Result<(), Unported>;
+pub type Driver = fn(&mut GuestWorld, &mut [u8], &mut GameRng) -> Result<(), Unported>;
+
+/// [confirmed: F276 item 1, `seg_0AB9_13.asm` 7E73-7EEF] `0AB9:7E73` (`first`) and `7EBE`, the two starts of the extra
+/// time: the first sets the clock (31 minutes left, 89 played, the half ending at 15) and posts the event `3E`
+/// (`1E14`); both set `D0BA`, open the team screen when `D1CB` (O10), take the kick-off record and run `7C3F`.
+pub fn extra_start(
+    world: &mut GuestWorld,
+    ds: &mut [u8],
+    rng: &mut GameRng,
+    first: bool,
+    screen: Screen,
+    driver: Driver,
+) -> Result<(), Unported> {
+    if first {
+        set_word(ds, 0xD0AE, 0x1F);
+        set_word(ds, 0xD0B2, 0x59);
+        ds[0xD0B9] = 0;
+        ds[0xD0AC] = 0x0F;
+        set_word(ds, 0xD0B0, 0);
+        event(world, ds, 1, 0, 0, 0x3E);
+    }
+    ds[0xD0BA] = 1;
+    if ds[0xD1CB] != 0 {
+        screen(world, ds)?;
+    }
+    // `7E73` takes the side `D0AD`, `7EBE` the other
+    let side = if first {
+        isize::from(ds[0xD0AD] as i8)
+    } else {
+        isize::from(ds[0xD0AD] == 0)
+    };
+    ds[0xD09F] = ds[(0x0D56isize + side) as usize & 0xFFFF].wrapping_add(10);
+    driver(world, ds, rng)
 }
 
 /// `0AB9:B570()` (F369): each player takes the form the match left in `DS:D197`; a player of kind 0xD who did not score and whose score word is below 5000 loses 3.
