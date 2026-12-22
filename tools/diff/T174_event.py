@@ -9,6 +9,7 @@ The port answers the same payloads through `week::match_play::diff`.
 import importlib.util
 import random
 from pathlib import Path
+import traps  # the shared trap helper (tools/diff/traps.py)
 
 TASK = "T174-0F94"
 RULE = "week::match_play"
@@ -17,8 +18,12 @@ MUTATION = ("season/src/week/match_play.rs", "&& word(ds, rec + 3) == b", "&& wo
 
 DS, SS = 0x2864, 0x9000
 SEG = {"recs": 0xA000}
-HOLE = 0xF000
 A, B = 3, 9
+
+
+def trap_addresses(root):
+    """The return addresses this spec halts on, as (segment, offset); `tools/test_diff_traps.py` checks them against the listing."""
+    return [(0x0AB9, traps.near(root, 0x0AB9))]
 
 
 def states(n, seed):
@@ -69,7 +74,8 @@ class Machine:
         for a, b in image.items():
             uc.mem_write(a, bytes([b]))
         uc.mem_write(0x0AB9 * 16 + 0x09BD, b"\xc2\x06\x00")
-        uc.mem_write(0x0AB9 * 16 + HOLE, b"\xf4")
+        self.hole = traps.near(root, 0x0AB9)
+        uc.mem_write(0x0AB9 * 16 + self.hole, b"\xf4")
         self.uc = uc
 
     def run(self, v):
@@ -95,10 +101,10 @@ class Machine:
             sp -= 2
             uc.mem_write(SS * 16 + sp, word.to_bytes(2, "little"))
         sp -= 2
-        uc.mem_write(SS * 16 + sp, HOLE.to_bytes(2, "little"))
+        uc.mem_write(SS * 16 + sp, self.hole.to_bytes(2, "little"))
         for reg, val in ((X.UC_X86_REG_SS, SS), (X.UC_X86_REG_SP, sp), (X.UC_X86_REG_DS, DS), (X.UC_X86_REG_ES, DS), (X.UC_X86_REG_CS, 0x0AB9), (X.UC_X86_REG_BP, 0)):
             uc.reg_write(reg, val)
-        uc.emu_start(0x0AB9 * 16 + 0x0F94, 0x0AB9 * 16 + HOLE, count=200000)
+        uc.emu_start(0x0AB9 * 16 + 0x0F94, 0x0AB9 * 16 + self.hole, count=200000)
         return " ".join(bytes(uc.mem_read(ds + at, n)).hex() for at, n in ((0xD146, 80), (0xD1C0, 4), (0x0380, 2), (0xA530, 56), (0xD09A, 4)))
 
 
