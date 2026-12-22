@@ -1,6 +1,6 @@
 //! [confirmed: archaeology F324 (`0AB9:DB68`, `1998:0B76`; T329; `seg_0AB9_20.asm` DB68-DBC5, `seg_1998_02.asm` 0B76-0B99)] The pause prompt of a shown match and the substitution allowance.
 //! - `DB68()`: nothing when `DS:D074` is non-zero, or the word `DS:D0AE` is 0, or `DS:D0B9` is non-zero. Otherwise, with `DS:D0B8` non-zero (a hold): `DS:D074` := 1, `DS:D075` := 1, `DS:D1CC` := 0 and `1998:045C(0, 1)`
-//!   (F383: the match screen, not ported here: `Unported`); without it: the prompt (`232A:041B`, a display) is shown when `DS:D1CC` is 0 and `DS:D1CC` := 1 in either case.
+//!   (F383: the line-up screen, `line_up_screen`); without it: the prompt (`232A:041B`, a display) is shown when `DS:D1CC` is 0 and `DS:D1CC` := 1 in either case.
 //! - `1998:0B76()`: `DS:D6DD + 0xB + DS:0D58[the signed byte DS:D6DD]` (a word).
 use crate::Unported;
 
@@ -22,11 +22,18 @@ pub fn pause_prompt(ds: &mut [u8]) -> Result<(), Unported> {
         ds[0xD074] = 1;
         ds[0xD075] = 1;
         ds[0xD1CC] = 0;
-        return Err(Unported("1998:045C"));
+        line_up_screen(ds);
+        return Ok(());
     }
     // the prompt (a display) when `D1CC` is 0
     ds[0xD1CC] = 1;
     Ok(())
+}
+
+/// [confirmed: F383 (`1998:045C`, T388): "the routine's own writes are two"] the line-up screen: `DS:DD64` := 4 and `DS:DE88` := 0; the screen it builds is display (the shell's), and what its stubbed callees do is not read.
+pub fn line_up_screen(ds: &mut [u8]) {
+    ds[0xDD64..0xDD66].copy_from_slice(&4u16.to_le_bytes());
+    ds[0xDE88] = 0;
 }
 
 /// `1998:0B76()`: the substitutions' count of the match (a word).
@@ -38,7 +45,7 @@ pub fn substitutions(ds: &[u8]) -> u16 {
 }
 
 /// The rule differential's entry (`tools/diff_rules.py`; the spec is `tools/diff/T174_pause.py`): `pause`, then `D074 D075 D0AE(2) D0B9 D0B8 D1CC D6DD` and the 256 bytes from `0D58 - 128`; the answer is
-/// `D074 D075 D1CC` and `0B76`'s word, or `unported` at the hold.
+/// `D074 D075 D1CC` and `0B76`'s word.
 pub fn diff(input: &str) -> Option<String> {
     let mut words = input.split_whitespace();
     if words.next()? != "pause" {
@@ -64,7 +71,7 @@ pub fn diff(input: &str) -> Option<String> {
     }
     let count = substitutions(&ds);
     if pause_prompt(&mut ds).is_err() {
-        return Some("unported".into());
+        return None;
     }
     Some(format!(
         "{} {} {} {}",
