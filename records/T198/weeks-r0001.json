@@ -1,0 +1,59 @@
+{
+ "pin": "0b8565b1b31432bd286cd6d908b0e7c960b02b8e",
+ "setting_after_sha256": "b246c62ff3b39c1e0bec42b30eb192a712bea01f8ee38035699424e1c2b7aa12",
+ "source": "saves/post-league30/SAVE1.1-0",
+ "source_sha256": "b246c62ff3b39c1e0bec42b30eb192a712bea01f8ee38035699424e1c2b7aa12",
+ "start_state_sha256": "cf7eb2d04211ba883219dc2418b60410ff0fdd473eeb5d40698288414905779f",
+ "team_policy": "first-eligible-remaining-v2",
+ "watch": 0,
+ "weeks": [
+  {
+   "draws": 9260,
+   "image_sha256": "513b1e2b745af2524c6b80e4621c40eeb20ba31afd2e93f4407543042b4c6341",
+   "seconds": 74,
+   "trace_sha256": "c4f9dcd5534d43305bfba1455cc2730ec0f83f699768b554a248cb512cc0a5b0",
+   "week": 1,
+   "week_byte": 57
+  },
+  {
+   "draws": 10686,
+   "image_sha256": "f6b0f07dae4d76047a8fe975abb970683f6f9bdbf426e363c1522f9474f0748e",
+   "seconds": 6,
+   "trace_sha256": "db287ac0a7e4262c1cd0a9a12e25cfa481e41c3a634dcfcd1d63d6f10c7a50b6",
+   "week": 2,
+   "week_byte": 0
+  },
+  {
+   "draws": 23052,
+   "image_sha256": "449be06447b3297dcdec7c40c6b43de14f2eecafda0987794eb75da8b7bc3c58",
+   "seconds": 71,
+   "trace_sha256": "4e5d7d239e8f6269eb2f7008fff0e5b4bfb56a68cf5c2481a0d44762f7925b1a",
+   "week": 3,
+   "week_byte": 1
+  },
+  {
+   "draws": 23181,
+   "image_sha256": "ac4b3b3d67ac528588097ece62280c5c14845b8fe0fc0f99eb8ab1a496f7597b",
+   "seconds": 48,
+   "trace_sha256": "b5b79f1159e7dc81fa862325f4c897360120440af345d971cd6a02237dfa857c",
+   "week": 4,
+   "week_byte": 2
+  },
+  {
+   "draws": 22762,
+   "image_sha256": "515db31e278b0eb4f53e8e740d0cc908462bb82ae2595e2425ef9581498f1ddc",
+   "seconds": 39,
+   "trace_sha256": "f4bab3d5ce5ee1356f4d0e4d8ca194162ac76c2f8bcd56feeb551fc838794e58",
+   "week": 5,
+   "week_byte": 3
+  },
+  {
+   "draws": 22915,
+   "image_sha256": "21207ae99d2c4d56381469a66c4ebec50f20314052528ab36a3b5fdb6d9eb5fe",
+   "seconds": 48,
+   "trace_sha256": "844eed1796de4e7c1ba5856c411fc19cd5c2aafaf85748c7de4b15b1d6441808",
+   "week": 6,
+   "week_byte": 4
+  }
+ ]
+}

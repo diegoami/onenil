@@ -42,6 +42,7 @@ pub mod squad_pass;
 pub mod staff_ratings;
 pub mod substitute;
 pub mod substitutions;
+pub mod team_repair;
 pub mod team_screen;
 pub mod team_setup;
 pub mod watched;
