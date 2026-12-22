@@ -125,12 +125,23 @@ def describe(week, d):
     return f"week {week}: first differing byte in {d['block']} at offset {d['offset']}, owner {d['owner']}"
 
 
-def run_native(source, weeks, out_dir):
+def oracle_watch(record, asked=None):
+    """[T182] The Watch match setting of the oracle run that made the traces: the record's, never assumed. `asked` (`--watch`) must agree."""
+    watch = json.loads(Path(record).read_text())["watch"]
+    if watch not in (0, 1):
+        raise SystemExit(f"compare_week: {record} names no Watch match setting (watch = {watch!r})")
+    if asked is not None and asked != watch:
+        raise SystemExit(f"compare_week: --watch {asked} differs from the oracle record's {watch} ({record})")
+    return watch
+
+
+def run_native(source, weeks, out_dir, watch):
     league = next(p for p in (CACHE / "One-Nil96").glob("*.DAT") if p.read_bytes()[:3] == (CACHE / source).read_bytes()[:3])
     subprocess.run(["cargo", "build", "--release", "--locked", "--manifest-path", str(REPO / "season/Cargo.toml"),
                     "--example", "week"], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     exe = REPO / "season/target/release/examples/week"
-    text = subprocess.run([str(exe), str(CACHE / source), str(league), "--weeks", str(max(weeks)), "--image-out", str(out_dir)],
+    text = subprocess.run([str(exe), str(CACHE / source), str(league), "--weeks", str(max(weeks)), "--image-out", str(out_dir),
+                           "--watch", str(watch)],
                           capture_output=True, text=True, check=True).stdout
     result, cur = [], None
     for line in text.splitlines():
@@ -186,6 +197,15 @@ def self_test():
                 fields=OWNERS["T169"]["fields"])
     assert (d["block"], d["offset"], d["owner"]) == ("R32", 4, "T169"), d
     assert compare({"draws": [], "stop": None, "image": bytes(n)}, {"draws": [], "image": bytes(n)}) is None
+    # the Watch setting comes from the oracle record, and a --watch that disagrees is refused
+    assert oracle_watch(REPO / "records/T168/week-r0001.json") == 0
+    assert oracle_watch(REPO / "records/T168/week-r0001.json", 0) == 0
+    try:
+        oracle_watch(REPO / "records/T168/week-r0001.json", 1)
+    except SystemExit:
+        pass
+    else:
+        raise AssertionError("a --watch that differs from the record was accepted")
     print("self-test PASS")
     return 0
 
@@ -197,8 +217,10 @@ def main():
     ap.add_argument("--weeks", default="1-4")
     ap.add_argument("--owner")
     ap.add_argument("--fields")
-    ap.add_argument("--watch", type=int, choices=[0, 1], default=0,
-                    help="Watch match of the oracle's run (the traces on disk are tools/week_oracle.py's; 0 is what T167 pinned)")
+    ap.add_argument("--watch", type=int, choices=[0, 1],
+                    help="Watch match of the oracle's run; default the oracle record's, and it must agree with it")
+    ap.add_argument("--oracle-record", default=str(REPO / "records/T168/week-r0001.json"),
+                    help="the record of the oracle run whose traces are compared (names its Watch match setting)")
     ap.add_argument("--record", help="write the first divergence (or the equal weeks) as a record, e.g. records/T182/first-divergence-r0001.json")
     a = ap.parse_args()
     if a.self_test:
@@ -210,7 +232,8 @@ def main():
     weeks = list(range(int(lo), int(hi or lo) + 1))
     out = CACHE / "oracle" / "T168-native"
     out.mkdir(parents=True, exist_ok=True)
-    native = run_native(a.source, weeks, out)
+    a.watch = oracle_watch(a.oracle_record, a.watch)
+    native = run_native(a.source, weeks, out, a.watch)
     fields = OWNERS[a.fields]["fields"] if a.fields else None
     worst, rows = None, []
     for w in weeks:
