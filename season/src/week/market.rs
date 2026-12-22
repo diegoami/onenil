@@ -302,8 +302,11 @@ pub fn sell(
 pub fn run(world: &mut GuestWorld, rng: &mut GameRng, _inputs: &Inputs) -> Result<(), Unported> {
     let nt = PlayerTables::from_world(world).ok_or(Unported("DS:1313 (no 1-0.EXE attached)"))?;
     let t = Tables::from_world(world).ok_or(Unported("DS:A262 (no 1-0.EXE attached)"))?;
-    let list = contracts::weekly_pass(world, rng, &nt, &mut |_, _, _, _| {
-        Err(Unported("01EF:0000"))
+    let wages = super::finance::WageTables::from_world(world)
+        .ok_or(Unported("DS:9828 (no 1-0.EXE attached)"))?;
+    // [confirmed: F193, F207] the human managers' branch `01EF:0000` is `human_contracts::human_branch` (T191)
+    let list = contracts::weekly_pass(world, rng, &nt, &mut |w, r, m, _list| {
+        super::human_contracts::human_branch(w, r, &wages, m)
     })?;
     let league = LeagueBytes::from_world(world);
     for pid in list {

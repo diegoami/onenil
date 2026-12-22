@@ -370,3 +370,20 @@ fn the_formation_string_is_read_by_its_own_length_byte() {
         );
     }
 }
+
+/// [confirmed: F193, F207] the pipeline's market step runs the human managers' branch `01EF:0000` (`human_contracts::human_branch`): the contract counter of a
+/// player of the human's club goes down by one. It failed before with `Unported("01EF:0000")`, whenever there was a human manager.
+#[test]
+fn the_market_step_runs_the_human_managers_branch() {
+    let mut w = blank_world().with_exe(Arc::new(Exe::synthetic(&[])));
+    w.set_u8(Region::State, 3, 1); // one manager
+    w.set_u8(Region::HumanClubs, 0, 2);
+    w.set_u16(Region::Clubs62, rec(2, 0), 7);
+    w.set_u8(Region::Players15, 15 * 7 + 0xC, 40); // the contract counter
+    onenil_season::week::market::run(&mut w, &mut guest_rng(), &Inputs::default()).unwrap();
+    assert_eq!(
+        w.u8(Region::Players15, 15 * 7 + 0xC),
+        39,
+        "one week off the contract"
+    );
+}
