@@ -229,6 +229,15 @@ def diagnostic_source(week, oracle_dir, out, source):
     return folder / "SAVE1.1-0", folder
 
 
+def week_range(text):
+    """The weeks `--weeks` asks for; an empty or backward range compares nothing, so it is refused."""
+    lo, _, hi = text.partition("-")
+    weeks = list(range(int(lo), int(hi or lo) + 1))
+    if not weeks:
+        raise SystemExit(f"compare_week: --weeks {text} names no week")
+    return weeks
+
+
 def exit_status(native, worst, owner=None):
     """1 when a native week stopped, whoever owns the stop; else 1 for a divergence (with `owner`, only that task's)."""
     if any(week.get("stop") for week in native):
@@ -261,6 +270,13 @@ def self_test():
     other = {"kind": "draw", "owner": "T174"}
     assert exit_status([ok], other, "T171") == 0 and exit_status([ok], other, "T174") == 1 and exit_status([ok], other) == 1
     assert exit_status([ok], None, "T171") == 0
+    assert week_range("3") == [3] and week_range("1-4") == [1, 2, 3, 4]
+    try:
+        week_range("57-0")
+    except SystemExit:
+        pass
+    else:
+        raise AssertionError("an empty week range was accepted")
     # one draw differs in value: reported at its index, owned by the site's task
     a = {"draws": [(0, 16, 7, chain[0]), (1, 16, 99, chain[0])], "stop": None, "image": None}
     d = compare(a, {"draws": [(0, 16, 7, chain), (1, 16, 11, chain)], "image": None})
@@ -370,8 +386,7 @@ def main():
     if not (CACHE / a.source).is_file() or not list(oracle_dir.glob("trace-*.jsonl")):
         print("skipped: no originals, or tools/week_oracle.py has not run (ONENIL_ORIGINALS)")
         return 0
-    lo, _, hi = a.weeks.partition("-")
-    weeks = list(range(int(lo), int(hi or lo) + 1))
+    weeks = week_range(a.weeks)
     out.mkdir(parents=True, exist_ok=True)
     source = a.source
     if a.from_week:
