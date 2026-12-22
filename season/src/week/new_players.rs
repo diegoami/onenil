@@ -144,7 +144,8 @@ fn rating_window(
 ) -> u8 {
     let ra = rng.draw(image, 3, "1B55:53A0") as i32;
     let rb = rng.draw(image, 3, "1B55:53A0") as i32;
-    let mut r = i32::from(t.rating_base[kp]) + rb - ra;
+    // [confirmed: F451 item 2] the byte is stored first (`& 0xFF`), the loop then raises it to `age - 6`
+    let mut r = (i32::from(t.rating_base[kp]) + rb - ra) & 0xFF;
     while r + 6 < i32::from(age) {
         r += 1;
     }

@@ -10,6 +10,7 @@ avoided. The data segment is archaeology's committed hex listing. The port answe
 import importlib.util
 import random
 from pathlib import Path
+import traps  # the shared trap helper (tools/diff/traps.py)
 
 TASK = "T174-1539"
 RULE = "week::team_setup"
@@ -18,12 +19,16 @@ MUTATION = ("season/src/week/team_setup.rs", "second > first", "second >= first"
 
 DS, SS = 0x2864, 0x9000
 SEG = {"recs": 0xA000, "p8": 0x4000, "p15": 0x5000, "state": 0xC000}
-HOLE = 0xF000
 A, B = 3, 9
 CELLS = [(0xCCEF, 25 * 23), (0xD6E4, 4), (0x0D56, 2), (0x09F6, 6), (0x09FB, 48), (0xD1CE, 2), (0x0D18, 1), (0x0D29, 1), (0xCF5E, 2), (0xCF68, 2), (0xCF5C, 20)]
 # the screen calls of `B6BD`'s menu (address, the bytes its own `retf n` pops); `24BC:0C58` answers no key (`xor ax, ax; retf`)
 STUBS = [((0x26C9, 0x0A12), 10), ((0x232A, 0x052F), 8), ((0x1B55, 0x0EE3), 6), ((0x1B55, 0x1FF1), 6), ((0x0AB9, 0x95B3), 2), ((0x232A, 0x0203), 6), ((0x232A, 0x041B), 14), ((0x232A, 0x039D), 12),
          ((0x24BC, 0x19A6), 2), ((0x232A, 0x0EC4), 6)]
+
+
+def trap_addresses(root):
+    """The return addresses this spec halts on, as (segment, offset); `tools/test_diff_traps.py` checks them against the listing."""
+    return [(0x0AB9, traps.near(root, 0x0AB9))]
 
 
 def states(n, seed):
@@ -100,7 +105,8 @@ class Machine:
         uc.mem_map(0, 0x100000)
         for a, b in image.items():
             uc.mem_write(a, bytes([b]))
-        uc.mem_write(0x0AB9 * 16 + HOLE, b"\xf4")
+        self.hole = traps.near(root, 0x0AB9)
+        uc.mem_write(0x0AB9 * 16 + self.hole, b"\xf4")
         for (seg, off), n in STUBS:
             uc.mem_write(seg * 16 + off, b"\xca" + n.to_bytes(2, "little"))
         uc.mem_write(0x24BC * 16 + 0x0C58, b"\x31\xc0\xcb")
@@ -134,11 +140,11 @@ class Machine:
             at += n
         uc.mem_write(SS * 16, bytes(0x10000))
         sp = 0xFFF0 - 2
-        uc.mem_write(SS * 16 + sp, HOLE.to_bytes(2, "little"))
+        uc.mem_write(SS * 16 + sp, self.hole.to_bytes(2, "little"))
         for reg, val in ((X.UC_X86_REG_SS, SS), (X.UC_X86_REG_SP, sp), (X.UC_X86_REG_DS, DS), (X.UC_X86_REG_ES, DS),
                          (X.UC_X86_REG_CS, 0x0AB9), (X.UC_X86_REG_BP, 0)):
             uc.reg_write(reg, val)
-        uc.emu_start(0x0AB9 * 16 + 0x1539, 0x0AB9 * 16 + HOLE, count=5_000_000)
+        uc.emu_start(0x0AB9 * 16 + 0x1539, 0x0AB9 * 16 + self.hole, count=5_000_000)
         return " ".join(bytes(uc.mem_read(ds + lo, n)).hex() for lo, n in ((0xCCEF, 25 * 23), (0xCF5E, 2), (0xCF68, 2), (0xCF5C, 20)))
 
 

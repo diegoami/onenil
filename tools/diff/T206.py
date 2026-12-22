@@ -12,6 +12,7 @@ generator `232A:076D` is a stub (the game's LCG, seeded by the payload).
 import importlib.util
 import random
 from pathlib import Path
+import traps  # the shared trap helper (tools/diff/traps.py)
 
 TASK = "T206"
 RULE = "new_game"
@@ -24,7 +25,6 @@ FAR_HOLE = 0xF000
 SEED_AT = 0xE000          # the seed word the pointer DS:DE84 names
 IDS = 3520
 TABLES = ((0x0D80, 0x0DA8), (0x12C0, 0x12E8), (0x1310, 0x1320), (0x9400, 0x95D0), (0xA260, 0xA270))
-NEAR_HOLE = 0x3000
 STAFF = 1001
 
 
@@ -36,6 +36,11 @@ def players_state(rng):
         age = rng.choice([0, 0, rng.randrange(16, 40), rng.randrange(16, 40), rng.randrange(1, 255)])
         blob += bytes([age, rng.randrange(1, 256)])
     return "players %s" % bytes(blob).hex()
+
+
+def trap_addresses(root):
+    """The return addresses this spec halts on, as (segment, offset); `tools/test_diff_traps.py` checks them against the listing."""
+    return [(0x01EF, traps.near(root, 0x01EF)), (FAR_HOLE, 0)]
 
 
 def states(n, seed):
@@ -85,7 +90,8 @@ class Machine:
         uc.mem_map(0, 0x100000)
         for a, b in image.items():
             uc.mem_write(a, bytes([b]))
-        uc.mem_write(0x1EF * 16 + NEAR_HOLE, b"\xf4")
+        self.near_hole = traps.near(root, 0x01EF)
+        uc.mem_write(0x1EF * 16 + self.near_hole, b"\xf4")
         uc.mem_write(FAR_HOLE * 16, b"\xf4")
         self.rng_at = 0x232A * 16 + 0x076D
         uc.mem_write(self.rng_at, b"\xca\x02\x00")
@@ -149,11 +155,11 @@ class Machine:
             uc.mem_write(SEG[seg] * 16, bytes(mem).ljust(0x10000, b"\0"))
         uc.mem_write(SS * 16, bytes(0x10000))
         sp = 0xFFF0 - 2
-        uc.mem_write(SS * 16 + sp, NEAR_HOLE.to_bytes(2, "little"))
+        uc.mem_write(SS * 16 + sp, self.near_hole.to_bytes(2, "little"))
         for reg, v in ((X.UC_X86_REG_SS, SS), (X.UC_X86_REG_SP, sp), (X.UC_X86_REG_DS, DS), (X.UC_X86_REG_ES, DS),
                        (X.UC_X86_REG_CS, 0x1EF), (X.UC_X86_REG_BP, 0)):
             uc.reg_write(reg, v)
-        uc.emu_start(0x1EF * 16 + 0x3CB1, 0x1EF * 16 + NEAR_HOLE, count=60_000_000)
+        uc.emu_start(0x1EF * 16 + 0x3CB1, 0x1EF * 16 + self.near_hole, count=60_000_000)
         out = bytes(uc.mem_read(SEG["recs"] * 16, 176 * 62)) + bytes(uc.mem_read(SEG["dcc8"] * 16, 4 * STAFF))
         return "%d %d" % (self.seed, fnv(out))
 

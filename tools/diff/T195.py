@@ -12,6 +12,7 @@ screens `1FF2` are stubbed), `232F`, `1B55:2A7C`, `24E4` (`23B9`, `24BC:0203`, `
 import importlib.util
 import random
 from pathlib import Path
+import traps  # the shared trap helper (tools/diff/traps.py)
 
 TASK = "T195"
 RULE = "season_end::clubs"
@@ -21,9 +22,13 @@ MUTATION = ("season/src/season_end/clubs.rs", "self.tables.moves[usize::from(e =
 DS, SS = 0x2864, 0x9000
 SEG = {"recs": 0x4000, "state": 0x5000, "ctry": 0x6000, "dcc8": 0x7000, "dcd4": 0x8000, "dccc": 0xA000, "dcd0": 0xB000}
 K = 64
-NEAR_HOLE = 0x3000           # a near return into 01EF where nothing is listed (linear 0x1EF0 + 0x3000)
 FAR_HOLE = 0xF000
 OPS = ["rank", "reorder", "levels", "blend", "step", "staff", "links"]
+
+
+def trap_addresses(root):
+    """The return addresses this spec halts on, as (segment, offset); `tools/test_diff_traps.py` checks them against the listing."""
+    return [(0x01EF, traps.near(root, 0x01EF)), (FAR_HOLE, 0)]
 
 
 def states(n, seed):
@@ -126,7 +131,8 @@ class Machine:
         for a, b in image.items():
             uc.mem_write(a, bytes([b]))
         uc.mem_write(FAR_HOLE * 16, b"\xf4")
-        uc.mem_write(0x1EF * 16 + NEAR_HOLE, b"\xf4")
+        self.near_hole = traps.near(root, 0x01EF)
+        uc.mem_write(0x1EF * 16 + self.near_hole, b"\xf4")
         self.rng_at = 0x232A * 16 + 0x076D
         uc.mem_write(self.rng_at, b"\xca\x02\x00")
         self.screens = 0x1EF * 16 + 0x1FF2
@@ -182,7 +188,7 @@ class Machine:
         near = {"rank": 0x25FD, "blend": 0x232F, "staff": 0x24E4, "links": 0x2B18}
         sp = 0xFFF0
         if op in near:
-            words, cs, ip, stop = [NEAR_HOLE], 0x1EF, near[op], 0x1EF * 16 + NEAR_HOLE
+            words, cs, ip, stop = [self.near_hole], 0x1EF, near[op], 0x1EF * 16 + self.near_hole
         else:                                           # far: 06E8:2B01, 01EF:2142 and 1B55:2A7C (the return offset on top, then the segment)
             words, (cs, ip), stop = [FAR_HOLE, 0], {"reorder": (0x6E8, 0x2B01), "levels": (0x1EF, 0x2142), "step": (0x1B55, 0x2A7C)}[op], FAR_HOLE * 16
         for w in words:
