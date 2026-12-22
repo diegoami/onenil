@@ -152,8 +152,8 @@ fn club_word(world: &GuestWorld, club: usize, at: usize) -> u16 {
     world.u16(Region::Clubs62, 62 * (club - 1) + at)
 }
 
-/// [confirmed: F204 item 1-2] `1B55:265B(club)`: the club record's byte `+0x36`, else byte 5 of the
-/// 8-byte player entry of the club's first word.
+/// [confirmed: F204 items 1-2] the place term inside `1B55:265B(club)`: the club record's byte `+0x36`, else byte 5 of the
+/// 8-byte player entry of the club's first word. `265B` itself answers `0xB1 - rank + 0x10 - ` this (`staff_ratings::value`).
 pub fn place_term(world: &GuestWorld, club: usize) -> i32 {
     let place = world.u8(Region::Clubs62, 62 * (club - 1) + 0x36);
     if place != 0 {

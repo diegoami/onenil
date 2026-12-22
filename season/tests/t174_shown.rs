@@ -65,6 +65,7 @@ fn world(second_human: u8) -> Machine {
     entry(&mut m, 130, 4, [1, 44, 0x11]);
     m.world.set_u8(Region::State, 0, 4);
     m.world.set_u8(Region::State, 1, 2);
+    m.world.set_u8(Region::State, 0xF2, 1); // not the hold: `E1F2` goes on to `E008`
     m.world.set_u8(Region::HumanClubs, 0, 130);
     m.world.set_u8(Region::HumanClubs, 1, second_human);
     // both clubs have a squad whose players belong to them (`8599` reads the club of each player)
@@ -77,6 +78,12 @@ fn world(second_human: u8) -> Machine {
             );
             m.world
                 .set_u8(Region::Players8, 8 * usize::from(first + k), club);
+            // a line-up `D29E` accepts: one goalkeeper (class 0), at most three of any other class, everyone fit
+            let class = if k == 0 { 0 } else { 1 + (k - 1) as u8 % 4 };
+            m.world
+                .set_u8(Region::Players8, 8 * usize::from(first + k) + 6, class);
+            m.world
+                .set_u8(Region::Players15, 15 * usize::from(first + k) + 8, 100);
         }
     }
     // the kit block: club 130 and 44 (three bytes a club at DS:DA93)
@@ -93,6 +100,7 @@ fn run(m: &mut Machine) -> (Result<(), Unported>, Vec<u8>) {
     // the executable's slot-base table `DS:0D56` (the synthetic one holds only the bytes the tests name)
     ds[0x0D56] = 11;
     ds[0x0D57] = 0;
+    ds[0x0D90] = 3; // the panel view (the third, `1B55:3323`)
     let mut rng = guest_rng();
     let r = play(&mut m.world, &mut ds, &mut rng, &fixture());
     (r, ds)
@@ -106,8 +114,8 @@ fn word(ds: &[u8], at: usize) -> u16 {
 fn the_prologue_sets_the_cells_seeds_the_match_and_fills_255_bytes() {
     let mut m = world(44);
     let (r, ds) = run(&mut m);
-    // both clubs are human: the loop passes; `86E9` runs as far as its callees are read and stops at `0AB9:3155`
-    assert_eq!(r, Err(Unported("0AB9:3155")));
+    // both clubs are human: the loop passes; `86E9` runs as far as its callees are read and stops at `0AB9:1C7E`
+    assert_eq!(r, Err(Unported("0AB9:1C7E")));
     assert_eq!(
         (word(&ds, 0xD6E6), word(&ds, 0xD6E4), ds[0x0D2A], ds[0x0D29]),
         (130, 44, 1, 1)
@@ -117,6 +125,10 @@ fn the_prologue_sets_the_cells_seeds_the_match_and_fills_255_bytes() {
     let fill: Vec<u8> = (0..255).map(|_| (l.random(16) - 1) as u8).collect();
     assert_eq!(&ds[0xCF72..0xCF72 + 255], &fill[..]);
     l.random(2); // `86E9`'s coin comes after the 255 draws
+                 // `284E` (F205): two supports (`random(999)` each), then the home stadium's cap (the synthetic league has no stadium: a cap of 0 is below the attendance) `random(50)`
+    l.random(999);
+    l.random(999);
+    l.random(50);
     assert_eq!(m.world.u16(Region::Seed, 0), l.0);
     assert_eq!(word(&ds, 0xD072), 130);
     assert_eq!(
@@ -126,7 +138,14 @@ fn the_prologue_sets_the_cells_seeds_the_match_and_fills_255_bytes() {
     );
     // the other writes: the two words, the kit colours, the two fills
     assert_eq!((word(&ds, 0xD0C4), word(&ds, 0xD0C6)), (0, 0xFFFF));
-    assert!(ds[0xD148..0xD198].chunks(2).all(|w| w == [0x37, 0]));
+    // the kick-off event (`0F94`) adds its weight to one score word of the 80 bytes
+    assert!(
+        ds[0xD148..0xD198]
+            .chunks(2)
+            .filter(|w| *w != [0x37, 0])
+            .count()
+            <= 1
+    );
     assert!(ds[0xD198..0xD1C0].iter().all(|&b| b == 0));
     // `88DA`'s home is `DS:D6E4`, the calendar's opponent (club 44: kit 1, 5, 6), its away `D6E6`, the club (130: kit 1, 2, 3): the first colours clash (1 = 1):
     // the home takes its second colour 5
@@ -164,8 +183,8 @@ fn a_computer_club_is_selected_reset_and_strategised_then_the_match_starts_with_
     let mut m = world(0);
     computer_squad(&mut m, [0, 1, 2, 2, 3, 3, 4, 3, 3, 3, 3]);
     let (r, ds) = run(&mut m);
-    // `86E9` then reaches `164F`, which stops at `0AB9:3155` (F397 is not on archaeology main)
-    assert_eq!(r, Err(Unported("0AB9:3155")));
+    // `86E9` then reaches `164F` and the match as far as `0AB9:1C7E` (Watch match on in the synthetic state)
+    assert_eq!(r, Err(Unported("0AB9:1C7E")));
     // `9EF3` cleared byte +0xA, then `53FB` set its bits by the class: 0, 1, 3, 4: 0x10 + 0x01; 2: 0x10 + 0x20 + 0x02 (hardness 70: no 0x80)
     let bits = |k: u16| {
         m.world
@@ -175,14 +194,19 @@ fn a_computer_club_is_selected_reset_and_strategised_then_the_match_starts_with_
         [bits(0), bits(1), bits(2), bits(6)],
         [0x11, 0x11, 0x32, 0x11]
     );
-    // `86E9`: the five fills and the coin (one `random(2)` after the 255 draws of `19CA`)
-    assert!(ds[0xA530..0xA530 + 0x27D8].iter().all(|&b| b == 0xFF));
+    // `86E9`: the five fills and the coin (one `random(2)` after the 255 draws of `19CA`); the kick-off event then is record 1 of the queue (`DS:0380` = 1)
+    assert_eq!((word(&ds, 0x0380), ds[0xA530]), (1, 0x3B));
+    assert!(ds[0xA537..0xA530 + 0x27D8].iter().all(|&b| b == 0xFF));
     let mut l = Lcg(4 + 58 * 2);
     for _ in 0..255 {
         l.random(16);
     }
     let coin = l.random(2) == 1;
     assert_eq!(ds[0xD0AD], u8::from(coin));
+    // `284E`: two supports and the cap draw
+    l.random(999);
+    l.random(999);
+    l.random(50);
     assert_eq!(m.world.u16(Region::Seed, 0), l.0);
     assert_eq!(&ds[0xD0CC..0xD0D0], &[0, 0, 0, 0]);
 }
@@ -233,4 +257,32 @@ fn the_tail_of_86e9_clears_the_cells_and_flags_a_human_club() {
     m.world.set_u8(Region::HumanClubs, 0, 0);
     start_tail(&m.world, &mut ds);
     assert_eq!(ds[0xD1CB], 0);
+}
+
+#[test]
+fn both_settings_of_watch_match_reach_the_match_and_only_watch_off_runs_the_hold() {
+    // `+0xF2` of the game state is Watch match (F05): 0 runs `DB68`'s hold (F380 item 6) with the line-up screen's own writes (F383), 1 goes straight to `E008`
+    for watch in [0u8, 1] {
+        let mut m = world(44);
+        m.world.set_u8(Region::State, 0xF2, watch);
+        let (r, ds) = run(&mut m);
+        // after the substitution pass and `1D3A`, `7C3F` with `D074` set runs the minute loop to the half and plays both halves; the leg is drawn (status nibble 1), so `D904` asks the two-legged test, whose `1998:022B` maps no first leg for week 4 (F454); with it clear, `1C7E(1)`
+        let stop = if watch == 0 { "1998:022B" } else { "0AB9:1C7E" };
+        assert_eq!(r, Err(Unported(stop)), "watch {watch}");
+        let held = (ds[0xD074], ds[0xD075], ds[0xDD64]) == (1, 1, 4);
+        assert_eq!(held, watch == 0, "watch {watch}");
+    }
+}
+
+#[test]
+fn an_undrawn_shown_match_is_played_to_the_end_and_leaves_its_score() {
+    let mut m = world(44);
+    entry(&mut m, 130, 4, [1, 44, 0x01]); // the status nibble 0: no leg to decide
+    m.world.set_u8(Region::State, 0xF2, 0);
+    let (r, ds) = run(&mut m);
+    assert_eq!(r, Ok(()));
+    // `E008`'s result: `D086` is `D0C4` swapped, and the week's score byte of the club holds both
+    assert_eq!((ds[0xD086], ds[0xD087]), (ds[0xD0C5], ds[0xD0C4]));
+    let score = m.world.u8(Region::Clubs58, 58 * 129 + 3);
+    assert_eq!(score, (ds[0xD087] << 4) | ds[0xD086]);
 }

@@ -9,9 +9,9 @@
 //! **Sales stay unported** (`06E8:36EA`: who makes the computer clubs' offers for the human's players is unread, archaeology A7): [`sale`] stops as
 //! `Unported("06E8:36EA")`. A bid on another human manager's player is a two-manager path (owner decision O5): it stops too.
 //! [designed] The tables (`DS:9828` to index 256, `DS:1274`, `DS:1284`) are read through `GuestWorld::ds` (T237).
-use crate::week::finance;
 use crate::week::market::best_records;
 use crate::week::new_players::{self, Tables as PlayerTables};
+use crate::week::staff_ratings;
 use crate::{GameRng, Inputs, Unported};
 use onenil_campaign::guest::{GuestWorld, Region};
 
@@ -141,7 +141,8 @@ pub fn asking_price(
     pid: usize,
 ) -> i32 {
     let club = usize::from(world.u8(Region::HumanClubs, m - 1));
-    let place = finance::place_term(world, club);
+    // [confirmed: F208 item 2, F204 items 1-2] the `place` of the rule is what `1B55:265B` answers, `0xB1 - rank + 0x10 - place`, not the place byte
+    let place = i32::from(staff_ratings::value(world, club as u8));
     let code = i32::from(world.u8(Region::Players8, p8(pid, 4)));
     let used = if code - LEVEL_POINTS >= place {
         // 070C: min(255, 2 code - 0x50 - place), the difference read as an unsigned word, then drawn on

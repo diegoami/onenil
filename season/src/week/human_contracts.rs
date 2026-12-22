@@ -7,9 +7,10 @@
 //! release's pay-off, and the weekly pass over a human squad (`01EF:0000`). The screen itself is T202's.
 //!
 //! [designed] The wage table and the role table come from `GuestWorld::ds` (`finance::WageTables`, T237).
-//! Unread, so stopped: `1B55:7B19` (the gate of a player of the human's own club), `06E8:3082` (the 10-week notice),
+//! Unread, so stopped: `06E8:3082` (the 10-week notice),
 //! `06E8:3B6B` (a young player's last week), `1B55:67BD` (the release's squad change).
 use super::finance::{self, WageTables};
+use super::staff_ratings;
 use crate::{GameRng, Inputs, Unported};
 use onenil_campaign::guest::{GuestWorld, Region};
 
@@ -132,10 +133,19 @@ pub enum Refusal {
     Money,
     Internationals,
     Chairman,
+    /// The gate on a player of the human's own club (`BAF6`, `7B19`): it shows its notice and uses every round at once.
+    OwnClub,
 }
 
-/// [confirmed: F207 item 4, `BEA4`] the acceptance test of one confirmation: the money, the internationals, the chairman.
-/// A player of the human's own club first passes `BAF6`/`7B19` (unread): `Unported("1B55:7B19")`.
+/// [confirmed: F207 item 4 (BEDC-BEFB), F345, F476 (T481), `0AB9:BAF6`, `1B55:7B19`] the gate on a player of `club`, the human's own: he is refused when
+/// `p8[4] - 0x50` is greater than `265B(club)` (both signed words: equal passes). `BAF6` then shows its notice through `232A:0098` (which asks nothing and returns
+/// the flag) and answers 1.
+pub fn own_club_gate(world: &GuestWorld, pid: usize, club: usize) -> bool {
+    let level = i16::from(world.u8(Region::Players8, p8(pid, 4)));
+    level - 0x50 > staff_ratings::value(world, club as u8)
+}
+
+/// [confirmed: F207 item 4, `BEA4`] the acceptance test of one confirmation: the gate (a player of the human's own club), the money, the internationals, the chairman.
 pub fn judge(
     world: &GuestWorld,
     t: &WageTables,
@@ -144,28 +154,28 @@ pub fn judge(
     answer: &Answer,
     own_club: bool,
     extra: i32,
-) -> Result<Option<Refusal>, Unported> {
-    if own_club {
-        return Err(Unported("1B55:7B19"));
+) -> Option<Refusal> {
+    if own_club && own_club_gate(world, pid, usize::from(world.u8(Region::HumanClubs, m - 1))) {
+        return Some(Refusal::OwnClub);
     }
     let offer_value = wage(t, answer.offered) * WEEKS_PER_YEAR + answer.fee / answer.length;
     let demand_value =
         wage(t, answer.demanded) * WEEKS_PER_YEAR + answer.demanded_fee / DEMAND_SHARE;
     if offer_value < demand_value {
-        return Ok(Some(Refusal::Money));
+        return Some(Refusal::Money);
     }
     let code = world.u8(Region::Players8, p8(pid, 4));
     let international = world.u8(Region::Players8, p8(pid, 5)) == 8;
     if code > 0xB4 && !answer.clause && !international {
-        return Ok(Some(Refusal::Internationals));
+        return Some(Refusal::Internationals);
     }
     let cost = (wage(t, answer.offered) * WEEKS_PER_YEAR)
         .wrapping_add(answer.fee)
         .wrapping_add(extra);
     if chairman_refuses(world, m, cost) {
-        return Ok(Some(Refusal::Chairman));
+        return Some(Refusal::Chairman);
     }
-    Ok(None)
+    None
 }
 
 /// [confirmed: F207 item 6 (C2D9-C331)] an accepted contract: the length in weeks, the code, the clause flag, the mark cleared (`6507`), and
@@ -208,9 +218,14 @@ pub fn renegotiate(
         let Some(answer) = ask(&offer) else {
             return Ok(false);
         };
-        if judge(world, t, m, pid, &answer, own, extra)?.is_none() {
-            sign(world, m, pid, &answer);
-            return Ok(true);
+        match judge(world, t, m, pid, &answer, own, extra) {
+            None => {
+                sign(world, m, pid, &answer);
+                return Ok(true);
+            }
+            // [confirmed: F207 item 4, BF06-BF0D] a refusal by the club's own gate uses the rounds all at once
+            Some(Refusal::OwnClub) => return Ok(false),
+            Some(_) => {}
         }
     }
     Ok(false)
@@ -338,6 +353,16 @@ pub fn diff(input: &str) -> Option<String> {
             w.set_u8(Region::Dcc8, 4 * 3 + 2, v[1] as u8);
             Some(hire_bonus(&w, &t, 3).to_string())
         }
+        "gate" if v.len() == 4 => {
+            // level, the club's rank (+0x33), its place (+0x36), the first squad player's byte 5
+            let mut w = super::blank_world();
+            w.set_u8(Region::Players8, p8(1, 4), v[0] as u8);
+            w.set_u8(Region::Clubs62, 0x33, v[1] as u8);
+            w.set_u8(Region::Clubs62, 0x36, v[2] as u8);
+            w.set_u16(Region::Clubs62, 0, 2);
+            w.set_u8(Region::Players8, p8(2, 5), v[3] as u8);
+            Some(u8::from(own_club_gate(&w, 1, 1)).to_string())
+        }
         "contract" if v.len() == 20 => {
             let mut w = super::blank_world();
             let pid = 5usize;
@@ -374,7 +399,7 @@ pub fn diff(input: &str) -> Option<String> {
             if v[19] >= 0 {
                 answer.fee = v[19] as i32;
             }
-            let verdict = judge(&w, &t, 1, pid, &answer, false, v[15] as i32).ok()?;
+            let verdict = judge(&w, &t, 1, pid, &answer, false, v[15] as i32);
             let word = match verdict {
                 None => {
                     sign(&mut w, 1, pid, &answer);
@@ -383,6 +408,7 @@ pub fn diff(input: &str) -> Option<String> {
                 Some(Refusal::Money) => "money",
                 Some(Refusal::Internationals) => "intl",
                 Some(Refusal::Chairman) => "chair",
+                Some(Refusal::OwnClub) => "gate",
             };
             Some(format!(
                 "{} {} {} {} {} {} {} {} {} {}",

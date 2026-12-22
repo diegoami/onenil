@@ -59,7 +59,7 @@ pub(crate) fn bonus(world: &GuestWorld, club: u8) -> u16 {
 }
 
 /// `1B55:50EB(club, side, flag)` (F09 items 1-2): the side's four values from the club's eleven.
-fn rate_side(
+pub(crate) fn rate_side(
     world: &GuestWorld,
     ds: &mut [u8],
     club: u8,
@@ -112,7 +112,7 @@ fn rate_side(
 }
 
 /// `0AB9:D983(k)` (F07 item 2): `k` chances for each side, three contests each; `DS:D086 + s` gains 1 for three won.
-fn chances(world: &mut GuestWorld, rng: &mut GameRng, ds: &mut [u8], k: u16) {
+pub(crate) fn chances(world: &mut GuestWorld, rng: &mut GameRng, ds: &mut [u8], k: u16) {
     let sites = [
         ("0AB9:D9BD", "0AB9:D9CC"),
         ("0AB9:D9E4", "0AB9:D9F3"),
@@ -194,7 +194,7 @@ fn two_legs_level(world: &GuestWorld, club: u8, first: u8, week: u8) -> bool {
 }
 
 /// `0AB9:D904(club, week)` (F196 item 5, F454): does the match need a decider? `Err` for a week `022B` does not map.
-fn needs_decider(world: &GuestWorld, club: u8, week: u8) -> Result<bool, Unported> {
+pub(crate) fn needs_decider(world: &GuestWorld, club: u8, week: u8) -> Result<bool, Unported> {
     let kind = cal(world, club, week, 0);
     if matches!(kind, 3 | 4) || (kind == 6 && week == 0x39) || (kind == 7 && week == 0x30) {
         // `1B55:17C2`: the unpacked score byte has equal nibbles

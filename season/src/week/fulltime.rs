@@ -1,0 +1,161 @@
+//! [confirmed: archaeology F279 items 1-2 (`7D53`, `7DD3`), F327 (`E008`'s result), F380 item 6 (`E1F2`'s tail), F369 (`B570`, `B52C`); `1998:0C7A` and `0DAE` read in `seg_1998`]
+//! The shown match between its halves and after it, for `DS:D074` set (Watch match off).
+//!
+//! Not reproduced (screens, sound, interrupts): `232A:022E`, the screen copies `26C9:0A12`, `1998:00CD`. `045C` keeps its own writes (`pause::line_up_screen`, F383).
+use crate::week::computer_team;
+use crate::week::match_play::drive;
+use crate::week::pause::line_up_screen;
+use crate::week::team_screen::team_screen;
+use crate::{GameRng, Unported};
+use onenil_campaign::guest::{GuestWorld, Region};
+
+/// The task that ports this file.
+pub const OWNER: &str = "T174";
+/// The routine that is the rule.
+pub const ROUTINE: &str = "0AB9:7DD3";
+
+const D6E4: usize = 0xD6E4;
+
+fn word(ds: &[u8], at: usize) -> u16 {
+    u16::from_le_bytes([ds[at & 0xFFFF], ds[(at + 1) & 0xFFFF]])
+}
+
+fn set_word(ds: &mut [u8], at: usize, v: u16) {
+    let b = v.to_le_bytes();
+    ds[at & 0xFFFF] = b[0];
+    ds[(at + 1) & 0xFFFF] = b[1];
+}
+
+/// The word `k` (1 ..= 20) of the club row of side `side`.
+fn squad_word(world: &GuestWorld, ds: &[u8], side: usize, k: usize) -> u16 {
+    let club = usize::from(word(ds, D6E4 + 2 * side));
+    world.u16(
+        Region::Clubs62,
+        (62 * club + 2 * k).wrapping_sub(64) & 0xFFFF,
+    )
+}
+
+fn is_human(world: &GuestWorld, club: u8) -> bool {
+    club == world.u8(Region::HumanClubs, 0) || club == world.u8(Region::HumanClubs, 1)
+}
+
+/// `0AB9:7D53()`, then `7DD3()` up to its match driver: the half-time.
+pub fn half_time(world: &mut GuestWorld, ds: &mut [u8]) -> Result<(), Unported> {
+    // `7D53`
+    ds[0xD0B8] = 0;
+    if ds[0xD074] == 0 {
+        return Err(Unported("0AB9:1C7E"));
+    }
+    ds[0xCF53] = 0;
+    // `7DD3`: a rest for the tired
+    for i in 1..=22usize {
+        let id = usize::from(word(ds, 0xCCEF + 25 * i + 0xE));
+        let at = 15 * id + 8;
+        let fitness = world.u8(Region::Players15, at);
+        if (1..=30).contains(&(fitness as i8)) {
+            world.set_u8(Region::Players15, at, fitness + 2);
+        }
+    }
+    ds[0xD0BA] = 1;
+    line_up_screen(ds);
+    if ds[0xD1CB] != 0 {
+        // `D5D6(0)`, on O10's path
+        team_screen(world, ds)?;
+    }
+    let side = usize::from(ds[0xD0AD] == 0);
+    ds[0xD09F] = ds[0x0D56 + side].wrapping_add(10);
+    set_word(ds, 0xD0BE, 0x50);
+    Ok(())
+}
+
+/// The second half, then `E008`'s result: `D086`, the week's score byte of `club`, the extra time when the leg is drawn (not ported) and the watched match's result screen (not ported).
+pub fn second_half(
+    world: &mut GuestWorld,
+    ds: &mut [u8],
+    rng: &mut GameRng,
+    club: u8,
+    week: u8,
+    decider: impl Fn(&GuestWorld, u8, u8) -> Result<bool, Unported>,
+) -> Result<(), Unported> {
+    drive(world, ds, rng)?;
+    let score = [ds[0xD0C5], ds[0xD0C4]];
+    ds[0xD086] = score[0];
+    ds[0xD087] = score[1];
+    // `232A:01C5`
+    let at = 58 * (usize::from(club) - 1) + usize::from(week) - 1;
+    world.set_u8(Region::Clubs58, at, (score[1] << 4).wrapping_add(score[0]));
+    if ds[0x0D2A] != 0 && decider(world, club, week)? {
+        return Err(Unported("0AB9:7E73"));
+    }
+    if ds[0xD074] == 0 {
+        return Err(Unported("0AB9:7CD4"));
+    }
+    Ok(())
+}
+
+/// `0AB9:B570()` (F369): each player takes the form the match left in `DS:D197`; a player of kind 0xD who did not score and whose score word is below 5000 loses 3.
+fn keep_form(world: &mut GuestWorld, ds: &[u8]) {
+    for side in 0..2usize {
+        for k in 1..=20usize {
+            let id = usize::from(squad_word(world, ds, side, k));
+            if id != 0 {
+                world.set_u8(Region::Players15, 15 * id + 6, ds[0xD197 + 20 * side + k]);
+            }
+        }
+    }
+    for side in 0..2usize {
+        for k in 1..=11usize {
+            let id = squad_word(world, ds, side, k);
+            if id == 0
+                || world.u8(Region::Players8, 8 * usize::from(id) + 6) != 0xD
+                || word(ds, 0xD146 + 40 * side + 2 * k) as i16 >= 0x1388
+            {
+                continue;
+            }
+            // `B52C`: he is in no entry of his side's goal list
+            let scored = (1..=11).any(|j| word(ds, 0xD0E3 + 0x21 * side + 3 * j) == id);
+            if !scored {
+                let at = 15 * usize::from(id) + 6;
+                let form = (world.u8(Region::Players15, at) as i8).wrapping_sub(3);
+                world.set_u8(Region::Players15, at, form.clamp(1, 0x20) as u8);
+            }
+        }
+    }
+}
+
+/// `1998:0C7A()`: each computer side returns to its club's own strategy, order and positions.
+fn restore_computer_sides(world: &mut GuestWorld, ds: &[u8]) -> Result<(), Unported> {
+    for side in 0..2usize {
+        let club = ds[D6E4 + 2 * side];
+        if is_human(world, club) {
+            continue;
+        }
+        for k in 1..=20usize {
+            let id = usize::from(squad_word(world, ds, side, k));
+            world.set_u8(Region::Players15, 15 * id + 0xA, 0);
+        }
+        let tables = computer_team::Tables::read(world)?;
+        let formation = computer_team::formation_index(world, club);
+        computer_team::set_strategy_byte(world, club, tables.formation_byte(formation))
+            .map_err(Unported::from)?;
+        computer_team::sort_club(world, club).map_err(Unported::from)?;
+        for k in 1..=11usize {
+            let position = world
+                .ds(0x9404 + 14 * usize::from(formation) + k, 1)
+                .ok_or(Unported("DS:9404 (no 1-0.EXE attached)"))?[0];
+            let id = usize::from(squad_word(world, ds, side, k));
+            world.set_u8(Region::Players8, 8 * id + 6, position);
+        }
+    }
+    Ok(())
+}
+
+/// `E1F2`'s tail after `E008`: `045C`, `B570`, `0C7A`, `D18` and `D91` := 0.
+pub fn tail(world: &mut GuestWorld, ds: &mut [u8]) -> Result<(), Unported> {
+    line_up_screen(ds);
+    keep_form(world, ds);
+    restore_computer_sides(world, ds)?;
+    ds[0x0D18] = 0;
+    ds[0x0D91] = 0;
+    Ok(())
+}

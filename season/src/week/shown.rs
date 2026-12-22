@@ -10,18 +10,24 @@
 //!    (F375: the club reset, with `53FB`) and `A23C(i)` (F338: the strategy flags);
 //! 7. `E2C2-E2CC`: `D142`, `D0CC`, `D0CE` := 0; `E2D1` `0AB9:86E9` (F321 item 3), as far as its callees are read: `D0C0`/`D0C2` the pointer 0x17 on, `0380` := 0, the five fills
 //!    (`A530` 0x27D8 bytes 0xFF, `D0D2`, `D0E6`, `D1C0`, `D1C4`), the coin `24BC:0D3F` (`DS:D0AD`, one `random(2)` at `0AB9:8750`), `D0A0`, `D0A1`, `D1C8`, `D1CA` := 0; then
-//!    `1998:09E9` and `0987` (F261 item 3: the entities' initial words at `CF46`, `CF3C`, `CF56`), then the 22 calls of `0AB9:8663` (F365), the cells and the per-side loop (F321 item 3), `164F` (F386, `lineup_sort`: `10B9`, `03BB`, `1539`; it stops at `Unported("0AB9:3155")`) and the tail `start_tail`.
+//!    `1998:09E9` and `0987` (F261 item 3: the entities' initial words at `CF46`, `CF3C`, `CF56`), then the 22 calls of `0AB9:8663` (F365), the cells and the per-side loop (F321 item 3), `164F` (F386, `lineup_sort`: `10B9`, `03BB`, `1539`, `3155`, `21D7`) and the tail `start_tail`; then `284E` (T177's `income::post_match`, F205), `DA41` (F349: no data effect), the cells `0D91`, `CF5E ..`, `D1CC`, `D074`, `D075` (F380 item 4) and `Unported("0AB9:D5D6")`.
 //!
 //! [confirmed: archaeology F380 (T385)] `E1F2` has no managed-side and no home/away branch: side 1 is the listed club and side 0 its calendar opponent, whichever plays at home (the venue nibble only sets `DS:0D29`), and each side is told by `0E7A` alone; so a human club away is side 0 and is treated like a human at home. This port has no refusal for it.
 //!
 //! [designed: T174] `D1D0..D3` hold the platform's interrupt vector, which this rebuild does not model: they are written with the value the week oracle's harness answers (`F000:CBE0`). A shown match that reaches a
-//! callee no finding reads stops there with `Unported(addr)`: here `0AB9:3155` (reached by `164F`, from `86E9`: F397 is not on archaeology main); `1B55:284E` and the match proper `E008` follow.
+//! callee no finding reads stops there with `Unported(addr)`: here `0AB9:D5D6` (the editor, F22 only names it); `1B55:284E` and the match proper `E008` follow.
 use crate::week::computer_team;
+use crate::week::eligibility::cannot_play;
+use crate::week::fulltime;
+use crate::week::income;
 use crate::week::kit_colours::kit_colours_ds;
 use crate::week::lineup_sort::lineup_sort;
+use crate::week::match_play::end_and_play;
 use crate::week::matchday::Fixture;
+use crate::week::pause::pause_prompt;
 use crate::week::scene_fill::entry_setup;
 use crate::week::staff_ratings;
+use crate::week::team_screen::team_screen;
 use crate::{GameRng, Inputs, Unported};
 use onenil_campaign::guest::{GuestWorld, Region};
 
@@ -120,11 +126,58 @@ pub fn play(
     set_word(ds, 0xD142, 0);
     set_word(ds, 0xD0CC, 0);
     set_word(ds, 0xD0CE, 0);
-    match_start(world, ds, rng)
+    match_start(world, ds, rng)?;
+    // `E2D4` `1B55:284E()` (F205, T177): the attendance (`DS:D6E8:D6EA`, a long) and the gate posted to the human clubs
+    let tables = income::Tables::from_world(world)
+        .ok_or(Unported("DS tables of 1B55:284E (no 1-0.EXE attached)"))?;
+    let (away, home) = (usize::from(word(ds, D6E4)), usize::from(word(ds, D6E6)));
+    if !(1..=176).contains(&away) || !(1..=176).contains(&home) {
+        return Err(Unported("1B55:284E (club out of range)"));
+    }
+    let attendance = income::post_match(world, rng, &tables, away, home, ds[0xD6DD] != 0);
+    ds[0xD6E8..0xD6EC].copy_from_slice(&attendance.to_le_bytes());
+    // `E2D7` `0AB9:DA41()` (F349, the "HANG ON" screen): it writes no data byte; the screen is the shell's
+    // [confirmed: F380 item 4] then `DS:0D91` := 1; `DS:CF5E ..` 0x14 bytes := 0; `DS:D1CC`, `D074`, `D075` := 0
+    ds[0x0D91] = 1;
+    ds[0xCF5E..0xCF5E + 0x14].fill(0);
+    ds[0xD1CC] = 0;
+    ds[0xD074] = 0;
+    ds[0xD075] = 0;
+    // `0AB9:D5D6(1)` on O10's path (F285, F494)
+    team_screen(world, ds)?;
+    // F380 item 5: each side's squad bytes `DS:D197 + 20 side + place` := `p15[6]` of the players; the substitutes beyond the eleven who cannot play lower `DS:D6E0 + side`
+    for side in 0..2usize {
+        let club = usize::from(word(ds, D6E4 + 2 * side) as u8);
+        if !(1..=176).contains(&club) {
+            return Err(Unported("0AB9:E1F2 (no club)"));
+        }
+        let squad =
+            |w: &GuestWorld, k: usize| w.u16(Region::Clubs62, 62 * (club - 1) + 2 * (k - 1));
+        for k in 1..=20usize {
+            let id = squad(world, k);
+            if id != 0 {
+                ds[0xD197 + 20 * side + k] = world.u8(Region::Players15, 15 * usize::from(id) + 6);
+            }
+        }
+        let n = usize::from(ds[0xD6E0 + side]);
+        for k in 12..=n + 11 {
+            if k <= 20 && cannot_play(world, squad(world, k)) {
+                ds[0xD6E0 + side] = ds[0xD6E0 + side].wrapping_sub(1);
+            }
+        }
+    }
+    // F380 item 6: with the byte `+0xF2` of `DS:D7D2`'s record 0, the hold and `DB68`
+    if world.u8(Region::State, 0xF2) == 0 {
+        ds[0xD0B8] = 1;
+        pause_prompt(ds)?;
+    }
+    end_and_play(world, ds, rng, club, week)?;
+    // `E1F2` after `E008` (F380 item 6)
+    fulltime::tail(world, ds)
 }
 
 /// `0AB9:A23C(side)` (F338): one side's strategy flags.
-fn strategy(
+pub(crate) fn strategy(
     world: &mut GuestWorld,
     ds: &mut [u8],
     rng: &mut GameRng,
@@ -260,7 +313,7 @@ pub fn run(_world: &mut GuestWorld, _rng: &mut GameRng, _inputs: &Inputs) -> Res
 
 /// The rule differential's entry (`tools/diff_rules.py`; the spec is `tools/diff/T174_match_start.py`): `start seed humanA humanB`, 22 ids (club 3's squad slots 1 ..= 11, then club 9's), 22 players
 /// (8 + 15 bytes), 4 staff bytes, the two clubs' level bytes, `D6DD`, the mode byte of `03BB` (block `DCC0`'s byte 0x17), `0D32`, `0D2E`, `0D2C` (2 each) and the filler of the scene entries (25 x 23), `CF2E` (72) and `D090` (320);
-/// `86E9` runs to its stop at `3155`, and the answer is the cells as hex, the sum of the `A530` block and the two squads.
+/// `86E9` runs to its end, and the answer is the cells as hex, the sum of the `A530` block and the two squads.
 pub fn diff(input: &str) -> Option<String> {
     use crate::machine::Machine;
     use onenil_campaign::world::{League, SAVE_SIZE};
@@ -333,9 +386,8 @@ pub fn diff(input: &str) -> Option<String> {
     }
     let mut rng = crate::guest_rng();
     match match_start(&mut m.world, &mut ds, &mut rng) {
-        Err(Unported("0AB9:3155")) => {}
+        Ok(()) => {}
         Err(_) => return Some("unported".into()),
-        Ok(()) => return None,
     }
     let mut out: Vec<String> = Vec::new();
     for (lo, len) in [

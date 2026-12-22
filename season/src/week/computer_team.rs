@@ -148,6 +148,12 @@ impl Squad {
         self.p15.get(&id).copied().unwrap_or([0; 15])
     }
 
+    /// Attach a player outside the twenty slots (the man a match substitution takes off), so that `find` reads his record.
+    pub fn attach(&mut self, id: u16, p8: P8, p15: P15) {
+        self.p8.insert(id, p8);
+        self.p15.insert(id, p15);
+    }
+
     fn p8_mut(&mut self, id: u16) -> &mut P8 {
         self.p8.entry(id).or_insert([0; 8])
     }
@@ -265,6 +271,13 @@ impl Squad {
         self.p8_mut(s[r])[6] = old[7];
         let snapshot = *s;
         self.register(d, &snapshot, r);
+    }
+
+    /// `fallback` over the slots 12 ..= `n` (`A94B` passes `1998:0B76`'s count).
+    pub fn fallback_among(&self, s: &[u16; 21], position: u8, n: usize) -> usize {
+        let mut squad = self.clone();
+        squad.n = n.min(20);
+        squad.fallback(s, position)
     }
 
     /// [confirmed: F200 item 9, `1B55:500B`] The replacement for a position among slots 12 ..= n: the first

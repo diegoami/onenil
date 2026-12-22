@@ -1,11 +1,10 @@
-//! T174: the per-team set-up loop `0AB9:1539` (F328, F374, F370) on a synthetic machine: the leadership word (`4EBF`, F212), a human club whose pick cannot play stops at `B6BD` (F357, unread), and
+//! T174: the per-team set-up loop `0AB9:1539` (F328, F374, F370) on a synthetic machine: the leadership word (`4EBF`, F212), a human club whose pick cannot play is renewed by `B6BD` (F357), and
 //! the leadership bonus added to the eleven entries' byte `+0x12`.
 use onenil_campaign::exe::Exe;
 use onenil_campaign::guest::Region;
 use onenil_campaign::world::{League, SAVE_SIZE};
 use onenil_season::machine::Machine;
 use onenil_season::week::team_setup::{leadership, setup};
-use onenil_season::Unported;
 use std::sync::Arc;
 
 fn machine() -> Machine {
@@ -47,15 +46,23 @@ fn leadership_is_the_remainder_by_eight_halved_below_the_age_21() {
 }
 
 #[test]
-fn a_human_pick_that_cannot_play_stops_at_the_club_picker() {
+fn a_human_pick_that_cannot_play_is_renewed_by_the_club_picker() {
+    // F357: `B6BD(t, 1)` with no key pending: the pick (id 0) cannot play, so `13B8` gives the best available, who is in the eleven, and the answer is his squad word
     let mut m = machine();
     m.world.set_u8(Region::HumanClubs, 0, 3);
+    for (club, id) in [(3usize, 5u16), (9, 6)] {
+        m.world.set_u16(Region::Clubs62, 62 * (club - 1), id);
+        m.world
+            .set_u8(Region::Players15, 15 * usize::from(id) + 8, 100);
+        m.world
+            .set_u8(Region::Players8, 8 * usize::from(id) + 1, 25);
+    }
     let mut ds = m.ds_image();
     ds[0xD6E4] = 3;
     ds[0xD6E6] = 9;
     ds[0x0D18] = 1;
-    // the pick (id 0) cannot play
-    assert_eq!(setup(&m.world, &mut ds), Err(Unported("0AB9:B6BD")));
+    setup(&m.world, &mut ds).unwrap_or_else(|e| panic!("{e:?}"));
+    assert_eq!(u16::from_le_bytes([ds[0xCF5E], ds[0xCF5F]]), 5);
 }
 
 #[test]
