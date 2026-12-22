@@ -212,6 +212,10 @@ pub fn advance_with(
     market::run(world, rng, inputs)?;
     managers::run(world, rng, inputs)?;
     duty::run(world, rng, inputs)?;
+    for manager in 1..=2 {
+        managers::board(world, manager)?;
+    }
+    managers::jobs(world, rng)?;
     awards::run(world, rng, inputs)?;
     step13_flags(world);
     report.steps_run.push(13);
