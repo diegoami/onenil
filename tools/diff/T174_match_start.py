@@ -9,6 +9,7 @@ The oracle runs `0AB9:86E9` from archaeology's committed listing bytes under Uni
 import importlib.util
 import random
 from pathlib import Path
+import traps  # the shared trap helper (tools/diff/traps.py)
 
 TASK = "T174-86E9"
 RULE = "week::shown"
@@ -18,11 +19,15 @@ MUTATION = ("season/src/week/shown.rs", "u8::from(human(world, club) || level !=
 
 DS, SS = 0x2864, 0x9000
 SEG = {"recs": 0xA000, "p8": 0x4000, "p15": 0x5000, "staff": 0x8000}
-HOLE = 0xF000
 A, B = 3, 9
 CELLS = [(0xCCEF, 25 * 23), (0xCF2E, 72), (0xD090, 320)]
 STOP = 0x3155
 MODE_SEG = 0xB000
+
+
+def trap_addresses(root):
+    """The return addresses this spec halts on, as (segment, offset); `tools/test_diff_traps.py` checks them against the listing."""
+    return [(0x0AB9, traps.near(root, 0x0AB9))]
 
 
 def states(n, seed):
@@ -82,7 +87,8 @@ class Machine:
         uc.mem_map(0, 0x100000)
         for a, b in image.items():
             uc.mem_write(a, bytes([b]))
-        uc.mem_write(0x0AB9 * 16 + HOLE, b"\xf4")
+        self.hole = traps.near(root, 0x0AB9)
+        uc.mem_write(0x0AB9 * 16 + self.hole, b"\xf4")
         uc.hook_add(unicorn.UC_HOOK_CODE, lambda uc, address, size, user: uc.emu_stop(), begin=0x0AB9 * 16 + STOP, end=0x0AB9 * 16 + STOP)
         self.uc = uc
 
@@ -130,11 +136,11 @@ class Machine:
             at += n
         uc.mem_write(SS * 16, bytes(0x10000))
         sp = 0xFFF0 - 2
-        uc.mem_write(SS * 16 + sp, HOLE.to_bytes(2, "little"))
+        uc.mem_write(SS * 16 + sp, self.hole.to_bytes(2, "little"))
         for reg, val in ((X.UC_X86_REG_SS, SS), (X.UC_X86_REG_SP, sp), (X.UC_X86_REG_DS, DS), (X.UC_X86_REG_ES, DS),
                          (X.UC_X86_REG_CS, 0x0AB9), (X.UC_X86_REG_BP, 0)):
             uc.reg_write(reg, val)
-        uc.emu_start(0x0AB9 * 16 + 0x86E9, 0x0AB9 * 16 + HOLE, count=20_000_000)
+        uc.emu_start(0x0AB9 * 16 + 0x86E9, 0x0AB9 * 16 + self.hole, count=20_000_000)
         out = []
         for lo, n in ((0xCCEF, 25 * 23), (0xCF2E, 72), (0xD090, 320), (0xD6DE, 8), (0x0D18, 1), (0xDD56, 1), (0x0380, 2), (0xA51C, 2)):
             out.append(bytes(uc.mem_read(ds + lo, n)).hex())

@@ -154,6 +154,7 @@ jobs:
         run: |
           python3 tools/diff_rules.py --self-test
           python3 tools/diff_rules.py --all --research-root .cache/research
+          python3 tools/test_diff_traps.py --research-root .cache/research
           python3 tools/compare_week.py --self-test
           python3 tools/week_oracle.py --self-test
       - name: Check the witnessed Sevilla reference assets
