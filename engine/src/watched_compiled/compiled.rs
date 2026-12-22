@@ -545,11 +545,52 @@ impl Cpu {
                 .unwrap()
                 .push(serde_json::json!({"tick":self.watch_tick,"clock":clock}));
         }
+        if self.inner_sites && self.pc.0 == 0x0AB9 && matches!(self.pc.1, 0x2CCD | 0x2D4B | 0x53D7 | 0x215D | 0x2EBD | 0x3EFE | 0x6DC0 | 0x7A02) {
+            self.shot_log()?;
+        }
         if self.fuel == 0 {
             return Err("compiled procedure budget exhausted".into());
         }
         self.fuel -= 1;
         Ok(())
+    }
+    /// SPIKE (local only): one line per shooting event, to the file `SHOTLOG` names.
+    fn shot_log(&mut self) -> Result<(), String> {
+        use std::io::Write;
+        let Ok(path) = std::env::var("SHOTLOG") else { return Ok(()) };
+        let ds = self.r[11];
+        let pc = self.pc.1;
+        let rd = |c: &Cpu, o: u16, w: u8| c.peek(ds, o, w);
+        let actor = rd(self, 0xD09F, 8)?;
+        // the record: the routine's argument where it has one, else the actor's
+        let index = match pc {
+            0x2CCD | 0x215D => {
+                let off = self.peek(self.r[10], self.r[4].wrapping_add(4), 16)?;
+                off.wrapping_sub(0xCCEF) / 25
+            }
+            0x2D4B => {
+                let off = self.peek(self.r[10], self.r[5].wrapping_add(6), 16)?;
+                off.wrapping_sub(0xCCEF) / 25
+            }
+            _ => actor,
+        };
+        let kind = if pc == 0x2CCD { self.peek(self.r[10], self.r[4].wrapping_add(8), 16)? } else { 0 };
+        let al = self.r[0] & 255;
+        let player = rd(self, 0xCCEF + 25 * index + 0xE, 16)?;
+        let side = u16::from(index < 12);
+        let club = rd(self, 0xD6E4 + 2 * side, 8)?;
+        let human = club == rd(self, 0xDCBA, 8)? || club == rd(self, 0xDCBB, 8)?;
+        let slot = index.wrapping_sub(rd(self, 0x0D56 + side, 8)?);
+        let (p8o, p8s) = self.far(ds, 0xD7BA)?;
+        let pos = self.peek(p8s, p8o.wrapping_add(8 * player).wrapping_add(6), 8)?;
+        let (p15o, p15s) = self.far(ds, 0xD7BE)?;
+        let form = self.peek(p15s, p15o.wrapping_add(15 * player).wrapping_add(6), 8)?;
+        let (cfo, cfs) = self.far(ds, 0xD7D2)?;
+        let week = self.peek(cfs, cfo, 8)?;
+        let flag = rd(self, 0xD0A1, 8)?;
+        let line = format!("{pc:04X} week {week} clubs {} {} side {side} human {} rec {index} slot {slot} player {player} pos {pos} form {form} type {kind} al {al} actor {actor} flag {flag}\n",
+            rd(self, 0xD6E4, 8)?, rd(self, 0xD6E6, 8)?, u8::from(human));
+        std::fs::OpenOptions::new().create(true).append(true).open(path).and_then(|mut f| f.write_all(line.as_bytes())).map_err(|e| e.to_string())
     }
     pub fn push(&mut self, v: u16) -> Result<(), String> {
         self.r[4] = self.r[4].wrapping_sub(2);
