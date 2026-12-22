@@ -60,6 +60,7 @@ fn rules() -> Vec<(&'static str, Rule)> {
         ("week::market", onenil_season::week::market::diff),
         ("week::matchday", onenil_season::week::matchday::diff),
         ("week::new_players", onenil_season::week::new_players::diff),
+        ("week::pause", onenil_season::week::pause::diff),
         ("week::prepare", onenil_season::week::prepare::diff),
         ("week::result", onenil_season::week::result::diff),
         ("week::shown", onenil_season::week::shown::diff),
