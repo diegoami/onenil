@@ -215,6 +215,11 @@ pub enum LeagueRegion {
     ClubBlockC,
     /// R18 `DS:DA96`: 528 bytes.
     ClubBlock528,
+    /// R20: 3,920 pairs of bytes (age, base rating), the league file's last 7,840 bytes; the loader `1B55:0730` copies pair `k`
+    /// into bytes `+1` and `+3` of the 8-byte record of player `k` [confirmed: archaeology F351, F399 item 4, F411]. R19 (176
+    /// bytes) lies between R18 and R20: `R20 = R18 + 528 + 176`, 59,084 in ENGL-94 and 59,114 in ENGL-95 (F03's offset was
+    /// ENGL-94's).
+    PlayerPairs,
 }
 
 const POOL_AT: usize = 16_299;
@@ -231,10 +236,12 @@ impl LeagueRegion {
             LeagueRegion::PlayerBlockB => POOL_AT + n + 1 + 7_844 + 3_921,
             LeagueRegion::ClubBlockC => POOL_AT + n + 1 + 7_844 + 3_921 * 2,
             LeagueRegion::ClubBlock528 => POOL_AT + n + 1 + 7_844 + 3_921 * 2 + 176 * 2,
+            LeagueRegion::PlayerPairs => POOL_AT + n + 1 + 7_844 + 3_921 * 2 + 176 * 2 + 528 + 176,
         };
         let len = match self {
             LeagueRegion::PlayerBlockB => 3_921,
             LeagueRegion::ClubBlockC => 176,
+            LeagueRegion::PlayerPairs => 7_840,
             _ => 528,
         };
         at..at + len

@@ -70,7 +70,7 @@ fn sorts_by_key_swaps_companions_and_stops_at_10b9() {
     }
     ds[0xD0A0] = 22;
     let r = lineup_sort(&mut m.world, &mut ds);
-    assert_eq!(r, Err(Unported("0AB9:10B9")));
+    assert_eq!(r, Err(Unported("0AB9:3155")));
     // strength: side 0 has ten available players of 22: 220/22+1 = 11, stored in side 1's slot (D12A + 2*(s==0) = D12C)
     assert_eq!(u16::from_le_bytes([ds[0xD12C], ds[0xD12D]]), 11);
     // keys: id 11 has role 1 ... id 1 has role 11, id 3 has key 14 (last)

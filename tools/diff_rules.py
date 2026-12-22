@@ -26,6 +26,7 @@ NEEDS_PORT = "unported"
 
 
 def load_spec(path):
+    sys.path.insert(0, str(Path(__file__).resolve().parent / "diff"))   # specs import the shared `traps` helper
     spec = importlib.util.spec_from_file_location("spec_" + path.stem, path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)

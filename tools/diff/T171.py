@@ -15,6 +15,7 @@ that reaches `1998:022B` with a week it does not map (the word it returns is an 
 import importlib.util
 import random
 from pathlib import Path
+import traps  # noqa: E402  the shared trap helper (tools/diff/traps.py)
 
 TASK = "T171"
 RULE = "week::headless"
@@ -23,9 +24,13 @@ MUTATION = ("season/src/week/headless.rs", "if b <= a {", "if b < a {")
 
 DS, SS = 0x2864, 0x9000
 SEG = {"recs": 0xA000, "p8": 0x4000, "p15": 0x5000, "cal": 0x6000, "scores": 0x7000, "staff": 0x8000}
-HOLE = 0xF000
 FRAME = 0x8000
 A, B = 3, 9
+
+
+def trap_addresses(root):
+    """The return addresses this spec halts on (`seg`, `off`); `tools/test_diff_traps.py` checks them against the listing."""
+    return [(0x0AB9, traps.near(root, 0x0AB9))]
 
 
 def states(n, seed):
@@ -88,7 +93,8 @@ class Machine:
         uc.mem_map(0, 0x100000)
         for a, b in image.items():
             uc.mem_write(a, bytes([b]))
-        uc.mem_write(0x0AB9 * 16 + 0xF000, b"\xf4")
+        self.hole = traps.near(root, 0x0AB9)
+        uc.mem_write(0x0AB9 * 16 + self.hole, b"\xf4")
         self.stale_at = 0x1998 * 16 + 0x026C         # `1998:022B` returns its uninitialised local for a week it does not map (F454): the port answers `unported`
         uc.hook_add(unicorn.UC_HOOK_CODE, self._hook, begin=self.stale_at, end=self.stale_at)
         self.uc, self.unported = uc, False
@@ -144,13 +150,13 @@ class Machine:
         uc.mem_write(SS * 16 + FRAME - 2, (1).to_bytes(2, "little"))
         # E8F3 is a near routine (`ret 2`): the frame pointer is its argument, its return address a halting hole in its own segment
         sp = 0xFFF0
-        for w in (FRAME, 0xF000):
+        for w in (FRAME, self.hole):
             sp -= 2
             uc.mem_write(SS * 16 + sp, w.to_bytes(2, "little"))
         for reg, val in ((X.UC_X86_REG_SS, SS), (X.UC_X86_REG_SP, sp), (X.UC_X86_REG_DS, DS), (X.UC_X86_REG_ES, DS),
                          (X.UC_X86_REG_CS, 0x0AB9), (X.UC_X86_REG_BP, 0)):
             uc.reg_write(reg, val)
-        uc.emu_start(0x0AB9 * 16 + 0xE8F3, 0x0AB9 * 16 + 0xF000, count=2_000_000)
+        uc.emu_start(0x0AB9 * 16 + 0xE8F3, 0x0AB9 * 16 + self.hole, count=2_000_000)
         if self.unported:
             return "unported"
         rd = lambda base, off, n: bytes(uc.mem_read(base + off, n))
