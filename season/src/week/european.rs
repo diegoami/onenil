@@ -608,9 +608,17 @@ pub fn final_diff(input: &str) -> Option<String> {
             let at = 174 * (c as usize - 1) + 3 * (week as usize - 1);
             w.set_u8(Region::Clubs174, at, kind as u8);
             w.set_u8(Region::Clubs174, at + 1, (1 + (c + h / 7) % 16) as u8);
-            w.set_u8(Region::Clubs174, at + 2, (((h / 3) % 10) * 16 + h % 2) as u8);
+            w.set_u8(
+                Region::Clubs174,
+                at + 2,
+                (((h / 3) % 10) * 16 + h % 2) as u8,
+            );
             let score = 58 * (c as usize - 1) + week as usize - 1;
-            w.set_u8(Region::Clubs58, score, (((h % 4) << 4) | ((h / 5) % 4)) as u8);
+            w.set_u8(
+                Region::Clubs58,
+                score,
+                (((h % 4) << 4) | ((h / 5) % 4)) as u8,
+            );
         }
     }
     for s in 1..=32u32 {
@@ -621,13 +629,7 @@ pub fn final_diff(input: &str) -> Option<String> {
     let mut rng = crate::guest_rng();
     European::new(&mut w, &mut rng)
         .ok()?
-        .final_won(
-            club as u8,
-            week as u8,
-            kind as u8,
-            slot as u8,
-            raise as u8,
-        )
+        .final_won(club as u8, week as u8, kind as u8, slot as u8, raise as u8)
         .ok()?;
     let mut hash = 0x811C_9DC5u32;
     for region in [Region::Clubs62, Region::Dcc8, Region::Managers] {
