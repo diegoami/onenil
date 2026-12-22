@@ -1,6 +1,6 @@
 //! [confirmed: archaeology F328 (`0AB9:1539`, T333), F374 (`1455`, T379), F370 (`1AE2`, T375), F334 (`9F6E`, `577F` is F284 item 6), F366 (`13B8`), F212/F214 (`1B55:4EBF`), the listing `seg_0AB9_14.asm` 8973-89FF
 //! for `8973`] The per-team set-up loop `0AB9:1539()`, for each team `t` = 0, 1 (the club is the word `DS:D6E4 + 2 t`, its *pick* the word `DS:CF5E + 10 t`):
-//! 1. a human club (`1B55:0E7A`) with `DS:0D18` non-zero: the pick is renewed when `4F89(pick)` is non-zero or `577F(t, 1)` is above 11, by `B6BD(t, 1)` (F357, the club picker menu: not ported, `Unported`);
+//! 1. a human club (`1B55:0E7A`) with `DS:0D18` non-zero: the pick is renewed when `4F89(pick)` is non-zero or `577F(t, 1)` is above 11, by `B6BD(t, 1)` (F357, `pick_menu`);
 //! 2. any other case: a computer club gets `pick := 13B8(t)` (the available player of the eleven with the largest `4EBF`, the last kept on a tie); then for both `1455(t, DS:09F6[k], k)`, k = 2 ..= 5;
 //! 3. for the 11 entries `DS:CCEF + 25 (DS:0D56[t] + k)`: byte `+0x12` += 2 * `4EBF(pick)`.
 //!
@@ -182,6 +182,35 @@ fn first_index(world: &GuestWorld, ds: &[u8], side: usize, k: usize) -> u16 {
         .map_or(12, |i| i as u16)
 }
 
+/// [confirmed: F357 (`0AB9:B6BD`, T362), mode 1; [designed, O10] no key is pending while it runs (the team screen's one Return is `D5D6`'s), so its loop ends after one pass] `B6BD(t, 1)`: the club's pick.
+/// With the byte `+0xF6` of the record `DS:D7D2` non-zero (the short form) the pick is `13B8(t)` and the answer the word `DS:CF5E + 10 t`; otherwise the menu: a pick that cannot play, or `577F(t, 1)` above 11, is
+/// renewed by `13B8`; a second test renews it by `1455(t, DS:09F6[1], 1)`; the answer is the squad word of the last slot 1 ..= 11 holding the pick whose player can play, else 0.
+fn pick_menu(world: &GuestWorld, ds: &mut [u8], t: usize) -> Result<u16, Unported> {
+    let cell = PICK + 10 * t;
+    let short = world.u8(Region::State, 0xF6) != 0;
+    if short || cannot_play(world, word(ds, cell)) || first_index(world, ds, t, 1) > 0xB {
+        let best = best_player(world, ds, t)?;
+        set_word(ds, cell, best);
+    }
+    if short {
+        return Ok(word(ds, cell));
+    }
+    if cannot_play(world, word(ds, cell)) || first_index(world, ds, t, 1) > 0xB {
+        best_of_role(world, ds, t, u16::from(ds[0x09F6 + 1]), 1)?;
+    }
+    let club = usize::from(ds[D6E4 + 2 * t]);
+    if club == 0 || club > 176 {
+        return Err(Unported("0AB9:B6BD (no club)"));
+    }
+    let target = word(ds, cell);
+    let team = |i: usize| world.u16(Region::Clubs62, 62 * (club - 1) + 2 * (i - 1));
+    let chosen = (1..=11usize)
+        .rev()
+        .find(|&i| team(i) == target && !cannot_play(world, team(i)))
+        .map_or(0, team);
+    Ok(chosen)
+}
+
 /// `0AB9:1539()`.
 pub fn setup(world: &GuestWorld, ds: &mut [u8]) -> Result<(), Unported> {
     for t in 0..2usize {
@@ -191,7 +220,8 @@ pub fn setup(world: &GuestWorld, ds: &mut [u8]) -> Result<(), Unported> {
         if human && ds[0x0D18] != 0 {
             let pick = word(ds, PICK + 10 * t);
             if cannot_play(world, pick) || first_index(world, ds, t, 1) > 0xB {
-                return Err(Unported("0AB9:B6BD"));
+                let chosen = pick_menu(world, ds, t)?;
+                set_word(ds, PICK + 10 * t, chosen);
             }
         } else {
             if !human {
@@ -227,8 +257,8 @@ const DIFF_CELLS: [(usize, usize); 11] = [
     (CACHE, 0x14),
 ];
 
-/// The rule differential's entry (`tools/diff_rules.py`; the spec is `tools/diff/T174_team_setup.py`): `setup human_a human_b`, 31 players (8 + 15 bytes, the ids 1 ..= 31), the squads of
-/// clubs 3 and 9 (11 ids each), then the cells of `DIFF_CELLS`; the answer is the scene entries, the picks and the caches as hex, or `unported` at `B6BD` and the unread words.
+/// The rule differential's entry (`tools/diff_rules.py`; the spec is `tools/diff/T174_team_setup.py`): `setup human_a human_b F6`, 31 players (8 + 15 bytes, the ids 1 ..= 31), the squads of
+/// clubs 3 and 9 (11 ids each), then the cells of `DIFF_CELLS`; the answer is the scene entries, the picks and the caches as hex, or `unported` at the unread words.
 pub fn diff(input: &str) -> Option<String> {
     use crate::machine::Machine;
     use onenil_campaign::world::{League, SAVE_SIZE};
@@ -240,7 +270,7 @@ pub fn diff(input: &str) -> Option<String> {
         .map(|w| w.parse().ok())
         .collect::<Option<Vec<u32>>>()?;
     let cells: usize = DIFF_CELLS.iter().map(|c| c.1).sum();
-    if n.len() != 2 + 31 * 23 + 22 + cells {
+    if n.len() != 3 + 31 * 23 + 22 + cells {
         return None;
     }
     let mut save = vec![0u8; SAVE_SIZE];
@@ -254,8 +284,9 @@ pub fn diff(input: &str) -> Option<String> {
     let mut m = Machine::load(exe, League::new(data).ok()?, save).ok()?;
     m.world.set_u8(Region::HumanClubs, 0, n[0] as u8);
     m.world.set_u8(Region::HumanClubs, 1, n[1] as u8);
+    m.world.set_u8(Region::State, 0xF6, n[2] as u8);
     for id in 1..=31usize {
-        let rec = &n[2 + 23 * (id - 1)..2 + 23 * id];
+        let rec = &n[3 + 23 * (id - 1)..3 + 23 * id];
         for (i, &b) in rec[..8].iter().enumerate() {
             m.world.set_u8(Region::Players8, 8 * id + i, b as u8);
         }
@@ -263,7 +294,7 @@ pub fn diff(input: &str) -> Option<String> {
             m.world.set_u8(Region::Players15, 15 * id + i, b as u8);
         }
     }
-    let squads = &n[2 + 31 * 23..2 + 31 * 23 + 22];
+    let squads = &n[3 + 31 * 23..3 + 31 * 23 + 22];
     for (club, first) in [(3usize, 0usize), (9, 11)] {
         for k in 0..11 {
             m.world.set_u16(
@@ -274,7 +305,7 @@ pub fn diff(input: &str) -> Option<String> {
         }
     }
     let mut ds = m.ds_image();
-    let mut at = 2 + 31 * 23 + 22;
+    let mut at = 3 + 31 * 23 + 22;
     for (lo, len) in DIFF_CELLS {
         for k in 0..len {
             ds[lo + k] = n[at + k] as u8;
