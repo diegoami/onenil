@@ -22,6 +22,9 @@ pub(super) struct Cpu {
     pub pf: bool,
     pub e: Engine,
     pub draws: Vec<Draw>,
+    /// [designed: T174] Label a draw with the innermost return address outside the runtime's wrappers (the
+    /// listing's call of the generator), as the season crate and the archaeology's census name it.
+    pub inner_sites: bool,
     pub post_writes: Option<Vec<super::post_match::Write>>,
     pub(super) post_reads: Option<Vec<super::post_match::Read>>,
     pub known: Vec<bool>,
@@ -64,6 +67,7 @@ impl Cpu {
             pf: false,
             e,
             draws: vec![],
+            inner_sites: false,
             post_writes: None,
             post_reads: None,
             known: vec![false; n],
@@ -626,7 +630,14 @@ impl Cpu {
         }
         if rng {
             let count = self.frames.len();
-            let site = if self.frames[count - 1] == (0x24BC, 0x0D4F) {
+            let site = if self.inner_sites {
+                *self
+                    .frames
+                    .iter()
+                    .rev()
+                    .find(|f| f.0 != 0x24BC && **f != (0x232A, 0x0779))
+                    .ok_or("a draw with no caller")?
+            } else if self.frames[count - 1] == (0x24BC, 0x0D4F) {
                 self.frames[count - 2]
             } else {
                 self.frames[count - 3]
