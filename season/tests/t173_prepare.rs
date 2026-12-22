@@ -96,7 +96,7 @@ fn the_pipeline_step_by_itself_still_stops_at_the_routine() {
     );
 }
 
-/// With the machine's hooks the week gets past `E5EF`: the shipped save's week 1 now runs the shown match's prologue (T174) and stops at `1B55:284E`, the first callee of `164F` no finding reads whole.
+/// With the machine's hooks the week gets past `E5EF`: the shipped save's week 1 now runs the shown match's prologue (T174) and stops at `0AB9:D5D6`, the first callee of `164F` no finding reads whole.
 /// Reads the player's own files from `.cache` and skips without them (rule 14).
 #[test]
 fn the_machines_week_one_gets_past_the_preparation() {
@@ -122,7 +122,7 @@ fn the_machines_week_one_gets_past_the_preparation() {
     let mut m = Machine::load(Arc::new(exe), League::new(league).unwrap(), save).unwrap();
     assert_eq!(
         m.advance(&mut guest_rng(), &Inputs::default()),
-        Err(Unported("1B55:284E"))
+        Err(Unported("0AB9:D5D6"))
     );
     assert_eq!(m.u8(GATE), 0, "week 1 is a friendly: the gate is closed");
 }

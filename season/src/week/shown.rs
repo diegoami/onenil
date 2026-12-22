@@ -10,13 +10,14 @@
 //!    (F375: the club reset, with `53FB`) and `A23C(i)` (F338: the strategy flags);
 //! 7. `E2C2-E2CC`: `D142`, `D0CC`, `D0CE` := 0; `E2D1` `0AB9:86E9` (F321 item 3), as far as its callees are read: `D0C0`/`D0C2` the pointer 0x17 on, `0380` := 0, the five fills
 //!    (`A530` 0x27D8 bytes 0xFF, `D0D2`, `D0E6`, `D1C0`, `D1C4`), the coin `24BC:0D3F` (`DS:D0AD`, one `random(2)` at `0AB9:8750`), `D0A0`, `D0A1`, `D1C8`, `D1CA` := 0; then
-//!    `1998:09E9` and `0987` (F261 item 3: the entities' initial words at `CF46`, `CF3C`, `CF56`), then the 22 calls of `0AB9:8663` (F365), the cells and the per-side loop (F321 item 3), `164F` (F386, `lineup_sort`: `10B9`, `03BB`, `1539`, `3155`, `21D7`) and the tail `start_tail`; then `Unported("1B55:284E")`.
+//!    `1998:09E9` and `0987` (F261 item 3: the entities' initial words at `CF46`, `CF3C`, `CF56`), then the 22 calls of `0AB9:8663` (F365), the cells and the per-side loop (F321 item 3), `164F` (F386, `lineup_sort`: `10B9`, `03BB`, `1539`, `3155`, `21D7`) and the tail `start_tail`; then `284E` (T177's `income::post_match`, F205), `DA41` (F349: no data effect), the cells `0D91`, `CF5E ..`, `D1CC`, `D074`, `D075` (F380 item 4) and `Unported("0AB9:D5D6")`.
 //!
 //! [confirmed: archaeology F380 (T385)] `E1F2` has no managed-side and no home/away branch: side 1 is the listed club and side 0 its calendar opponent, whichever plays at home (the venue nibble only sets `DS:0D29`), and each side is told by `0E7A` alone; so a human club away is side 0 and is treated like a human at home. This port has no refusal for it.
 //!
 //! [designed: T174] `D1D0..D3` hold the platform's interrupt vector, which this rebuild does not model: they are written with the value the week oracle's harness answers (`F000:CBE0`). A shown match that reaches a
-//! callee no finding reads stops there with `Unported(addr)`: here `1B55:284E` (F205, read, not ported yet); `1B55:284E` and the match proper `E008` follow.
+//! callee no finding reads stops there with `Unported(addr)`: here `0AB9:D5D6` (the editor, F22 only names it); `1B55:284E` and the match proper `E008` follow.
 use crate::week::computer_team;
+use crate::week::income;
 use crate::week::kit_colours::kit_colours_ds;
 use crate::week::lineup_sort::lineup_sort;
 use crate::week::matchday::Fixture;
@@ -121,8 +122,24 @@ pub fn play(
     set_word(ds, 0xD0CC, 0);
     set_word(ds, 0xD0CE, 0);
     match_start(world, ds, rng)?;
-    // `E2D1`'s successor: `1B55:284E` (F205, read, not ported yet)
-    Err(Unported("1B55:284E"))
+    // `E2D4` `1B55:284E()` (F205, T177): the attendance (`DS:D6E8:D6EA`, a long) and the gate posted to the human clubs
+    let tables = income::Tables::from_world(world)
+        .ok_or(Unported("DS tables of 1B55:284E (no 1-0.EXE attached)"))?;
+    let (away, home) = (usize::from(word(ds, D6E4)), usize::from(word(ds, D6E6)));
+    if !(1..=176).contains(&away) || !(1..=176).contains(&home) {
+        return Err(Unported("1B55:284E (club out of range)"));
+    }
+    let attendance = income::post_match(world, rng, &tables, away, home, ds[0xD6DD] != 0);
+    ds[0xD6E8..0xD6EC].copy_from_slice(&attendance.to_le_bytes());
+    // `E2D7` `0AB9:DA41()` (F349, the "HANG ON" screen): it writes no data byte; the screen is the shell's
+    // [confirmed: F380 item 4] then `DS:0D91` := 1; `DS:CF5E ..` 0x14 bytes := 0; `DS:D1CC`, `D074`, `D075` := 0
+    ds[0x0D91] = 1;
+    ds[0xCF5E..0xCF5E + 0x14].fill(0);
+    ds[0xD1CC] = 0;
+    ds[0xD074] = 0;
+    ds[0xD075] = 0;
+    // `0AB9:D5D6(1)`: not read
+    Err(Unported("0AB9:D5D6"))
 }
 
 /// `0AB9:A23C(side)` (F338): one side's strategy flags.
