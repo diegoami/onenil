@@ -11,6 +11,7 @@ The port answers the same payloads through `league_round::diff`.
 import importlib.util
 import random
 from pathlib import Path
+import traps  # the shared trap helper (tools/diff/traps.py)
 
 TASK = "T183"
 RULE = "week::league_round"
@@ -21,7 +22,11 @@ MUTATION = ("season/src/week/league_round.rs", "gp < gc || (gp == gc && row_word
 CLUBS = 176
 DS, SS = 0x2864, 0x9000
 SEG = {"rows": 0x4000, "cal": 0x5000, "scores": 0x6000, "cnt": 0x7000, "state": 0x8000, "recs": 0xA000}
-HOLE = 0xF000
+
+
+def trap_addresses(root):
+    """The return addresses this spec halts on, as (segment, offset); `tools/test_diff_traps.py` checks them against the listing."""
+    return [(0x01EF, traps.near(root, 0x01EF)), traps.far(root)]
 
 
 def states(n, seed):
@@ -79,7 +84,8 @@ class Machine:
         for a, b in image.items():
             uc.mem_write(a, bytes([b]))
         uc.mem_write(0xF000 * 16, b"\xf4")
-        uc.mem_write(0x01EF * 16 + HOLE, b"\xf4")
+        self.hole = traps.near(root, 0x01EF)
+        uc.mem_write(0x01EF * 16 + self.hole, b"\xf4")
         self.uc = uc
 
     def far(self, off, seg):
@@ -99,14 +105,14 @@ class Machine:
             uc.mem_write(DS * 16 + off, bytes(data))
         uc.mem_write(SS * 16, bytes(0x10000))
         sp = 0xFFF0
-        ret = [0xF000, 0] if far else [HOLE]
+        ret = [0xF000, 0] if far else [self.hole]
         for w in list(args) + ret:
             sp -= 2
             uc.mem_write(SS * 16 + sp, (w & 0xFFFF).to_bytes(2, "little"))
         for reg, v in ((X.UC_X86_REG_SS, SS), (X.UC_X86_REG_SP, sp), (X.UC_X86_REG_DS, DS), (X.UC_X86_REG_ES, DS),
                        (X.UC_X86_REG_CS, entry[0]), (X.UC_X86_REG_BP, 0)):
             uc.reg_write(reg, v)
-        until = 0xF000 * 16 if far else entry[0] * 16 + HOLE
+        until = 0xF000 * 16 if far else entry[0] * 16 + self.hole
         uc.emu_start(entry[0] * 16 + entry[1], until, count=3_000_000)
 
     def read(self, seg, off, n):
