@@ -96,8 +96,8 @@ pub fn goal(
 ) -> Result<(), Unported> {
     let rec = record(usize::from(actor));
     let who = player(ds, rec);
-    let penalty = ds[0xD1CA] != 0;
-    let code = if penalty { 0x27 } else { 0x26 };
+    // the listing reads `DS:D1CA` again at each use: a form write between can reach it
+    let code = if ds[0xD1CA] != 0 { 0x27 } else { 0x26 };
     // `1DB7(code)`: the actor's and the secondary's slots, for the actor's side
     let event_side = usize::from(ds[ACTOR] < 12);
     let first = u16::from(slot(ds, record(usize::from(ds[ACTOR]))));
@@ -108,10 +108,10 @@ pub fn goal(
     };
     event(world, ds, event_side, first, second, code);
     let counted = ds[0xD6DD] != 0;
-    if !penalty && counted && p8(world, who, 7) != 0 {
+    if code == 0x26 && counted && p8(world, who, 7) != 0 {
         count_goal(world, who);
     }
-    if penalty {
+    if ds[0xD1CA] != 0 {
         move_form(world, ds, rec, true, -1);
     } else {
         let v = ds[0x0D1A + usize::from(p8(world, who, 6))] as i8;
@@ -129,7 +129,7 @@ pub fn goal(
     let theirs = record(usize::from(ds[D056 + other]) + 1);
     move_form(world, ds, theirs, coin, -1);
     let kept = usize::from(side);
-    let listed = if penalty {
+    let listed = if ds[0xD1CA] != 0 {
         usize::from(side == 0)
     } else {
         kept
@@ -141,11 +141,11 @@ pub fn goal(
     let scorer = club_word(world, ds[D6E4 + 2 * kept], usize::from(slot(ds, rec)));
     set_word(ds, at, scorer);
     ds[at + 2] = minute;
-    if ds[0xD0B7] != 0 || penalty {
+    if ds[0xD0B7] != 0 || ds[0xD1CA] != 0 {
         ds[at + 2] = ds[at + 2].wrapping_add(0x80);
     }
     // `2CB4(side)`
-    if !penalty && ds[0xD0B9] == 0 {
+    if ds[0xD1CA] == 0 && ds[0xD0B9] == 0 {
         let at = 0xD0D6 + 10 * listed;
         ds[at] = ds[at].wrapping_add(1);
     }

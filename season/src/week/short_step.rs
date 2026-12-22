@@ -8,6 +8,7 @@
 //! `DBC6` when `D6DD` and no goal (not ported), the substitution pass `6B2F` (when no goal) or `045C` and `52B6` (after one), and `78B7`: with no key pending (O10), `DB68` when `D1CC`.
 //! Not reproduced (screens): `26C9:0A12`, `00D6`, `1998:02DF`, and `78B7`'s text.
 use crate::week::eligibility::cannot_play;
+use crate::week::fulltime;
 use crate::week::goal;
 use crate::week::headless::{chances, rate_side};
 use crate::week::match_play::{drive, event};
@@ -102,7 +103,7 @@ pub fn diff(input: &str) -> Option<String> {
     use onenil_campaign::world::{League, SAVE_SIZE};
     let mut words = input.split_whitespace();
     let op = words.next()?;
-    if !["step", "drive", "after"].contains(&op) {
+    if !["step", "drive", "after", "half", "tail"].contains(&op) {
         return None;
     }
     let n: Vec<u32> = words
@@ -165,6 +166,8 @@ pub fn diff(input: &str) -> Option<String> {
     let run = match op {
         "step" => step,
         "drive" => drive,
+        "half" => |w: &mut GuestWorld, d: &mut [u8], _: &mut GameRng| fulltime::half_time(w, d),
+        "tail" => |w: &mut GuestWorld, d: &mut [u8], _: &mut GameRng| fulltime::tail(w, d),
         _ => goal::after_goal,
     };
     match run(&mut m.world, &mut ds, &mut rng) {
@@ -206,6 +209,14 @@ pub fn diff(input: &str) -> Option<String> {
             out.extend_from_slice(&ds[lo..lo + len]);
         }
     }
+    if op == "half" || op == "tail" {
+        for &id in &ids {
+            out.extend((0..8).map(|k| m.world.u8(Region::Players8, 8 * id + k)));
+        }
+        out.extend([
+            ds[0xCF53], ds[0xD0BE], ds[0xD0BF], ds[0xD0BA], ds[0x0D18], ds[0x0D91],
+        ]);
+    }
     Some(out.iter().map(|b| format!("{b:02x}")).collect())
 }
 
@@ -236,7 +247,7 @@ const DRIVEN: [(usize, usize); 11] = [
 ];
 
 /// The data-segment cells the differential's payload carries, in its order.
-const CELLS: [(usize, usize); 22] = [
+const CELLS: [(usize, usize); 26] = [
     (0xD6E4, 4),
     (0x0D56, 2),
     (0x0D29, 1),
@@ -259,6 +270,10 @@ const CELLS: [(usize, usize); 22] = [
     (0xD0B9, 1),
     (0xD1CA, 1),
     (0xD0CC, 4),
+    (0xD1CB, 1),
+    (0xD0AD, 1),
+    (0xD197, 40),
+    (0xD0E3, 0x45),
 ];
 
 /// `0AB9:DD02`.

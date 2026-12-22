@@ -20,7 +20,7 @@ MUTATION = ("season/src/week/short_step.rs", "if fitness as i8 > 1 {", "if fitne
 DS, SS = 0x2864, 0x9000
 SEG = {"recs": 0xA000, "p8": 0x4000, "p15": 0x5000, "scores": 0x7000, "staff": 0x8000, "state": 0xB000, "screen": 0xC000}
 CELLS = [(0xD6E4, 4), (0x0D56, 2), (0x0D29, 1), (0xD0AC, 1), (0xD0AE, 2), (0xD0B2, 2), (0xD0B4, 2), (0xD0C4, 2), (0xD6DD, 1), (0xD6DE, 2), (0xD6E0, 2), (0xD6E2, 1), (0xD1CC, 1),
-         (0xD074, 2), (0x0D32, 2), (0xD146, 80), (0xCCEF, 25 * 23), (0xD09F, 2), (0xD0B7, 1), (0xD0B9, 1), (0xD1CA, 1), (0xD0CC, 4)]
+         (0xD074, 2), (0x0D32, 2), (0xD146, 80), (0xCCEF, 25 * 23), (0xD09F, 2), (0xD0B7, 1), (0xD0B9, 1), (0xD1CA, 1), (0xD0CC, 4), (0xD1CB, 1), (0xD0AD, 1), (0xD197, 40), (0xD0E3, 0x45)]
 A, B = 3, 9
 IDS = list(range(1, 12)) + list(range(21, 32))
 STOPS = {(0x1998, 0x087B): "1998:087B", (0x0AB9, 0xDBC6): "0AB9:DBC6", (0x0AB9, 0x6A7A): "0AB9:6A7A", (0x0AB9, 0xA94B): "0AB9:A94B"}
@@ -70,7 +70,9 @@ def states(n, seed):
                  + [rng.choice([0, 1, 2, 9]), rng.choice([0, 1, 2, 9])] + [rng.choice([0] * 9 + [1])] + [0, 0] + [rng.choice([0, 0, rng.randrange(4)]), rng.choice([0, 0, rng.randrange(4)])] + [rng.choice([0, 0, 1])]
                  + [rng.choice([0, 0, 1])] + [rng.choice([0] + [1] * 9), rng.choice([0, 1])] + [rng.randrange(256), rng.randrange(256)] + scores + scene
                  + [rng.choice([1, 12, rng.randrange(1, 23)]), rng.choice([0, 0, rng.randrange(1, 23)])] + [rng.choice([0, 1])] + [rng.choice([0, 0, 0, 1])] + [rng.choice([0, 0, 1])]
-                 + [rng.choice([0, 0, 1]) for _j in range(4)])
+                 + [rng.choice([0, 0, 1]) for _j in range(4)]
+                 + [0, rng.choice([0, 1])]                  # D1CB (the half-time team screen is not run here), D0AD
+                 + [rng.randrange(256) for _j in range(40)] + [rng.randrange(256) if _j % 3 else rng.choice(IDS) for _j in range(0x45)])
         staff = [rng.randrange(256) for _ in range(4)]
         out.append("step %d %d %d %d %s %s %s" % (rng.randrange(65536), week, humans[0], humans[1], " ".join(map(str, cells)), " ".join(map(str, staff)), " ".join(map(str, players))))
     return out
@@ -147,12 +149,17 @@ class Machine:
         for name, m in mem.items():
             uc.mem_write(SEG[name] * 16, bytes(m))
         uc.mem_write(SS * 16, bytes(0x10000))
-        sp = 0xFFF0 - 2
-        uc.mem_write(SS * 16 + sp, self.hole.to_bytes(2, "little"))
-        for reg, val in ((X.UC_X86_REG_SS, SS), (X.UC_X86_REG_SP, sp), (X.UC_X86_REG_DS, DS), (X.UC_X86_REG_ES, DS), (X.UC_X86_REG_CS, 0x0AB9), (X.UC_X86_REG_BP, 0)):
-            uc.reg_write(reg, val)
         self.stop = None
-        uc.emu_start(0x0AB9 * 16 + entry, 0x0AB9 * 16 + self.hole, count=2_000_000)
+        # one routine after another on the same memory: an offset of `0AB9`, or `(segment, offset)` of a far routine
+        for one in entry if isinstance(entry, list) else [entry]:
+            far = isinstance(one, tuple)
+            seg, off = one if far else (0x0AB9, one)
+            frame = (self.hole.to_bytes(2, "little") + (0x0AB9).to_bytes(2, "little")) if far else self.hole.to_bytes(2, "little")
+            sp = 0xFFF0 - len(frame)
+            uc.mem_write(SS * 16 + sp, frame)
+            for reg, val in ((X.UC_X86_REG_SS, SS), (X.UC_X86_REG_SP, sp), (X.UC_X86_REG_DS, DS), (X.UC_X86_REG_ES, DS), (X.UC_X86_REG_CS, seg), (X.UC_X86_REG_BP, 0)):
+                uc.reg_write(reg, val)
+            uc.emu_start(seg * 16 + off, 0x0AB9 * 16 + self.hole, count=2_000_000)
         if self.stop:
             return "unported %s" % self.stop
         if uc.reg_read(X.UC_X86_REG_IP) != self.hole:
