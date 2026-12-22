@@ -305,8 +305,8 @@ pub fn run(world: &mut GuestWorld, rng: &mut GameRng, _inputs: &Inputs) -> Resul
     let wages = super::finance::WageTables::from_world(world)
         .ok_or(Unported("DS:9828 (no 1-0.EXE attached)"))?;
     // [confirmed: F193, F207] the human managers' branch `01EF:0000` is `human_contracts::human_branch` (T191)
-    let list = contracts::weekly_pass(world, rng, &nt, &mut |w, r, m, _list| {
-        super::human_contracts::human_branch(w, r, &wages, m)
+    let list = contracts::weekly_pass(world, rng, &nt, &mut |w, r, m, list| {
+        super::human_contracts::human_branch(w, r, &wages, m, list)
     })?;
     let league = LeagueBytes::from_world(world);
     for pid in list {

@@ -410,3 +410,37 @@ fn the_buyer_draws_carry_the_listings_labels() {
         .collect();
     assert_eq!(sites, ["06E8:2BC4", "06E8:2CA4"]);
 }
+
+/// [confirmed: F326 items 3-4 (T331), `01EF:0000` run as machine code] a human club's player marked for sale is appended to the week's list on the weeks whose
+/// parity is that of `p8[5]`, when `p15[8]` is above 0; an empty word before him does not end the walk; he is listed with no contract weeks left too.
+#[test]
+fn a_marked_human_player_is_listed_on_his_weeks() {
+    use onenil_season::week::contracts::weekly_pass;
+    use onenil_season::week::finance::WageTables;
+    use onenil_season::week::human_contracts::human_branch;
+    let base = blank_world().with_exe(Arc::new(Exe::synthetic(&[])));
+    let wages = WageTables::from_world(&base).unwrap();
+    let list = |week: u8, byte5: u8, mark: u8, fitness: u8| {
+        let mut w = base.clone();
+        w.set_u8(Region::State, 0, week);
+        w.set_u8(Region::State, 3, 1);
+        w.set_u8(Region::HumanClubs, 0, 2);
+        w.set_u16(Region::Clubs62, rec(2, 2), 7); // the first word is empty
+        w.set_u8(Region::Players8, 8 * 7 + 5, byte5);
+        w.set_u8(Region::Players15, 15 * 7 + 0xD, mark);
+        w.set_u8(Region::Players15, 15 * 7 + 8, fitness);
+        weekly_pass(
+            &mut w,
+            &mut guest_rng(),
+            &onenil_season::week::new_players::Tables::from_world(&base).unwrap(),
+            &mut |w, r, m, list| human_branch(w, r, &wages, m, list),
+        )
+        .unwrap()
+    };
+    assert_eq!(list(2, 4, 2, 20), [7], "even week, even byte");
+    assert_eq!(list(3, 5, 2, 20), [7], "odd week, odd byte");
+    assert!(list(3, 4, 2, 20).is_empty(), "the other parity");
+    assert!(list(2, 4, 1, 20).is_empty(), "only the mark 2");
+    assert!(list(2, 4, 2, 0).is_empty(), "p15[8] above 0 only");
+    assert!(list(2, 4, 2, 0xF0).is_empty(), "p15[8] as a signed byte");
+}
