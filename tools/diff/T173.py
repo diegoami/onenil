@@ -9,6 +9,7 @@ listing's bytes"); nothing is stubbed. The port answers the same payloads throug
 import importlib.util
 import random
 from pathlib import Path
+import traps  # the shared trap helper (tools/diff/traps.py)
 
 TASK = "T173"
 RULE = "week::prepare"
@@ -17,8 +18,12 @@ MUTATION = ("season/src/week/prepare.rs", "matches!(kind, 1 | 2 | 9)", "matches!
 
 DS, SS = 0x2864, 0x9000
 CAL = 0x5000
-HOLE = 0xF000
 FRAME = 0x8000
+
+
+def trap_addresses(root):
+    """The return addresses this spec halts on, as (segment, offset); `tools/test_diff_traps.py` checks them against the listing."""
+    return [(0x0AB9, traps.near(root, 0x0AB9))]
 
 
 def states(n, seed):
@@ -52,7 +57,8 @@ class Machine:
         uc.mem_map(0, 0x100000)
         for a, b in image.items():
             uc.mem_write(a, bytes([b]))
-        uc.mem_write(0x0AB9 * 16 + HOLE, b"\xf4")
+        self.hole = traps.near(root, 0x0AB9)
+        uc.mem_write(0x0AB9 * 16 + self.hole, b"\xf4")
         self.uc = uc
 
     def prep(self, shown, index, club, week, kind, opp, venue):
@@ -68,13 +74,13 @@ class Machine:
         uc.mem_write(SS * 16 + FRAME + 6, week.to_bytes(2, "little"))
         uc.mem_write(SS * 16 + FRAME - 2, index.to_bytes(2, "little"))
         sp = 0xFFF0
-        for w in (shown, FRAME, HOLE):                      # shown first, the frame pointer last (bp + 4), then the return address
+        for w in (shown, FRAME, self.hole):                      # shown first, the frame pointer last (bp + 4), then the return address
             sp -= 2
             uc.mem_write(SS * 16 + sp, (w & 0xFFFF).to_bytes(2, "little"))
         for reg, v in ((X.UC_X86_REG_SS, SS), (X.UC_X86_REG_SP, sp), (X.UC_X86_REG_DS, DS), (X.UC_X86_REG_ES, DS),
                        (X.UC_X86_REG_CS, 0x0AB9), (X.UC_X86_REG_BP, 0)):
             uc.reg_write(reg, v)
-        uc.emu_start(0x0AB9 * 16 + 0xE5EF, 0x0AB9 * 16 + HOLE, count=10_000)
+        uc.emu_start(0x0AB9 * 16 + 0xE5EF, 0x0AB9 * 16 + self.hole, count=10_000)
         rd = lambda off, n: int.from_bytes(bytes(uc.mem_read(ds + off, n)), "little")
         frame7 = bytes(uc.mem_read(SS * 16 + FRAME - 7, 1))[0]
         return f"{rd(0xD6DD, 1)} {rd(0xD086, 2)} {rd(0xD6E6, 2)} {rd(0xD6E4, 2)} {rd(0x0D29, 1)} {frame7}"
