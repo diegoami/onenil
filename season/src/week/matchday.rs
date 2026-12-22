@@ -114,8 +114,14 @@ pub trait Hooks {
     ) -> Result<(), Unported> {
         Err(Unported("1998:1897"))
     }
-    /// `0AB9:E87A`: the cup weeks' tail.
-    fn cup_tail(&mut self, _world: &mut GuestWorld, _rng: &mut GameRng) -> Result<(), Unported> {
+    /// `0AB9:E87A`: the cup weeks' tail, over the week's fixture list.
+    fn cup_tail(
+        &mut self,
+        _world: &mut GuestWorld,
+        _rng: &mut GameRng,
+        _list: &[u8],
+        _week: u8,
+    ) -> Result<(), Unported> {
         Err(Unported("0AB9:E87A"))
     }
 }
@@ -255,7 +261,7 @@ pub fn play_week(
             hooks.squad_pass(world, rng, club, goals_for, goals_against, gate)?;
         }
     } else {
-        hooks.cup_tail(world, rng)?;
+        hooks.cup_tail(world, rng, &list, week)?;
     }
     Ok(Report { list, d084 })
 }
@@ -391,7 +397,13 @@ pub fn diff(input: &str) -> Option<String> {
             self.0.push(format!("Q{club}:{goals_for}:{goals_against}"));
             Ok(())
         }
-        fn cup_tail(&mut self, _: &mut GuestWorld, _: &mut GameRng) -> Result<(), Unported> {
+        fn cup_tail(
+            &mut self,
+            _: &mut GuestWorld,
+            _: &mut GameRng,
+            _: &[u8],
+            _: u8,
+        ) -> Result<(), Unported> {
             self.0.push("T".into());
             Ok(())
         }
