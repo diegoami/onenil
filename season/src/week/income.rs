@@ -226,12 +226,12 @@ pub fn post_match(
     if flags & 0xF == 1 {
         let cap = i32::from(world.u8(Region::D9e6, home - 1)) * 1000;
         if cap < attendance {
-            attendance = cap + 1 - i32::from(rng.draw(world.image_mut(), 50, "1B55:28DC"));
+            attendance = cap + 1 - i32::from(rng.draw(world.image_mut(), 50, "1B55:28C2"));
         }
     } else {
         let limit = i32::from(t.limit[usize::from(matches!(kind, 3 | 4))]);
         if limit < attendance / 1000 {
-            attendance = limit * 1000 - i32::from(rng.draw(world.image_mut(), 500, "1B55:2969"));
+            attendance = limit * 1000 - i32::from(rng.draw(world.image_mut(), 500, "1B55:294F"));
         }
     }
     let level = usize::from(world.u8(Region::Clubs62, rec(home, 0x37))).min(7);
