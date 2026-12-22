@@ -10,13 +10,15 @@
 //!    (F375: the club reset, with `53FB`) and `A23C(i)` (F338: the strategy flags);
 //! 7. `E2C2-E2CC`: `D142`, `D0CC`, `D0CE` := 0; `E2D1` `0AB9:86E9` (F321 item 3), as far as its callees are read: `D0C0`/`D0C2` the pointer 0x17 on, `0380` := 0, the five fills
 //!    (`A530` 0x27D8 bytes 0xFF, `D0D2`, `D0E6`, `D1C0`, `D1C4`), the coin `24BC:0D3F` (`DS:D0AD`, one `random(2)` at `0AB9:8750`), `D0A0`, `D0A1`, `D1C8`, `D1CA` := 0; then
-//!    `1998:09E9` and `0987` (F261 item 3: the entities' initial words at `CF46`, `CF3C`, `CF56`), then the 22 calls of `0AB9:8663` (unread as a whole: `Unported`).
+//!    `1998:09E9` and `0987` (F261 item 3: the entities' initial words at `CF46`, `CF3C`, `CF56`), then the 22 calls of `0AB9:8663` (F365), the cells and the per-side loop (F321 item 3), `164F` (F386, `lineup_sort`: stops at `Unported("0AB9:10B9")`) and the tail `start_tail`.
 //!
 //! [designed: T174] `D1D0..D3` hold the platform's interrupt vector, which this rebuild does not model: they are written with the value the week oracle's harness answers (`F000:CBE0`). A shown match that reaches a
-//! callee no finding reads stops there with `Unported(addr)`: here `0AB9:8663` (called 22 times by `86E9`); `1B55:284E` and the match proper `E008` follow.
+//! callee no finding reads stops there with `Unported(addr)`: here `0AB9:10B9` (reached by `164F`, from `86E9`); `1B55:284E` and the match proper `E008` follow.
 use crate::week::computer_team;
 use crate::week::kit_colours::kit_colours_ds;
+use crate::week::lineup_sort::lineup_sort;
 use crate::week::matchday::Fixture;
+use crate::week::scene_fill::entry_setup;
 use crate::week::staff_ratings;
 use crate::{GameRng, Inputs, Unported};
 use onenil_campaign::guest::{GuestWorld, Region};
@@ -180,8 +182,54 @@ fn match_start(world: &mut GuestWorld, ds: &mut [u8], rng: &mut GameRng) -> Resu
     entity_words_09e9(ds, 0xCF46);
     entity_words_0987(ds, 0xCF3C);
     entity_words_0987(ds, 0xCF56);
-    // the 22 calls `8663(i, CCEF + 0x19 i)`: F161 reads only its `D6E0` part, the routine as a whole is unread
-    Err(Unported("0AB9:8663"))
+    // the 22 calls `8663(i, CCEF + 0x19 i)` (F365)
+    for i in 1..=22usize {
+        entry_setup(world, ds, i as u8, 0xCCEF + 0x19 * i)?;
+    }
+    ds[0x0D18] = 0;
+    ds[0xD0B9] = 0;
+    ds[0xD0BA] = 1;
+    ds[0xDD56] = 0;
+    set_word(ds, 0xD0AE, 0x5B);
+    ds[0xD0AC] = 0x2D;
+    let human = |world: &GuestWorld, club: u16| {
+        club as u8 == world.u8(Region::HumanClubs, 0)
+            || club as u8 == world.u8(Region::HumanClubs, 1)
+    };
+    for k in 0..2usize {
+        ds[0xD128 + k] = 0;
+        entity_words_0987(ds, 0xCF2E + 7 * k);
+        ds[0xD6E0 + k] = ds[(0x0D58isize + isize::from(ds[0xD6DD] as i8)) as usize & 0xFFFF];
+        ds[0xD6DE + k] = 0;
+        let club = word(ds, D6E4 + 2 * k);
+        let other = word(ds, D6E4 + 2 * (1 - k));
+        let level = if (1..=176).contains(&club) {
+            world.u8(Region::Clubs62, 62 * (usize::from(club) - 1) + 0x37)
+        } else {
+            return Err(Unported("0AB9:86E9 (club out of range)"));
+        };
+        ds[0xD1CE + k] = u8::from(human(world, club) || level != 0 || !human(world, other));
+    }
+    lineup_sort(world, ds)?;
+    start_tail(world, ds);
+    Ok(())
+}
+
+/// `86E9`'s last statements (F321 item 3), after `164F`: `D6E2` := 0; the words `D0B0`, `D0B2`, `D0B4` := 0; `D0B8`, `D0B7`, `D0BB`, `D0BC` := 0; the word `D0BE` := 0x64; `D1CB` := 1 when `0E7A(D6E6)` or `0E7A(D6E4)`.
+pub fn start_tail(world: &GuestWorld, ds: &mut [u8]) {
+    ds[0xD6E2] = 0;
+    for a in [0xD0B0, 0xD0B2, 0xD0B4] {
+        set_word(ds, a, 0);
+    }
+    for a in [0xD0B8, 0xD0B7, 0xD0BB, 0xD0BC] {
+        ds[a] = 0;
+    }
+    set_word(ds, 0xD0BE, 0x64);
+    let human = |club: u16| {
+        club as u8 == world.u8(Region::HumanClubs, 0)
+            || club as u8 == world.u8(Region::HumanClubs, 1)
+    };
+    ds[0xD1CB] = u8::from(human(word(ds, D6E6)) || human(word(ds, D6E4)));
 }
 
 /// `1998:0987(rec)` (F261 item 3): word `+0` := the word `DS:0D32`, word `+2` := word `+0`, byte `+6` := 0.
@@ -208,7 +256,128 @@ pub fn run(_world: &mut GuestWorld, _rng: &mut GameRng, _inputs: &Inputs) -> Res
     Err(Unported(ROUTINE))
 }
 
-/// The rule differential's entry (`tools/diff_rules.py`, T168): none yet (the prologue's pieces are read by findings that carry their own oracles).
-pub fn diff(_input: &str) -> Option<String> {
-    None
+/// The rule differential's entry (`tools/diff_rules.py`; the spec is `tools/diff/T174_match_start.py`): `start seed humanA humanB`, 22 ids (club 3's squad slots 1 ..= 11, then club 9's), 22 players
+/// (8 + 15 bytes), 4 staff bytes, the two clubs' level bytes, `D6DD`, `DCC0` (4), `0D32`, `0D2E`, `0D2C` (2 each) and the filler of the scene entries (25 x 23), `CF2E` (64) and `D090` (320);
+/// `86E9` runs to its stop at `10B9`, and the answer is the cells as hex, the sum of the `A530` block and the two squads.
+pub fn diff(input: &str) -> Option<String> {
+    use crate::machine::Machine;
+    use onenil_campaign::world::{League, SAVE_SIZE};
+    let mut words = input.split_whitespace();
+    if words.next()? != "start" {
+        return None;
+    }
+    let n: Vec<u32> = words
+        .map(|w| w.parse().ok())
+        .collect::<Option<Vec<u32>>>()?;
+    if n.len() != 3 + 22 + 22 * 23 + 4 + 2 + 1 + 4 + 6 + 25 * 23 + 64 + 320 {
+        return None;
+    }
+    let mut save = vec![0u8; SAVE_SIZE];
+    save[0] = 9;
+    save[1..3].copy_from_slice(&1995u16.to_le_bytes());
+    let pool = 40usize;
+    let mut data = vec![0u8; 16_299 + pool + 1 + 7_844 + 3_921 * 2 + 176 * 2 + 528 + 3_920 * 2];
+    data[..3].copy_from_slice(&save[..3]);
+    data[4..6].copy_from_slice(&(pool as u16).to_le_bytes());
+    let exe = std::sync::Arc::new(onenil_campaign::exe::Exe::for_differential()?);
+    let mut m = Machine::load(exe, League::new(data).ok()?, save).ok()?;
+    m.set_u16(0xA51C, n[0] as u16);
+    m.world.set_u8(Region::HumanClubs, 0, n[1] as u8);
+    m.world.set_u8(Region::HumanClubs, 1, n[2] as u8);
+    let ids = &n[3..25];
+    for (k, &id) in ids.iter().enumerate() {
+        let rec = &n[25 + 23 * k..25 + 23 * k + 23];
+        for (i, &b) in rec[..8].iter().enumerate() {
+            m.world
+                .set_u8(Region::Players8, 8 * id as usize + i, b as u8);
+        }
+        for (i, &b) in rec[8..].iter().enumerate() {
+            m.world
+                .set_u8(Region::Players15, 15 * id as usize + i, b as u8);
+        }
+    }
+    let rest = &n[25 + 22 * 23..];
+    for (club, first, entries, level) in [
+        (3usize, 0usize, (5u16, 6u16), rest[4]),
+        (9, 11, (7, 8), rest[5]),
+    ] {
+        let at = 62 * (club - 1);
+        for k in 0..11 {
+            m.world
+                .set_u16(Region::Clubs62, at + 2 * k, ids[first + k] as u16);
+        }
+        m.world.set_u16(Region::Clubs62, at + 0x28, entries.0);
+        m.world.set_u16(Region::Clubs62, at + 0x2A, entries.1);
+        m.world.set_u8(Region::Clubs62, at + 0x37, level as u8);
+    }
+    for (e, b2) in [5usize, 6, 7, 8].into_iter().zip(&rest[..4]) {
+        m.world.set_u8(Region::Dcc8, 4 * e + 2, *b2 as u8);
+    }
+    let mut ds = m.ds_image();
+    ds[D6E4..D6E4 + 4].copy_from_slice(&[3, 0, 9, 0]);
+    ds[0xD6DD] = rest[6] as u8;
+    for k in 0..4 {
+        ds[0xDCC0 + k] = rest[7 + k] as u8;
+    }
+    for (k, at) in [0x0D32usize, 0x0D2E, 0x0D2C].into_iter().enumerate() {
+        ds[at] = rest[11 + 2 * k] as u8;
+        ds[at + 1] = rest[12 + 2 * k] as u8;
+    }
+    let mut at = 17;
+    for (lo, len) in [(0xCCEFusize, 25 * 23), (0xCF2E, 64), (0xD090, 320)] {
+        for k in 0..len {
+            ds[lo + k] = rest[at + k] as u8;
+        }
+        at += len;
+    }
+    let mut rng = crate::guest_rng();
+    match match_start(&mut m.world, &mut ds, &mut rng) {
+        Err(Unported("0AB9:10B9")) => {}
+        _ => return None,
+    }
+    let mut out: Vec<String> = Vec::new();
+    for (lo, len) in [
+        (0xCCEFusize, 25 * 23),
+        (0xCF2E, 64),
+        (0xD090, 320),
+        (0xD6DE, 8),
+        (0x0D18, 1),
+        (0xDD56, 1),
+        (0x0380, 2),
+    ] {
+        out.push(
+            ds[lo..lo + len]
+                .iter()
+                .map(|b| format!("{b:02x}"))
+                .collect(),
+        );
+    }
+    out.push(
+        m.world
+            .u16(Region::Seed, 0)
+            .to_le_bytes()
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect(),
+    );
+    out.push(
+        ds[0xA530..0xA530 + 0x27D8]
+            .iter()
+            .map(|&b| u32::from(b))
+            .sum::<u32>()
+            .to_string(),
+    );
+    for club in [3usize, 9] {
+        out.push(
+            (0..11)
+                .map(|k| {
+                    m.world
+                        .u16(Region::Clubs62, 62 * (club - 1) + 2 * k)
+                        .to_string()
+                })
+                .collect::<Vec<_>>()
+                .join(" "),
+        );
+    }
+    Some(out.join(" "))
 }

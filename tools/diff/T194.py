@@ -11,6 +11,7 @@ The oracle runs `06E8:3123` with its helpers `1B55:54A6`, `5284`, `6170` (`5B7E`
 import importlib.util
 import random
 from pathlib import Path
+import traps  # the shared trap helper (tools/diff/traps.py)
 
 TASK = "T194"
 RULE = "season_end::players"
@@ -19,9 +20,12 @@ MUTATION = ("season/src/season_end/players.rs", "if i32::from(age) < i32::from(r
 
 DS, SS = 0x2864, 0x9000
 SEG = {"p8": 0x4000, "p15": 0x5000, "recs": 0x6000, "init": 0x7000}
-RET = 0x7FF0                 # a near return into 06E8 where nothing is listed
 CALLER_BP = 0x8000
-HOLE = 0x6E8 * 16 + RET
+
+
+def trap_addresses(root):
+    """The return addresses this spec halts on, as (segment, offset); `tools/test_diff_traps.py` checks them against the listing."""
+    return [(0x06E8, traps.near(root, 0x06E8))]
 
 
 def states(n, seed):
@@ -89,7 +93,9 @@ class Machine:
         uc.mem_map(0, 0x100000)
         for a, b in image.items():
             uc.mem_write(a, bytes([b]))
-        uc.mem_write(HOLE, b"\xf4")
+        self.ret = traps.near(root, 0x6E8)   # a near return into 06E8 where nothing is listed
+        self.hole = 0x6E8 * 16 + self.ret
+        uc.mem_write(self.hole, b"\xf4")
         rng_at = 0x232A * 16 + 0x076D
         uc.mem_write(rng_at, b"\xca\x02\x00")
         uc.hook_add(unicorn.UC_HOOK_CODE, self._hook, begin=0, end=0xFFFFF)
@@ -137,13 +143,13 @@ class Machine:
         uc.mem_write(SS * 16, bytes(0x10000))
         uc.mem_write(SS * 16 + CALLER_BP - 3, bytes([human]))
         sp = 0xFFF0
-        for w in (SEG["recs"], 62 * (club - 1), CALLER_BP, RET):
+        for w in (SEG["recs"], 62 * (club - 1), CALLER_BP, self.ret):
             sp -= 2
             uc.mem_write(SS * 16 + sp, (w & 0xFFFF).to_bytes(2, "little"))
         for reg, val in ((X.UC_X86_REG_SS, SS), (X.UC_X86_REG_SP, sp), (X.UC_X86_REG_DS, DS), (X.UC_X86_REG_ES, DS),
                          (X.UC_X86_REG_CS, 0x6E8), (X.UC_X86_REG_BP, 0)):
             uc.reg_write(reg, val)
-        uc.emu_start(0x6E8 * 16 + 0x3123, HOLE, count=20_000_000)
+        uc.emu_start(0x6E8 * 16 + 0x3123, self.hole, count=20_000_000)
         if self.unported:
             return "unported"
         mem = lambda seg, off, n: bytes(uc.mem_read(SEG[seg] * 16 + off, n))

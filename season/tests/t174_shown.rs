@@ -67,6 +67,18 @@ fn world(second_human: u8) -> Machine {
     m.world.set_u8(Region::State, 1, 2);
     m.world.set_u8(Region::HumanClubs, 0, 130);
     m.world.set_u8(Region::HumanClubs, 1, second_human);
+    // both clubs have a squad whose players belong to them (`8599` reads the club of each player)
+    for (club, first) in [(130u8, 500u16), (44, 600)] {
+        for k in 0..11u16 {
+            m.world.set_u16(
+                Region::Clubs62,
+                62 * (usize::from(club) - 1) + 2 * usize::from(k),
+                first + k,
+            );
+            m.world
+                .set_u8(Region::Players8, 8 * usize::from(first + k), club);
+        }
+    }
     // the kit block: club 130 and 44 (three bytes a club at DS:DA93)
     for (club, kit) in [(130usize, [1u8, 2, 3]), (44, [1, 5, 6])] {
         for (k, b) in kit.into_iter().enumerate() {
@@ -78,6 +90,9 @@ fn world(second_human: u8) -> Machine {
 
 fn run(m: &mut Machine) -> (Result<(), Unported>, Vec<u8>) {
     let mut ds = m.ds_image();
+    // the executable's slot-base table `DS:0D56` (the synthetic one holds only the bytes the tests name)
+    ds[0x0D56] = 11;
+    ds[0x0D57] = 0;
     let mut rng = guest_rng();
     let r = play(&mut m.world, &mut ds, &mut rng, &fixture());
     (r, ds)
@@ -91,8 +106,8 @@ fn word(ds: &[u8], at: usize) -> u16 {
 fn the_prologue_sets_the_cells_seeds_the_match_and_fills_255_bytes() {
     let mut m = world(44);
     let (r, ds) = run(&mut m);
-    // both clubs are human: the loop passes; `86E9` runs as far as its callees are read and stops at `0AB9:8663`
-    assert_eq!(r, Err(Unported("0AB9:8663")));
+    // both clubs are human: the loop passes; `86E9` runs as far as its callees are read and stops at `0AB9:10B9`
+    assert_eq!(r, Err(Unported("0AB9:10B9")));
     assert_eq!(
         (word(&ds, 0xD6E6), word(&ds, 0xD6E4), ds[0x0D2A], ds[0x0D29]),
         (130, 44, 1, 1)
@@ -149,8 +164,8 @@ fn a_computer_club_is_selected_reset_and_strategised_then_the_match_starts_with_
     let mut m = world(0);
     computer_squad(&mut m, [0, 1, 2, 2, 3, 3, 4, 3, 3, 3, 3]);
     let (r, ds) = run(&mut m);
-    // `86E9` then needs `0AB9:8663`, which no finding reads whole
-    assert_eq!(r, Err(Unported("0AB9:8663")));
+    // `86E9` then reaches `164F`, which stops at `0AB9:10B9` (F382 states no frame string)
+    assert_eq!(r, Err(Unported("0AB9:10B9")));
     // `9EF3` cleared byte +0xA, then `53FB` set its bits by the class: 0, 1, 3, 4: 0x10 + 0x01; 2: 0x10 + 0x20 + 0x02 (hardness 70: no 0x80)
     let bits = |k: u16| {
         m.world
@@ -183,4 +198,39 @@ fn the_step_by_itself_still_stops_at_the_routine() {
         ),
         Err(Unported(ROUTINE))
     );
+}
+
+#[test]
+fn the_tail_of_86e9_clears_the_cells_and_flags_a_human_club() {
+    // `86E9`'s last statements (F321 item 3), after `164F` (which stops at `10B9` for now): the tail is exercised by itself
+    use onenil_season::week::shown::start_tail;
+    let mut m = world(0);
+    let mut ds = m.ds_image();
+    for a in [
+        0xD6E2usize,
+        0xD0B0,
+        0xD0B2,
+        0xD0B4,
+        0xD0B8,
+        0xD0B7,
+        0xD0BB,
+        0xD0BC,
+    ] {
+        ds[a] = 0xAA;
+    }
+    ds[0xD6E4..0xD6E8].copy_from_slice(&[44, 0, 130, 0]);
+    ds[0xD1CB] = 0xFF;
+    start_tail(&m.world, &mut ds);
+    assert_eq!(word(&ds, 0xD0BE), 0x64);
+    assert_eq!(
+        [
+            ds[0xD6E2], ds[0xD0B0], ds[0xD0B2], ds[0xD0B4], ds[0xD0B8], ds[0xD0B7], ds[0xD0BB],
+            ds[0xD0BC]
+        ],
+        [0; 8]
+    );
+    assert_eq!(ds[0xD1CB], 1); // club 130 is a human manager's
+    m.world.set_u8(Region::HumanClubs, 0, 0);
+    start_tail(&m.world, &mut ds);
+    assert_eq!(ds[0xD1CB], 0);
 }

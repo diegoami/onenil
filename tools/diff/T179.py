@@ -19,7 +19,7 @@ from pathlib import Path
 TASK = "T179"
 RULE = "week::market"
 # one comparison of the port flipped, for `diff_rules.py --mutate`: the buyer's room test `>=` becomes `>`
-MUTATION = ("season/src/week/market.rs", "if t.capacity[level] < size {", "if t.capacity[level] <= size {")
+MUTATION = ("season/src/week/market.rs", "if capacity < world.u8(Region::Clubs62, rec(c, 0x32)) {", "if capacity <= world.u8(Region::Clubs62, rec(c, 0x32)) {")
 
 CAPACITY = [19, 17, 15, 14, 13, 12, 16, 0]
 QUOTA = [3, 2, 4, 3, 2, 4, 3, 3, 2, 4, 3, 2, 4, 3]
