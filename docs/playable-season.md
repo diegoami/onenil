@@ -71,7 +71,7 @@ because their oracle records are Watch-off weeks.
 | **A. The week runs on the world** | `advance` runs on the guest image of any 96 save and stops at a named `Unported` step; a save round-trips byte for byte; the oracle bridge reproduces T167's four digests | T166, T167, T169, T168 |
 | **B. The first four weeks** | From the shipped `SAVE1.1-0`, Watch off: the native weeks 1-4 equal T167's images `c453de8d…`, `f087121f…`, `cff8e924…`, `8d326ad4…` and draw counts 23,006 / 22,554 / 22,643 / 22,695 | T170-T182 |
 | **C. The first league weeks** | Weeks 5 and 6-9 (league rounds, League Cup round 1, the week-6 call-up) equal T168's oracle images | T183-T187 |
-| **D. The whole season** | Weeks 10-56 (European rounds and groups, awards, staff exchange, the human's contracts and transfers) equal T168's eight oracle rows | T188-T193 |
+| **D. The whole season** | Weeks 10-56 (European rounds and groups, awards, staff exchange, the human's contracts and transfers) equal archaeology's week records (T619; T193 as amended 2026-12-22) | T188-T193 |
 | **E. The season's end** | Weeks 57 and 0 equal T168's post-league30 row; season two's weeks 1-4 play without `Unported` | T194-T198 |
 | **G. Watch match on** | The shipped save's weeks 1-4 with Watch on equal T160's images `f3aa2e4f…`, `c0c3a6a3…`, `cc464890…`, `7cc8b1ba…` (176,134 / 187,221 / 183,207 / 188,948 draws); every T168 row with Watch on equals the original's run by `week_oracle.py` | T205, T207, the ports T205 lists (T213, T216, …), T210 |
 | **N. A new game** | A new game from `ENGL-95.DAT` with declared answers equals the original's week-0 image, and its weeks 1-4 equal the original's | T206, T209, T212 |
