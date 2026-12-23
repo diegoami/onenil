@@ -4,8 +4,10 @@ use crate::season_end::clubs::Clubs;
 use crate::season_end::head::Head;
 use crate::season_end::players::Players;
 use crate::week::cups::Cups;
+use crate::week::managers::expectation;
 use crate::{GameRng, Inputs, Unported};
 use onenil_campaign::guest::{GuestWorld, LeagueRegion, Region};
+use onenil_campaign::world::{League, SAVE_SIZE};
 
 /// The task that ports this file.
 pub const OWNER: &str = "T206";
@@ -239,6 +241,10 @@ pub struct Answers {
     pub start_seed: Option<u16>,
     pub randomize_seed: Option<u16>,
     pub clubs: Vec<u8>,
+    /// Per manager, the characters typed at `0006:0002`, in order; `None` (or no entry) keeps the default the field holds.
+    pub names: Vec<Option<String>>,
+    /// Per manager, the country code chosen at `1B55:1C99` (1 ..= 128); 0 (or no entry) keeps the league file's country.
+    pub nationalities: Vec<u8>,
 }
 
 /// [confirmed: archaeology F399 items 2-3, T404] The generator's seed at a clock `hour:minute`: `DS:A51C = hour << 8 | minute`; the
@@ -258,8 +264,55 @@ impl Answers {
             start_seed: Some(clock_seed(start.0, start.1)),
             randomize_seed: Some(clock_seed(new_game.0, new_game.1)),
             clubs,
+            ..Self::default()
         }
     }
+}
+
+/// The league file's blocks the loader `1B55:0730` copies into the save's blocks, `(offset in the file, region)`
+/// [confirmed: F03's read order, F411]: R03, R08 (the clubs' table order), R09, R10, R11, R14 (the initials), R17, R19. R12
+/// (the name pool) moves the ones after it; R20, the pairs, is [`load_pairs`]'s.
+fn loader_blocks(pool: usize) -> [(usize, Region); 8] {
+    // R13 starts after the pool of `pool + 1` bytes
+    let after = 16_299 + pool + 1;
+    let block_c = after + 7_844 + 3_921 * 2;
+    [
+        (3, Region::Dce0),
+        (3_110, Region::TableOrder),
+        (3_286, Region::Dcd4),
+        (4_287, Region::Names11),
+        (15_298, Region::Dcd0),
+        (after + 7_844, Region::Initials),
+        (block_c + 176, Region::D936),
+        (block_c + 176 * 2 + 528, Region::D9e6),
+    ]
+}
+
+/// The world a new game starts from: the save's blocks as they are after the loader read the league file and before the
+/// builder, with one human manager (the players box's answer, owner O5). The loader also sets the five settings `+0xF2 ... +0xF6`
+/// of the game record to 1 (Watch match, Sacking, Auto save game, Friendlies, Auto player select) [confirmed: F05, F229,
+/// `1B55:0730`]. Every other byte the loader does not fill is zero.
+/// [confirmed: archaeology F318, F415; with these blocks the build's draws equal the original's]
+/// A league file shorter than its blocks is refused.
+pub fn blank_world(league: League) -> Result<GuestWorld, String> {
+    let data = league.bytes();
+    let pool = usize::from(u16::from_le_bytes([data[4], data[5]]));
+    let whole = 16_299 + pool + 1 + 7_844 + 3_921 * 2 + 176 * 2 + 528 + 176 + 7_840;
+    if data.len() < whole {
+        return Err("the league file is cut short".into());
+    }
+    let mut save = vec![0u8; SAVE_SIZE];
+    // R01, R02: the header byte and the year
+    save[..3].copy_from_slice(&data[..3]);
+    for (at, region) in loader_blocks(pool) {
+        save[region.range()].copy_from_slice(&data[at..at + region.size()]);
+    }
+    let mut world = GuestWorld::load(save, league)?;
+    world.set_u8(Region::State, 3, 1);
+    for setting in 0xF2..=0xF6 {
+        world.set_u8(Region::State, setting, 1);
+    }
+    Ok(world)
 }
 
 /// `1B55:0730`, the league-file loader's pairs (F351, F399 item 4, F411): for k = 1 ..= 3920 the byte `+1` (age) of player `k`'s 8-byte
@@ -276,12 +329,16 @@ pub fn load_pairs(world: &mut GuestWorld) {
 /// The new game's build: `01EF:3CDA`'s own writes, `25FD` (the clubs' scores and ranks), `3CB1` (the staff table) and
 /// `2CD1` of the first season (F171: the week 0, the season counter 1, the entrants, the calendar, the levels, the players
 /// `1B55:6284` where later seasons age them, the first cup rounds, the places' byte +0x38, the blend and the club links), then
-/// the manager loop `0006:0B57` up to its first unread routine. Every unread step stops, naming it: the start seed
+/// the manager loop `0006:0B57` (week 0 is reached when it returns). Every unread step stops, naming it: the start seed
 /// (`Unported("start seed (A11)")`), `Randomize` (`26C9:181A`), the club browser (`0006:07A1`, when `answers.clubs` lacks the
-/// manager's club), `0006:0AA0`, and the base rating `0` the league file may hold, where the original reads the unwritten byte `DS:D78F` ([`players`]).
+/// manager's club), and the base rating `0` the league file may hold, where the original reads the unwritten byte `DS:D78F` ([`players`]).
 pub fn build(world: &mut GuestWorld, rng: &mut GameRng, answers: &Answers) -> Result<(), Unported> {
     let start = answers.start_seed.ok_or(Unported("start seed (A11)"))?;
     let randomize = answers.randomize_seed.ok_or(Unported(RANDOMIZE))?;
+    // [designed: T240] a league file cut inside R20 passes the machine's load; it is refused here
+    if world.try_league_region(LeagueRegion::PlayerPairs).is_none() {
+        return Err(Unported("the league file is cut short"));
+    }
     load_pairs(world);
     builder_writes(world)?;
     rng.set_seed(world.image_mut(), start);
@@ -316,27 +373,180 @@ pub fn build(world: &mut GuestWorld, rng: &mut GameRng, answers: &Answers) -> Re
 /// `Randomize` (`26C9:181A`): the DOS clock, an outside input.
 pub const RANDOMIZE: &str = "26C9:181A";
 
-/// `0006:0B57` (F315 item 3) up to its first unread callee: the byte +4 of the state is 0, then per manager `m` it is incremented
-/// and the club browser (`07A1`, an answer) gives the club into `DS:DCB9 + m`; club 0 ends the program; the club's staff word
-/// `+0x28` goes to the state's `+3 + 2m`; then `0006:0AA0(that word)`, which is not read.
+/// `0006:0B57` (F315 item 3, F237): the loop over the human managers. The byte +4 of the state is 0, then per manager `m`:
+/// +4 := `m`; the club browser (`07A1`, an answer) gives the club into `DS:DCB9 + m`, and club 0 ends the program; the
+/// club's staff word `+0x28` goes to the state's `+3 + 2m`; `0006:0AA0` asks the manager's name and nationality; the club's
+/// byte `+0x3A` := 1; `01EF:27E1(m)` sets the job up. At the end +4 := 1.
 pub fn managers(world: &mut GuestWorld, answers: &Answers) -> Result<(), Unported> {
     world.set_u8(Region::State, 4, 0);
-    if world.u8(Region::State, 3) == 0 {
+    let count = usize::from(world.u8(Region::State, 3));
+    if count == 0 {
         return Err(Unported("0006:1B52"));
     }
-    // the first manager; the loop's first call of `0006:0AA0` stops it
-    world.set_u8(Region::State, 4, 1);
-    let club = *answers.clubs.first().ok_or(Unported("0006:07A1"))?;
-    if club == 0 || usize::from(club) > CLUBS {
-        return Err(Unported("26C9:0116"));
+    if count > 2 {
+        return Err(Unported("0006:0B57 (more than two managers)"));
     }
-    world.set_u8(Region::HumanClubs, 0, club);
-    let word = world.u16(
-        Region::Clubs62,
-        RECORD * (usize::from(club) - 1) + STAFF_WORD,
-    );
-    world.set_u16(Region::State, 5, word);
-    Err(Unported("0006:0AA0"))
+    for m in 1..=count {
+        world.set_u8(Region::State, 4, m as u8);
+        let club = *answers.clubs.get(m - 1).ok_or(Unported("0006:07A1"))?;
+        if club == 0 || usize::from(club) > CLUBS {
+            return Err(Unported("26C9:0116"));
+        }
+        world.set_u8(Region::HumanClubs, m - 1, club);
+        let at = RECORD * (usize::from(club) - 1);
+        let word = world.u16(Region::Clubs62, at + STAFF_WORD);
+        world.set_u16(Region::State, 3 + 2 * m, word);
+        let name = answers.names.get(m - 1).and_then(Option::as_deref);
+        let nationality = answers.nationalities.get(m - 1).copied().unwrap_or(0);
+        introduce(world, usize::from(word), name, nationality)?;
+        world.set_u8(Region::Clubs62, at + 0x3A, 1);
+        new_job(world, m, usize::from(club))?;
+    }
+    world.set_u8(Region::State, 4, 1);
+    Ok(())
+}
+
+/// The longest name of the manager's field, and of the surname an entry of `[DS:DCCC]` holds.
+const NAME_FIELD: usize = 12;
+const SURNAME: usize = 10;
+
+/// The field after the keys are typed over the default [confirmed: F233 items 4-5]: the first key and every key after a
+/// blank are put in capitals, and in a full field a further key replaces its last character.
+fn typed_field(keys: impl Iterator<Item = u8>) -> Vec<u8> {
+    let mut field: Vec<u8> = Vec::new();
+    for key in keys {
+        // the character before the cursor: in a full field the cursor stays on the last cell
+        let before = if field.len() == NAME_FIELD {
+            field.get(NAME_FIELD - 2)
+        } else {
+            field.last()
+        };
+        let key = if before.is_none_or(|&b| b == b' ') {
+            key.to_ascii_uppercase()
+        } else {
+            key
+        };
+        if field.len() == NAME_FIELD {
+            field[NAME_FIELD - 1] = key;
+        } else {
+            field.push(key);
+        }
+    }
+    field
+}
+
+/// `0006:0AA0(entry)` [confirmed: F233 items 9-10, F555, F237, F543]: the manager's name in the field `0006:0002` (the
+/// default is the entry's initial, a blank and its surname, cut at 12; typing replaces it, [`typed_field`]), stored as the initial
+/// `[DS:DCD4 + entry]` and the surname `[DS:DCCC] + 11 entry`; then the nationality `[DS:DCD0 + entry]` := the league
+/// file's country `[DS:DCD8]`, and the list's answer over it when it is not 0.
+fn introduce(
+    world: &mut GuestWorld,
+    entry: usize,
+    typed: Option<&str>,
+    nationality: u8,
+) -> Result<(), Unported> {
+    if entry > 1_000 {
+        return Err(Unported("0006:0AA0 (a staff entry past the table)"));
+    }
+    let surname_at = 11 * entry;
+    let mut field: Vec<u8> = match typed {
+        // [designed] only the printable ASCII keys of the editor are taken from a typed string
+        Some(name) if !name.bytes().all(|b| (0x20..0x7F).contains(&b)) => {
+            return Err(Unported(
+                "0006:0002 (a key that is not a printable character)",
+            ))
+        }
+        Some(name) => typed_field(name.bytes()),
+        None => {
+            let len = usize::from(world.u8(Region::Names11, surname_at)).min(SURNAME);
+            let mut field = vec![world.u8(Region::Dcd4, entry), b' '];
+            field.extend((1..=len).map(|i| world.u8(Region::Names11, surname_at + i)));
+            field.truncate(NAME_FIELD);
+            field
+        }
+    };
+    while field.last() == Some(&b' ') {
+        field.pop();
+    }
+    let Some(first) = field.first_mut() else {
+        return Err(Unported("0006:0002 (an emptied name)"));
+    };
+    *first = first.to_ascii_uppercase();
+    let initial = field[0];
+    let skip = 1 + usize::from(field.get(1) == Some(&b' '));
+    let surname: Vec<u8> = field.into_iter().skip(skip).take(SURNAME).collect();
+    world.set_u8(Region::Dcd4, entry, initial);
+    world.set_u8(Region::Names11, surname_at, surname.len() as u8);
+    for (i, byte) in surname.into_iter().enumerate() {
+        world.set_u8(Region::Names11, surname_at + 1 + i, byte);
+    }
+    let country = if nationality == 0 {
+        world.u8(Region::HeaderByte, 0)
+    } else {
+        nationality
+    };
+    world.set_u8(Region::Dcd0, entry, country);
+    Ok(())
+}
+
+/// The human manager's record in `[DS:DCC4]`, and the field of the club's value in it.
+const MANAGER: usize = 94;
+const CLUB_VALUE: usize = 0x52;
+
+/// `1B55:265B(club)` (F520 item 6): `0xB1 - [+0x33] + 0x10 - w`, `w` the byte +0x36, or the first squad player's `p8[5]`
+/// when that byte is 0.
+fn club_rank(world: &GuestWorld, club: usize) -> u16 {
+    let at = RECORD * (club - 1);
+    let w = match world.u8(Region::Clubs62, at + 0x36) {
+        0 => {
+            let first = usize::from(world.u16(Region::Clubs62, at));
+            world.u8(Region::Players8, 8 * first + 5)
+        }
+        w => w,
+    };
+    (0xB1_u16 + 0x10)
+        .wrapping_sub(u16::from(world.u8(Region::Clubs62, at + 0x33)))
+        .wrapping_sub(u16::from(w))
+}
+
+/// `01EF:27E1(m)` (F255 item 8): the twenty players' byte +6 of the 15-byte record halved, read signed, at least 1; the
+/// manager's record cleared and its dword `+0x52` := `1B55:357B(club)` = `(2 rating + rank + DS:D935[club]) 800` (F520);
+/// the state's entry `+0x18 + 3m` := the expectation `1B55:26BD(club)`, 0, the week + 1.
+fn new_job(world: &mut GuestWorld, m: usize, club: usize) -> Result<(), Unported> {
+    let at = RECORD * (club - 1);
+    for k in 0..20 {
+        let id = usize::from(world.u16(Region::Clubs62, at + 2 * k));
+        if id == 0 {
+            continue;
+        }
+        if id > 3_920 {
+            return Err(Unported("01EF:27E1 (a squad word that names no player)"));
+        }
+        let half = (world.u8(Region::Players15, 15 * id + 6) as i8) / 2;
+        world.set_u8(Region::Players15, 15 * id + 6, half.max(1) as u8);
+    }
+    for i in 0..MANAGER {
+        world.set_u8(Region::Managers, MANAGER * (m - 1) + i, 0);
+    }
+    let staff = usize::from(world.u16(Region::Clubs62, at + 0x30));
+    if staff > 1_000 {
+        return Err(Unported("1B55:357B (a staff word past the table)"));
+    }
+    let rating = i32::from(world.u8(Region::Dcc8, 4 * staff + 2));
+    // the listing adds the rank word and the club's byte in 16 bits, then extends the sign
+    let sum =
+        club_rank(world, club).wrapping_add(u16::from(world.u8(Region::D936, club - 1))) as i16;
+    let value = (2 * rating + i32::from(sum)).wrapping_mul(800);
+    for (i, byte) in value.to_le_bytes().into_iter().enumerate() {
+        world.set_u8(Region::Managers, MANAGER * (m - 1) + CLUB_VALUE + i, byte);
+    }
+    let entry = 0x18 + 3 * m;
+    let expected = expectation(world, club)? as u8;
+    let week = world.u8(Region::State, 0).wrapping_add(1);
+    world.set_u8(Region::State, entry, expected);
+    world.set_u8(Region::State, entry + 1, 0);
+    world.set_u8(Region::State, entry + 2, week);
+    Ok(())
 }
 
 pub fn run(_world: &mut GuestWorld, _rng: &mut GameRng, _inputs: &Inputs) -> Result<(), Unported> {
