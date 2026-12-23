@@ -227,7 +227,6 @@ pub fn advance_with(
     matchday::run_with(world, rng, inputs, hooks)?;
     // the later steps call their stubs in the original's order once step 2 is ported
     league_round::run(world, rng, inputs)?;
-    report.cup_draw = league_round::cup_screens(world);
     cups::run(world, rng, inputs)?;
     // 4D08 (F523 item 8): a cup week draws its next round, any other week may run a European round
     european::run(world, rng, inputs)?;

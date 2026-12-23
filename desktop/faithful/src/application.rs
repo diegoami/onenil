@@ -31,7 +31,6 @@ type PlayedWeek = Result<
         Vec<onenil_season::TransferNews>,
         Option<crate::watched::Playback>,
         Option<onenil_season::season_end::history::SaveFile>,
-        Option<(onenil_campaign::world::World, Vec<crate::cups::Drawn>)>,
     ),
     String,
 >;
@@ -350,14 +349,13 @@ impl Application {
         let game = self.controller.game_name.clone();
         self.week_job = Some(std::thread::spawn(move || {
             let before = world.clone();
-            let (world, machine, news, matches, seasonal, cup) =
-                crate::week::play_world_week_answering(
-                    &world,
-                    crate::week::cached_exe(),
-                    carried.as_ref(),
-                    answers,
-                    &game,
-                )?;
+            let (world, machine, news, matches, seasonal) = crate::week::play_world_week_answering(
+                &world,
+                crate::week::cached_exe(),
+                carried.as_ref(),
+                answers,
+                &game,
+            )?;
             // [confirmed: F205] the attendance is the long `DS:D6E8` the match left
             let attendance =
                 (u32::from(machine.u16(0xD6E8)) | u32::from(machine.u16(0xD6EA)) << 16) as i32;
@@ -376,21 +374,12 @@ impl Application {
                 })
                 .collect();
             let shown = crate::watched::Playback::new(matches, labels);
-            // [confirmed: F475] a cup week's screens, over the game as the week handler saw it
-            let draws = cup.and_then(|cup| {
-                let then =
-                    onenil_campaign::world::World::new(cup.save, world.league.clone()).ok()?;
-                let group_week = cup.class == 5 && cup.week > 0x16 && cup.week < 0x39;
-                let screens = crate::cups::week_screens(cup.week, cup.class, group_week);
-                Some((then, screens))
-            });
             Ok((
                 onenil_campaign::Campaign::from_world(world)?,
                 machine,
                 news,
                 shown,
                 seasonal,
-                draws,
             ))
         }));
     }
@@ -430,7 +419,7 @@ impl Application {
             Err("The week failed inside the game's code; nothing changed.".into())
         });
         self.controller.message = match played {
-            Ok((campaign, machine, news, shown, seasonal, draws)) => {
+            Ok((campaign, machine, news, shown, seasonal)) => {
                 // [confirmed: F240] the seasonal game is written beside the game, before the autosave
                 let kept = match seasonal {
                     Some(file) => {
@@ -445,17 +434,13 @@ impl Application {
                 // [confirmed: F220 item 5] with a transfer the news page is shown and waits for a key
                 if self.controller.original.is_some() {
                     self.controller.news = news;
-                    (self.controller.drawn_world, self.controller.draws) = match draws {
-                        Some((then, screens)) => (Some(then), screens),
-                        None => (None, Vec::new()),
-                    };
-                    // [designed:T250] the watched match first, then the week's screens; the game is already saved
+                    // [designed:T250] the watched match first, then the week's news; the game is already saved
                     if shown.is_some() {
                         self.controller.screen = Screen::Watched;
                         self.controller.watched = shown;
                         self.last_step = Instant::now();
-                    } else {
-                        self.controller.screen = self.controller.after_match();
+                    } else if !self.controller.news.is_empty() {
+                        self.controller.screen = Screen::WeekNews;
                     }
                 }
                 self.controller.editor.campaign = campaign;

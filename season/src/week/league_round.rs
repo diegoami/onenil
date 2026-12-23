@@ -255,17 +255,6 @@ pub fn resort(w: &mut GuestWorld) {
     }
 }
 
-/// [designed: T201] what `4ACD` draws after [`run`], when the week is a cup week: read only.
-pub fn cup_screens(world: &GuestWorld) -> Option<crate::CupScreens> {
-    let week = world.u8(Region::State, 0);
-    let class = schedule_kind(world, week).filter(|class| (3..=5).contains(class))?;
-    Some(crate::CupScreens {
-        week,
-        class,
-        save: world.to_save_bytes(),
-    })
-}
-
 /// Step 3 of the week (`01EF:4ACD`): the league week's round end and the active manager (state byte +4 is the last
 /// human manager's slot, set before the table screen's test); a European group week (23 to 56) sorts the groups.
 pub fn run(world: &mut GuestWorld, _rng: &mut GameRng, _inputs: &Inputs) -> Result<(), Unported> {
