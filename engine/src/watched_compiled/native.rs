@@ -38,6 +38,8 @@ pub struct Block {
 pub enum Routine {
     /// `0AB9:DBC6`: the extra event of a match step (F361); near, `ret 2`.
     ExtraEvent,
+    /// `0AB9:7C3F` (F364): one half of the watched match, to its end.
+    Half,
     /// `0AB9:7E73` and `7EBE` (F276): the two halves of extra time.
     ExtraFirst,
     ExtraSecond,
@@ -46,6 +48,7 @@ pub enum Routine {
     /// `0AB9:7CD4` (F273), `7D53` (F279) and `B42E` (F326): the end of a watched match.
     Slot,
     Pause,
+    /// `0AB9:B42E` (F326 item 5): the best player of the match.
     Best,
 }
 
@@ -174,6 +177,7 @@ pub fn run(
         Routine::ExtraEvent => c
             .push(0)
             .and_then(|()| c.invoke(match_graph::p_0ab9_dbc6, false, 0x0AB9, 0xDBC6, 0xDFEC)),
+        Routine::Half => c.invoke(match_graph::p_0ab9_7c3f, false, 0x0AB9, 0x7C3F, 0x7E69),
         // `E008`'s calls; the return address is the listing's next instruction
         Routine::ExtraFirst => c.invoke(match_graph::p_0ab9_7e73, false, 0x0AB9, 0x7E73, 0xE0B6),
         Routine::ExtraSecond => c.invoke(match_graph::p_0ab9_7ebe, false, 0x0AB9, 0x7EBE, 0xE0B9),
