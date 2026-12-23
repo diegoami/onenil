@@ -109,6 +109,10 @@ pub enum At {
     Screen,
     /// The timed notice of an offered substitution (`0AB9:6A7A`); no key lets it pass.
     Notice,
+    /// The kick order before a shoot-out waits (`0AB9:7EF0`); no key answers Return, the next of the list (O9).
+    Order,
+    /// Half time, before the team screen `D5D6(0)`: any key opens it, no key leaves it as it is (O10).
+    Interval,
 }
 
 /// [designed: T252] Asked at every key point; `None` is no key. It may block: the match waits.
@@ -163,6 +167,8 @@ pub enum Routine {
     Pause,
     /// `0AB9:B42E` (F326 item 5): the best player of the match.
     Best,
+    /// [designed: T252] `0AB9:D5D6(0)`, the team screen of half time (`7E4C`), its keys the human's.
+    TeamScreen,
 }
 
 /// What a run cannot know and the machine must say.
@@ -335,6 +341,18 @@ pub fn run_observed(
         Routine::Slot => c.invoke(match_graph::p_0ab9_7cd4, false, 0x0AB9, 0x7CD4, 0xE1A5),
         Routine::Pause => c.invoke(match_graph::p_0ab9_7d53, false, 0x0AB9, 0x7D53, 0xE1A8),
         Routine::Best => c.invoke(match_graph::p_0ab9_b42e, false, 0x0AB9, 0xB42E, 0xE1AB),
+        Routine::TeamScreen => {
+            c.in_screen = true;
+            c.push(0).and_then(|()| {
+                c.invoke(
+                    super::action_graph::p_0ab9_d5d6,
+                    false,
+                    0x0AB9,
+                    0xD5D6,
+                    0x7E4F,
+                )
+            })
+        }
     };
     c.see_marks();
     if let Err(e) = result {

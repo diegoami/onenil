@@ -178,6 +178,20 @@ pub mod watch {
         run()
     }
 
+    /// Whether the human opens the team screen at this half time: the source is asked with [`At::Interval`].
+    pub(crate) fn opens_at_half_time(ds: &[u8]) -> bool {
+        let Some(keys) = engine_keys() else {
+            return false;
+        };
+        let poll = Poll {
+            tick: 0,
+            remaining: u16::from_le_bytes([ds[0xD0AE], ds[0xD0AF]]),
+            score: [ds[0xD0C4], ds[0xD0C5]],
+            at: At::Interval,
+        };
+        keys.lock().is_ok_and(|mut f| f(poll).is_some())
+    }
+
     /// A match starts: its polls are counted from 1.
     pub(crate) fn kick_off() {
         KEYS.with(|k| {

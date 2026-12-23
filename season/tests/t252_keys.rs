@@ -3,7 +3,7 @@ use onenil_campaign::exe::Exe;
 use onenil_campaign::guest::Region;
 use onenil_campaign::world::League;
 use onenil_season::machine::Machine;
-use onenil_season::watch::{keys, At, Key, KeyPoint};
+use onenil_season::watch::{keys, watch, At, Key, KeyPoint, Moment, Seen};
 use onenil_season::week::blank_world;
 use onenil_season::week::generated::{self, Entry};
 use onenil_season::{guest_rng, Inputs, Unported};
@@ -261,6 +261,7 @@ fn substitution(dir: &Path, answer: Option<Key>, swap: &[Key]) -> (usize, Vec<u1
                 *n += 1;
                 answer.filter(|_| *n == 1)
             }
+            At::Order | At::Interval => None,
         },
         || m.advance(&mut rng, &Inputs::default()),
     )
@@ -300,4 +301,109 @@ fn a_substitution_is_asked_for_offered_at_a_stoppage_and_made() {
         after[..11].contains(&squad[11]),
         "the first substitute came on"
     );
+}
+
+/// [confirmed: archaeology F636 §3] Half time: left alone the week is unchanged; opened and left too; a tactic changed
+/// there changes the match.
+#[test]
+fn half_time_opens_the_team_screen_only_at_the_humans_key() {
+    let Some(root) = originals() else {
+        eprintln!("skipped: no One-Nil96 originals");
+        return;
+    };
+    let dir = root.join("One-Nil96");
+    let at_half_time = |open: Option<Key>, screen: &[Key]| {
+        let save = std::fs::read(dir.join("SAVE1.1-0")).unwrap();
+        let league = League::load(dir.join("ENGL-95.DAT")).unwrap();
+        let exe = Arc::new(Exe::load(dir.join("1-0.EXE")).unwrap());
+        let mut m = Machine::load(exe, league, save).unwrap();
+        m.world.set_u8(Region::State, 0xF2, 1); // Watch match on
+        let mut rng = guest_rng();
+        rng.attach_trace();
+        let mut screen: VecDeque<Key> = screen.iter().copied().collect();
+        keys(
+            move |point| match point.poll.at {
+                At::Interval => open,
+                At::Screen => screen.pop_front(),
+                _ => None,
+            },
+            || m.advance(&mut rng, &Inputs::default()),
+        )
+        .unwrap();
+        (rng.take_trace().unwrap().len(), m.world.to_save_bytes())
+    };
+    use Key::{Down, Esc, Return, Up};
+    let none = at_half_time(None, &[]);
+    assert_eq!(none.0, 176_134);
+    assert!(
+        at_half_time(Some(Esc), &[Return]) == none,
+        "opened and left"
+    );
+    let tactic = at_half_time(Some(Esc), &[Down, Return, Return, Esc, Up, Return]);
+    assert_ne!(tactic.0, none.0);
+}
+
+/// [confirmed: archaeology F636 §5, `runs/T638/run-A-r0001.json`] The kick order: with no key the next of the list
+/// (the original's 250,273 draws); `Down, Return, Up, Return` takes the second, then the first.
+#[test]
+fn the_shoot_outs_kickers_follow_the_chosen_order() {
+    let Some(root) = originals() else {
+        eprintln!("skipped: no One-Nil96 originals");
+        return;
+    };
+    let dir = root.join("One-Nil96");
+    let save = std::fs::read(dir.join("SAVE1.1-0")).unwrap();
+    let league = League::load(dir.join("ENGL-95.DAT")).unwrap();
+    let exe = Arc::new(Exe::load(dir.join("1-0.EXE")).unwrap());
+    let mut m = Machine::load(exe.clone(), league.clone(), save).unwrap();
+    let mut rng = guest_rng();
+    m.world.set_u8(Region::State, 0xF2, 0); // Watch match off
+    for _ in 1..=40 {
+        m.advance(&mut rng, &Inputs::default()).unwrap();
+        onenil_season::week::menu::return_to_menu(&mut m.world);
+    }
+    let week_40 = m.world.to_save_bytes();
+    let shoot_out = |order: &[Key]| {
+        let mut m = Machine::load(exe.clone(), league.clone(), week_40.clone()).unwrap();
+        m.world.set_u8(Region::State, 0xF2, 1); // Watch match on
+        let mut rng = guest_rng();
+        rng.attach_trace();
+        let mut order: VecDeque<Key> = order.iter().copied().collect();
+        let kickers = Arc::new(Mutex::new((false, Vec::new())));
+        let log = kickers.clone();
+        watch(
+            move |moment| {
+                let mut k = log.lock().unwrap();
+                match moment {
+                    Moment::Part(part) => k.0 = part == Entry::ShootOut,
+                    // event 60 is the kick's: side 0 is the human's here
+                    Moment::Seen(Seen::Event {
+                        code: 60,
+                        side: 0,
+                        player,
+                        ..
+                    }) if k.0 => k.1.push(player),
+                    _ => {}
+                }
+            },
+            || {
+                keys(
+                    move |point| match point.poll.at {
+                        At::Order => order.pop_front(),
+                        _ => None,
+                    },
+                    || m.advance(&mut rng, &Inputs::default()),
+                )
+            },
+        )
+        .unwrap();
+        let kickers = kickers.lock().unwrap().1.clone();
+        (rng.take_trace().unwrap().len(), kickers)
+    };
+    use Key::{Down, Return, Up};
+    let (draws, listed) = shoot_out(&[]);
+    assert_eq!(draws, 250_273);
+    let (other, chosen) = shoot_out(&[Down, Return, Up, Return]);
+    assert_eq!(chosen[..3], [listed[1], listed[0], listed[2]]);
+    assert_ne!(other, draws);
 }

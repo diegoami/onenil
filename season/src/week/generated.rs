@@ -105,6 +105,7 @@ fn stopped(routine: Routine) -> Unported {
         Routine::Slot => Unported("0AB9:7CD4"),
         Routine::Pause => Unported("0AB9:7D53"),
         Routine::Best => Unported("0AB9:B42E"),
+        Routine::TeamScreen => Unported("0AB9:D5D6"),
     }
 }
 
