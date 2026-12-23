@@ -59,6 +59,9 @@ pub struct Cells<'a> {
     pub code: &'a [u8],
     /// Data segment ranges `(from, to)` that nothing in the machine holds.
     pub unknown: &'a [(usize, usize)],
+    /// [designed: F544] The paragraph the program is taken to be loaded at: a segment `1AE2`'s unset word holds is
+    /// this plus the listing's own segment.
+    pub load_base: u16,
     /// `(block slot, offset)` of the byte the pointer `DS:D0C0` names.
     pub mode: (u16, usize),
 }
@@ -165,6 +168,7 @@ pub fn run(
     c.known = known;
     c.flat_memory = true;
     c.inner_sites = true;
+    c.load_base = cells.load_base;
     c.code_base = CODE_BASE;
     c.r[9] = c.code_base.wrapping_add(0x0AB9);
     c.r[11] = 0;

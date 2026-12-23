@@ -121,11 +121,13 @@ See [the desktop fidelity contract](docs/desktop-fidelity/README.md). The Rust e
     initialised data segment and every table in it. No decoded data-segment table is embedded
     in code or fixtures: such a value is read from the executable through T237's reader, and a
     test may pin only its digest. Rule 14 is unchanged.
-18. [designed: owner, 2026-12-02] **Three departures, after the faithful game.** (1) Substitution
-    rules allowing more substitutions; (2) the centre forward bug fixed (the owner reports that
-    he never scores); (3) players on international duty are tired, not absent. Until then the
-    original's behaviour, the bug included, is reproduced. Each departure is its own task, made
-    against archaeology's confirmed reading of the rule it changes.
+18. [designed: owner, 2026-12-02; amended by the owner 2026-12-23] **Two departures, after the
+    faithful game.** (1) Substitution rules allowing more substitutions; (3) players on
+    international duty are tired, not absent. Departure (2), a fix for the centre forward, was
+    dropped on 2026-12-23: no bug was found (archaeology F540 and the paired runs of T207's
+    lane). The numbers stay, so that older references hold. Until the faithful game is done the
+    original's behaviour is reproduced. Each departure is its own task, made against
+    archaeology's confirmed reading of the rule it changes.
 
 [designed: owner clarification, 2026-11-08] Original screens are design references
 and mockups, not a directive for total visual conversion. Preserve the recognisable

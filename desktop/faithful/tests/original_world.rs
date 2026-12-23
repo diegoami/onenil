@@ -118,7 +118,7 @@ fn loaded(fixture: &Fixture) -> Application {
 }
 
 #[test]
-fn direct_load_and_f7_leave_both_original_files_untouched() {
+fn direct_load_and_f7_write_the_save_byte_for_byte_and_leave_the_league_untouched() {
     let fixture = Fixture::new();
     let (save, league) = fixture.write_world();
     let before = (
@@ -130,8 +130,10 @@ fn direct_load_and_f7_leave_both_original_files_untouched() {
     assert_eq!(app.controller.editor.campaign.manager.name, "Boss");
     assert_eq!(app.controller.editor.campaign.cash, 123_456);
     assert!(app.controller.editor.campaign.is_original_world());
+    // [T199, owner decision O3] F7 in a world session writes the player's `.1-0` byte for byte: an unplayed world is
+    // written as it was loaded, and the league file is never written.
     app.key(Key::F7);
-    assert!(app.controller.message.contains("read-only"));
+    assert_eq!(app.controller.message, "Game saved.");
     assert_eq!(std::fs::read(&save).unwrap(), before.0);
     assert_eq!(std::fs::read(&league).unwrap(), before.1);
     assert!(!fixture.0.join("SAVE1.json").exists());

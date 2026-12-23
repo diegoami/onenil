@@ -1,8 +1,8 @@
 """[designed: T174; the rules are archaeology's F328 (`0AB9:1539`), F374 (`1455`), F370 (`1AE2`), F334 (`9F6E`), F284 item 6 (`577F`), F366 (`13B8`), F212/F214 (`4EBF`), F200 (`4F89`)] The per-team set-up
 loop `0AB9:1539` against the listing run as machine code.
 
-The oracle runs `0AB9:1539` from archaeology's committed listing bytes under Unicorn (docs/handover.md, "Running a routine from the listing's bytes"); the club picker `B6BD` (F357) runs for real; its screen calls are `retf n` stubs and the key test `24BC:0C58` answers that no key is pending (O10: the one Return is `D5D6`'s). The states keep to what the listing defines: the unread stack words (`13B8` with no kept player, `1AE2`'s frame word) are
-avoided. The data segment is archaeology's committed hex listing. The port answers the same payloads through `week::team_setup::diff`.
+The oracle runs `0AB9:1539` from archaeology's committed listing bytes under Unicorn (docs/handover.md, "Running a routine from the listing's bytes"); the club picker `B6BD` (F357) runs for real; its screen calls are `retf n` stubs and the key test `24BC:0C58` answers that no key is pending (O10: the one Return is `D5D6`'s). The states keep to what the listing defines: `13B8`'s unread stack word (no kept player) is avoided. `1AE2`'s frame word (F544) is
+covered: over-confident players with `DS:D1CE` = 0. The data segment is archaeology's committed hex listing. The port answers the same payloads through `week::team_setup::diff`.
 
   setup humanA humanB F6  31 players x (8 + 15 bytes)  22 squad ids (clubs 3 and 9)  scene(25 x 23)  D6E4(4) 0D56(2) 09F6(6) 09FB(48) D1CE(2) 0D18 0D29 CF5E(2) CF68(2) CF5C(20)
   -> the scene entries, the two picks and the cache words as hex (or `unported`)
@@ -68,7 +68,7 @@ def states(n, seed):
         d56 = [d56[0], 11 - d56[0]] if rng.random() < 0.8 else d56
         t09f6 = [rng.randrange(0, 10), rng.randrange(0, 10), rng.randrange(0, 22), rng.randrange(0, 22), rng.randrange(0, 22), rng.randrange(0, 22)]
         t09fb = [rng.choice([0, 0, 1, rng.randrange(256)]) for _ in range(48)]
-        d1ce = [rng.choice([1, 2, 255]), rng.choice([1, 2, 255])]
+        d1ce = [rng.choice([0, 1, 2, 255]), rng.choice([0, 1, 2, 255])]
         d0d18 = rng.choice([0, 1, 1])
         d0d29 = rng.choice([0, 1])
         picks = [rng.randrange(0, 32), 0, rng.randrange(0, 32), 0]

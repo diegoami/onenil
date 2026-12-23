@@ -114,6 +114,7 @@ impl eframe::App for Candidate {
             crate::controller::Screen::Pitch | crate::controller::Screen::Preparing
         ) || self.app.live_job.is_some()
             || self.app.job.is_some()
+            || self.app.week_playing()
         {
             ui.ctx().request_repaint_after(Duration::from_millis(16));
         }

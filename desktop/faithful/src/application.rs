@@ -19,7 +19,12 @@ pub struct Application {
     last_step: Instant,
     save_candidates: Vec<PathBuf>,
     original_league: Option<PathBuf>,
+    /// [designed:T199] The last week's machine: what the week left in the data segment, which the save does not hold.
+    carried: Option<onenil_season::machine::Machine>,
+    /// [designed:T199] The week being played off the UI thread.
+    week_job: Option<std::thread::JoinHandle<PlayedWeek>>,
 }
+type PlayedWeek = Result<(onenil_campaign::Campaign, onenil_season::machine::Machine), String>;
 impl Application {
     pub fn new(root: PathBuf, save_path: PathBuf, load: bool) -> Result<Self, String> {
         Self::new_with_league(root, save_path, load, None)
@@ -41,6 +46,7 @@ impl Application {
             }
         }
         controller.game_name = game_name(&save_path);
+        Self::take_watch_match(&mut controller);
         Ok(Self {
             controller,
             root,
@@ -51,6 +57,8 @@ impl Application {
             live_id: None,
             save_candidates: Vec::new(),
             original_league,
+            carried: None,
+            week_job: None,
             last_step: Instant::now(),
         })
     }
@@ -102,8 +110,26 @@ impl Application {
             editor.load(path)
         }
     }
+    /// [designed:T199] A loaded world brings its own Watch match setting to the configuration panel.
+    fn take_watch_match(controller: &mut Controller) {
+        if let Some(world) = controller.editor.campaign.world() {
+            controller.watch_match = crate::week::watch_match_on(world);
+        }
+    }
+    /// [designed:T199] A week is being played; the window repaints until `update` has taken it.
+    pub fn week_playing(&self) -> bool {
+        self.week_job.is_some()
+    }
     pub fn key(&mut self, key: Key) {
+        // [designed:T199] nothing changes the game under a week being played
+        if self.week_playing() {
+            return;
+        }
+        let watched = self.controller.watch_match;
         self.controller.key(key);
+        if self.controller.watch_match != watched {
+            self.put_watch_match();
+        }
         if self.controller.startup_load_requested {
             self.controller.startup_load_requested = false;
             self.startup_load();
@@ -116,12 +142,23 @@ impl Application {
                 "New-game setup (W002-W004) is not implemented in this rebuild; Y loads the supplied campaign."
                     .into();
         }
+        if self.controller.play_week_requested {
+            self.controller.play_week_requested = false;
+            self.play_world_week();
+        }
         self.sync_jobs();
         if self.controller.save_requested {
             self.controller.save_requested = false;
-            self.controller.message = if self.controller.editor.campaign.is_original_world() {
-                "Save refused: original-world sessions are read-only in T165; neither original file was touched."
-                    .into()
+            self.controller.message = if let Some(world) = self.controller.editor.campaign.world() {
+                // [designed:T199, owner decision O3] a world session saves to the player's DOS `.1-0`, byte for byte
+                if Self::original_save(&self.save_path) {
+                    match crate::week::write_world_save(world, &self.save_path) {
+                        Ok(()) => "Game saved.".into(),
+                        Err(e) => format!("Save refused: {e}"),
+                    }
+                } else {
+                    "Save refused: a world session saves only to its DOS .1-0 file.".into()
+                }
             } else {
                 match self
                     .save_path
@@ -254,6 +291,8 @@ impl Application {
             Ok(()) => {
                 // Editor validates the complete candidate before replacing live state.
                 self.cancel_workers();
+                self.carried = None;
+                Self::take_watch_match(&mut self.controller);
                 self.controller.job_id += 1;
                 self.controller.game_name = game_name(&path);
                 self.save_path = path;
@@ -262,13 +301,77 @@ impl Application {
                 self.save_candidates.clear();
                 self.controller.clear_match();
                 self.controller.message = if original {
-                    "Original world loaded (read-only; F7 does not write it).".into()
+                    "Original world loaded (F7 saves it to its .1-0 file, byte for byte).".into()
                 } else {
                     "Native campaign restored.".into()
                 };
             }
             Err(e) => self.controller.message = format!("Load refused: {e}"),
         }
+    }
+    /// [designed:T199] The panel's choice goes into a world session's game.
+    fn put_watch_match(&mut self) {
+        let Some(world) = self.controller.editor.campaign.world() else {
+            return;
+        };
+        match crate::week::with_watch_match(world, self.controller.watch_match)
+            .and_then(onenil_campaign::Campaign::from_world)
+        {
+            Ok(campaign) => self.controller.editor.campaign = campaign,
+            Err(e) => self.controller.message = e,
+        }
+    }
+    /// [designed:T199] The native week of a world session, on its own thread so the window stays drawn; the week reads only the
+    /// copies it is given, so how long the window takes changes no draw.
+    fn play_world_week(&mut self) {
+        let Some(world) = self.controller.editor.campaign.world() else {
+            return;
+        };
+        let (world, carried) = (world.clone(), self.carried.clone());
+        self.controller.message = "Playing the week ...".into();
+        self.week_job = Some(std::thread::spawn(move || {
+            let (world, machine) =
+                crate::week::play_world_week(&world, crate::week::cached_exe(), carried.as_ref())?;
+            Ok((onenil_campaign::Campaign::from_world(world)?, machine))
+        }));
+    }
+    /// [designed:T199] A finished week: the world is replaced only by a week that ran to its end.
+    fn take_week(&mut self) {
+        if !self.week_job.as_ref().is_some_and(|job| job.is_finished()) {
+            return;
+        }
+        let Some(job) = self.week_job.take() else {
+            return;
+        };
+        let played = job.join().unwrap_or_else(|_| {
+            Err("The week failed inside the game's code; nothing changed.".into())
+        });
+        self.controller.message = match played {
+            Ok((campaign, machine)) => {
+                self.controller.editor.campaign = campaign;
+                self.carried = Some(machine);
+                let world = self.controller.editor.campaign.world();
+                let week = world.map(|w| w.week());
+                // [confirmed: F248] Auto save game: the game saves itself after the advance
+                let saved = match world {
+                    Some(w)
+                        if crate::week::auto_save_on(w) && Self::original_save(&self.save_path) =>
+                    {
+                        match crate::week::write_world_save(w, &self.save_path) {
+                            Ok(()) => " Saved.".to_string(),
+                            Err(e) => format!(" The autosave failed: {e}"),
+                        }
+                    }
+                    _ => String::new(),
+                };
+                // [designed: owner O10-O13] nobody is asked yet: the answers the week took are said
+                format!(
+                    "Week played, now week {}. Offers answered No; team unchanged.{saved}",
+                    week.unwrap_or(0)
+                )
+            }
+            Err(refusal) => refusal,
+        };
     }
     pub fn update(&mut self) {
         self.update_worker(std::env::current_exe().map_err(|e| e.to_string()));
@@ -278,6 +381,7 @@ impl Application {
         self.update_worker(Ok(executable.to_owned()));
     }
     fn update_worker(&mut self, executable: Result<PathBuf, String>) {
+        self.take_week();
         self.sync_jobs();
         // [confirmed:T49/T102/T118] The league quick match is fast enough to
         // compute in-process; it stops at the original halftime boundary.
@@ -432,7 +536,7 @@ impl Application {
             self.restore(self.save_path.clone());
             if self.controller.screen != Screen::Startup {
                 self.controller.message = if self.controller.editor.campaign.is_original_world() {
-                    "Original world loaded (read-only; F7 does not write it).".into()
+                    "Original world loaded (F7 saves it to its .1-0 file, byte for byte).".into()
                 } else {
                     "Saved campaign loaded.".into()
                 };
