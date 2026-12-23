@@ -1,5 +1,6 @@
 //! [designed: T257] What the main menu's screens do to the world, as calls (`docs/season/T257.md`). The screens themselves,
 //! their questions and their keys, are the window's.
+pub mod player;
 pub mod squad;
 pub mod staff;
 
@@ -95,6 +96,32 @@ pub fn diff(input: &str) -> Option<String> {
             squad::enter(&mut w).ok()?;
             squad::leave(&mut w).ok()?;
             5
+        }
+        // the squad screen with one action: the action, two numbers
+        3 => {
+            let (action, a, b) = (next()?, next()? as usize, next()? as usize);
+            squad::enter(&mut w).ok()?;
+            let _done: bool = match action {
+                0 => player::exchange(&mut w, a, b).ok()?,
+                1 => player::reposition(&mut w, a, b != 0),
+                2 => player::club_position(&mut w, a),
+                3 => player::sell(&mut w, a) == player::Sell::Listed,
+                4 => {
+                    // `1B55:36B5` (checked by T181) with the facility given
+                    let balance = i64::from(crate::week::managers::balance(&w, m));
+                    let in_debt = balance < 0 && -balance > b as i64;
+                    player::off_market_with(&mut w, a, in_debt) == player::OffMarket::Off
+                }
+                5 => player::own_tactic(&mut w, a, b as u8),
+                _ => return None,
+            };
+            squad::leave(&mut w).ok()?;
+            6
+        }
+        // the team's tactics from the main menu: the row
+        4 => {
+            player::team_tactic(&mut w, next()? as u8);
+            7
         }
         _ => return None,
     };

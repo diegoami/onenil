@@ -1,15 +1,17 @@
 """[designed: T257] The menu's actions against the original's own routines run as machine code.
 
 `0AB9:A0A4` (the release, with `1B55:3875`, `3673`, `6447`, `67BD`), `01EF:311D` and `32DE` (hire and sack, with `2D98`,
-`2DDA`, `2E1C`, `2E68`, `06E8:01DF`) and `0AB9:CBF0` (the squad screen opened and left, with `1B55:7777`) are rebuilt from
-archaeology's committed listings and run by Unicorn. Screens, strings and keys are stubbed; the questions `232A:0098`
+`2DDA`, `2E1C`, `2E68`, `06E8:01DF`), `0AB9:CBF0` (the squad screen with its keys: `C3C6`, `ABD9`, `AC52`, `66EE`, `C358`,
+`B271`, with `1B55:7777`, `36B5` and `232A:0EC4`) and `0AB9:966F` (the team's tactics) are rebuilt from archaeology's committed
+listings and run by Unicorn. Screens, strings and keys are stubbed; the questions `232A:0098`
 answer the flag they are given and `06E5` yes; the overdraft `364E`, the wage `483C` and the club's rank `265B` answer the
 state's values (the rules of each are checked elsewhere); the draw `232A:076D` is the generator's arithmetic. The role
 table is synthetic (`diff_tables`): no original byte is read.
 
-A payload is integers: kind (0 release, 1 staff, 2 squad visit), the manager, his or her club, the other manager's club,
+A payload is integers: kind (0 release, 1 staff, 2 squad visit, 3 a squad action, 4 a team tactic), the manager, his or her club, the other manager's club,
 a count of patches and that many `region offset value` (the blocks of `season/src/menu/mod.rs`'s `diff`), then the
-kind's arguments: `row facility`; or `member own_rank their_rank window*5 seed`; or nothing.
+kind's arguments: `row facility`; `member own_rank their_rank window*5 seed`; nothing; `action a b` (0 exchange rows a and
+b; 1 reposition, b up; 2 club position; 3 sell; 4 off the market, b the facility; 5 own tactic, b the panel's row); `row`.
 The answer: the outcome, a checksum of the seven blocks and the seed.
 """
 import importlib.util
@@ -38,8 +40,11 @@ STUBS = {
     "message": (0x232A, 0x041B, b"\xca\x0e\x00"), "text": (0x232A, 0x052F, b"\xca\x08\x00"),
     "paint": (0x24BC, 0x034B, b"\xca\x08\x00"), "blit": (0x26C9, 0x0A12, b"\xca\x0a\x00"),
     "getkey": (0x232A, 0x099B, b"\xcb"), "list": (0x0AB9, 0xAC87, b"\xca\x06\x00"),
-    "rights": (0x1B55, 0x4759, b"\xca\x02\x00"),
+    "rights": (0x1B55, 0x4759, b"\xca\x02\x00"), "panel": (0x0AB9, 0x95B3, b"\xca\x02\x00"),
+    "bar": (0x232A, 0x0203, b"\xca\x06\x00"), "menu": (0x232A, 0x0F8B, b"\xca\x06\x00"),
+    "tactics": (0x1B55, 0x3323, b"\xca\x02\x00"), "contract": (0x0AB9, 0xC0A3, b"\xca\x06\x00"),
 }
+RETURN, ESCAPE = 2, 1
 
 
 def wage(code):
@@ -132,10 +137,40 @@ def visit_state(rng):
     return [2, m, club, other, *patches(entries)]
 
 
+def action_state(rng):
+    m, club = rng.choice([1, 2]), rng.randrange(1, 177)
+    other = rng.choice([c for c in range(1, 177) if c != club])
+    action = rng.randrange(6)
+    ids = rng.sample(range(1, 3920), 20)
+    squad = [0 if rng.random() < .15 else i for i in ids]
+    entries = []
+    for k in range(20):
+        entries += word(CLUBS, 62 * (club - 1) + 2 * k, squad[k])
+        i = ids[k]
+        position = rng.choice([0, 1, 5, 9, 13, 14])
+        entries += [(P8, 8 * i, rng.choice([club] * 8 + [0, other])), (P8, 8 * i + 1, rng.choice([15, 17, 18, 25, 33])),
+                    (P8, 8 * i + 6, rng.choice([rng.randrange(15)] * 9 + [rng.randrange(256)])), (P8, 8 * i + 7, position),
+                    (P15, 15 * i + 0xA, rng.randrange(256)), (P15, 15 * i + 0xC, rng.choice([0, 1, 3])),
+                    (P15, 15 * i + 0xD, rng.choice([0, 1, 2, 3]))]
+    entries.append((CLUBS, 62 * (club - 1) + 0x39, rng.randrange(256)))
+    a, b = rng.randrange(1, 21), rng.randrange(1, 21)
+    facility = rng.choice([0, 100_000, rng.randrange(0, 2_000_000)])
+    funds = rng.choice([rng.randrange(-3_000_000, 3_000_000), -facility, -facility - 1])
+    entries += long(MANAGERS, 0x5E * (m - 1) + 0x52, funds)
+    second = {1: rng.randrange(2), 4: facility, 5: rng.randrange(1, 5)}.get(action, b)
+    return [3, m, club, other, *patches(entries), action, a, second]
+
+
+def team_state(rng):
+    m, club = rng.choice([1, 2]), rng.randrange(1, 177)
+    entries = [(CLUBS, 62 * (club - 1) + 0x39, rng.randrange(256))]
+    return [4, m, club, 0, *patches(entries), rng.randrange(1, 9)]
+
+
 def states(n, seed):
     rng = random.Random(seed)
-    makers = (release_state, staff_state, visit_state)
-    return [" ".join(map(str, makers[i % 3](rng))) for i in range(n)]
+    makers = (release_state, staff_state, visit_state, action_state, action_state, action_state, team_state)
+    return [" ".join(map(str, makers[i % len(makers)](rng))) for i in range(n)]
 
 
 def fnv(data):
@@ -204,7 +239,15 @@ class Machine:
         elif name == "rights":
             self._answer(0)
         elif name == "getkey":
-            uc.mem_write(self.ds * 16 + 0xDE88, b"\x01")
+            key, cursor = self.keys.pop(0) if self.keys else (ESCAPE, None)
+            uc.mem_write(self.ds * 16 + 0xDE88, bytes([key]))
+            if cursor is not None:
+                uc.mem_write(self.ds * 16 + 0x037E, bytes([cursor]))
+        elif name == "menu":
+            # `0F8B(selection, count)`: the count is on top, then the selection's far pointer
+            item, key = self.menu.pop(0) if self.menu else (1, ESCAPE)
+            uc.mem_write(self._argument(2) * 16 + self._argument(1), bytes([item]))
+            uc.mem_write(self.ds * 16 + 0xDE88, bytes([key]))
 
     def call(self, segment, offset, words, far):
         uc, x86 = self.uc, self.x86
@@ -238,6 +281,8 @@ class Machine:
         uc.mem_write(ds + 0xDCB9 + 3 - m, bytes([other]))
         uc.mem_write(ds + ROLE_TABLE, bytes((7 * r + 3) & 255 for r in range(256)))
         self.asked, self.seed, self.club, self.facility, self.ranks = [], 0, club, 0, (0, 0)
+        self.keys, self.menu = [], []
+        uc.mem_write(ds + 0x037E, b"\x01")
         clubs = SEGMENTS[CLUBS]
         if kind == 0:
             row, self.facility = rest
@@ -262,9 +307,27 @@ class Machine:
             else:
                 self.call(0x01EF, 0x311D, [member, 0], far=False)
                 outcome = 1 if self.asked and self.asked[0] else 3
-        else:
+        elif kind == 2:
             self.call(0x0AB9, 0xCBF0, [1], far=True)
             outcome = 5
+        elif kind == 3:
+            action, a, b = rest
+            letter = {1: "r" if b else "R", 2: "C", 3: "S", 4: "U", 5: "T"}.get(action)
+            if action == 0:
+                self.keys = [(RETURN, a), (RETURN, b)]
+            else:
+                self.keys = [(ord(letter), a)]
+            if action == 4:
+                self.facility = b
+            if action == 5:
+                self.menu = [(b, RETURN), (b, ESCAPE)]
+            self.keys += [(ESCAPE, None), (ESCAPE, None)]
+            self.call(0x0AB9, 0xCBF0, [1], far=True)
+            outcome = 6
+        else:
+            self.menu = [(rest[0], RETURN), (rest[0], ESCAPE)]
+            self.call(0x0AB9, 0x966F, [club], far=True)
+            outcome = 7
         sums = [fnv(bytes(uc.mem_read(segment * 16, size))) for (_, size), segment in zip(BLOCKS[:7], SEGMENTS)]
         return " ".join(map(str, [outcome, *sums, self.seed]))
 

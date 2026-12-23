@@ -4,7 +4,7 @@ use onenil_campaign::{
     exe::Exe,
     guest::{GuestWorld, Region},
 };
-use onenil_season::menu::{self, squad, squad::Release, staff};
+use onenil_season::menu::{self, player, squad, squad::Release, staff};
 use onenil_season::week::{blank_world, finance::diff_tables};
 use std::sync::Arc;
 
@@ -129,4 +129,63 @@ fn nothing_without_a_club() {
     squad::leave(&mut w).unwrap();
     assert_eq!(squad::release(&mut w, &diff_tables(), 1), Release::Nobody);
     assert_eq!(w.image(), before.image());
+}
+
+/// Player 100 + k's records: age, role and the club's position.
+fn role(w: &GuestWorld, id: usize) -> u8 {
+    w.u8(Region::Players8, 8 * id + 6)
+}
+
+#[test]
+fn exchange_reposition_and_back() {
+    let mut w = world();
+    squad::enter(&mut w).unwrap();
+    // an empty place may be the target; the eleven is sorted again, so the hole ends it
+    assert!(!player::exchange(&mut w, 18, 3).unwrap());
+    assert!(player::exchange(&mut w, 3, 18).unwrap());
+    assert_eq!((squad_word(&w, 18), squad_word(&w, 11)), (103, 0));
+    // a role steps through 0 to 13, not a goalkeeper's
+    let id = 105;
+    w.set_u8(Region::Players8, 8 * id + 1, 25);
+    w.set_u8(Region::Players8, 8 * id + 7, 5);
+    w.set_u8(Region::Players8, 8 * id + 6, 13);
+    let row = (1..=20).find(|&r| squad_word(&w, r) == id as u16).unwrap();
+    assert!(player::reposition(&mut w, row, true));
+    assert_eq!(role(&w, id), 0);
+    assert!(player::reposition(&mut w, row, false));
+    assert_eq!(role(&w, id), 13);
+    assert!(player::club_position(&mut w, row));
+    assert_eq!(role(&w, id), 5);
+    w.set_u8(Region::Players8, 8 * id + 1, 17);
+    w.set_u8(Region::Players8, 8 * id + 6, 9);
+    assert!(!player::club_position(&mut w, row), "not under 18");
+    assert!(!player::reposition(&mut w, 1, true), "the goalkeeper");
+}
+
+#[test]
+fn the_market_mark_and_the_tactics() {
+    let mut w = world();
+    let id = 105;
+    let row = 5;
+    w.set_u8(Region::Players8, 8 * id + 1, 17);
+    assert_eq!(player::sell(&mut w, row), player::Sell::Youth);
+    assert_eq!(player::off_market(&mut w, row), player::OffMarket::Nothing);
+    w.set_u8(Region::Players8, 8 * id + 1, 25);
+    assert_eq!(player::sell(&mut w, row), player::Sell::Listed);
+    assert_eq!(player::sell(&mut w, row), player::Sell::Nothing);
+    assert_eq!(player::off_market(&mut w, row), player::OffMarket::Contract);
+    w.set_u8(Region::Players15, 15 * id + 0xC, 2);
+    assert_eq!(player::off_market(&mut w, row), player::OffMarket::Off);
+    assert_eq!(w.u8(Region::Players15, 15 * id + 0xD), 0);
+    // the team's tactic 2 flips; the player's own goes off, on, and back to the team's
+    assert!(player::team_tactic(&mut w, 2));
+    assert_eq!(w.u8(Region::Clubs62, at(0x39)), 2);
+    let own = |w: &GuestWorld| w.u8(Region::Players15, 15 * id + 0xA);
+    w.set_u8(Region::Players15, 15 * id + 0xA, 0b10);
+    for expected in [0b10_0000, 0b10_0010, 0b10] {
+        assert!(player::own_tactic(&mut w, row, 2));
+        assert_eq!(own(&w), expected);
+    }
+    assert!(!player::own_tactic(&mut w, row, 5));
+    assert!(!player::team_tactic(&mut w, 9));
 }

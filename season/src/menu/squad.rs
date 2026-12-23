@@ -45,7 +45,7 @@ pub enum Release {
     Released(i32),
 }
 
-fn player(world: &GuestWorld, club: u8, row: usize) -> usize {
+pub(super) fn player(world: &GuestWorld, club: u8, row: usize) -> usize {
     if !(1..=WORDS).contains(&row) {
         return 0;
     }
