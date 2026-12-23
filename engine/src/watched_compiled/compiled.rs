@@ -639,6 +639,9 @@ impl Cpu {
             super::projections::replacement_warning_name(self)?;
         } else if (cs, ip) == (0x26C9, 0x0BD2) && self.replacement.is_some() {
             super::projections::replacement_warning_suffix(self)?;
+        } else if (cs, ip) == (0x24BC, 0x19A6) && self.inner_sites {
+            // [designed] the season machine holds no clock: the delay returns at once (`projections::delay_wait`)
+            super::projections::delay_wait(self)?;
         } else {
             f(self)?;
         }
