@@ -43,6 +43,7 @@ pub mod scene_fill;
 pub mod short_step;
 pub mod shown;
 pub mod squad_pass;
+pub mod stadium;
 pub mod staff_ratings;
 pub mod substitute;
 pub mod substitutions;

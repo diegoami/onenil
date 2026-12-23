@@ -333,6 +333,8 @@ pub fn run_with(
         rows(world, rng, m as u8)?;
         sundries_rows(world, rng, m);
         settle(world, m);
+        // [confirmed: F490, F643; `06E8:0891`] the statement is shown, and leaving it counts off a week of stadium work
+        super::stadium::leave(world, m);
     }
     Ok(())
 }

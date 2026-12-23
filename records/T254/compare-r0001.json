@@ -1,0 +1,42 @@
+{
+ "source": "oracle/T254/src/SAVE1.1-0",
+ "watch": 0,
+ "weeks": [
+  {
+   "week": 1,
+   "reached": true,
+   "native_draws": 23006,
+   "oracle_draws": 23006,
+   "native_image_sha256": "1ed7639806e1fb84b813735dc0e29554060f16f53bae79d41728276dd728cd76",
+   "oracle_image_sha256": "1ed7639806e1fb84b813735dc0e29554060f16f53bae79d41728276dd728cd76",
+   "divergence": null
+  },
+  {
+   "week": 2,
+   "reached": true,
+   "native_draws": 22554,
+   "oracle_draws": 22554,
+   "native_image_sha256": "e05b4a60277c3db46ae81179ad32927e47b606f44d719f6c0568b7433fb9c244",
+   "oracle_image_sha256": "e05b4a60277c3db46ae81179ad32927e47b606f44d719f6c0568b7433fb9c244",
+   "divergence": null
+  },
+  {
+   "week": 3,
+   "reached": true,
+   "native_draws": 22643,
+   "oracle_draws": 22643,
+   "native_image_sha256": "cb84833c091d63bf37fedec06951b07baba7b9ac0b4455936edb9e4abd65637c",
+   "oracle_image_sha256": "cb84833c091d63bf37fedec06951b07baba7b9ac0b4455936edb9e4abd65637c",
+   "divergence": null
+  },
+  {
+   "week": 4,
+   "reached": true,
+   "native_draws": 22695,
+   "oracle_draws": 22695,
+   "native_image_sha256": "14d9319e3ffac774cb9f1a319d59311409276228e3d823a8819ce6e2b21e4fe9",
+   "oracle_image_sha256": "14d9319e3ffac774cb9f1a319d59311409276228e3d823a8819ce6e2b21e4fe9",
+   "divergence": null
+  }
+ ]
+}
