@@ -153,6 +153,9 @@ impl Application {
                 "New-game setup (W002-W004) is not implemented in this rebuild; Y loads the supplied campaign."
                     .into();
         }
+        if let Some(cursor) = self.controller.past_requested.take() {
+            self.open_past(cursor);
+        }
         if self.controller.play_week_requested {
             self.controller.play_week_requested = false;
             self.play_world_week();
@@ -356,6 +359,30 @@ impl Application {
                 seasonal,
             ))
         }));
+    }
+    /// [confirmed: F241 item 5, F242] a past season is looked at from its own file, `<game>.<yy>`, beside the game, after the
+    /// current game is saved over its file. The live game stays in memory, so nothing is read back.
+    fn open_past(&mut self, cursor: usize) {
+        let Some(world) = self.controller.editor.campaign.world() else {
+            return;
+        };
+        let name = crate::history::season_file(world, &self.controller.game_name, cursor);
+        let Ok(bytes) = std::fs::read(self.save_path.with_file_name(&name)) else {
+            self.controller.season = crate::history::Season::Missing { cursor };
+            return;
+        };
+        let past = crate::week::past_world(world, bytes)
+            .and_then(onenil_campaign::Campaign::from_world)
+            .and_then(|past| {
+                if Self::original_save(&self.save_path) {
+                    crate::week::write_world_save(world, &self.save_path)?;
+                }
+                Ok(past)
+            });
+        match past {
+            Ok(past) => self.controller.enter_past(past, cursor),
+            Err(e) => self.controller.message = format!("{name} could not be opened: {e}"),
+        }
     }
     /// [designed:T199] A finished week: the world is replaced only by a week that ran to its end.
     fn take_week(&mut self) {

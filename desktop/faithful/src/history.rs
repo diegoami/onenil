@@ -51,7 +51,14 @@ pub enum Season {
     List { cursor: usize },
     /// The list's notice when no season is complete.
     NoHistory,
+    /// The list's notice when the season's file is not there.
+    Missing { cursor: usize },
+    /// The viewer's menu over a past season, its highlight on `row` (from 1, of 7).
+    Viewer { cursor: usize, row: usize },
 }
+
+/// The viewer's rows (F241 item 5.6).
+const VIEWER_ROWS: usize = 7;
 
 /// The records in use: those whose byte `+0x18` (the first club of the champions) is set, counted as the original counts.
 pub fn seasons(world: &World) -> usize {
@@ -106,6 +113,12 @@ fn notice_row(page: &mut Page, message: &str) {
     let left = (ACROSS - text.len()) / 2;
     let row = format!("{:left$}{text:<rest$}", "", rest = ACROSS - left);
     print(page, 25, 1, row.as_bytes(), 3);
+}
+
+/// [confirmed: F241 item 5.2] the season's file is not there. [designed: T203] the original first shows a DOS error bar
+/// naming the file (F243); only its notice is shown here.
+pub fn missing_row(page: &mut Page) {
+    notice_row(page, "Cannot find seasonal info for this year...");
 }
 
 pub fn no_history_row(page: &mut Page) {
@@ -262,13 +275,17 @@ impl Controller {
                 self.screen = Screen::Main;
             }
             Season::NoHistory => self.screen = Screen::Main,
+            // [confirmed: F243] the key that closes the notice is the list's next: Escape ends it
+            Season::Missing { cursor } => match key {
+                Key::Escape => self.screen = Screen::Main,
+                _ => self.season = Season::List { cursor },
+            },
+            Season::Viewer { cursor, row } => self.viewer_key(cursor, row, key),
             Season::List { cursor } => {
                 let count = self.editor.campaign.world().map_or(0, seasons);
                 match key {
                     Key::Escape => self.screen = Screen::Main,
-                    Key::Enter => {
-                        self.message = "A past season's screens are not in the window yet.".into();
-                    }
+                    Key::Enter => self.past_requested = Some(cursor),
                     _ => {
                         self.season = Season::List {
                             cursor: step(count, cursor, key),
@@ -278,6 +295,45 @@ impl Controller {
                 }
             }
         }
+    }
+
+    /// [confirmed: F235, `0EC4`] the viewer's menu wraps; [confirmed: F241 item 5.6] Escape and the seventh item leave.
+    fn viewer_key(&mut self, cursor: usize, row: usize, key: Key) {
+        let to = |row| Season::Viewer { cursor, row };
+        match key {
+            Key::Up | Key::Left => self.season = to((row + VIEWER_ROWS - 2) % VIEWER_ROWS + 1),
+            Key::Down | Key::Right => self.season = to(row % VIEWER_ROWS + 1),
+            Key::Home | Key::PageUp => self.season = to(1),
+            Key::End | Key::PageDown => self.season = to(VIEWER_ROWS),
+            Key::Escape => self.leave_past(cursor),
+            Key::Enter => match row {
+                1 => {
+                    self.league_division = 0;
+                    self.screen = Screen::LeagueTables;
+                }
+                4 => self.open_statistics(),
+                6 => self.players(),
+                7 => self.leave_past(cursor),
+                _ => self.message = "This screen of a past season is not in the window yet.".into(),
+            },
+            _ => (),
+        }
+    }
+
+    /// [confirmed: F241 item 5, F242] a loaded past season stands in for the game until the viewer is left.
+    pub(crate) fn enter_past(&mut self, past: onenil_campaign::Campaign, cursor: usize) {
+        self.live = Some(Box::new(std::mem::replace(&mut self.editor.campaign, past)));
+        self.season = Season::Viewer { cursor, row: 1 };
+        self.screen = Screen::Season;
+        self.message.clear();
+    }
+
+    fn leave_past(&mut self, cursor: usize) {
+        if let Some(live) = self.live.take() {
+            self.editor.campaign = *live;
+        }
+        self.season = Season::List { cursor };
+        self.message.clear();
     }
 
     /// The page of the season's screens, with the colours to show it in; `None` without the player's executable.
@@ -305,6 +361,14 @@ impl Controller {
                 page
             }
             Season::List { cursor } => list_page(&original.exe, world, cursor)?,
+            Season::Missing { cursor } => {
+                let mut page = list_page(&original.exe, world, cursor)?;
+                missing_row(&mut page);
+                page
+            }
+            Season::Viewer { row, .. } => {
+                crate::original_screen::viewer_menu(&original.exe, world, &self.game_name, row)?
+            }
         };
         Some((page, original.colours))
     }

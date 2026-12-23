@@ -1524,6 +1524,9 @@ impl Renderer {
                     80,
                 ),
             }
+            if !c.message.is_empty() {
+                self.text(0, 24, &c.message, 0xffff55, 0, 80);
+            }
             return;
         }
         if self.original_main(c) {
@@ -1534,6 +1537,8 @@ impl Renderer {
             Screen::Staff => self.staff_screen(&c.staff),
             Screen::OtherTeams => self.other_teams_screen(&c.other_teams),
             Screen::Statistics => self.statistics_screen(&c.statistics, c.statistics_locked),
+            // drawn above
+            Screen::Season => {}
             // [confirmed:T53 W044/W045] The recorded history screens, drawn
             // verbatim from the pinned fixture.
             Screen::TeamHistory => self.team_history_screen(&c.team_history),

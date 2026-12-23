@@ -6,7 +6,9 @@ use onenil_campaign::{
     exe::Exe,
     world::{League, SAVE_SIZE},
 };
-use onenil_desktop::{application::Application, controller::Key, controller::Screen};
+use onenil_desktop::{
+    application::Application, controller::Key, controller::Screen, history::Season,
+};
 use sha2::{Digest, Sha256};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -455,6 +457,138 @@ fn the_window_keeps_the_season_of_post_league30_after_y_and_not_after_n() {
         if let Ok(file) = file {
             let digest = format!("{:x}", Sha256::digest(&file));
             assert_eq!(&digest[..16], "d1652e7905bc0243");
+            // and the season just kept opens from the list
+            let live = app
+                .controller
+                .editor
+                .campaign
+                .world()
+                .unwrap()
+                .save_bytes()
+                .to_vec();
+            app.controller.screen = Screen::Main;
+            app.controller.menu = HISTORY_ROW;
+            app.key(Key::Enter);
+            app.key(Key::Enter);
+            assert!(
+                matches!(app.controller.season, Season::Viewer { .. }),
+                "{}",
+                app.controller.message
+            );
+            assert!(app.controller.season_page().is_some());
+            app.key(Key::Escape);
+            app.key(Key::Escape);
+            assert_eq!(app.controller.screen, Screen::Main);
+            assert_eq!(
+                app.controller.editor.campaign.world().unwrap().save_bytes(),
+                live
+            );
         }
+    }
+}
+
+/// A past season's file: a made-up game of its own, its manager at the club `club`.
+fn past_file(club: u8) -> Vec<u8> {
+    let mut bytes = save_bytes(&History::of(0), 4);
+    bytes[144_577] = club;
+    // the file's own turn is another manager's: the viewer puts the game's back
+    bytes[STATE + 4] = 2;
+    bytes
+}
+
+fn shown(app: &Application) -> onenil_desktop::original_screen::Page {
+    app.controller.season_page().expect("a season screen").0
+}
+
+/// [confirmed: F241 item 5, F242] the viewer over two records: each opens its own file, the live game comes back as it was,
+/// and only the live game's file is written.
+#[test]
+fn the_viewer_over_two_records() {
+    let history = History::of(2);
+    let Some((fixture, mut app)) = window(&history, 4, HISTORY_ROW) else {
+        eprintln!("skipped: no 1-0.EXE");
+        return;
+    };
+    let save = fixture.0.join("SAVE1.1-0");
+    // cursor 1 is the year 1999, so `.97`; cursor 2 is `.96`
+    let (first, second) = (past_file(7), past_file(9));
+    std::fs::write(fixture.0.join("SAVE1.97"), &first).unwrap();
+    std::fs::write(fixture.0.join("SAVE1.96"), &second).unwrap();
+    let live = std::fs::read(&save).unwrap();
+    let live_world = |app: &Application| {
+        app.controller
+            .editor
+            .campaign
+            .world()
+            .unwrap()
+            .save_bytes()
+            .to_vec()
+    };
+    assert_eq!(live_world(&app), live);
+
+    app.key(Key::Enter);
+    let list = shown(&app);
+    app.key(Key::Enter);
+    let one = shown(&app);
+    assert!(one != list, "the viewer's menu, {}", app.controller.message);
+    let viewed = live_world(&app);
+    assert_eq!(viewed[144_577], 7);
+    assert_eq!(viewed[STATE + 4], 1, "the game's manager, not the file's");
+    // the highlight wraps at both ends of the seven rows
+    app.key(Key::Up);
+    let last = shown(&app);
+    assert!(last != one);
+    app.key(Key::Down);
+    assert!(shown(&app) == one);
+    // saving, loading and quitting are not offered over a past season
+    for key in [Key::F7, Key::F9, Key::F10] {
+        app.key(key);
+        assert_eq!(app.controller.screen, Screen::Season, "{key:?}");
+    }
+    // the league tables of the past season open and come back to its menu
+    app.key(Key::Enter);
+    assert_eq!(app.controller.screen, Screen::LeagueTables);
+    app.key(Key::Escape);
+    assert_eq!(app.controller.screen, Screen::Season);
+    assert!(shown(&app) == one);
+    app.key(Key::Escape);
+    assert!(shown(&app) == list, "the list with its cursor");
+    assert_eq!(live_world(&app), live, "the live game as it was");
+
+    app.key(Key::Down);
+    let list_two = shown(&app);
+    app.key(Key::Enter);
+    let two = shown(&app);
+    assert!(two != one, "another record, another season");
+    assert_eq!(live_world(&app)[144_577], 9);
+    // the seventh row leaves as Escape does
+    app.key(Key::End);
+    app.key(Key::Enter);
+    assert!(shown(&app) == list_two);
+    assert_eq!(live_world(&app), live);
+    assert_eq!(std::fs::read(&save).unwrap(), live);
+    assert_eq!(std::fs::read(fixture.0.join("SAVE1.97")).unwrap(), first);
+    assert_eq!(std::fs::read(fixture.0.join("SAVE1.96")).unwrap(), second);
+}
+
+/// [confirmed: F241 item 5.2, F243, F645] a season whose file is not there: its notice over the list, then Escape ends the list
+/// and any other key redraws it.
+#[test]
+fn a_season_without_its_file_says_so() {
+    for (leave, screen) in [(Key::Space, Screen::Season), (Key::Escape, Screen::Main)] {
+        let Some((fixture, mut app)) = window(&History::of(1), 4, HISTORY_ROW) else {
+            eprintln!("skipped: no 1-0.EXE");
+            return;
+        };
+        let save = std::fs::read(fixture.0.join("SAVE1.1-0")).unwrap();
+        app.key(Key::Enter);
+        app.key(Key::Enter);
+        assert_eq!(row_digest(&app), "94a21bbd18b36169");
+        app.key(leave);
+        assert_eq!(app.controller.screen, screen);
+        if screen == Screen::Season {
+            assert_eq!(page_digest(&app), "fbbb2473d2d2f069");
+        }
+        assert_eq!(std::fs::read(fixture.0.join("SAVE1.1-0")).unwrap(), save);
     }
 }

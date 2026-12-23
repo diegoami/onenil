@@ -305,6 +305,15 @@ pub fn write_world_save(world: &World, path: &std::path::Path) -> Result<(), Str
     write_game_file(world.save_bytes(), path)
 }
 
+/// [confirmed: F241 item 5.4] a seasonal file as a world of its own, with the game's league data and the manager of the turn.
+pub fn past_world(live: &World, mut bytes: Vec<u8>) -> Result<World, String> {
+    let at = Region::State.offset() + 4;
+    if let Some(manager) = bytes.get_mut(at) {
+        *manager = live.manager_slot();
+    }
+    World::new(bytes, live.league.clone())
+}
+
 /// [designed:T203] A game file written whole or not at all.
 pub fn write_game_file(bytes: &[u8], path: &std::path::Path) -> Result<(), String> {
     use std::io::Write;

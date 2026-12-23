@@ -111,6 +111,9 @@ pub struct Controller {
     /// [designed:T203] The season's screens and the answers the next week takes.
     pub season: crate::history::Season,
     pub week_answers: Vec<u8>,
+    /// [designed:T203] The past season's file is wanted (the list's cursor); and, while one is viewed, the game set aside.
+    pub past_requested: Option<usize>,
+    pub live: Option<Box<onenil_campaign::Campaign>>,
     pub load_entries: Vec<String>,
     pub load_index: usize,
     pub game_name: String,
@@ -178,6 +181,8 @@ impl Default for Controller {
             play_week_requested: false,
             season: Default::default(),
             week_answers: Vec::new(),
+            past_requested: None,
+            live: None,
             load_entries: Vec::new(),
             load_index: 0,
             game_name: "SAVE1".into(),
@@ -364,9 +369,17 @@ impl Controller {
             .take(crate::history::PAGE_LINES)
             .collect()
     }
-    fn players(&mut self) {
+    pub(crate) fn players(&mut self) {
         self.caller = self.screen;
         self.screen = Screen::Players;
+    }
+    pub(crate) fn open_statistics(&mut self) {
+        self.statistics_locked = match self.editor.campaign.world() {
+            Some(world) => world.played_fixture_count(self.editor.campaign.club.id as u8) < 4,
+            None => self.editor.campaign.cup_played.is_none(),
+        };
+        self.statistics = crate::statistics::Statistics::for_campaign(&self.editor.campaign);
+        self.screen = Screen::Statistics;
     }
     fn unsupported(&mut self) {
         self.message = "This action is outside the desktop feasibility slice.".into();
@@ -747,6 +760,22 @@ impl Controller {
         }
     }
     pub fn key(&mut self, key: Key) {
+        // [designed:T203] a past season is only looked at: no save, load, quit or week of it
+        if self.live.is_some() && matches!(key, Key::F7 | Key::F9 | Key::F10 | Key::Exhibition) {
+            return;
+        }
+        self.route_key(key);
+        if self.live.is_some() {
+            self.save_requested = false;
+            self.play_week_requested = false;
+            self.prepare_requested = false;
+            // its screens are left to the viewer's menu, not to the main menu
+            if self.screen == Screen::Main {
+                self.screen = Screen::Season;
+            }
+        }
+    }
+    fn route_key(&mut self, key: Key) {
         // [confirmed: W033] "hit any key" dismisses the notice; it does not also
         // act on the menu underneath.
         if self.notice {
@@ -868,17 +897,7 @@ impl Controller {
                 // fourth played fixture (the League Cup Round 1 - F133) the
                 // slot shows the witnessed prerequisite message; after it the
                 // populated screen opens.
-                Key::Enter if self.menu == 11 => {
-                    self.statistics_locked = match self.editor.campaign.world() {
-                        Some(world) => {
-                            world.played_fixture_count(self.editor.campaign.club.id as u8) < 4
-                        }
-                        None => self.editor.campaign.cup_played.is_none(),
-                    };
-                    self.statistics =
-                        crate::statistics::Statistics::for_campaign(&self.editor.campaign);
-                    self.screen = Screen::Statistics;
-                }
+                Key::Enter if self.menu == 11 => self.open_statistics(),
                 // [confirmed:T50 W036/W037] The transfer market's witnessed
                 // viewport; only the recorded player's terms are known (T128).
                 Key::Enter if self.menu == 3 => {
