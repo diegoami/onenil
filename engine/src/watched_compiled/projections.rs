@@ -570,12 +570,15 @@ pub(super) fn continue_menu_key(c: &mut Cpu) -> Result<(), String> {
         // E1C8 uppercases it and E1EA exits the finished match screen.
         (110, None, "finish_match")
     } else if shoot_out {
-        // [confirmed: F636 §5] the squad screen, then the order screen `7EF0`: the human's key when there is a source
-        let order = chain
-            .iter()
-            .any(|&(cs, ret)| cs == 0x0AB9 && (0x7EF0..0x8354).contains(&ret));
-        let at = if order { At::Order } else { At::Screen };
-        (poll(c, at)?.map_or(2, |key| key.code()), None, "shoot_out")
+        // [confirmed: the listing `847B`, F636 §5] first the message "penalty shoot out: hit any key", which any key ends
+        // and which carries nothing on, then the order screen `7EF0` (called at `84CB`): there the human's key when there
+        // is a source
+        let key = if chain.contains(&(0x0AB9, 0x84CE)) {
+            poll(c, At::Order)?.map_or(2, |key| key.code())
+        } else {
+            2
+        };
+        (key, None, "shoot_out")
     } else {
         // At0C17 entry BP belongs to099B;its saved BP is the0F8B frame.
         let menu_bp = c.read(ss, c.r[5], 16)?;
