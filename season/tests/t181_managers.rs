@@ -6,7 +6,7 @@ use onenil_season::guest_rng;
 use onenil_season::week::blank_world;
 use onenil_season::week::finance::overdraft_facility;
 use onenil_season::week::managers::{
-    balance, expectation, jobs, over_the_facility, run, verdict, would_take,
+    balance, board, dismissal_byte, expectation, jobs, over_the_facility, run, verdict, would_take,
 };
 use onenil_season::Inputs;
 
@@ -237,4 +237,87 @@ fn the_job_offers_draw_and_the_pending_offer_is_refused() {
         })
         .collect();
     assert!(sites.contains(&"01EF:3AEA".to_string()) && sites.contains(&"01EF:3632".to_string()));
+}
+
+/// Manager 1 (person 130) holds club 1 and is to be dismissed in week 58; `DS:DD3B`, character 5 of the sixth division name
+/// (`DS:DCE6 + 5 x 16 + 5`), is 76, as in the four 96 league files. No original byte: the tables are made up.
+fn dismissal_world() -> GuestWorld {
+    use onenil_campaign::world::{League, SAVE_SIZE};
+    let row: Vec<u8> = (0..14u8).map(|i| if i <= 1 { 0 } else { 3 }).collect();
+    let exe = Exe::synthetic(&[
+        (0x101C, &[0]),
+        (0x93F7, &[4]),
+        (0x9404, &row),
+        (0xA262, &[18]),
+        (0x0D84 + 14, &[2; 7]),
+        (0x0272, &[1, 0, 201, 0, 145, 1, 89, 2, 33, 3]),
+        (0x1312, &[18, 18]),
+        (0x12CE, &[22, 27]),
+        (0x1313, &[13, 23, 33, 43, 53]),
+        (0x12E3, &[1; 21]),
+    ]);
+    let mut save = vec![0u8; SAVE_SIZE];
+    save[0] = 9;
+    let n = 40usize;
+    let mut data = vec![0u8; 16_299 + n + 1 + 7_844 + 3_921 * 2 + 176 * 2 + 528 + 3_920 * 2];
+    data[..3].copy_from_slice(&save[..3]);
+    data[4..6].copy_from_slice(&(n as u16).to_le_bytes());
+    data[6 + 5 * 16 + 5] = 76;
+    let mut w = GuestWorld::load(save, League::new(data).unwrap())
+        .unwrap()
+        .with_exe(std::sync::Arc::new(exe));
+    w.set_u8(Region::State, 0, 0x3A);
+    w.set_u8(Region::State, 0xF3, 1);
+    w.set_u8(Region::State, 3, 1);
+    w.set_u16(Region::State, 5, 130);
+    set_entry(&mut w, [90, 20, 30]);
+    w.set_u8(Region::HumanClubs, 0, 1);
+    w.set_u8(Region::Clubs62, 0x36, 6);
+    for (k, id) in [1u16, 2, 3].into_iter().enumerate() {
+        w.set_u16(Region::Clubs62, 2 * k, id);
+    }
+    w.set_u8(Region::Clubs62, 0x32, 3);
+    w.set_u8(Region::Clubs62, 0x3A, 1);
+    for j in 0..3 {
+        w.set_u8(Region::Clubs62, 0x3B + j, 10 + j as u8);
+    }
+    for id in 1..=3usize {
+        w.set_u8(Region::Players8, 8 * id, 1);
+        w.set_u8(Region::Players8, 8 * id + 1, 25);
+        w.set_u8(Region::Players8, 8 * id + 7, if id == 1 { 0 } else { 3 });
+        w.set_u8(Region::Players15, 15 * id + 0xC, 20);
+    }
+    w.set_u8(Region::Dcc8, 4 * 130, 1);
+    w.set_u8(Region::Dcc8, 4 * 130 + 2, 131);
+    w.set_u8(Region::Dcc8, 4 * 76 + 2, 129);
+    w
+}
+
+/// [confirmed: archaeology F629] after person 130's dismissal the rating halved is person 76's, not their own: 129 becomes 65.
+#[test]
+fn a_dismissal_halves_the_rating_the_byte_at_dcb9_plus_the_person_names() {
+    let mut w = dismissal_world();
+    board(&mut w, &mut guest_rng(), 1).unwrap();
+    assert_eq!(w.u8(Region::HumanClubs, 0), 0);
+    assert_eq!(w.u8(Region::Dcc8, 4 * 76 + 2), 65);
+    assert_eq!(w.u8(Region::Dcc8, 4 * 130 + 2), 131);
+}
+
+/// [confirmed: F629's map] the held clubs, the header, the fixed cells and the zeros by value; a named stop elsewhere.
+#[test]
+fn the_cells_the_person_id_reaches() {
+    let mut w = dismissal_world();
+    w.set_u8(Region::HumanClubs, 1, 9);
+    w.set_u8(Region::HeaderByte, 0, 25);
+    assert_eq!(dismissal_byte(&w, 1), Ok(1));
+    assert_eq!(dismissal_byte(&w, 2), Ok(9));
+    assert_eq!(dismissal_byte(&w, 3), Ok(8));
+    assert_eq!(dismissal_byte(&w, 19), Ok(0));
+    assert_eq!(dismissal_byte(&w, 31), Ok(25));
+    assert_eq!(dismissal_byte(&w, 130), Ok(76));
+    assert_eq!(dismissal_byte(&w, 171), Ok(15));
+    assert_eq!(dismissal_byte(&w, 172), Ok(0));
+    for id in [0, 5, 157, 463, 700 + 300, 1001] {
+        assert!(dismissal_byte(&w, id).is_err(), "id {id}");
+    }
 }

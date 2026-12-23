@@ -49,7 +49,6 @@ pub mod substitutions;
 pub mod team_repair;
 pub mod team_screen;
 pub mod team_setup;
-pub mod watched;
 
 /// A step of `01EF:4D08`: its number in week.md, name, the routine it calls first, whether it is
 /// ported, and the task that owns it.
