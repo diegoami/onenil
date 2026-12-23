@@ -1477,7 +1477,43 @@ impl Renderer {
         );
     }
 
+    /// [designed:T200] The main menu of a manager without a club, as the original draws it; the message, when there is
+    /// one, goes on the bottom row, which that screen leaves blank.
+    fn without_club(&mut self, c: &Controller) -> bool {
+        if c.screen != Screen::Main {
+            return false;
+        }
+        let (Some(world), Some(exe)) = (c.editor.campaign.world(), c.original.as_ref()) else {
+            return false;
+        };
+        // the original's menu row: 1 is PLAY NEXT GAME, 2 the second manager's, 3 Players
+        let row = if c.menu == 0 { 1 } else { c.menu + 2 };
+        let Some(page) =
+            crate::original_screen::menu_without_club(&exe.exe, world, &c.game_name, row)
+        else {
+            return false;
+        };
+        self.page(&page, &exe.colours);
+        if !c.message.is_empty() {
+            self.text(0, 24, &c.message, exe.colours[14], exe.colours[0], 80);
+        }
+        true
+    }
+    fn page(&mut self, page: &crate::original_screen::Page, colours: &[u32; 16]) {
+        for (i, &(code, attribute)) in page.0.iter().enumerate() {
+            self.cell(
+                i % crate::original_screen::COLUMNS,
+                i / crate::original_screen::COLUMNS,
+                crate::original_screen::character(code),
+                colours[usize::from(attribute & 15)],
+                colours[usize::from((attribute >> 4) & 7)],
+            );
+        }
+    }
     pub fn draw(&mut self, c: &Controller) {
+        if self.without_club(c) {
+            return;
+        }
         match c.screen {
             Screen::TransferMarket => self.market_screen(&c.market),
             Screen::Staff => self.staff_screen(&c.staff),

@@ -114,6 +114,10 @@ impl Application {
     fn take_watch_match(controller: &mut Controller) {
         if let Some(world) = controller.editor.campaign.world() {
             controller.watch_match = crate::week::watch_match_on(world);
+            // [designed:T200] the executable the screens are drawn from, once a session
+            if controller.original.is_none() {
+                controller.original = crate::week::cached_original();
+            }
         }
     }
     /// [designed:T199] A week is being played; the window repaints until `update` has taken it.
