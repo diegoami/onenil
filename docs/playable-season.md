@@ -114,6 +114,7 @@ graph LR
   T210 & T212 --> T204
   T207 --> T249[T249 watched match as output] --> T250[T250 watch in window] --> T253[T253 act in window] --> T204
   T200 --> T250 ; T249 & T210 --> T252[T252 keys in a match] --> T253 ; T202 --> T253
+  T254[T254 stadium work] --> T257[T257 menu actions] --> T204
 ```
 
 ## The tasks
@@ -164,11 +165,13 @@ it starts. Each task file is in [tasks/](tasks/README.md); each keeps its notes 
 | [T201](tasks/T201.md) cup screens from the world | F | F | M | T200 | F216, F256-F259 | |
 | [T202](tasks/T202.md) the human's decisions | F | F | M | T185, T191, T192 | F160 §3, F207, F208, F254 | |
 | [T203](tasks/T203.md) season end in the window | F | F | M | T197, T199 | F240-F247 | |
-| [T204](tasks/T204.md) **Gate F** a season in the window | F | main | M | T198-T203, T210, T212, T250, T253 | | review |
+| [T204](tasks/T204.md) **Gate F** a season in the window | F | main | M | T198-T203, T210, T212, T250, T253, T254, T257 | | review |
 | [T249](tasks/T249.md) the watched match as an output | F | M | M | T207 | F364, F282, F287, F327, F276 | |
 | [T250](tasks/T250.md) watch it in the window | F | F | M | T249, T200 | | |
 | [T252](tasks/T252.md) the human's keys in a match | F | M | L | T249, T210 | F285, F279 | `0AB9:78B7`'s key loop |
 | [T253](tasks/T253.md) act during a match in the window | F | F | M | T250, T252, T202 | F624 | the match's screens |
+| [T254](tasks/T254.md) the stadium work | F | main | S | none | F490, F643, F204 | |
+| [T257](tasks/T257.md) the menu's own actions as rules | F | main | L | T254 | F207, F218, F255, F333, F377, F623, F624 | the audit names it |
 | [T205](tasks/T205.md) watched coverage map | G | M | S | none | F260-F293 | **A8** |
 | [T213](tasks/T213.md)-[T234](tasks/T234.md) the watched ports T205 wrote (T213 kit colours before T207; T216 managed side; T219 extra time and shoot-out; T222/T225/T228 conformance; T231 projections; T234 stubs) | G | M | S-M | T205 | F260-F293 | T219: `E094-E18B`, `8434` |
 | [T207](tasks/T207.md) watched match from a native preparation | G | M | M | T173, T205 | F39, F40, F124, F160 | **A8** |

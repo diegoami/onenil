@@ -24,7 +24,14 @@ pub struct Application {
     /// [designed:T199] The week being played off the UI thread.
     week_job: Option<std::thread::JoinHandle<PlayedWeek>>,
 }
-type PlayedWeek = Result<(onenil_campaign::Campaign, onenil_season::machine::Machine), String>;
+type PlayedWeek = Result<
+    (
+        onenil_campaign::Campaign,
+        onenil_season::machine::Machine,
+        Vec<onenil_season::TransferNews>,
+    ),
+    String,
+>;
 impl Application {
     pub fn new(root: PathBuf, save_path: PathBuf, load: bool) -> Result<Self, String> {
         Self::new_with_league(root, save_path, load, None)
@@ -334,9 +341,9 @@ impl Application {
         let (world, carried) = (world.clone(), self.carried.clone());
         self.controller.message = "Playing the week ...".into();
         self.week_job = Some(std::thread::spawn(move || {
-            let (world, machine) =
+            let (world, machine, news) =
                 crate::week::play_world_week(&world, crate::week::cached_exe(), carried.as_ref())?;
-            Ok((onenil_campaign::Campaign::from_world(world)?, machine))
+            Ok((onenil_campaign::Campaign::from_world(world)?, machine, news))
         }));
     }
     /// [designed:T199] A finished week: the world is replaced only by a week that ran to its end.
@@ -351,7 +358,12 @@ impl Application {
             Err("The week failed inside the game's code; nothing changed.".into())
         });
         self.controller.message = match played {
-            Ok((campaign, machine)) => {
+            Ok((campaign, machine, news)) => {
+                // [confirmed: F220 item 5] with a transfer the news page is shown and waits for a key
+                if !news.is_empty() && self.controller.original.is_some() {
+                    self.controller.news = news;
+                    self.controller.screen = Screen::WeekNews;
+                }
                 self.controller.editor.campaign = campaign;
                 self.carried = Some(machine);
                 let world = self.controller.editor.campaign.world();

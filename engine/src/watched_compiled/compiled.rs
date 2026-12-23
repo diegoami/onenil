@@ -53,6 +53,9 @@ pub(super) struct Cpu {
     pub last_return: Option<(u16, u16)>,
     /// [designed: T249] See `native::run_observed`.
     pub observer: Option<Observer>,
+    /// The slot whose turn is running, and the officials as last told: the observer's own, read by nothing else.
+    turn: Option<u8>,
+    officials: Option<([[u8; 7]; 3], [u8; 7])>,
     stack: Vec<u8>,
     stack_known: Vec<bool>,
     frames: Vec<(u16, u16)>,
@@ -98,6 +101,8 @@ impl Cpu {
             watch_clocks: None,
             last_return: None,
             observer: None,
+            turn: None,
+            officials: None,
             stack: vec![0; 65540],
             stack_known: vec![false; 65540],
             frames: vec![],
@@ -503,6 +508,46 @@ impl Cpu {
             }
         }
     }
+    fn record<const N: usize>(&self, at: u16) -> Result<[u8; N], String> {
+        let mut bytes = [0u8; N];
+        for (i, b) in bytes.iter_mut().enumerate() {
+            *b = self.peek(self.r[11], at.wrapping_add(i as u16), 8)? as u8;
+        }
+        Ok(bytes)
+    }
+    /// What the observer is told when a call returns.
+    fn see_drawn(&mut self, cs: u16, ip: u16) -> Result<(), String> {
+        if (cs, ip) == (0x0AB9, 0x78B7) {
+            if let Some(slot) = self.turn.take() {
+                let player = self.record(0xCCEFu16.wrapping_add(25 * u16::from(slot)))?;
+                let ball = self.record(0xCF46)?;
+                let actor = self.record::<1>(0xD09F)?[0];
+                self.see(Seen::Turn {
+                    tick: self.watch_tick,
+                    slot,
+                    actor,
+                    player,
+                    ball,
+                });
+            }
+        } else if cs == 0x1998 && matches!(ip, 0x087B | 0x09A3 | 0x093F) {
+            let officials = [
+                self.record(0xCF2E)?,
+                self.record(0xCF35)?,
+                self.record(0xCF3C)?,
+            ];
+            let mark = self.record(0xCF56)?;
+            if self.officials != Some((officials, mark)) {
+                self.officials = Some((officials, mark));
+                self.see(Seen::Officials {
+                    tick: self.watch_tick,
+                    officials,
+                    mark,
+                });
+            }
+        }
+        Ok(())
+    }
     /// The presentation boundaries reached since the last call, handed to the observer.
     pub(super) fn see_marks(&mut self) {
         if self.observer.is_some() {
@@ -578,6 +623,10 @@ impl Cpu {
                 .as_mut()
                 .unwrap()
                 .push(serde_json::json!({"tick":self.watch_tick,"clock":clock}));
+        }
+        // [confirmed: the listing 7B10-7B19] the turn's slot is read from the order `DS:0B17 + k` into `AL`
+        if self.pc == (0x0AB9, 0x7B19) && self.observer.is_some() {
+            self.turn = Some(self.r[0] as u8);
         }
         if self.pc == (0x0AB9, 0x7C94) && self.observer.is_some() {
             let clock = self.watched_clock()?;
@@ -707,6 +756,9 @@ impl Cpu {
                 }
                 self.events.push(event);
             }
+        }
+        if self.observer.is_some() {
+            self.see_drawn(cs, ip)?;
         }
         if rng {
             let count = self.frames.len();
