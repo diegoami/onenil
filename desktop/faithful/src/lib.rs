@@ -3,6 +3,7 @@
 pub mod application;
 pub mod campaign_match;
 pub mod controller;
+pub mod cups;
 pub mod editor;
 pub mod original_screen;
 pub mod other_teams;
