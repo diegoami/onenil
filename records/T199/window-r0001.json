@@ -1,0 +1,166 @@
+{
+ "task": "T199",
+ "producer": "8f057b2f96b2f2ab5f1267885e143bc25e389e24",
+ "display": "Xvfb, XTest keys",
+ "source_save_sha256": "6ef61bcf78af17a78cbbdc50b68839be169552464b4f2ee9eec5ea9b3740bc36",
+ "saved_after_week_4_sha256": "8d326ad475b8904aa153d994ee921b78f22317af1938960d3315c3f15864fbe7",
+ "keys": [
+  "Return",
+  "Up",
+  "Up",
+  "Return",
+  "Return",
+  "Escape",
+  "Down",
+  "Down",
+  "Return",
+  "Return",
+  "Return",
+  "Return",
+  "F7"
+ ],
+ "steps": [
+  {
+   "name": "loaded",
+   "screen": "Main",
+   "menu": 0,
+   "watch_match": true,
+   "message": "",
+   "week_index": 0,
+   "cash": 452000
+  },
+  {
+   "name": "watch-on-refused",
+   "screen": "Main",
+   "menu": 0,
+   "watch_match": true,
+   "message": "Turn Watch match off in Game configuration: watching is not in the window yet.",
+   "week_index": 0,
+   "cash": 452000
+  },
+  {
+   "name": "menu-configuration",
+   "screen": "Main",
+   "menu": 15,
+   "watch_match": true,
+   "message": "",
+   "week_index": 0,
+   "cash": 452000
+  },
+  {
+   "name": "configuration",
+   "screen": "Configuration",
+   "menu": 15,
+   "watch_match": true,
+   "message": "",
+   "week_index": 0,
+   "cash": 452000
+  },
+  {
+   "name": "watch-off",
+   "screen": "Configuration",
+   "menu": 15,
+   "watch_match": false,
+   "message": "",
+   "week_index": 0,
+   "cash": 452000
+  },
+  {
+   "name": "back",
+   "screen": "Main",
+   "menu": 15,
+   "watch_match": false,
+   "message": "",
+   "week_index": 0,
+   "cash": 452000
+  },
+  {
+   "name": "menu-play",
+   "screen": "Main",
+   "menu": 0,
+   "watch_match": false,
+   "message": "",
+   "week_index": 0,
+   "cash": 452000
+  },
+  {
+   "name": "week-1",
+   "screen": "Main",
+   "menu": 0,
+   "watch_match": false,
+   "message": "Week played, now week 1. Offers answered No; team unchanged. Saved.",
+   "week_index": 1,
+   "cash": 421491
+  },
+  {
+   "name": "week-2",
+   "screen": "Main",
+   "menu": 0,
+   "watch_match": false,
+   "message": "Week played, now week 2. Offers answered No; team unchanged. Saved.",
+   "week_index": 2,
+   "cash": 421631
+  },
+  {
+   "name": "week-3",
+   "screen": "Main",
+   "menu": 0,
+   "watch_match": false,
+   "message": "Week played, now week 3. Offers answered No; team unchanged. Saved.",
+   "week_index": 3,
+   "cash": 420319
+  },
+  {
+   "name": "week-4",
+   "screen": "Main",
+   "menu": 0,
+   "watch_match": false,
+   "message": "Week played, now week 4. Offers answered No; team unchanged. Saved.",
+   "week_index": 4,
+   "cash": 382027
+  },
+  {
+   "name": "saved",
+   "screen": "Main",
+   "menu": 0,
+   "watch_match": false,
+   "message": "Game saved.",
+   "week_index": 4,
+   "cash": 382027
+  }
+ ],
+ "screenshots_outside_git": [
+  {
+   "name": "1-loaded",
+   "size": [
+    1440,
+    900
+   ],
+   "sha256": "43dc46583f90fd4a3f781165bd5269547cdb41a1ea416ca5c93f383aaa5a86aa"
+  },
+  {
+   "name": "2-watch-refusal",
+   "size": [
+    1440,
+    900
+   ],
+   "sha256": "51bc287e536c6e878ba1674d3f5b0ea97f885a335e414a9268ecd504e8e413a1"
+  },
+  {
+   "name": "3-watch-off",
+   "size": [
+    1440,
+    900
+   ],
+   "sha256": "214f081199beffe231a01c312c36c2fb7ce3dbc4a8ea3c328e2adff59b32a64a"
+  },
+  {
+   "name": "4-after-week-4",
+   "size": [
+    1440,
+    900
+   ],
+   "sha256": "af059ae89fc1e0e9ee8cf7e49e0a3bdb96278d8899315d8c5e92e5d47c6f20e3"
+  }
+ ]
+}
