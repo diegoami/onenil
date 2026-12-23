@@ -847,6 +847,49 @@ pub fn next_view(view: u8) -> u8 {
     }
 }
 
+/// [confirmed: F241 item 5.6, F623, `0006:1553-1687`] the menu of the viewer of a past season over its world: the left panel
+/// and the club (view 1) or the sacked notice, the highlight on the viewer's row `cursor` (from 1, of 7). `game` is the current
+/// game's name, which the load leaves.
+pub fn viewer_menu(exe: &Exe, world: &World, game: &str, cursor: usize) -> Option<Page> {
+    let image = world.save_bytes();
+    let state = &image[Region::State.offset()..];
+    let turn = usize::from(state[4]);
+    if !(1..=2).contains(&turn) || !whole_league(world) {
+        return None;
+    }
+    let club = image[Region::HumanClubs.offset() + turn - 1];
+    let mut page = Page::default();
+    page.stored(exe, 0x4C6E)?;
+    page.stored(exe, 0x4342)?;
+    page.print(2, 71, &bytes(game), 0x0B);
+    page.paint(usize::from(exe.ds(0x0029 + cursor, 1)?[0]), 59, 20, 0x70);
+    page.stored(exe, 0x69C4)?;
+    page.print(5, 3, &bytes(&world.manager_name()), 0x07);
+    if club != 0 {
+        left_panel(&mut page, exe, world, turn, club)?;
+    }
+    for row in 11..=23 {
+        page.print(row, 1, &[b' '; 19], 0);
+    }
+    if club != 0 {
+        page.stored(exe, 0x132E)?;
+        page.stored(exe, 0x6346)?;
+        club_view(&mut page, exe, world, club)?;
+    } else {
+        page.stored(exe, 0x5066)?;
+        match state[0x18 + turn] {
+            0 => page.stored(exe, 0x516E)?,
+            offer => {
+                page.stored(exe, 0x55D6)?;
+                club_name(&mut page, exe, world, offer, 14, 29)?;
+            }
+        }
+    }
+    page.stored(exe, 0x6322)?;
+    page.stored(exe, 0x4C4A)?;
+    Some(page)
+}
+
 /// [confirmed: archaeology F623, `0006:1B52`; F224, F227] the main menu of the manager of the turn, with the highlight on the
 /// menu row `cursor` (the original's, from 1): with a club the left panel and the middle box in `view` (`DS:0D90`: 1 the club,
 /// 2 its staff, 3 its team), without one the sacked notice. `game` is the game's name. `None` when the executable does not hold a screen or the

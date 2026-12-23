@@ -30,6 +30,7 @@ type PlayedWeek = Result<
         onenil_season::machine::Machine,
         Vec<onenil_season::TransferNews>,
         Option<crate::watched::Playback>,
+        Option<onenil_season::season_end::history::SaveFile>,
     ),
     String,
 >;
@@ -153,6 +154,9 @@ impl Application {
             self.controller.message =
                 "New-game setup (W002-W004) is not implemented in this rebuild; Y loads the supplied campaign."
                     .into();
+        }
+        if let Some(cursor) = self.controller.past_requested.take() {
+            self.open_past(cursor);
         }
         if self.controller.play_week_requested {
             self.controller.play_week_requested = false;
@@ -341,12 +345,16 @@ impl Application {
         };
         let (world, carried) = (world.clone(), self.carried.clone());
         self.controller.message = "Playing the week ...".into();
+        let answers = std::mem::take(&mut self.controller.week_answers);
+        let game = self.controller.game_name.clone();
         self.week_job = Some(std::thread::spawn(move || {
             let before = world.clone();
-            let (world, machine, news, matches) = crate::week::play_world_week_watching(
+            let (world, machine, news, matches, seasonal) = crate::week::play_world_week_answering(
                 &world,
                 crate::week::cached_exe(),
                 carried.as_ref(),
+                answers,
+                &game,
             )?;
             // [confirmed: F205] the attendance is the long `DS:D6E8` the match left
             let attendance =
@@ -371,8 +379,33 @@ impl Application {
                 machine,
                 news,
                 shown,
+                seasonal,
             ))
         }));
+    }
+    /// [confirmed: F241 item 5, F242] a past season is looked at from its own file, `<game>.<yy>`, beside the game, after the
+    /// current game is saved over its file. The live game stays in memory, so nothing is read back.
+    fn open_past(&mut self, cursor: usize) {
+        let Some(world) = self.controller.editor.campaign.world() else {
+            return;
+        };
+        let name = crate::history::season_file(world, &self.controller.game_name, cursor);
+        let Ok(bytes) = std::fs::read(self.save_path.with_file_name(&name)) else {
+            self.controller.season = crate::history::Season::Missing { cursor };
+            return;
+        };
+        let past = crate::week::past_world(world, bytes)
+            .and_then(onenil_campaign::Campaign::from_world)
+            .and_then(|past| {
+                if Self::original_save(&self.save_path) {
+                    crate::week::write_world_save(world, &self.save_path)?;
+                }
+                Ok(past)
+            });
+        match past {
+            Ok(past) => self.controller.enter_past(past, cursor),
+            Err(e) => self.controller.message = format!("{name} could not be opened: {e}"),
+        }
     }
     /// [designed:T199] A finished week: the world is replaced only by a week that ran to its end.
     fn take_week(&mut self) {
@@ -386,7 +419,18 @@ impl Application {
             Err("The week failed inside the game's code; nothing changed.".into())
         });
         self.controller.message = match played {
-            Ok((campaign, machine, news, shown)) => {
+            Ok((campaign, machine, news, shown, seasonal)) => {
+                // [confirmed: F240] the seasonal game is written beside the game, before the autosave
+                let kept = match seasonal {
+                    Some(file) => {
+                        let path = self.save_path.with_file_name(&file.name);
+                        match crate::week::write_game_file(&file.bytes, &path) {
+                            Ok(()) => format!(" Season kept as {}.", file.name),
+                            Err(e) => format!(" The season could not be kept: {e}"),
+                        }
+                    }
+                    None => String::new(),
+                };
                 // [confirmed: F220 item 5] with a transfer the news page is shown and waits for a key
                 if self.controller.original.is_some() {
                     self.controller.news = news;
@@ -417,7 +461,7 @@ impl Application {
                 };
                 // [designed: owner O10-O13] nobody is asked yet: the answers the week took are said
                 format!(
-                    "Week played, now week {}. Offers answered No; team unchanged.{saved}",
+                    "Week played, now week {}. Offers answered No; team unchanged.{kept}{saved}",
                     week.unwrap_or(0)
                 )
             }
