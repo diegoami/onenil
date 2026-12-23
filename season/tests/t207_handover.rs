@@ -54,6 +54,7 @@ fn a_read_of_a_byte_the_machine_does_not_hold_stops_with_its_address() {
     }];
     let cells = Cells {
         code: &[],
+        load_base: 0,
         unknown: &[(0xD074, 0xD075)], // the driver's first test reads it
         mode: (0xDCC0, 0x17),
     };
