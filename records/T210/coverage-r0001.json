@@ -1,0 +1,998 @@
+{
+ "schema": "onenil-t210-coverage-1",
+ "unit": "listing instructions",
+ "sets": [
+  {
+   "set": "recorded",
+   "runs": 7,
+   "executed": 13636,
+   "adds": 13636
+  },
+  {
+   "set": "A",
+   "runs": 1,
+   "executed": 15169,
+   "adds": 2671
+  },
+  {
+   "set": "B",
+   "runs": 1,
+   "executed": 12609,
+   "adds": 191
+  },
+  {
+   "set": "C",
+   "runs": 1,
+   "executed": 12370,
+   "adds": 106
+  },
+  {
+   "set": "left",
+   "runs": 1,
+   "executed": 16795,
+   "adds": 193
+  }
+ ],
+ "routines": {
+  "0AB9:0000": {
+   "recorded": 12
+  },
+  "0AB9:0143": {
+   "recorded": 87
+  },
+  "0AB9:0207": {
+   "recorded": 18
+  },
+  "0AB9:02D7": {
+   "recorded": 45
+  },
+  "0AB9:033E": {
+   "recorded": 50
+  },
+  "0AB9:03BB": {
+   "recorded": 15
+  },
+  "0AB9:0D7E": {
+   "recorded": 70
+  },
+  "0AB9:0E45": {
+   "recorded": 92
+  },
+  "0AB9:0F42": {
+   "recorded": 31
+  },
+  "0AB9:0F94": {
+   "recorded": 41
+  },
+  "0AB9:1000": {
+   "recorded": 64
+  },
+  "0AB9:10B9": {
+   "recorded": 264
+  },
+  "0AB9:13B8": {
+   "recorded": 55
+  },
+  "0AB9:1455": {
+   "recorded": 91
+  },
+  "0AB9:1539": {
+   "recorded": 92
+  },
+  "0AB9:164F": {
+   "recorded": 302,
+   "left": 8
+  },
+  "0AB9:19A0": {
+   "recorded": 13
+  },
+  "0AB9:1A18": {
+   "recorded": 10
+  },
+  "0AB9:1A38": {
+   "recorded": 9
+  },
+  "0AB9:1A4C": {
+   "recorded": 53
+  },
+  "0AB9:1AE2": {
+   "recorded": 77,
+   "A": 3
+  },
+  "0AB9:1BD6": {
+   "recorded": 35
+  },
+  "0AB9:1C1E": {
+   "recorded": 38
+  },
+  "0AB9:1C7E": {
+   "recorded": 11
+  },
+  "0AB9:1CA1": {
+   "recorded": 8
+  },
+  "0AB9:1CBB": {
+   "recorded": 10
+  },
+  "0AB9:1CD6": {
+   "recorded": 9
+  },
+  "0AB9:1CEC": {
+   "recorded": 36
+  },
+  "0AB9:1D3A": {
+   "recorded": 16,
+   "B": 21
+  },
+  "0AB9:1D89": {
+   "recorded": 19
+  },
+  "0AB9:1DB7": {
+   "recorded": 21
+  },
+  "0AB9:1DE2": {
+   "recorded": 24
+  },
+  "0AB9:1E14": {
+   "recorded": 10
+  },
+  "0AB9:1E28": {
+   "recorded": 21
+  },
+  "0AB9:1E4E": {
+   "recorded": 17
+  },
+  "0AB9:1E71": {
+   "recorded": 16
+  },
+  "0AB9:1E9F": {
+   "recorded": 15
+  },
+  "0AB9:1ECC": {
+   "recorded": 31
+  },
+  "0AB9:1F0C": {
+   "recorded": 14
+  },
+  "0AB9:1F33": {
+   "recorded": 20
+  },
+  "0AB9:1F5E": {
+   "recorded": 28
+  },
+  "0AB9:1F99": {
+   "recorded": 11
+  },
+  "0AB9:1FB6": {
+   "recorded": 11
+  },
+  "0AB9:1FD3": {
+   "recorded": 45
+  },
+  "0AB9:2029": {
+   "recorded": 45
+  },
+  "0AB9:207F": {
+   "recorded": 34
+  },
+  "0AB9:20C5": {
+   "recorded": 22
+  },
+  "0AB9:20F5": {
+   "recorded": 24
+  },
+  "0AB9:2129": {
+   "recorded": 24
+  },
+  "0AB9:215D": {
+   "recorded": 54
+  },
+  "0AB9:21D7": {
+   "recorded": 125
+  },
+  "0AB9:2304": {
+   "recorded": 15
+  },
+  "0AB9:2327": {
+   "recorded": 185
+  },
+  "0AB9:24EB": {
+   "recorded": 15
+  },
+  "0AB9:2505": {
+   "recorded": 110
+  },
+  "0AB9:2625": {
+   "recorded": 331
+  },
+  "0AB9:293A": {
+   "recorded": 243,
+   "A": 8,
+   "left": 3
+  },
+  "0AB9:2BC6": {
+   "recorded": 51
+  },
+  "0AB9:2C3D": {
+   "recorded": 32
+  },
+  "0AB9:2C84": {
+   "recorded": 20,
+   "left": 2
+  },
+  "0AB9:2CB4": {
+   "recorded": 10
+  },
+  "0AB9:2CCD": {
+   "recorded": 94
+  },
+  "0AB9:2DB4": {
+   "recorded": 62
+  },
+  "0AB9:2E53": {
+   "recorded": 52
+  },
+  "0AB9:2ED4": {
+   "recorded": 12
+  },
+  "0AB9:2EEA": {
+   "recorded": 11
+  },
+  "0AB9:2EFE": {
+   "recorded": 78
+  },
+  "0AB9:2FAA": {
+   "recorded": 80,
+   "C": 1
+  },
+  "0AB9:3070": {
+   "recorded": 20
+  },
+  "0AB9:3098": {
+   "recorded": 50
+  },
+  "0AB9:3102": {
+   "recorded": 28,
+   "left": 8
+  },
+  "0AB9:3155": {
+   "recorded": 82
+  },
+  "0AB9:325F": {
+   "recorded": 50
+  },
+  "0AB9:32DA": {
+   "recorded": 68
+  },
+  "0AB9:3399": {
+   "recorded": 50
+  },
+  "0AB9:340D": {
+   "recorded": 115
+  },
+  "0AB9:350C": {
+   "recorded": 103
+  },
+  "0AB9:35F8": {
+   "recorded": 45
+  },
+  "0AB9:3663": {
+   "recorded": 169,
+   "left": 6
+  },
+  "0AB9:3846": {
+   "recorded": 130
+  },
+  "0AB9:3977": {
+   "recorded": 195
+  },
+  "0AB9:3B21": {
+   "recorded": 20
+  },
+  "0AB9:3B5A": {
+   "recorded": 45
+  },
+  "0AB9:3BCF": {
+   "recorded": 150
+  },
+  "0AB9:3D37": {
+   "recorded": 20
+  },
+  "0AB9:3D66": {
+   "recorded": 308
+  },
+  "0AB9:406A": {
+   "recorded": 29
+  },
+  "0AB9:40C3": {
+   "recorded": 76
+  },
+  "0AB9:4180": {
+   "recorded": 65
+  },
+  "0AB9:4218": {
+   "recorded": 29
+  },
+  "0AB9:4267": {
+   "recorded": 136
+  },
+  "0AB9:43D2": {
+   "recorded": 26
+  },
+  "0AB9:4416": {
+   "recorded": 51
+  },
+  "0AB9:448C": {
+   "recorded": 170
+  },
+  "0AB9:4613": {
+   "recorded": 25,
+   "left": 3
+  },
+  "0AB9:4665": {
+   "recorded": 42
+  },
+  "0AB9:46D4": {
+   "recorded": 52
+  },
+  "0AB9:474B": {
+   "recorded": 24,
+   "A": 3
+  },
+  "0AB9:4794": {
+   "recorded": 39,
+   "A": 3
+  },
+  "0AB9:47F1": {
+   "recorded": 255
+  },
+  "0AB9:4AB1": {
+   "recorded": 42
+  },
+  "0AB9:4B14": {
+   "recorded": 25
+  },
+  "0AB9:4B4C": {
+   "recorded": 12,
+   "left": 1
+  },
+  "0AB9:4B6B": {
+   "recorded": 45
+  },
+  "0AB9:4BE5": {
+   "recorded": 228
+  },
+  "0AB9:4DFF": {
+   "recorded": 37
+  },
+  "0AB9:4E5C": {
+   "recorded": 23,
+   "C": 8
+  },
+  "0AB9:4EAA": {
+   "recorded": 102,
+   "C": 2
+  },
+  "0AB9:4F95": {
+   "recorded": 66
+  },
+  "0AB9:5083": {
+   "recorded": 163,
+   "C": 15,
+   "left": 1
+  },
+  "0AB9:5267": {
+   "recorded": 30
+  },
+  "0AB9:52B6": {
+   "recorded": 62,
+   "A": 1,
+   "C": 20
+  },
+  "0AB9:537C": {
+   "recorded": 33
+  },
+  "0AB9:53D7": {
+   "recorded": 81,
+   "A": 4,
+   "C": 24,
+   "left": 1
+  },
+  "0AB9:54E2": {
+   "recorded": 63,
+   "left": 33
+  },
+  "0AB9:55EF": {
+   "recorded": 16,
+   "C": 3
+  },
+  "0AB9:561E": {
+   "recorded": 76
+  },
+  "0AB9:56EE": {
+   "recorded": 26
+  },
+  "0AB9:5728": {
+   "recorded": 34
+  },
+  "0AB9:577F": {
+   "recorded": 36
+  },
+  "0AB9:57E3": {
+   "recorded": 118
+  },
+  "0AB9:5902": {
+   "recorded": 53
+  },
+  "0AB9:5996": {
+   "recorded": 16
+  },
+  "0AB9:59B7": {
+   "recorded": 36
+  },
+  "0AB9:5A06": {
+   "recorded": 36
+  },
+  "0AB9:5A56": {
+   "recorded": 17
+  },
+  "0AB9:5A81": {
+   "recorded": 21
+  },
+  "0AB9:5AB6": {
+   "recorded": 49
+  },
+  "0AB9:5B21": {
+   "recorded": 23
+  },
+  "0AB9:5B52": {
+   "recorded": 45
+  },
+  "0AB9:5BC2": {
+   "recorded": 60
+  },
+  "0AB9:5C48": {
+   "recorded": 34
+  },
+  "0AB9:5CA1": {
+   "recorded": 16
+  },
+  "0AB9:5CC4": {
+   "recorded": 33
+  },
+  "0AB9:5D1F": {
+   "recorded": 52
+  },
+  "0AB9:5DA3": {
+   "recorded": 45
+  },
+  "0AB9:5E09": {
+   "recorded": 62,
+   "A": 3
+  },
+  "0AB9:5EB3": {
+   "recorded": 74,
+   "A": 31
+  },
+  "0AB9:5FAB": {
+   "recorded": 104,
+   "left": 1
+  },
+  "0AB9:60CA": {
+   "recorded": 215,
+   "left": 40
+  },
+  "0AB9:6305": {
+   "recorded": 75
+  },
+  "0AB9:63E3": {
+   "recorded": 58
+  },
+  "0AB9:6489": {
+   "recorded": 71
+  },
+  "0AB9:6549": {
+   "recorded": 23
+  },
+  "0AB9:6589": {
+   "recorded": 197,
+   "B": 28
+  },
+  "0AB9:67D0": {
+   "recorded": 51
+  },
+  "0AB9:6849": {
+   "recorded": 85,
+   "A": 13
+  },
+  "0AB9:6935": {
+   "recorded": 48
+  },
+  "0AB9:69B8": {
+   "recorded": 66,
+   "A": 9,
+   "B": 5
+  },
+  "0AB9:6A7A": {
+   "A": 51
+  },
+  "0AB9:6B2F": {
+   "recorded": 119,
+   "A": 28
+  },
+  "0AB9:6CCE": {
+   "recorded": 63,
+   "left": 6
+  },
+  "0AB9:6D83": {
+   "recorded": 24
+  },
+  "0AB9:6DC0": {
+   "recorded": 46
+  },
+  "0AB9:6E28": {
+   "recorded": 123,
+   "left": 2
+  },
+  "0AB9:6F6E": {
+   "recorded": 13
+  },
+  "0AB9:6F98": {
+   "recorded": 104
+  },
+  "0AB9:70D5": {
+   "recorded": 205
+  },
+  "0AB9:72BB": {
+   "recorded": 159
+  },
+  "0AB9:7423": {
+   "recorded": 131,
+   "C": 16
+  },
+  "0AB9:759A": {
+   "recorded": 30
+  },
+  "0AB9:75E5": {
+   "recorded": 16
+  },
+  "0AB9:760C": {
+   "recorded": 100
+  },
+  "0AB9:770E": {
+   "recorded": 156,
+   "left": 3
+  },
+  "0AB9:79ED": {
+   "recorded": 9
+  },
+  "0AB9:7A02": {
+   "recorded": 155
+  },
+  "0AB9:7B7B": {
+   "recorded": 67
+  },
+  "0AB9:7C3F": {
+   "recorded": 50
+  },
+  "0AB9:7CD4": {
+   "recorded": 49
+  },
+  "0AB9:7D53": {
+   "recorded": 18
+  },
+  "0AB9:7E73": {
+   "A": 25
+  },
+  "0AB9:7EBE": {
+   "A": 19
+  },
+  "0AB9:7EF0": {
+   "A": 292
+  },
+  "0AB9:8256": {
+   "A": 98
+  },
+  "0AB9:8354": {
+   "A": 78
+  },
+  "0AB9:8434": {
+   "A": 134
+  },
+  "0AB9:8599": {
+   "recorded": 67
+  },
+  "0AB9:8663": {
+   "recorded": 41
+  },
+  "0AB9:8973": {
+   "recorded": 51
+  },
+  "0AB9:95B3": {
+   "A": 9
+  },
+  "0AB9:9702": {
+   "A": 18
+  },
+  "0AB9:9882": {
+   "recorded": 118
+  },
+  "0AB9:9F6E": {
+   "recorded": 34
+  },
+  "0AB9:9FD0": {
+   "A": 56
+  },
+  "0AB9:A23C": {
+   "recorded": 81,
+   "B": 22
+  },
+  "0AB9:A34D": {
+   "recorded": 49
+  },
+  "0AB9:A3D6": {
+   "recorded": 50,
+   "left": 1
+  },
+  "0AB9:A464": {
+   "recorded": 51
+  },
+  "0AB9:A4F2": {
+   "recorded": 90
+  },
+  "0AB9:A613": {
+   "B": 104
+  },
+  "0AB9:A741": {
+   "A": 41
+  },
+  "0AB9:A7BB": {
+   "recorded": 42
+  },
+  "0AB9:A837": {
+   "recorded": 27,
+   "A": 3,
+   "B": 11
+  },
+  "0AB9:A8A0": {
+   "recorded": 58
+  },
+  "0AB9:A94B": {
+   "recorded": 199,
+   "A": 15
+  },
+  "0AB9:AEB8": {
+   "recorded": 174
+  },
+  "0AB9:B42E": {
+   "recorded": 92
+  },
+  "0AB9:B6BD": {
+   "recorded": 42
+  },
+  "0AB9:D5D6": {
+   "A": 258,
+   "left": 2
+  },
+  "0AB9:DA41": {
+   "A": 115
+  },
+  "1998:0100": {
+   "recorded": 6
+  },
+  "1998:0134": {
+   "recorded": 13
+  },
+  "1998:022B": {
+   "left": 13
+  },
+  "1998:0273": {
+   "recorded": 25,
+   "left": 6
+  },
+  "1998:02DF": {
+   "recorded": 38
+  },
+  "1998:081B": {
+   "recorded": 20
+  },
+  "1998:084B": {
+   "recorded": 22
+  },
+  "1998:087B": {
+   "recorded": 66
+  },
+  "1998:093F": {
+   "recorded": 26
+  },
+  "1998:09A3": {
+   "recorded": 29
+  },
+  "1998:0A16": {
+   "recorded": 110
+  },
+  "1998:0B3F": {
+   "recorded": 22
+  },
+  "1998:0B76": {
+   "recorded": 15
+  },
+  "1998:0C23": {
+   "recorded": 28
+  },
+  "1998:1394": {
+   "recorded": 33
+  },
+  "1998:186C": {
+   "recorded": 14
+  },
+  "1B55:0E7A": {
+   "recorded": 16
+  },
+  "1B55:0EA2": {
+   "A": 23
+  },
+  "1B55:101E": {
+   "A": 57
+  },
+  "1B55:17F9": {
+   "left": 35
+  },
+  "1B55:265B": {
+   "recorded": 33
+  },
+  "1B55:311E": {
+   "A": 91
+  },
+  "1B55:321F": {
+   "A": 85
+  },
+  "1B55:3323": {
+   "A": 123
+  },
+  "1B55:345A": {
+   "A": 27
+  },
+  "1B55:4759": {
+   "recorded": 21
+  },
+  "1B55:478C": {
+   "A": 61
+  },
+  "1B55:485D": {
+   "A": 134
+  },
+  "1B55:4A37": {
+   "recorded": 29
+  },
+  "1B55:4B4A": {
+   "A": 51,
+   "left": 5
+  },
+  "1B55:4E0C": {
+   "recorded": 24
+  },
+  "1B55:4E81": {
+   "recorded": 23
+  },
+  "1B55:4EBF": {
+   "recorded": 26
+  },
+  "1B55:4F05": {
+   "recorded": 49,
+   "A": 1
+  },
+  "1B55:4F89": {
+   "recorded": 48
+  },
+  "1B55:500B": {
+   "A": 66,
+   "C": 17
+  },
+  "1B55:50EB": {
+   "A": 118
+  },
+  "1B55:53C6": {
+   "recorded": 19
+  },
+  "1B55:53FB": {
+   "recorded": 64
+  },
+  "1B55:724A": {
+   "recorded": 45
+  },
+  "232A:00D5": {
+   "recorded": 16
+  },
+  "232A:00F8": {
+   "recorded": 17
+  },
+  "232A:01E3": {
+   "left": 13
+  },
+  "232A:0203": {
+   "A": 17
+  },
+  "232A:022E": {
+   "recorded": 6
+  },
+  "232A:030C": {
+   "recorded": 61
+  },
+  "232A:076D": {
+   "recorded": 7
+  },
+  "232A:0783": {
+   "A": 8
+  },
+  "232A:07C9": {
+   "recorded": 19
+  },
+  "232A:099B": {
+   "A": 9
+  },
+  "232A:0E60": {
+   "A": 21
+  },
+  "232A:0EC4": {
+   "A": 28
+  },
+  "232A:0F8B": {
+   "A": 20
+  },
+  "24BC:005A": {
+   "A": 33
+  },
+  "24BC:00E4": {
+   "A": 58
+  },
+  "24BC:01C2": {
+   "A": 30
+  },
+  "24BC:0203": {
+   "recorded": 15
+  },
+  "24BC:0222": {
+   "recorded": 15
+  },
+  "24BC:0259": {
+   "recorded": 12
+  },
+  "24BC:0277": {
+   "A": 16
+  },
+  "24BC:0294": {
+   "recorded": 16
+  },
+  "24BC:02B2": {
+   "A": 43
+  },
+  "24BC:034B": {
+   "recorded": 16
+  },
+  "24BC:03D9": {
+   "recorded": 14
+  },
+  "24BC:0402": {
+   "recorded": 16
+  },
+  "24BC:042B": {
+   "recorded": 15,
+   "A": 7
+  },
+  "24BC:048C": {
+   "A": 22
+  },
+  "24BC:04C0": {
+   "recorded": 21
+  },
+  "24BC:04FA": {
+   "recorded": 21
+  },
+  "24BC:0568": {
+   "A": 8
+  },
+  "24BC:0598": {
+   "A": 8
+  },
+  "24BC:05C8": {
+   "A": 35
+  },
+  "24BC:0637": {
+   "A": 23
+  },
+  "24BC:0702": {
+   "A": 54
+  },
+  "24BC:098F": {
+   "recorded": 7
+  },
+  "24BC:0C58": {
+   "recorded": 16,
+   "A": 1
+  },
+  "24BC:0C81": {
+   "A": 11
+  },
+  "24BC:0CDC": {
+   "recorded": 19
+  },
+  "24BC:0D01": {
+   "recorded": 11
+  },
+  "24BC:0D1C": {
+   "recorded": 15
+  },
+  "24BC:0D3F": {
+   "recorded": 15
+  },
+  "26C9:0A12": {
+   "A": 9
+  },
+  "26C9:0A2A": {
+   "recorded": 18
+  },
+  "26C9:0A67": {
+   "recorded": 23
+  },
+  "26C9:0B53": {
+   "A": 12
+  },
+  "26C9:0B6D": {
+   "recorded": 15
+  },
+  "26C9:0BD2": {
+   "A": 16
+  },
+  "26C9:0BFE": {
+   "recorded": 33
+  },
+  "26C9:0C6F": {
+   "recorded": 8
+  },
+  "26C9:0D94": {
+   "A": 9
+  },
+  "26C9:0DAA": {
+   "A": 13
+  },
+  "26C9:0E1F": {
+   "recorded": 14
+  },
+  "26C9:1827": {
+   "recorded": 5
+  },
+  "26C9:1843": {
+   "recorded": 15
+  },
+  "26C9:190A": {
+   "recorded": 32
+  },
+  "26C9:1986": {
+   "A": 5
+  }
+ },
+ "runs": {
+  "recorded": "shipped save weeks 1-9 (T478) and week 1 of league8, league12-cup-qf, interrupted-week-file, cup-winner, pre-league28, league-one-verified (T494)",
+  "A": {
+   "from_end_of_week": 40,
+   "start_sha256": "31285558000d9d80e5eef25a04890346c1991805f43eace784f4b9e4a7d7ce6b",
+   "draws": 254099,
+   "image_sha256": "4930e32c7c54dc09a19bd7ceb62669b2a7e076e945bfacebc50c35ad08a0fc9d"
+  },
+  "B": {
+   "from_end_of_week": 36,
+   "start_sha256": "c69d5448112d2b353abef42e003702565286e85e2ded5058aed8c8ec7a5c4963",
+   "draws": 181624,
+   "image_sha256": "ca62e022c12b2951d8f7245c4929fda3e1adb9600579976557f2f18a58251109"
+  },
+  "C": {
+   "from_end_of_week": 23,
+   "start_sha256": "a9adb2a6e9021785ac7173f354524dacb6e63e55127903dd4d584410cdf211a8",
+   "draws": 196275,
+   "image_sha256": "449276b31b6dda3c2cf26f2169658b9bd71e511cc1583fa74ee103664bc3d2d0"
+  },
+  "left": "the shipped career natively, Watch on, weeks 1-58, and one watched week from each shipped Watch-off image at the end of weeks 1-55 (46 with a shown match)"
+ },
+ "build": "onenil: main with task/watched-delay-wait and task/1ae2-frame-word merged locally, plus records/T210/coverage-hook.patch"
+}
