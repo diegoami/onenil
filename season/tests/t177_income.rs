@@ -3,9 +3,10 @@
 use onenil_campaign::exe::Exe;
 use onenil_campaign::guest::{GuestWorld, Region};
 use onenil_campaign::world::League;
-use onenil_season::guest_rng;
+use onenil_season::machine::Machine;
 use onenil_season::week::blank_world;
 use onenil_season::week::income::{cup_appearance, diff_tables, post_match, rows_with, Tables};
+use onenil_season::{guest_rng, Inputs};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -274,4 +275,38 @@ fn the_witnessed_friendly_week_is_inside_the_window_the_rule_spans() {
         lo <= 25_841 && 25_841 <= hi,
         "38,761 = 25,841 x 3 / 2 is inside the window {lo}..{hi}"
     );
+}
+
+/// [confirmed: F125/T81, F205] the gate receipts 38,761 of the shipped save's first week, re-derived by playing the
+/// whole week natively: the attendance's two draws take their place in the week's own stream, after the match day's.
+/// The statement has moved the pending gate to its printed row (`+0x1E`, F201 item 6).
+#[test]
+fn the_witnessed_gate_receipts_are_re_derived_by_the_week() {
+    let Some(root) = originals() else {
+        eprintln!("skipped: no One-Nil96 files (ONENIL_ORIGINALS or .cache)");
+        return;
+    };
+    let exe = Exe::load(root.join("One-Nil96/1-0.EXE")).unwrap();
+    let save = std::fs::read(root.join("One-Nil96/SAVE1.1-0")).unwrap();
+    let mut league = None;
+    for e in std::fs::read_dir(root.join("One-Nil96")).unwrap() {
+        let p = e.unwrap().path();
+        if p.extension().is_some_and(|x| x.eq_ignore_ascii_case("dat"))
+            && std::fs::read(&p).unwrap()[..3] == save[..3]
+        {
+            league = Some(League::load(&p).unwrap());
+        }
+    }
+    let mut machine = Machine::load(Arc::new(exe), league.unwrap(), save).unwrap();
+    // Watch match off (the game record's byte +0xF2, F05), as the original's witnessed run is taken
+    machine.world.set_u8(Region::State, 0xF2, 0);
+    machine
+        .advance(&mut guest_rng(), &Inputs::default())
+        .unwrap();
+    let w = &machine.world;
+    assert_eq!(dword(w, 0x1E), 38_761, "the gate receipts");
+    // the attendance history of week 1: thousands, then the rest: 25,841, and 38,761 = 25,841 x 3 / 2
+    let thousands = i32::from(w.u8(Region::Dcdc, 0));
+    let rest = i32::from(w.u16(Region::Dcdc, 1));
+    assert_eq!(thousands * 1000 + rest, 25_841, "the attendance");
 }
