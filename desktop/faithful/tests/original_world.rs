@@ -346,3 +346,42 @@ fn cash_flow_opens_from_the_menu_and_any_key_leaves() {
         app.controller.message
     );
 }
+
+/// [confirmed: F644 §3] with the player's executable loaded, Cup results opens on page 1 and the keys walk the pages that
+/// are there in the week; Esc leaves. A synthetic executable: the pages' first weeks are stated here as made-up bytes.
+#[test]
+fn cup_results_opens_from_the_menu_and_the_keys_walk_the_pages() {
+    let fixture = Fixture::new();
+    fixture.write_world();
+    let mut app = loaded(&fixture);
+    // the first week of each page 1 to 11: the second pages only later than any week here
+    let weeks: [u8; 11] = [0, 250, 0, 250, 0, 250, 0, 250, 0, 250, 250];
+    app.controller.original = Some(onenil_desktop::controller::Original {
+        exe: std::sync::Arc::new(onenil_campaign::exe::Exe::synthetic(&[(0x02BE, &weeks)])),
+        colours: [0; 16],
+    });
+    app.controller.menu = 8;
+    app.key(Key::Enter);
+    assert_eq!(app.controller.screen, Screen::CupResults);
+    for (key, page) in [
+        (Key::Down, 3),
+        (Key::Right, 5),
+        (Key::Up, 3),
+        (Key::C, 7),
+        (Key::Exhibition, 9),
+        (Key::Down, 1),
+        (Key::U, 5),
+        (Key::L, 1),
+        (Key::F, 3),
+        (Key::End, 1),
+        (Key::Left, 9),
+        (Key::Home, 1),
+        (Key::Insert, 1),
+    ] {
+        app.key(key);
+        assert_eq!(app.controller.cup_page, page, "{key:?}");
+        assert_eq!(app.controller.screen, Screen::CupResults);
+    }
+    app.key(Key::Escape);
+    assert_eq!(app.controller.screen, Screen::Main);
+}

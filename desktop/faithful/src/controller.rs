@@ -26,6 +26,7 @@ pub enum Screen {
     /// [designed:T200] The loaded game's weekly fixtures (`1B55:42D7`).
     WeekFixtures,
     WeekStatement,
+    CupResults,
     Pitch,
     History,
     Bench,
@@ -65,6 +66,11 @@ pub enum Key {
     Y,
     N,
     Exhibition,
+    /// [confirmed: F256] the letters of the cup screens (E is [`Key::Exhibition`]).
+    L,
+    F,
+    U,
+    C,
 }
 /// [designed:T78] Read-only interval bench selection state. The highlight and
 /// pending pick live here; the roster itself stays in the engine-owned snapshot.
@@ -116,6 +122,8 @@ pub struct Controller {
     pub load_requested: bool,
     /// [designed:T199] PLAY NEXT GAME asked in a world session; the application runs the native week.
     pub play_week_requested: bool,
+    /// [designed:T201] The cup results' page, 1 to 11.
+    pub cup_page: u8,
     /// [designed:T203] The season's screens and the answers the next week takes.
     pub season: crate::history::Season,
     pub week_answers: Vec<u8>,
@@ -195,6 +203,7 @@ impl Default for Controller {
             startup_new_requested: false,
             load_requested: false,
             play_week_requested: false,
+            cup_page: 1,
             season: Default::default(),
             week_answers: Vec::new(),
             past_requested: None,
@@ -471,6 +480,38 @@ impl Controller {
                 usize::from(world.division(world.managed_club()).min(4))
             }
             _ => 0,
+        }
+    }
+    /// [confirmed: F644 §3, F256] a key on the cup results: the original's code or letter for it.
+    fn cup_key(&mut self, key: Key) {
+        let code = match key {
+            Key::Escape => 1,
+            Key::Enter => 2,
+            Key::Up => 5,
+            Key::Down => 6,
+            Key::Left => 7,
+            Key::Right => 8,
+            Key::Home => 9,
+            Key::End => 10,
+            Key::PageUp => 11,
+            Key::PageDown => 12,
+            Key::Insert => 13,
+            Key::Delete => 14,
+            Key::L => b'L',
+            Key::F => b'F',
+            Key::U => b'U',
+            Key::C => b'C',
+            Key::Exhibition => b'E',
+            _ => 0,
+        };
+        let (Some(world), Some(original)) = (self.editor.campaign.world(), self.original.as_ref())
+        else {
+            self.screen = Screen::Main;
+            return;
+        };
+        match crate::cups::next_page(&original.exe, self.cup_page, code, world.week()) {
+            Some(page) => self.cup_page = page,
+            None => self.screen = Screen::Main,
         }
     }
     /// [confirmed: F643] the statement of a loaded original game. Leaving it counts down a week of stadium work (`2DB9`),
@@ -1005,12 +1046,21 @@ impl Controller {
                 }
                 Key::Enter
                     if self.editor.campaign.is_original_world()
-                        && ![1, 6, 7, 11, 15, 16].contains(&self.menu) =>
+                        && ![1, 6, 7, 8, 11, 15, 16].contains(&self.menu) =>
                 {
                     self.message = "This seeded/captured route is unavailable for the loaded original world in T165."
                         .into();
                 }
                 // [confirmed: F643] the menu's Cashflow, row 18
+                // [confirmed: F256] the menu's Cup results opens on page 1
+                Key::Enter
+                    if self.editor.campaign.is_original_world()
+                        && self.original.is_some()
+                        && self.menu == 8 =>
+                {
+                    self.cup_page = 1;
+                    self.screen = Screen::CupResults;
+                }
                 Key::Enter if self.editor.campaign.is_original_world() && self.menu == 16 => {
                     self.open_statement()
                 }
@@ -1274,6 +1324,8 @@ impl Controller {
                 self.fixtures_at = (cursor, top);
             }
             // [confirmed: F643] every key leaves; Insert also opens the stadium work, which the window has not
+            // [confirmed: F644 §3] the keys of the eleven pages
+            Screen::CupResults => self.cup_key(key),
             Screen::WeekStatement => {
                 self.screen = Screen::Main;
                 if key == Key::Insert {

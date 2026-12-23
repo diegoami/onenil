@@ -1,13 +1,13 @@
-//! T201: the cup screens' first pages (`06E8:14E6`, `15E2`, `1615`; archaeology F644, F257, F216). With
-//! `ONENIL_RESEARCH` (the archaeology checkout) every cell the original's routines printed on rows 1 to 24 of the made-up
-//! seasons of `runs/T649/{league,fa,uefa,cwc,european}-first-r0001.json` is the same here; the clubs, the order and the
-//! ties are those of `runs/T649/states.py`, rebuilt from each record's own `inputs`.
+//! T201: the cup screens (`01EF:48DB`; archaeology F644, F256-F259, F216). With `ONENIL_RESEARCH` (the archaeology
+//! checkout) every cell the original's routines printed on rows 1 to 24 of the made-up seasons of `runs/T649`'s eleven
+//! pages is the same here; the clubs, the order, the ties and the groups are those of `runs/T649/states.py`, rebuilt from
+//! each record's own `inputs`, and the pages are reached by the record's keys.
 use onenil_campaign::{
     exe::Exe,
     guest::Region,
     world::{League, World, SAVE_SIZE},
 };
-use onenil_desktop::cups::first_page;
+use onenil_desktop::cups::{next_page, page, second_page};
 use std::path::PathBuf;
 
 fn league() -> League {
@@ -36,13 +36,38 @@ fn league() -> League {
 }
 
 /// `states.world` and `states.tie`: the order `1 + (37 k) mod 176`, and each tie's calendar entries and scores.
-fn world(ties: &[serde_json::Value]) -> World {
+fn world(inputs: &serde_json::Value) -> World {
+    let ties = inputs["ties"].as_array().cloned().unwrap_or_default();
     let mut save = vec![0u8; SAVE_SIZE];
     save[..3].copy_from_slice(b"\x19\xcb\x07");
     save[Region::State.offset() + 3] = 1;
     save[Region::State.offset() + 4] = 1;
     for k in 1..=176usize {
         save[Region::TableOrder.offset() + k - 1] = (1 + (k * 37) % 176) as u8;
+    }
+    save[Region::State.offset()] = inputs["week"].as_u64().unwrap_or(0) as u8;
+    // the two groups' clubs, the table's order and the records of `states.world`
+    for (k, club) in inputs["groups"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .enumerate()
+    {
+        let k = k + 1;
+        save[Region::Dca6.offset() + k - 1] = club.as_u64().unwrap() as u8;
+        save[Region::Dcae.offset() + k - 1] = k as u8;
+        let (p, w) = (6i32, 6 - ((k as i32 - 1) % 4) - 1);
+        let d = i32::from(k % 3 == 0);
+        let row = &mut save[Region::Dcb6.offset() + 12 * (k - 1)..Region::Dcb6.offset() + 12 * k];
+        row[0] = p as u8;
+        row[1] = (2 * w + d).max(0) as u8;
+        row[2] = (w / 2) as u8;
+        row[4] = d as u8;
+        row[6] = ((p - w - d) / 2) as u8;
+        row[3] = (w - w / 2) as u8;
+        row[7] = (p - w - d - (p - w - d) / 2) as u8;
+        row[8..10].copy_from_slice(&((3 * w + 2) as u16).to_le_bytes());
+        row[10..12].copy_from_slice(&((2 * k) as u16).to_le_bytes());
     }
     let number = |v: &serde_json::Value| v.as_u64().unwrap_or(0) as u8;
     for tie in ties {
@@ -102,7 +127,7 @@ fn world(ties: &[serde_json::Value]) -> World {
 }
 
 #[test]
-fn every_printed_cell_of_the_first_pages_is_the_originals() {
+fn every_printed_cell_of_the_pages_is_the_originals() {
     let (Some(path), Some(root)) = (
         Exe::find_cached(),
         std::env::var_os("ONENIL_RESEARCH").map(PathBuf::from),
@@ -112,29 +137,33 @@ fn every_printed_cell_of_the_first_pages_is_the_originals() {
     };
     let exe = Exe::load(&path).unwrap();
     let mut compared = 0;
-    for (screen, page) in [
-        ("league", 1),
-        ("fa", 3),
-        ("uefa", 5),
-        ("cwc", 7),
-        ("european", 9),
+    let mut pages = std::collections::BTreeSet::new();
+    for screen in [
+        "league-first",
+        "fa-first",
+        "uefa-first",
+        "cwc-first",
+        "european-first",
+        "league-second",
+        "fa-second",
+        "uefa-second",
+        "cwc-second",
+        "european-second",
+        "tables",
     ] {
-        let path = root.join(format!("runs/T649/{screen}-first-r0001.json"));
+        let path = root.join(format!("runs/T649/{screen}-r0001.json"));
         let record: serde_json::Value =
             serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
-        let mut ties = Vec::new();
+        let mut shown = None;
+        let mut at = 1;
         for state in record["states"].as_array().unwrap() {
-            // a state's inputs stand on its first screen, which is page 1; a letter's page is the one after it
+            // a state's inputs stand on its first screen, which is page 1; the keys lead on from there
             if state["capture"] == 0 {
-                ties = state["inputs"]["ties"]
-                    .as_array()
-                    .cloned()
-                    .unwrap_or_default();
+                shown = Some(world(&state["inputs"]));
+                at = 1;
             }
-            if state["capture"] != u64::from(page != 1) {
-                continue;
-            }
-            let drawn = first_page(&exe, &world(&ties), page).unwrap();
+            let world = shown.as_ref().unwrap();
+            let drawn = page(&exe, world, at).unwrap();
             for cell in state["cells"].as_array().unwrap() {
                 let [row, column, code, attribute] =
                     [0, 1, 2, 3].map(|i| cell[i].as_u64().unwrap() as usize);
@@ -144,12 +173,56 @@ fn every_printed_cell_of_the_first_pages_is_the_originals() {
                 assert_eq!(
                     drawn.at(row, column),
                     (code as u8, attribute as u8),
-                    "{screen}: {} at {row},{column}",
+                    "{screen}: {} page {at} at {row},{column}",
                     state["name"]
                 );
                 compared += 1;
             }
+            pages.insert(at);
+            let key = state["key"].as_u64().unwrap() as u8;
+            if let Some(next) = next_page(&exe, at, key, world.week()) {
+                at = next;
+            }
         }
     }
-    assert!(compared > 10_000, "{compared} cells");
+    assert_eq!(pages.len(), 11, "{pages:?}");
+    assert!(compared > 40_000, "{compared} cells");
+}
+
+/// [confirmed: F258 items 2 and 3] with no originals: the League Cup's second page shows a round from its week, and a tie
+/// on a neutral ground, which both clubs' entries hold, is listed once. The executable's bytes are made up.
+#[test]
+fn a_neutral_tie_is_listed_once_and_a_round_shows_from_its_week() {
+    let mut dashes = vec![15u8];
+    dashes.extend([b'-'; 15]);
+    let exe = Exe::synthetic(&[
+        (0x033C, &[14, 18, 25, 31, 37]),
+        (0x0348, &[2, 2, 13, 21, 21]),
+        (0x034E, &[19, 59, 59, 19, 59]),
+        (0x0F10, &dashes),
+        (0x0F60, &[3, b'C', b'U', b'P']),
+        (0xA23C, &[14]),
+    ]);
+    // kind 3, both neutral (venue 2): the round of week 14, and the next of week 18
+    let tie = |week: u8, home: u8, away: u8| {
+        serde_json::json!([3, week, home, away, 0, null, null, true, 0])
+    };
+    let inputs =
+        |week: u8| serde_json::json!({"week": week, "ties": [tie(14, 38, 74), tie(18, 75, 111)]});
+    let text = |shown: &onenil_desktop::original_screen::Page| {
+        (1..=24)
+            .flat_map(|row| (1..=80).map(move |column| (row, column)))
+            .map(|(row, column)| char::from(shown.at(row, column).0))
+            .collect::<String>()
+    };
+    for (week, second_round) in [(8, 0), (14, 1), (18, 1)] {
+        let shown = text(&second_page(&exe, &world(&inputs(week)), 2).unwrap());
+        assert_eq!(shown.matches("CLUB 038").count(), 1, "week {week}");
+        assert_eq!(shown.matches("CLUB 074").count(), 1, "week {week}");
+        assert_eq!(
+            shown.matches("CLUB 075").count(),
+            second_round,
+            "week {week}"
+        );
+    }
 }

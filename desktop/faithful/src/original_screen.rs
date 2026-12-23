@@ -108,7 +108,7 @@ fn bytes(text: &str) -> Vec<u8> {
 
 /// [confirmed: `1B55:0EE3`, `0EA2`] a club's name field: fifteen dashes (`DS:0F10`) in attribute 9, then the name over them
 /// in the club's colour (`DS:A23C` by its level; 0xF for a human's club). Club 0 leaves the dashes.
-fn club_name(
+pub(crate) fn club_name(
     page: &mut Page,
     exe: &Exe,
     world: &World,
@@ -646,32 +646,36 @@ pub fn league_table(exe: &Exe, world: &World, page: u8) -> Option<Page> {
         let line = world.league_row(club);
         let [hw, hd, hl] = line.home.map(u16::from);
         let [aw, ad, al] = line.away.map(u16::from);
-        let numbers = [
-            u16::from(line.played),
-            hw,
-            hd,
-            hl,
-            aw,
-            ad,
-            al,
-            line.goals_for,
-            line.goals_against,
-            u16::from(line.points),
-        ];
-        for (number, end) in numbers
-            .into_iter()
-            .zip([26, 31, 36, 41, 46, 51, 56, 62, 68, 74])
-        {
-            right(
-                &mut screen,
-                row,
-                end,
-                number.to_string().as_bytes(),
-                attribute,
-            );
-        }
+        table_numbers(
+            &mut screen,
+            row,
+            attribute,
+            [
+                u16::from(line.played),
+                hw,
+                hd,
+                hl,
+                aw,
+                ad,
+                al,
+                line.goals_for,
+                line.goals_against,
+                u16::from(line.points),
+            ],
+        );
     }
     Some(screen)
+}
+
+/// [confirmed: F642, F217, `01EF:44D1`] the ten numbers of a table's row, each ending on its column: played, the home and
+/// away wins, draws and losses, goals for and against, points.
+pub(crate) fn table_numbers(page: &mut Page, row: usize, attribute: u8, numbers: [u16; 10]) {
+    for (number, end) in numbers
+        .into_iter()
+        .zip([26, 31, 36, 41, 46, 51, 56, 62, 68, 74])
+    {
+        right(page, row, end, number.to_string().as_bytes(), attribute);
+    }
 }
 
 /// [confirmed: F643] what the statement prints: the club's name, the seventeen rows in the order eight of the left column

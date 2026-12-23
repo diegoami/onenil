@@ -1,8 +1,12 @@
-//! [confirmed: archaeology F644, F257, F216] The cup screens' first pages (`06E8:14E6`, `15E2`, `1615`), rows 1 to 24: the
-//! title and the week's home ties of one cup in the table's order, two-leg ties with their leg line. Row 25 is the
-//! frame's and is not drawn here.
-use crate::original_screen::{entry, fields, goals_at, result, score, whole_league, Page};
-use onenil_campaign::{exe::Exe, world::World};
+//! [confirmed: archaeology F644, F256-F259, F216] The cup screens (`01EF:48DB`): eleven pages, their keys, and rows 1 to 24
+//! of each. Row 25 is the frame's and is not drawn here.
+//!
+//! The first pages (1, 3, 5, 7, 9) list the week's home ties of one cup in the table's order; the second pages (2, 4, 6, 8,
+//! 10) the rounds in boxes; page 11 the European Cup's two group tables.
+use crate::original_screen::{
+    club_name, entry, fields, goals_at, result, score, table_numbers, whole_league, Page,
+};
+use onenil_campaign::{exe::Exe, guest::Region, world::World};
 
 /// A first page: the cup's kind, the week of its ties and the week of their second legs.
 struct First {
@@ -24,17 +28,22 @@ fn first(page: u8) -> Option<First> {
     Some(First { kind, week, second })
 }
 
+/// [confirmed: F257 item 1] rows 1 to 24 are filled blank before anything is printed.
+fn blank() -> Page {
+    let mut screen = Page::default();
+    for row in 1..=24 {
+        screen.print(row, 1, &[b' '; 80], 0);
+    }
+    screen
+}
+
 /// The first page `page` (1, 3, 5, 7 or 9) as the world's calendar holds it.
 pub fn first_page(exe: &Exe, world: &World, page: u8) -> Option<Page> {
     let cup = first(page)?;
     if !whole_league(world) {
         return None;
     }
-    let mut screen = Page::default();
-    // [confirmed: F257 item 1] rows 1 to 24 are filled blank before anything is printed
-    for row in 1..=24 {
-        screen.print(row, 1, &[b' '; 80], 0);
-    }
+    let mut screen = blank();
     screen.print(2, 1, &title(exe, cup.kind, cup.week)?, 7);
     let (mut row, mut column) = (5usize, 19usize);
     for &club in world.table_order() {
@@ -61,7 +70,7 @@ pub fn first_page(exe: &Exe, world: &World, page: u8) -> Option<Page> {
 
 fn kind_of(world: &World, club: u8, week: u8) -> u8 {
     let at = 174 * (usize::from(club) - 1) + 3 * (usize::from(week) - 1);
-    world.save_bytes()[onenil_campaign::guest::Region::Clubs174.range()][at]
+    world.save_bytes()[Region::Clubs174.range()][at]
 }
 
 /// [confirmed: F216 items 4 and 5] a tie's match line and, with two legs, its leg line below. The match line holds the
@@ -131,4 +140,261 @@ fn title(exe: &Exe, kind: u8, week: u8) -> Option<Vec<u8>> {
 /// A string of the code segment `1B55`, from the player's executable.
 fn label(exe: &Exe, offset: usize) -> Option<Vec<u8>> {
     crate::original_screen::code_text(exe, offset)
+}
+
+/// The kind of the second pages 2, 4, 6, 8 and 10 (`06E8:1B31`).
+fn second_kind(page: u8) -> Option<u8> {
+    match page {
+        2 => Some(3),
+        4 => Some(4),
+        6 => Some(8),
+        8 => Some(7),
+        10 => Some(6),
+        _ => None,
+    }
+}
+
+/// [confirmed: F258 item 2, `06E8:1746`] a round's box: the ties of `cup`'s week, home or neutral, in the table's order
+/// from the row after `row` in `column`, a neutral one listed once, under the box's title.
+#[allow(clippy::too_many_arguments)]
+fn round(
+    screen: &mut Page,
+    exe: &Exe,
+    world: &World,
+    cup: &First,
+    week: u8,
+    row: usize,
+    column: usize,
+) -> Option<()> {
+    let mut listed = Vec::new();
+    let mut at = row;
+    let mut any = false;
+    for &club in world.table_order() {
+        if club == 0 || listed.contains(&club) {
+            continue;
+        }
+        let (opponent, status) = entry(world, club, cup.week)?;
+        if opponent == 0 || status & 0xF == 0 || kind_of(world, club, cup.week) != cup.kind {
+            continue;
+        }
+        // [confirmed: F258 item 2] the original clears the opponent's venue while the box is listed, and restores it
+        if status & 0xF == 2 {
+            listed.push(opponent);
+        }
+        any = true;
+        at += 1;
+        tie(screen, exe, world, cup, at, column, (club, opponent))?;
+        if cup.second.is_some() {
+            at += 1;
+        }
+    }
+    // [confirmed: F258 item 2] the European Cup's title only for the weeks 20 and 57
+    if any && (cup.kind != 6 || week == 20 || week == 57) {
+        screen.print(row - 1, column - 18, &title(exe, cup.kind, cup.week)?, 7);
+    }
+    Some(())
+}
+
+/// A second page in the game week the world stands at: 2, 4, 6, 8 or 10.
+pub fn second_page(exe: &Exe, world: &World, page: u8) -> Option<Page> {
+    let kind = second_kind(page)?;
+    if !whole_league(world) {
+        return None;
+    }
+    let now = world.week();
+    let mut screen = blank();
+    let boxed = |screen: &mut Page, week: u8, second: u8, row: usize, column: usize| {
+        let cup = First {
+            kind,
+            week,
+            second: (second != 0).then_some(second),
+        };
+        round(screen, exe, world, &cup, week, row, column)
+    };
+    let byte = |at: usize| exe.ds(at, 1).map(|b| b[0]);
+    match kind {
+        // [confirmed: F258 item 3, `06E8:188E`] five rounds of one match; a round shows when the one before is due
+        3 | 4 => {
+            let weeks = if kind == 3 { 0x033C } else { 0x0342 };
+            for k in 1..=5usize {
+                if k == 1 || byte(weeks + k - 2)? <= now {
+                    let (row, column) = (byte(0x0347 + k)?, byte(0x034D + k)?);
+                    boxed(
+                        &mut screen,
+                        byte(weeks + k - 1)?,
+                        0,
+                        row.into(),
+                        column.into(),
+                    )?;
+                }
+            }
+        }
+        // [confirmed: F258 item 5, `06E8:1AAA`] the European Cup's first round, its groups, its final
+        6 => {
+            let group_week = byte(0xA26A + usize::from(now))? == 5 && now > 22 && now < 57;
+            if group_week {
+                screen.stored(exe, 0x59A6)?;
+            }
+            boxed(&mut screen, 20, 22, 2, 19)?;
+            groups(&mut screen, exe, world)?;
+            if now >= 53 {
+                boxed(&mut screen, 57, 0, 23, 19)?;
+            }
+        }
+        // [confirmed: F258 item 4, `06E8:192D`] four rounds of two legs; the Cup Winners' final is one match
+        _ => {
+            for (from, week, second, row, column) in [
+                (12, 20, 22, 2, 19),
+                (22, 27, 33, 2, 59),
+                (33, 39, 43, 13, 59),
+                (43, 48, 53, 21, 59),
+            ] {
+                if now >= from {
+                    let second = if week == 48 && kind == 7 { 0 } else { second };
+                    boxed(&mut screen, week, second, row, column)?;
+                }
+            }
+        }
+    }
+    Some(screen)
+}
+
+/// The eight clubs of the European Cup's groups (`DS:DCA6 ...`), group A first.
+fn group_clubs(world: &World) -> Option<[u8; 8]> {
+    world.save_bytes()[Region::Dca6.range()].try_into().ok()
+}
+
+/// [confirmed: F258 item 5, `06E8:19F3`] the two groups' matches in column 59: for each group week the clubs at home, from
+/// the row 1 for group A and 13 for group B.
+fn groups(screen: &mut Page, exe: &Exe, world: &World) -> Option<()> {
+    let clubs = group_clubs(world)?;
+    for (first, mut row) in [(0usize, 0usize), (4, 12)] {
+        // [confirmed: F258] the test is on the byte before the group's: `DS:DCA5 + g`
+        if clubs[first] == 0 {
+            continue;
+        }
+        for k in 1..=6usize {
+            let week = exe.ds(0xA25B + k, 1)?[0];
+            for &club in &clubs[first..first + 4] {
+                if club == 0 || entry(world, club, week)?.1 & 0xF != 1 {
+                    continue;
+                }
+                let (opponent, _) = entry(world, club, week)?;
+                row += 1;
+                let cup = First {
+                    kind: 6,
+                    week,
+                    second: None,
+                };
+                tie(screen, exe, world, &cup, row, 59, (club, opponent))?;
+            }
+        }
+    }
+    Some(())
+}
+
+/// [confirmed: F259, `01EF:487C`, `47EE`] page 11: the frame `DS:5666` and the two group tables. Nothing of either before
+/// the draw has collected its first club.
+pub fn tables_page(exe: &Exe, world: &World) -> Option<Page> {
+    if !whole_league(world) {
+        return None;
+    }
+    let image = world.save_bytes();
+    let clubs = group_clubs(world)?;
+    let mut screen = Page::default();
+    screen.stored(exe, 0x5666)?;
+    if clubs[0] == 0 {
+        return Some(screen);
+    }
+    let order = &image[Region::Dcae.range()];
+    let records = &image[Region::Dcb6.range()];
+    for (first, at) in [(0usize, 0x02BD), (4, 0x02BC)] {
+        let top = usize::from(exe.ds(at, 1)?[0]);
+        for k in 0..4usize {
+            let position = usize::from(order[first + k]);
+            let (Some(&club), Some(record)) = (
+                clubs.get(position.wrapping_sub(1)),
+                records.get(12 * position.wrapping_sub(1)..12 * position),
+            ) else {
+                continue;
+            };
+            let row = top + k;
+            let attribute = club_name(&mut screen, exe, world, club, row, 7)?;
+            let word = |at: usize| u16::from_le_bytes([record[at], record[at + 1]]);
+            table_numbers(
+                &mut screen,
+                row,
+                attribute,
+                [0, 2, 4, 6, 3, 5, 7, 8, 10, 1].map(|at| {
+                    if at >= 8 {
+                        word(at)
+                    } else {
+                        u16::from(record[at])
+                    }
+                }),
+            );
+        }
+    }
+    Some(screen)
+}
+
+/// The page `page`, 1 to 11: rows 1 to 24 as the page draws them, and row 25 from the frame (`DS:76E6`, decoded when the
+/// screen opens; `DS:5666` for page 11).
+pub fn page(exe: &Exe, world: &World, page: u8) -> Option<Page> {
+    let mut shown = match page {
+        1 | 3 | 5 | 7 | 9 => first_page(exe, world, page)?,
+        11 => return tables_page(exe, world),
+        _ => second_page(exe, world, page)?,
+    };
+    let mut frame = Page::default();
+    frame.stored(exe, 0x76E6)?;
+    for column in 1..=80 {
+        let (code, attribute) = frame.at(25, column);
+        shown.print(25, column, &[code], attribute);
+    }
+    Some(shown)
+}
+
+/// [confirmed: F644 §3, F256] the page a key leads to from `page` in the game week the world stands at; `None` when it
+/// leaves. `key` is the original's code, or a letter's character: Return and PgDn count as Down, PgUp and Delete and
+/// Backspace as Up; arrows wrap; L, F, U, C and E go to the first pages; Home to page 1 and End to page 11, or to 1
+/// before its week; a page not yet there (`DS:02BD + page`) is stepped over in the key's direction.
+pub fn next_page(exe: &Exe, page: u8, key: u8, week: u8) -> Option<u8> {
+    let key = match key {
+        2 | 12 => 6,
+        11 | 14 | 15 => 5,
+        other => other,
+    };
+    if key == 1 {
+        return None;
+    }
+    let shown = |page: u8| {
+        exe.ds(0x02BD + usize::from(page), 1)
+            .is_some_and(|from| from[0] <= week)
+    };
+    let letter = match key.to_ascii_uppercase() {
+        b'L' => Some(1),
+        b'F' => Some(3),
+        b'U' => Some(5),
+        b'C' => Some(7),
+        b'E' => Some(9),
+        _ => None,
+    };
+    let mut page = letter.unwrap_or(page);
+    let step: u8 = match key {
+        5 | 7 => 10,
+        6 | 8 => 1,
+        9 => return Some(1),
+        10 => return Some(if shown(11) { 11 } else { 1 }),
+        _ => 0,
+    };
+    let turned = |page: u8| (page - 1 + step) % 11 + 1;
+    page = turned(page);
+    for _ in 0..11 {
+        if shown(page) {
+            break;
+        }
+        page = turned(page);
+    }
+    Some(page)
 }

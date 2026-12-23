@@ -68,6 +68,10 @@ pub fn run(
                 NativeKey::F10 => Some(Key::F10),
                 NativeKey::Y => Some(Key::Y),
                 NativeKey::N => Some(Key::N),
+                NativeKey::L => Some(Key::L),
+                NativeKey::F => Some(Key::F),
+                NativeKey::U => Some(Key::U),
+                NativeKey::C => Some(Key::C),
                 NativeKey::E => Some(Key::Exhibition),
                 _ => None,
             };
