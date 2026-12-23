@@ -7,6 +7,8 @@ pub mod season_end;
 pub mod transfers;
 pub mod week;
 
+pub use watch::{watch, MatchEnd, MatchGoal, MatchPlayer, MatchSide, MatchStart, Moment};
+
 pub use week::advance;
 
 /// The game RNG (T167, `engine/src/rng.rs`).
@@ -35,4 +37,263 @@ pub struct Unported(pub &'static str);
 pub struct WeekReport {
     pub week: u8,
     pub steps_run: Vec<u8>,
+}
+
+/// [designed: T249] The shown matches of a week as they run. The observer is called in the week's own order and
+/// may block; it is told what the machine already holds and nothing it does reaches the week. With Watch match off
+/// there is no shown match to tell of.
+pub mod watch {
+    use crate::week::generated::Entry;
+    use onenil_campaign::guest::{GuestWorld, Region};
+    use std::cell::RefCell;
+    use std::sync::{Arc, Mutex};
+
+    pub use onenil_engine::watched_compiled::native::{Observer, Seen};
+
+    /// A player of a side at kick-off.
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct MatchPlayer {
+        pub id: u16,
+        pub initial: char,
+        pub surname: String,
+    }
+
+    /// Side 0 is the listed club's opponent (`DS:D6E4`), side 1 the listed club (`DS:D6E6`).
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct MatchSide {
+        pub club: u8,
+        pub name: String,
+        pub human: bool,
+        /// The two kit colours (`DS:D0C8 ..= D0CB`, `0AB9:88DA`).
+        pub kit: [u8; 2],
+        /// The twenty squad words' players in order, `None` for an empty slot: the first eleven start.
+        pub squad: Vec<Option<MatchPlayer>>,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct MatchStart {
+        pub sides: [MatchSide; 2],
+    }
+
+    /// An entry of a side's goal list (`DS:D128`, `D0E3`, F325).
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub struct MatchGoal {
+        pub side: u8,
+        pub player: u16,
+        /// The list's minute byte without its bit 7.
+        pub minute: u8,
+        /// Bit 7 of that byte: set for an own goal (`DS:D1CA`, listed for the side it counts for) or with `DS:D0B7`.
+        pub flagged: bool,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct MatchEnd {
+        /// `DS:D0C4`, `D0C5`.
+        pub score: [u8; 2],
+        /// Side 0's list, then side 1's (at most eleven each, as the original keeps them).
+        pub goals: Vec<MatchGoal>,
+    }
+
+    #[derive(Debug, Clone, PartialEq)]
+    pub enum Moment {
+        Start(Box<MatchStart>),
+        /// The routine that runs next (a half, a pause, the extra time, the shoot-out).
+        Part(Entry),
+        Seen(Seen),
+        End(MatchEnd),
+    }
+
+    type Sink = Arc<Mutex<dyn FnMut(Moment) + Send>>;
+
+    struct Watch {
+        sink: Sink,
+        /// A match has started and not ended.
+        open: bool,
+    }
+
+    thread_local! {
+        static WATCH: RefCell<Option<Watch>> = const { RefCell::new(None) };
+    }
+
+    struct Restore(Option<Watch>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            WATCH.with(|w| *w.borrow_mut() = self.0.take());
+        }
+    }
+
+    /// Run `run` (a week's advance on this thread) telling `observer` of every shown match it plays.
+    pub fn watch<R>(observer: impl FnMut(Moment) + Send + 'static, run: impl FnOnce() -> R) -> R {
+        let sink: Sink = Arc::new(Mutex::new(observer));
+        let _restore = Restore(WATCH.with(|w| w.borrow_mut().replace(Watch { sink, open: false })));
+        run()
+    }
+
+    fn sink() -> Option<Sink> {
+        WATCH.with(|w| w.borrow().as_ref().map(|w| w.sink.clone()))
+    }
+
+    fn tell(sink: &Sink, moment: Moment) {
+        if let Ok(mut f) = sink.lock() {
+            f(moment);
+        }
+    }
+
+    pub(crate) fn part(entry: Entry) {
+        if let Some(s) = sink() {
+            tell(&s, Moment::Part(entry));
+        }
+    }
+
+    /// The engine's observer for a generated routine, when the week is watched.
+    pub(crate) fn engine_observer() -> Option<Observer> {
+        let s = sink()?;
+        Some(Arc::new(Mutex::new(move |seen| {
+            tell(&s, Moment::Seen(seen))
+        })))
+    }
+
+    /// An event the season crate's own code queued (the kick-off's).
+    pub(crate) fn queued(ds: &[u8]) {
+        let Some(s) = sink() else { return };
+        let word = |at: usize| u16::from_le_bytes([ds[at], ds[at + 1]]);
+        let at = 0xA52A + 6 * usize::from(word(0x0380));
+        tell(
+            &s,
+            Moment::Seen(Seen::Event {
+                tick: 0,
+                code: ds[at],
+                side: ds[at + 5],
+                player: word(at + 1),
+                secondary: word(at + 3),
+                minute: word(0xD0B2),
+            }),
+        );
+    }
+
+    /// The match as it stands at its kick-off.
+    pub(crate) fn start(world: &GuestWorld, ds: &[u8]) {
+        let Some(s) = sink() else { return };
+        let side = |k: usize| {
+            let club = ds[0xD6E4 + 2 * k];
+            let squad = (0..20)
+                .map(|i| {
+                    let id = world.u16(Region::Clubs62, 62 * (usize::from(club) - 1) + 2 * i);
+                    (id != 0).then(|| MatchPlayer {
+                        id,
+                        initial: char::from(world.u8(Region::Initials, usize::from(id))),
+                        surname: world.league().surname(id),
+                    })
+                })
+                .collect();
+            MatchSide {
+                club,
+                name: world.league().club_name(club),
+                human: (0..2).any(|h| world.u8(Region::HumanClubs, h) == club),
+                kit: [ds[0xD0C8 + k], ds[0xD0CA + k]],
+                squad,
+            }
+        };
+        let start = MatchStart {
+            sides: [side(0), side(1)],
+        };
+        WATCH.with(|w| {
+            if let Some(w) = w.borrow_mut().as_mut() {
+                w.open = true;
+            }
+        });
+        tell(&s, Moment::Start(Box::new(start)));
+    }
+
+    /// The end of the match [`start`] told of, if any.
+    pub(crate) fn end(ds: &[u8]) {
+        let open = WATCH.with(|w| {
+            w.borrow_mut()
+                .as_mut()
+                .is_some_and(|w| std::mem::take(&mut w.open))
+        });
+        let (true, Some(s)) = (open, sink()) else {
+            return;
+        };
+        let mut goals = Vec::new();
+        for side in 0..2u8 {
+            for n in 1..=usize::from(ds[0xD128 + usize::from(side)]).min(11) {
+                let at = 0xD0E3 + 0x21 * usize::from(side) + 3 * n;
+                goals.push(MatchGoal {
+                    side,
+                    player: u16::from_le_bytes([ds[at], ds[at + 1]]),
+                    minute: ds[at + 2] & 0x7F,
+                    flagged: ds[at + 2] & 0x80 != 0,
+                });
+            }
+        }
+        tell(
+            &s,
+            Moment::End(MatchEnd {
+                score: [ds[0xD0C4], ds[0xD0C5]],
+                goals,
+            }),
+        );
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        fn set(ds: &mut [u8], at: usize, v: u16) {
+            ds[at..at + 2].copy_from_slice(&v.to_le_bytes());
+        }
+
+        /// A match's kick-off and end on a synthetic world and data segment.
+        #[test]
+        fn a_match_is_told_with_its_sides_and_its_goal_lists() {
+            let mut world = crate::week::blank_world();
+            world.set_u16(Region::Clubs62, 0, 7);
+            world.set_u16(Region::Clubs62, 62, 8);
+            world.set_u8(Region::HumanClubs, 0, 2);
+            world.set_u8(Region::Initials, 7, b'J');
+            let mut ds = vec![0u8; 0x10000];
+            ds[0xD6E4] = 1;
+            ds[0xD6E6] = 2;
+            ds[0xD0C8..0xD0CC].copy_from_slice(&[10, 11, 12, 13]);
+            ds[0xD0C5] = 1;
+            ds[0xD129] = 1;
+            set(&mut ds, 0xD0E3 + 0x21 + 3, 8);
+            ds[0xD0E3 + 0x21 + 5] = 0x80 | 44;
+            let seen = Arc::new(Mutex::new(Vec::new()));
+            let log = seen.clone();
+            watch(
+                move |m| log.lock().unwrap().push(m),
+                || {
+                    end(&ds); // nothing started: nothing told
+                    start(&world, &ds);
+                    end(&ds);
+                    end(&ds);
+                },
+            );
+            let seen = seen.lock().unwrap();
+            let [Moment::Start(start), Moment::End(end)] = &seen[..] else {
+                panic!("{seen:?}");
+            };
+            let [first, second] = &start.sides;
+            assert_eq!((first.club, first.human, first.kit), (1, false, [10, 12]));
+            assert_eq!((second.club, second.human, second.kit), (2, true, [11, 13]));
+            assert_eq!(first.squad.len(), 20);
+            assert_eq!(
+                first.squad[0].as_ref().map(|p| (p.id, p.initial)),
+                Some((7, 'J'))
+            );
+            assert_eq!(first.squad[1], None);
+            assert_eq!(end.score, [0, 1]);
+            assert_eq!(
+                end.goals,
+                [MatchGoal {
+                    side: 1,
+                    player: 8,
+                    minute: 44,
+                    flagged: true
+                }]
+            );
+        }
+    }
 }
