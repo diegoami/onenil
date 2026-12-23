@@ -536,6 +536,15 @@ impl Cpu {
                     ball,
                 });
             }
+        } else if (cs, ip) == (0x1998, 0x02DF) {
+            // [confirmed: F638 §2] the score is drawn again, at a goal and where one is taken back: `DS:D0C4`, `D0C5`
+            let score = [self.record::<1>(0xD0C4)?[0], self.record::<1>(0xD0C5)?[0]];
+            self.see(Seen::Mark(serde_json::json!({
+                "site": "1998:02DF",
+                "kind": "score",
+                "tick": self.watch_tick,
+                "score": score,
+            })));
         } else if cs == 0x1998 && matches!(ip, 0x087B | 0x09A3 | 0x093F) {
             let officials = [
                 self.record(0xCF2E)?,

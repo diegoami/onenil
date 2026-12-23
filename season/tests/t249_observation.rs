@@ -251,6 +251,21 @@ fn check_matches(m: &Machine, seen: &[Moment], goals: &[(u8, u16)], subs: &[(u16
             _ => {}
         }
     }
+    // the score is told where the original draws it again, and the last of those is the match's
+    let drawn: Vec<String> = seen
+        .iter()
+        .filter_map(|m| match m {
+            Moment::Seen(Seen::Mark(mark)) if mark["kind"] == "score" => {
+                Some(mark["score"].to_string())
+            }
+            _ => None,
+        })
+        .collect();
+    let score = ends[0].score;
+    if score != [0, 0] {
+        assert_eq!(drawn.last(), Some(&format!("[{},{}]", score[0], score[1])));
+        assert!(drawn.len() >= goals.len());
+    }
     assert!(passes > 3000 && full == passes, "22 turns in every pass");
     // the mark's character and colour (F638 §6.4): a card (FEh) yellow or red exactly when a man is booked or sent off
     assert_eq!(
