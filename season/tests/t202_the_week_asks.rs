@@ -397,3 +397,41 @@ fn a_job_offer_taken_stops_at_the_unported_move() {
     }
     panic!("no job offer in 80 weeks");
 }
+
+/// [confirmed: F240, F645] week 58's question, asked in the middle of the week: Y gives the seasonal game the answer
+/// fixed beforehand gives and changes nothing of the game; N gives none.
+#[test]
+fn the_seasonal_save_is_asked_in_week_58() {
+    let Some(root) = originals() else {
+        eprintln!("skipped: no One-Nil96 originals");
+        return;
+    };
+    let (mut machine, mut rng) = shipped(&root);
+    for _ in 1..=80 {
+        let (asked, no) = asked_week(&machine, &rng, Question::headless);
+        if !asked.contains(&Question::SaveSeason) {
+            headless_week(&mut machine, &mut rng);
+            continue;
+        }
+        let (mut fixed, mut fixed_rng) = (machine.clone(), rng.clone());
+        let inputs = Inputs {
+            answers: vec![b'y'],
+            ..Inputs::default()
+        };
+        let want = fixed.advance(&mut fixed_rng, &inputs).unwrap().seasonal;
+        let got = ask::with(
+            |q, _| match q {
+                Question::SaveSeason => Reply::Key(b'y'),
+                q => q.headless(),
+            },
+            || machine.advance(&mut rng, &Inputs::default()),
+        )
+        .unwrap();
+        menu::return_to_menu(&mut machine.world);
+        assert!(want.is_some());
+        assert!(got.seasonal == want, "the seasonal game differs");
+        assert!(machine.world.to_save_bytes() == no.world.to_save_bytes());
+        return;
+    }
+    panic!("no season's end in 80 weeks");
+}

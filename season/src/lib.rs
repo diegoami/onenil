@@ -68,6 +68,8 @@ pub mod ask {
     /// A question of the week, at the routine that shows it.
     #[derive(Debug, Clone, PartialEq, Eq)]
     pub enum Question {
+        /// `01EF:4E5D` in week 58 (F240, F645): save the full seasonal information?
+        SaveSeason,
         /// `06E8:36EA` (F648): a computer club offers `amount` for a human club's player. Without a `contract` he is sold
         /// whatever the key.
         Offer {
