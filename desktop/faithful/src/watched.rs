@@ -230,8 +230,9 @@ impl Match {
 /// [confirmed: F224, F225] the competition a club's fixture of `week` is played in, as the board writes it; `week` and the
 /// fixtures are the world's before the week is played.
 pub fn competition(exe: &Exe, before: &World, club: u8) -> Vec<u8> {
-    let week = before.week();
-    let at = 174 * usize::from(club.saturating_sub(1)) + 3 * usize::from(week.saturating_sub(1));
+    // the week played is the one after the week the world stands at
+    let week = before.week().saturating_add(1);
+    let at = 174 * usize::from(club.saturating_sub(1)) + 3 * usize::from(week - 1);
     before
         .save_bytes()
         .get(Region::Clubs174.offset() + at)

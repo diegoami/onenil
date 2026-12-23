@@ -8,7 +8,7 @@ use onenil_campaign::{
 use onenil_desktop::{
     controller::{Controller, Key, Screen},
     match_view::draw,
-    watched::{Match, Playback, Step},
+    watched::{competition, Match, Playback, Step},
     week::{play_world_week_watching, with_watch_match},
 };
 use onenil_season::watch::{MatchSide, MatchStart};
@@ -111,4 +111,37 @@ fn the_shown_matches_are_played_one_after_another() {
     assert_eq!(c.screen, Screen::Main);
     assert!(c.watched.is_none());
     assert_eq!(c.message, "Week played.");
+}
+
+/// The board's competition is that of the week about to be played: after four weeks of the shipped save, the manager's
+/// club's next match is the original's `LEAGUE MATCH #1` (`runs/T04/T04-week-r0005.json`).
+#[test]
+fn the_board_names_the_match_about_to_be_played() {
+    let Some(path) = Exe::find_cached() else {
+        eprintln!("skipped: no 1-0.EXE");
+        return;
+    };
+    let folder = path.parent().unwrap();
+    let save = std::fs::read(folder.join("SAVE1.1-0")).unwrap();
+    let league = League::load(folder.join("ENGL-95.DAT")).unwrap();
+    let mut world = World::new(save, league).unwrap();
+    let mut carried = None;
+    for _ in 1..=4 {
+        let exe = Some(Exe::load(&path).unwrap());
+        let (next, machine, _) = play_world_week_watching(
+            &with_watch_match(&world, false).unwrap(),
+            exe,
+            carried.as_ref(),
+        )
+        .unwrap();
+        (world, carried) = (next, Some(machine));
+    }
+    let exe = Exe::load(&path).unwrap();
+    let label = competition(&exe, &world, world.managed_club());
+    assert_eq!(
+        label.to_ascii_uppercase(),
+        b"LEAGUE MATCH #1",
+        "{}",
+        String::from_utf8_lossy(&label)
+    );
 }
