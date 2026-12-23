@@ -263,6 +263,17 @@ pub fn cached_exe() -> Option<Exe> {
     Exe::find_cached().and_then(|path| Exe::load(path).ok())
 }
 
+/// [designed:T200, rule 17] The player's own executable with the palette beside it, for the screens drawn from them.
+pub fn cached_original() -> Option<crate::controller::Original> {
+    let path = Exe::find_cached()?;
+    let colours =
+        crate::original_screen::palette(&std::fs::read(path.with_file_name("1-0.PAL")).ok()?)?;
+    Some(crate::controller::Original {
+        exe: std::sync::Arc::new(Exe::load(path).ok()?),
+        colours,
+    })
+}
+
 /// [designed:T199, owner decision O3] F7 in a world session: the player's DOS `.1-0` written byte for byte from the world's
 /// guest image (T166's writer: the 28 blocks in F03's order, which is the image as it stands), through a temporary file and a
 /// rename so a failed write leaves the old file whole. The league file is never written (T166's hazard).
