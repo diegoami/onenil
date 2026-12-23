@@ -1,6 +1,6 @@
 //! [designed] Arithmetic/ABI support for compiled native Rust procedures.
 //! No opcode decoding,original executable or instruction stream exists here.
-use super::native::{Observer, Seen};
+use super::native::{Keys, Observer, Seen};
 use crate::{Draw, Engine};
 use std::cell::Cell;
 #[derive(Clone, Copy, Debug, serde::Serialize, PartialEq, Eq)]
@@ -53,6 +53,8 @@ pub(super) struct Cpu {
     pub last_return: Option<(u16, u16)>,
     /// [designed: T249] See `native::run_observed`.
     pub observer: Option<Observer>,
+    /// [designed: T252] See `native::Keys`.
+    pub keys: Option<Keys>,
     /// The slot whose turn is running, and the officials as last told: the observer's own, read by nothing else.
     turn: Option<u8>,
     officials: Option<([[u8; 7]; 3], [u8; 7])>,
@@ -101,6 +103,7 @@ impl Cpu {
             watch_clocks: None,
             last_return: None,
             observer: None,
+            keys: None,
             turn: None,
             officials: None,
             stack: vec![0; 65540],

@@ -159,11 +159,13 @@ fn run_at(
     };
     crate::watch::part(routine);
     let observer = crate::watch::engine_observer();
-    let draws = native::run_observed(routine, ds, &mut blocks, &cells, observer).map_err(|e| {
-        // the stop names only the routine: say what refused
-        eprintln!("{}: {e}", stopped(routine).0);
-        stopped(routine)
-    })?;
+    let keys = crate::watch::engine_keys();
+    let draws =
+        native::run_observed(routine, ds, &mut blocks, &cells, observer, keys).map_err(|e| {
+            // the stop names only the routine: say what refused
+            eprintln!("{}: {e}", stopped(routine).0);
+            stopped(routine)
+        })?;
     for (b, &(_, r)) in blocks.iter().zip(&SAVED) {
         world.region_mut(r).copy_from_slice(&b.bytes);
     }

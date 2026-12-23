@@ -103,6 +103,7 @@ pub fn end_and_play(
     let side = usize::from(ds[0xD09F] < 12);
     let first = first_index(world, ds, side, 1);
     if ds[0xD074] == 0 {
+        crate::watch::kick_off();
         crate::watch::start(world, ds);
     }
     event(world, ds, side, first, 0, 0x3B);

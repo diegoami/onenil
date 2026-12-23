@@ -7,7 +7,9 @@ pub mod season_end;
 pub mod transfers;
 pub mod week;
 
-pub use watch::{watch, MatchEnd, MatchGoal, MatchPlayer, MatchSide, MatchStart, Moment};
+pub use watch::{
+    keys, watch, Key, KeyPoint, MatchEnd, MatchGoal, MatchPlayer, MatchSide, MatchStart, Moment,
+};
 
 pub use week::advance;
 
@@ -62,7 +64,7 @@ pub mod watch {
     use std::cell::RefCell;
     use std::sync::{Arc, Mutex};
 
-    pub use onenil_engine::watched_compiled::native::{Observer, Seen};
+    pub use onenil_engine::watched_compiled::native::{Key, Keys, Observer, Poll, Seen};
 
     /// A player of a side at kick-off.
     #[derive(Debug, Clone, PartialEq, Eq)]
@@ -141,6 +143,62 @@ pub mod watch {
         let sink: Sink = Arc::new(Mutex::new(observer));
         let _restore = Restore(WATCH.with(|w| w.borrow_mut().replace(Watch { sink, open: false })));
         run()
+    }
+
+    /// [designed: T252] A key point of a shown match.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub struct KeyPoint {
+        /// The poll's number in this match, from 1, across its halves (archaeology's `{"poll": n}`).
+        pub n: usize,
+        pub poll: Poll,
+    }
+
+    type Source = Arc<Mutex<dyn FnMut(KeyPoint) -> Option<Key> + Send>>;
+
+    thread_local! {
+        static KEYS: RefCell<Option<(Source, Arc<Mutex<usize>>)>> = const { RefCell::new(None) };
+    }
+
+    struct RestoreKeys(Option<(Source, Arc<Mutex<usize>>)>);
+    impl Drop for RestoreKeys {
+        fn drop(&mut self) {
+            KEYS.with(|k| *k.borrow_mut() = self.0.take());
+        }
+    }
+
+    /// [designed: T252] Run `run` (a week's advance on this thread) asking `source` for the human's key at every key
+    /// point of its shown matches. It may block: the match waits for it. With no key the week is the week without it.
+    pub fn keys<R>(
+        source: impl FnMut(KeyPoint) -> Option<Key> + Send + 'static,
+        run: impl FnOnce() -> R,
+    ) -> R {
+        let source: Source = Arc::new(Mutex::new(source));
+        let count = Arc::new(Mutex::new(0));
+        let _restore = RestoreKeys(KEYS.with(|k| k.borrow_mut().replace((source, count))));
+        run()
+    }
+
+    /// A match starts: its polls are counted from 1.
+    pub(crate) fn kick_off() {
+        KEYS.with(|k| {
+            if let Some((_, count)) = k.borrow().as_ref() {
+                if let Ok(mut n) = count.lock() {
+                    *n = 0;
+                }
+            }
+        });
+    }
+
+    /// The engine's key source for a generated routine, when the week has one.
+    pub(crate) fn engine_keys() -> Option<Keys> {
+        let (source, count) = KEYS.with(|k| k.borrow().clone())?;
+        Some(Arc::new(Mutex::new(move |poll| {
+            let mut n = count.lock().ok()?;
+            *n += 1;
+            let point = KeyPoint { n: *n, poll };
+            drop(n);
+            source.lock().ok().and_then(|mut f| f(point))
+        })))
     }
 
     fn sink() -> Option<Sink> {

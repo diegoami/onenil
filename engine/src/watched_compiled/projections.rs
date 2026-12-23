@@ -3,6 +3,7 @@
 //! Sound countdown/ISR phase ownership:main amendment8fdce1d and
 //! records/T37/presentation-clock-boundary-r0001.json.
 use super::compiled::Cpu;
+use super::native::{Key, Poll};
 pub(super) fn commentary_display(c: &mut Cpu) -> Result<(), String> {
     c.ret(false, 6)
 }
@@ -44,7 +45,10 @@ pub(super) fn neutral_watch_input(c: &mut Cpu) -> Result<(), String> {
     let speed = c.read(s, o.wrapping_add(2), 8)?;
     c.presentation
         .push(serde_json::json!({"site":"0AB9:78B7","kind":"speed_status","speed":speed}));
-    if c.read(ds, 0xD1CC, 8)? != 0
+    // [confirmed: F447, F634 §1, `7916`] the poll: a waiting key is read and acted on, else `DB68` when it is pending
+    if let Some(key) = poll(c)? {
+        act(c, key)?;
+    } else if c.read(ds, 0xD1CC, 8)? != 0
         && c.read(ds, 0xD074, 8)? == 0
         && c.read(ds, 0xD0AE, 16)? != 0
         && c.read(ds, 0xD0B9, 8)? == 0
@@ -62,6 +66,74 @@ pub(super) fn neutral_watch_input(c: &mut Cpu) -> Result<(), String> {
             .push(serde_json::json!({"site":"0AB9:79E6","kind":"speaker_off"}));
     }
     c.ret(false, 0)
+}
+
+/// The key the human gives at this poll, if any (no source: none).
+fn poll(c: &mut Cpu) -> Result<Option<Key>, String> {
+    let Some(keys) = c.keys.clone() else {
+        return Ok(None);
+    };
+    let ds = c.r[11];
+    let poll = Poll {
+        tick: c.watch_tick,
+        remaining: c.peek(ds, 0xD0AE, 16)?,
+        score: [c.peek(ds, 0xD0C4, 8)? as u8, c.peek(ds, 0xD0C5, 8)? as u8],
+    };
+    let mut source = keys.lock().map_err(|_| "the key source panicked")?;
+    Ok(source(poll))
+}
+
+/// [confirmed: F447 item 3, F634 §2, the listing `793F`-`79CE`] What `78B7` does with a key.
+fn act(c: &mut Cpu, key: Key) -> Result<(), String> {
+    let ds = c.r[11];
+    match key {
+        // the list of the match's events (`0B53`): a screen, nothing the match reads
+        Key::Space => c
+            .presentation
+            .push(serde_json::json!({"site":"0AB9:0B53","kind":"event_list"})),
+        // the delay's byte `[DS:D7D2]+2`, 0 to 30
+        Key::Left | Key::Right => {
+            let (o, s) = c.far(ds, 0xD7D2)?;
+            let at = o.wrapping_add(2);
+            let n = c.read(s, at, 8)?;
+            if key == Key::Left && n < 0x1E {
+                c.write(s, at, 8, n + 1)?;
+            } else if key == Key::Right && n > 0 {
+                c.write(s, at, 8, n - 1)?;
+            }
+        }
+        // the player markers' view, the byte at `[DS:D0C0]`: `048C(far, 0, 4, step)`, then `03BB`, the original's own
+        Key::Up | Key::Down => {
+            let step = c.read(ds, 0xA338 + u16::from(key == Key::Down), 8)?;
+            let (o, s) = c.far(ds, 0xD0C0)?;
+            for word in [s, o, 0, 4, i16::from(step as u8 as i8) as u16] {
+                c.push(word)?;
+            }
+            c.invoke(
+                super::action_graph::p_24bc_048c,
+                true,
+                0x24BC,
+                0x048C,
+                0x799B,
+            )?;
+            c.invoke(
+                super::action_graph::p_0ab9_03bb,
+                false,
+                0x0AB9,
+                0x03BB,
+                0x799E,
+            )?;
+        }
+        // `0256` toggles the speaker's byte `DS:A2EC`. [designed] The sound is the shell's and its routines are not ported:
+        // the byte stays, and nothing of the match or the save depends on it (F634 §2)
+        Key::F9 => c
+            .presentation
+            .push(serde_json::json!({"site":"232A:0256","kind":"speaker_toggle"})),
+        Key::Esc | Key::Return => return Err("the team screen during play is not ported".into()),
+        Key::R => return Err("leaving the watched match (R) is not ported".into()),
+        Key::F10 => return Err("F10 ends the program".into()),
+    }
+    Ok(())
 }
 
 // [confirmed] Original00D6 renders the remaining-time digits through DD58/UI buffers.

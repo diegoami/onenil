@@ -51,6 +51,34 @@ pub enum Seen {
     Mark(serde_json::Value),
 }
 
+/// [confirmed: archaeology F634 §2] A key of the human during play. Every key not named here is read and ignored.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Key {
+    Esc,
+    Return,
+    Up,
+    Down,
+    Left,
+    Right,
+    Space,
+    F9,
+    F10,
+    R,
+}
+
+/// [confirmed: F634 §1] A key point: the poll of `0AB9:7916` that ends one player's turn, 22 a tick.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Poll {
+    pub tick: usize,
+    /// The minutes left, `DS:D0AE`.
+    pub remaining: u16,
+    /// The live goals `DS:D0C4`, `D0C5`.
+    pub score: [u8; 2],
+}
+
+/// [designed: T252] Asked at every key point; `None` is no key. It may block: the match waits.
+pub type Keys = Arc<Mutex<dyn FnMut(Poll) -> Option<Key> + Send>>;
+
 /// [designed: T249] Called during a run, in the run's own order: it may block (the run waits for it).
 pub type Observer = Arc<Mutex<dyn FnMut(Seen) + Send>>;
 
@@ -148,16 +176,17 @@ pub fn run(
     blocks: &mut [Block],
     cells: &Cells<'_>,
 ) -> Result<Vec<Draw>, String> {
-    run_observed(routine, ds, blocks, cells, None)
+    run_observed(routine, ds, blocks, cells, None, None)
 }
 
-/// [designed: T249] [`run`] with an observer. It changes no draw and no byte.
+/// [designed: T249, T252] [`run`] with an observer, which changes no draw and no byte, and with the human's keys.
 pub fn run_observed(
     routine: Routine,
     ds: &mut [u8],
     blocks: &mut [Block],
     cells: &Cells<'_>,
     observer: Option<Observer>,
+    keys: Option<Keys>,
 ) -> Result<Vec<Draw>, String> {
     let mut image = vec![0u8; LEN];
     let mut known = vec![false; LEN];
@@ -258,6 +287,7 @@ pub fn run_observed(
     c.watch_trace = Some(vec![]);
     c.track_events = observer.is_some();
     c.observer = observer;
+    c.keys = keys;
     let result = match routine {
         Routine::ExtraEvent => c
             .push(0)
