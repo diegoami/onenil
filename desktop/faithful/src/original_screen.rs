@@ -30,19 +30,19 @@ impl Page {
     pub fn at(&self, row: usize, column: usize) -> Cell {
         self.0[(row - 1) * COLUMNS + column - 1]
     }
-    fn put(&mut self, index: usize, cell: Cell) {
+    pub(crate) fn put(&mut self, index: usize, cell: Cell) {
         if let Some(slot) = self.0.get_mut(index) {
             *slot = cell;
         }
     }
     /// [confirmed: `232A:041B`, `039D`] `text` in attribute `attribute` from a row and column.
-    fn print(&mut self, row: usize, column: usize, text: &[u8], attribute: u8) {
+    pub(crate) fn print(&mut self, row: usize, column: usize, text: &[u8], attribute: u8) {
         for (i, &code) in text.iter().enumerate() {
             self.put((row - 1) * COLUMNS + column - 1 + i, (code, attribute));
         }
     }
     /// [confirmed: `232A:0203`, `24BC:034B`] the attribute alone over `count` cells: the highlight.
-    fn paint(&mut self, row: usize, column: usize, count: usize, attribute: u8) {
+    pub(crate) fn paint(&mut self, row: usize, column: usize, count: usize, attribute: u8) {
         for i in 0..count {
             if let Some(slot) = self.0.get_mut((row - 1) * COLUMNS + column - 1 + i) {
                 slot.1 = attribute;
@@ -51,7 +51,7 @@ impl Page {
     }
     /// [confirmed: listing `24BC:0000`] a stored screen at `DS:at`: the first cell (a word, 1-based), the rows, the cells
     /// of a row; `0xFF a` sets the attribute, `0 n` repeats the last cell `n` times.
-    fn stored(&mut self, exe: &Exe, at: usize) -> Option<()> {
+    pub(crate) fn stored(&mut self, exe: &Exe, at: usize) -> Option<()> {
         let head = exe.ds(at, 4)?;
         let first = usize::from(u16::from_le_bytes([head[0], head[1]])).checked_sub(1)?;
         let (rows, width) = (usize::from(head[2]), usize::from(head[3]));
@@ -182,7 +182,7 @@ fn grouped(value: i32) -> String {
 }
 
 /// [confirmed: `232A:0283`, `030C`] `text` ending on a column.
-fn right(page: &mut Page, row: usize, end: usize, text: &[u8], attribute: u8) {
+pub(crate) fn right(page: &mut Page, row: usize, end: usize, text: &[u8], attribute: u8) {
     page.print(row, (end + 1).saturating_sub(text.len()), text, attribute);
 }
 
@@ -203,7 +203,7 @@ fn sum(page: &mut Page, exe: &Exe, value: i32, row: usize) -> Option<()> {
 }
 
 /// [confirmed: F224 item 7, `1B55:142B`, `1334`] the competition and the round of the next week.
-fn competition(exe: &Exe, kind: u8, week: u8) -> Option<Vec<u8>> {
+pub(crate) fn competition(exe: &Exe, kind: u8, week: u8) -> Option<Vec<u8>> {
     let mut label = text(exe, 0x0F30 + 16 * usize::from(kind))?;
     label.push(b' ');
     let class = exe.ds(0xA26A + usize::from(week), 1)?[0];
