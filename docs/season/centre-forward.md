@@ -11,8 +11,9 @@ treating the two sides differently: the goals per marked shot show no difference
 
 [confirmed: the record; archaeology F20 and F334 for the routine] The one difference found in play that depends on who
 is human is in the match's own decisions. After a goal `0AB9:A4F2` re-picks a computer side's strategy and skips a human
-side (`A51A`). A replacement (`AEB8`) also does some things for a computer side only. In the record's runs no key was
-pressed, so the human side never changed its strategy by hand.
+side (`A51A`). In the record's runs no key was pressed, so the human side never changed its strategy by hand.
+
+[derived: the listing of `AEB8`, no finding cited yet] A replacement also does some things for a computer side only.
 
 ## Design
 
