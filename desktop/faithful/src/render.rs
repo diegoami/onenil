@@ -1510,6 +1510,23 @@ impl Renderer {
             );
         }
     }
+    /// [designed:T250] A watched match, as the original draws it.
+    fn original_watched(&mut self, c: &Controller) -> bool {
+        if c.screen != Screen::Watched {
+            return false;
+        }
+        let (Some(shown), Some(exe)) = (c.watched.as_ref(), c.original.as_ref()) else {
+            return false;
+        };
+        // the board's number is `30 - n`: the window's speed takes `n`'s place
+        let Some(page) =
+            crate::match_view::draw(&exe.exe, &shown.view(30u8.saturating_sub(c.speed)))
+        else {
+            return false;
+        };
+        self.page(&page, &exe.colours);
+        true
+    }
     /// [designed:T200] The week's transfer news, as the original draws it.
     fn original_news(&mut self, c: &Controller) -> bool {
         if c.screen != Screen::WeekNews {
@@ -1608,7 +1625,8 @@ impl Renderer {
             }
             return;
         }
-        if self.original_fixtures(c)
+        if self.original_watched(c)
+            || self.original_fixtures(c)
             || self.original_table(c)
             || self.original_statement(c)
             || self.original_news(c)
@@ -1618,6 +1636,10 @@ impl Renderer {
             return;
         }
         match c.screen {
+            // drawn above from the player's own files
+            Screen::Watched => {
+                self.text(0, 24, "Watched match: Return to go on.", TEXT, GROUND, 80)
+            }
             // drawn above from the player's own files
             Screen::WeekStatement => {
                 self.text(0, 24, "Cash flow: any key leaves.", TEXT, GROUND, 80)

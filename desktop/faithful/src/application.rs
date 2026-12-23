@@ -29,6 +29,7 @@ type PlayedWeek = Result<
         onenil_campaign::Campaign,
         onenil_season::machine::Machine,
         Vec<onenil_season::TransferNews>,
+        Option<crate::watched::Playback>,
         Option<onenil_season::season_end::history::SaveFile>,
     ),
     String,
@@ -347,17 +348,37 @@ impl Application {
         let answers = std::mem::take(&mut self.controller.week_answers);
         let game = self.controller.game_name.clone();
         self.week_job = Some(std::thread::spawn(move || {
-            let (world, machine, news, seasonal) = crate::week::play_world_week_answering(
+            let before = world.clone();
+            let (world, machine, news, matches, seasonal) = crate::week::play_world_week_answering(
                 &world,
                 crate::week::cached_exe(),
                 carried.as_ref(),
                 answers,
                 &game,
             )?;
+            // [confirmed: F205] the attendance is the long `DS:D6E8` the match left
+            let attendance =
+                (u32::from(machine.u16(0xD6E8)) | u32::from(machine.u16(0xD6EA)) << 16) as i32;
+            let exe = (!matches.is_empty())
+                .then(crate::week::cached_exe)
+                .flatten();
+            let labels = matches
+                .iter()
+                .map(|shown| {
+                    let club = shown.start.sides[1].club;
+                    let competition = exe
+                        .as_ref()
+                        .map(|exe| crate::watched::competition(exe, &before, club))
+                        .unwrap_or_default();
+                    (competition, attendance)
+                })
+                .collect();
+            let shown = crate::watched::Playback::new(matches, labels);
             Ok((
                 onenil_campaign::Campaign::from_world(world)?,
                 machine,
                 news,
+                shown,
                 seasonal,
             ))
         }));
@@ -398,7 +419,7 @@ impl Application {
             Err("The week failed inside the game's code; nothing changed.".into())
         });
         self.controller.message = match played {
-            Ok((campaign, machine, news, seasonal)) => {
+            Ok((campaign, machine, news, shown, seasonal)) => {
                 // [confirmed: F240] the seasonal game is written beside the game, before the autosave
                 let kept = match seasonal {
                     Some(file) => {
@@ -411,9 +432,16 @@ impl Application {
                     None => String::new(),
                 };
                 // [confirmed: F220 item 5] with a transfer the news page is shown and waits for a key
-                if !news.is_empty() && self.controller.original.is_some() {
+                if self.controller.original.is_some() {
                     self.controller.news = news;
-                    self.controller.screen = Screen::WeekNews;
+                    // [designed:T250] the watched match first, then the week's news; the game is already saved
+                    if shown.is_some() {
+                        self.controller.screen = Screen::Watched;
+                        self.controller.watched = shown;
+                        self.last_step = Instant::now();
+                    } else if !self.controller.news.is_empty() {
+                        self.controller.screen = Screen::WeekNews;
+                    }
                 }
                 self.controller.editor.campaign = campaign;
                 self.carried = Some(machine);
@@ -621,7 +649,7 @@ impl Application {
     pub fn snapshot(&self) -> serde_json::Value {
         let c = &self.controller;
         let playback = c.match_view();
-        serde_json::json!({"squad_open":c.squad.is_some(),"squad_highlight":c.squad.as_ref().map(|s|s.highlight),"squad_picked":c.squad.as_ref().and_then(|s|s.picked),"interval_roster":c.interval_playback.as_ref().map(|p|p.timeline.snapshot.roster.clone()),"remaining_subs":c.interval_playback.as_ref().map(|p|p.timeline.snapshot.remaining_subs),"history_top":c.history_top,"visible_history":if c.screen == Screen::History {Some(c.visible_history())} else {None},"pitch_markers":playback.map(|p| p.view().players.iter().zip(p.markers()).map(|(player,m)|serde_json::json!({"scene":player.scene,"player":player.player,"selector":m[0],"attribute":m[1],"position":player.position,"label":crate::timeline::numbered_marker(m[0]).to_string()})).collect::<Vec<_>>()),"match_clubs":playback.map(|p|p.club_names),"recent_actions":playback.map(|p|p.events.iter().rev().take(8).rev().map(|e|serde_json::json!({"text":e.text,"native":e.native})).collect::<Vec<_>>()),"instruction":c.instruction,"option_available":(0..8).map(|i|c.option_available(i)).collect::<Vec<_>>(),"save_path":self.save_path,"game_name":c.game_name,"load_entries":c.load_entries,"load_index":c.load_index,"club_view":c.club_view,"menus":[c.menu,c.preparation_menu,c.option],"speed":c.speed,"close_requested":c.close_requested,"screen":format!("{:?}",c.screen),"league_division":c.league_division,"notice":c.notice,"panel":format!("{:?}",c.editor.panel),"selected":format!("{:?}",c.editor.selected),"card":c.editor.card(),"carried":c.editor.carried_player(),"first":c.editor.campaign.club.first_team,"reserve":c.editor.campaign.club.reserves,"campaign":c.editor.campaign,"exhibition":c.exhibition,"job":c.job_id,"worker_pid":self.job.as_ref().map(|j|j.pid()).or_else(||self.live_job.as_ref().map(|j|j.pid())),"live_worker":self.live_job.is_some(),"match_stage":if c.interval_playback.is_some(){Some("incomplete")}else if c.playback.is_some(){Some("complete")}else{None},"resuming":c.is_resuming(),"loaded_frames":playback.map(|p|p.loaded_frames),"phase":playback.map(|p|format!("{:?}",p.phase)),"frames":playback.map(|p|p.cursor),"events":playback.map(|p|p.events.len()),"clock":playback.map(|p|p.view().clock),"score":playback.map(|p|p.view().score),"quick":c.quick.as_ref().map(|b|serde_json::json!({"stage":b.stage,"clubs":b.clubs,"score":b.score,"lines":b.lines,"scorers":b.scorers,"attendance":b.attendance})),"watch_match":c.watch_match,"league_played":crate::played_league::for_campaign(&c.editor.campaign),"players":playback.map(|p|p.view().players.len()),"message":c.message})
+        serde_json::json!({"squad_open":c.squad.is_some(),"squad_highlight":c.squad.as_ref().map(|s|s.highlight),"squad_picked":c.squad.as_ref().and_then(|s|s.picked),"interval_roster":c.interval_playback.as_ref().map(|p|p.timeline.snapshot.roster.clone()),"remaining_subs":c.interval_playback.as_ref().map(|p|p.timeline.snapshot.remaining_subs),"history_top":c.history_top,"visible_history":if c.screen == Screen::History {Some(c.visible_history())} else {None},"pitch_markers":playback.map(|p| p.view().players.iter().zip(p.markers()).map(|(player,m)|serde_json::json!({"scene":player.scene,"player":player.player,"selector":m[0],"attribute":m[1],"position":player.position,"label":crate::timeline::numbered_marker(m[0]).to_string()})).collect::<Vec<_>>()),"match_clubs":playback.map(|p|p.club_names),"recent_actions":playback.map(|p|p.events.iter().rev().take(8).rev().map(|e|serde_json::json!({"text":e.text,"native":e.native})).collect::<Vec<_>>()),"instruction":c.instruction,"option_available":(0..8).map(|i|c.option_available(i)).collect::<Vec<_>>(),"save_path":self.save_path,"game_name":c.game_name,"load_entries":c.load_entries,"load_index":c.load_index,"club_view":c.club_view,"menus":[c.menu,c.preparation_menu,c.option],"speed":c.speed,"close_requested":c.close_requested,"screen":format!("{:?}",c.screen),"league_division":c.league_division,"notice":c.notice,"panel":format!("{:?}",c.editor.panel),"selected":format!("{:?}",c.editor.selected),"card":c.editor.card(),"carried":c.editor.carried_player(),"first":c.editor.campaign.club.first_team,"reserve":c.editor.campaign.club.reserves,"campaign":c.editor.campaign,"exhibition":c.exhibition,"job":c.job_id,"worker_pid":self.job.as_ref().map(|j|j.pid()).or_else(||self.live_job.as_ref().map(|j|j.pid())),"live_worker":self.live_job.is_some(),"match_stage":if c.interval_playback.is_some(){Some("incomplete")}else if c.playback.is_some(){Some("complete")}else{None},"resuming":c.is_resuming(),"loaded_frames":playback.map(|p|p.loaded_frames),"phase":playback.map(|p|format!("{:?}",p.phase)),"frames":playback.map(|p|p.cursor),"events":playback.map(|p|p.events.len()),"clock":playback.map(|p|p.view().clock),"score":playback.map(|p|p.view().score),"quick":c.quick.as_ref().map(|b|serde_json::json!({"stage":b.stage,"clubs":b.clubs,"score":b.score,"lines":b.lines,"scorers":b.scorers,"attendance":b.attendance})),"watched":c.watched.as_ref().map(|w|{let step=&w.matches[w.which].steps[w.at];serde_json::json!({"match":w.which,"shootout":w.matches[w.which].shootout,"matches":w.matches.len(),"at":w.at,"steps":w.matches[w.which].steps.len(),"clock":step.clock,"score":step.score,"lines":step.said})}),"watch_match":c.watch_match,"league_played":crate::played_league::for_campaign(&c.editor.campaign),"players":playback.map(|p|p.view().players.len()),"message":c.message})
     }
 }
 
