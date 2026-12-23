@@ -335,6 +335,10 @@ pub fn load_pairs(world: &mut GuestWorld) {
 pub fn build(world: &mut GuestWorld, rng: &mut GameRng, answers: &Answers) -> Result<(), Unported> {
     let start = answers.start_seed.ok_or(Unported("start seed (A11)"))?;
     let randomize = answers.randomize_seed.ok_or(Unported(RANDOMIZE))?;
+    // [designed: T240] a league file cut inside R20 passes the machine's load; it is refused here
+    if world.try_league_region(LeagueRegion::PlayerPairs).is_none() {
+        return Err(Unported("the league file is cut short"));
+    }
     load_pairs(world);
     builder_writes(world)?;
     rng.set_seed(world.image_mut(), start);
