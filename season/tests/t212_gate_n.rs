@@ -151,14 +151,27 @@ fn a_typed_name_and_a_chosen_country_are_stored() {
     let mut w = world();
     let answers = Answers {
         clubs: vec![CLUB as u8],
-        names: vec![Some("jo  Bloggsworthy".into())],
+        names: vec![Some("jo bloggsworth".into())],
         nationalities: vec![25],
         ..Answers::default()
     };
     managers(&mut w, &answers).unwrap();
-    // the field holds 12 characters; the first is the initial, the rest the surname, its first letter not raised again
-    assert_eq!(name_of(&w), (b'J', b"o  Bloggsw".to_vec()));
+    // "Jo Bloggswoh": the letter after the blank is a capital; the initial is the first character, the surname the rest
+    assert_eq!(name_of(&w), (b'J', b"o Bloggswo".to_vec()));
     assert_eq!(w.u8(Region::Dcd0, STAFF), 25);
+}
+
+/// F233 item 5: in the full field a further key replaces the last character ("J Bloggswort" then "h").
+#[test]
+fn typing_past_the_field_changes_its_last_character() {
+    let mut w = world();
+    let answers = Answers {
+        clubs: vec![CLUB as u8],
+        names: vec![Some("j bloggsworth".into())],
+        ..Answers::default()
+    };
+    managers(&mut w, &answers).unwrap();
+    assert_eq!(name_of(&w), (b'J', b"Bloggsworh".to_vec()));
 }
 
 #[test]

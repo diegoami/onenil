@@ -241,7 +241,7 @@ pub struct Answers {
     pub start_seed: Option<u16>,
     pub randomize_seed: Option<u16>,
     pub clubs: Vec<u8>,
-    /// Per manager, the name typed at `0006:0002`; `None` (or no entry) keeps the default the field holds.
+    /// Per manager, the characters typed at `0006:0002`, in order; `None` (or no entry) keeps the default the field holds.
     pub names: Vec<Option<String>>,
     /// Per manager, the country code chosen at `1B55:1C99` (1 ..= 128); 0 (or no entry) keeps the league file's country.
     pub nationalities: Vec<u8>,
@@ -406,8 +406,33 @@ pub fn managers(world: &mut GuestWorld, answers: &Answers) -> Result<(), Unporte
 const NAME_FIELD: usize = 12;
 const SURNAME: usize = 10;
 
+/// The field after the keys are typed over the default [confirmed: F233 items 4-5]: the first key and every key after a
+/// blank are put in capitals, and in a full field a further key replaces its last character.
+fn typed_field(keys: impl Iterator<Item = u8>) -> Vec<u8> {
+    let mut field: Vec<u8> = Vec::new();
+    for key in keys {
+        // the character before the cursor: in a full field the cursor stays on the last cell
+        let before = if field.len() == NAME_FIELD {
+            field.get(NAME_FIELD - 2)
+        } else {
+            field.last()
+        };
+        let key = if before.is_none_or(|&b| b == b' ') {
+            key.to_ascii_uppercase()
+        } else {
+            key
+        };
+        if field.len() == NAME_FIELD {
+            field[NAME_FIELD - 1] = key;
+        } else {
+            field.push(key);
+        }
+    }
+    field
+}
+
 /// `0006:0AA0(entry)` [confirmed: F233 items 9-10, F555, F237, F543]: the manager's name in the field `0006:0002` (the
-/// default is the entry's initial, a blank and its surname, cut at 12; a typed name replaces it), stored as the initial
+/// default is the entry's initial, a blank and its surname, cut at 12; typing replaces it, [`typed_field`]), stored as the initial
 /// `[DS:DCD4 + entry]` and the surname `[DS:DCCC] + 11 entry`; then the nationality `[DS:DCD0 + entry]` := the league
 /// file's country `[DS:DCD8]`, and the list's answer over it when it is not 0.
 fn introduce(
@@ -421,17 +446,21 @@ fn introduce(
     }
     let surname_at = 11 * entry;
     let mut field: Vec<u8> = match typed {
-        // [designed] the game's character set beyond ASCII is not mapped from a typed string
-        Some(name) if !name.is_ascii() => return Err(Unported("0006:0002 (a name outside ASCII)")),
-        Some(name) => name.bytes().collect(),
+        // [designed] only the printable ASCII keys of the editor are taken from a typed string
+        Some(name) if !name.bytes().all(|b| (0x20..0x7F).contains(&b)) => {
+            return Err(Unported(
+                "0006:0002 (a key that is not a printable character)",
+            ))
+        }
+        Some(name) => typed_field(name.bytes()),
         None => {
             let len = usize::from(world.u8(Region::Names11, surname_at)).min(SURNAME);
             let mut field = vec![world.u8(Region::Dcd4, entry), b' '];
             field.extend((1..=len).map(|i| world.u8(Region::Names11, surname_at + i)));
+            field.truncate(NAME_FIELD);
             field
         }
     };
-    field.truncate(NAME_FIELD);
     while field.last() == Some(&b' ') {
         field.pop();
     }
