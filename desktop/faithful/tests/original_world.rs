@@ -207,6 +207,8 @@ fn players_tables_results_and_statistics_read_the_world_not_the_seed() {
     for _ in 1..6 {
         app.key(Key::Down);
     }
+    // the clamped keys are those of a session without the player's executable, which a machine that has one loads
+    app.controller.original = None;
     app.key(Key::Enter);
     assert_eq!(app.controller.screen, Screen::LeagueTables);
     for _ in 0..5 {
@@ -261,4 +263,86 @@ fn the_main_raster_has_no_seeded_opponent_residue() {
     assert!(screen.contains("Opponent"));
     assert!(!screen.contains("P St Germain"));
     assert!(!screen.contains("Fernandez"));
+}
+
+/// [confirmed: F642] with the player's executable loaded, the table opens on the manager's league and the keys go round
+/// the five pages. A synthetic executable: the keys read none of its bytes.
+#[test]
+fn the_table_pages_go_round_in_a_loaded_original_game() {
+    let fixture = Fixture::new();
+    fixture.write_world();
+    let mut app = loaded(&fixture);
+    app.controller.original = Some(onenil_desktop::controller::Original {
+        exe: std::sync::Arc::new(onenil_campaign::exe::Exe::synthetic(&[])),
+        colours: [0; 16],
+    });
+    app.controller.menu = 6;
+    app.key(Key::Enter);
+    assert_eq!(app.controller.screen, Screen::LeagueTables);
+    let world = app.controller.editor.campaign.world().unwrap();
+    let own = usize::from(world.division(world.managed_club()).min(4));
+    assert_eq!(app.controller.league_division, own);
+    app.key(Key::Home);
+    for (key, page) in [
+        (Key::Up, 4),
+        (Key::Down, 0),
+        (Key::Enter, 1),
+        (Key::Delete, 0),
+        (Key::End, 4),
+        (Key::Right, 0),
+        (Key::PageUp, 4),
+        (Key::Home, 0),
+        (Key::Insert, 0),
+    ] {
+        app.key(key);
+        assert_eq!(app.controller.league_division, page, "{key:?}");
+        assert_eq!(app.controller.screen, Screen::LeagueTables);
+    }
+    app.key(Key::Escape);
+    assert_eq!(app.controller.screen, Screen::Main);
+}
+
+/// [confirmed: F643] with the player's executable loaded, the menu's Cashflow opens the statement and any key leaves; with
+/// stadium work in progress it says why it does not open.
+#[test]
+fn cash_flow_opens_from_the_menu_and_any_key_leaves() {
+    let fixture = Fixture::new();
+    fixture.write_world();
+    let mut app = loaded(&fixture);
+    app.controller.original = Some(onenil_desktop::controller::Original {
+        exe: std::sync::Arc::new(onenil_campaign::exe::Exe::synthetic(&[])),
+        colours: [0; 16],
+    });
+    app.controller.menu = 16;
+    for key in [Key::Enter, Key::Escape, Key::Down] {
+        app.key(Key::Enter);
+        assert_eq!(app.controller.screen, Screen::WeekStatement);
+        app.key(key);
+        assert_eq!(app.controller.screen, Screen::Main);
+    }
+    app.key(Key::Enter);
+    app.key(Key::Insert);
+    assert!(
+        app.controller.message.contains("seats"),
+        "{}",
+        app.controller.message
+    );
+    // five weeks of work in the first manager's record (word +2)
+    let (save, _) = fixture.files();
+    let mut bytes = std::fs::read(&save).unwrap();
+    bytes[onenil_campaign::guest::Region::Managers.offset() + 2] = 5;
+    std::fs::write(&save, bytes).unwrap();
+    let mut app = loaded(&fixture);
+    app.controller.original = Some(onenil_desktop::controller::Original {
+        exe: std::sync::Arc::new(onenil_campaign::exe::Exe::synthetic(&[])),
+        colours: [0; 16],
+    });
+    app.controller.menu = 16;
+    app.key(Key::Enter);
+    assert_eq!(app.controller.screen, Screen::Main);
+    assert!(
+        app.controller.message.contains("stadium"),
+        "{}",
+        app.controller.message
+    );
 }

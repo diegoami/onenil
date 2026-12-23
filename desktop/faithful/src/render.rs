@@ -1510,6 +1510,23 @@ impl Renderer {
             );
         }
     }
+    /// [designed:T250] A watched match, as the original draws it.
+    fn original_watched(&mut self, c: &Controller) -> bool {
+        if c.screen != Screen::Watched {
+            return false;
+        }
+        let (Some(shown), Some(exe)) = (c.watched.as_ref(), c.original.as_ref()) else {
+            return false;
+        };
+        // the board's number is `30 - n`: the window's speed takes `n`'s place
+        let Some(page) =
+            crate::match_view::draw(&exe.exe, &shown.view(30u8.saturating_sub(c.speed)))
+        else {
+            return false;
+        };
+        self.page(&page, &exe.colours);
+        true
+    }
     /// [designed:T200] The week's transfer news, as the original draws it.
     fn original_news(&mut self, c: &Controller) -> bool {
         if c.screen != Screen::WeekNews {
@@ -1519,6 +1536,35 @@ impl Renderer {
             return false;
         };
         let Some(page) = crate::original_screen::transfer_news(&exe.exe, world, &c.news) else {
+            return false;
+        };
+        self.page(&page, &exe.colours);
+        true
+    }
+    /// [designed:T200] The statement, as the original draws it.
+    fn original_statement(&mut self, c: &Controller) -> bool {
+        if c.screen != Screen::WeekStatement {
+            return false;
+        }
+        let (Some(world), Some(exe)) = (c.editor.campaign.world(), c.original.as_ref()) else {
+            return false;
+        };
+        let Some(page) = crate::original_screen::statement(&exe.exe, world) else {
+            return false;
+        };
+        self.page(&page, &exe.colours);
+        true
+    }
+    /// [designed:T200] The league table, as the original draws it.
+    fn original_table(&mut self, c: &Controller) -> bool {
+        if c.screen != Screen::LeagueTables {
+            return false;
+        }
+        let (Some(world), Some(exe)) = (c.editor.campaign.world(), c.original.as_ref()) else {
+            return false;
+        };
+        let page = c.league_division as u8 + 1;
+        let Some(page) = crate::original_screen::league_table(&exe.exe, world, page) else {
             return false;
         };
         self.page(&page, &exe.colours);
@@ -1540,11 +1586,46 @@ impl Renderer {
         self.page(&page, &exe.colours);
         true
     }
+    /// [designed:T200] The weekly fixtures, as the original draws them.
+    fn original_fixtures(&mut self, c: &Controller) -> bool {
+        if c.screen != Screen::WeekFixtures {
+            return false;
+        }
+        let (Some(world), Some(exe)) = (c.editor.campaign.world(), c.original.as_ref()) else {
+            return false;
+        };
+        let (cursor, top) = c.fixtures_at;
+        let week = world.week().wrapping_add(1);
+        let Some(page) = crate::original_screen::fixtures(&exe.exe, world, week, top, cursor)
+        else {
+            return false;
+        };
+        self.page(&page, &exe.colours);
+        if !c.message.is_empty() {
+            self.text(0, 24, &c.message, exe.colours[14], exe.colours[0], 80);
+        }
+        true
+    }
     pub fn draw(&mut self, c: &Controller) {
-        if self.original_news(c) || self.original_results(c) || self.original_main(c) {
+        if self.original_watched(c)
+            || self.original_fixtures(c)
+            || self.original_table(c)
+            || self.original_statement(c)
+            || self.original_news(c)
+            || self.original_results(c)
+            || self.original_main(c)
+        {
             return;
         }
         match c.screen {
+            // drawn above from the player's own files
+            Screen::Watched => {
+                self.text(0, 24, "Watched match: Return to go on.", TEXT, GROUND, 80)
+            }
+            // drawn above from the player's own files
+            Screen::WeekStatement => {
+                self.text(0, 24, "Cash flow: any key leaves.", TEXT, GROUND, 80)
+            }
             Screen::TransferMarket => self.market_screen(&c.market),
             Screen::Staff => self.staff_screen(&c.staff),
             Screen::OtherTeams => self.other_teams_screen(&c.other_teams),
@@ -1781,6 +1862,7 @@ impl Renderer {
             // drawn by `original_news`, which a session with news always satisfies
             Screen::WeekNews => self.text(0, 24, "Transfer news: any key.", TEXT, GROUND, 80),
             Screen::WeekResults => self.text(0, 24, "League results: Esc.", TEXT, GROUND, 80),
+            Screen::WeekFixtures => self.text(0, 24, "Weekly fixtures: Esc.", TEXT, GROUND, 80),
             Screen::Main | Screen::Configuration | Screen::Quit => {
                 self.sheet("main");
                 self.team_panel(c);
