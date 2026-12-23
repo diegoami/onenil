@@ -30,9 +30,23 @@ pub struct Inputs {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Unported(pub &'static str);
 
-/// What a week did: the new week byte and the steps that ran.
+/// [designed: T200] A line of the week's transfer news (`06E8:346F`): output only.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TransferNews {
+    pub player: u16,
+    pub seller: u8,
+    pub buyer: u8,
+    /// The attribute of the player's initial and name (`1B55:724A`), as he stood when the line was drawn.
+    pub colour: u8,
+}
+
+/// What a week did: the new week byte, the steps that ran and what its screens show.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct WeekReport {
     pub week: u8,
     pub steps_run: Vec<u8>,
+    /// The transfers, in the order the original draws them.
+    pub news: Vec<TransferNews>,
+    /// [designed: T201] The cup whose draw this week made, for its screen; no port sets it yet.
+    pub cup_draw: Option<u8>,
 }

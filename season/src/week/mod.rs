@@ -225,7 +225,7 @@ pub fn advance_with(
     european::run(world, rng, inputs)?;
     finance::run(world, rng, inputs)?;
     squad_pass::run(world, rng, inputs)?;
-    market::run_with(world, rng, inputs, hooks.best_players())?;
+    report.news = market::run_with(world, rng, inputs, hooks.best_players())?;
     managers::run(world, rng, inputs)?;
     duty::run(world, rng, inputs)?;
     for manager in 1..=2 {

@@ -8,6 +8,7 @@ use onenil_campaign::{
 use onenil_season::{
     transfers,
     week::{eligibility::cannot_play, finance::overdraft_facility, team_screen},
+    TransferNews,
 };
 
 /// A cell: the code page 437 byte and the text attribute.
@@ -453,6 +454,31 @@ fn team_view(page: &mut Page, exe: &Exe, world: &World, club: u8) -> Option<()> 
         page.paint(9 + k, 39, usize::from(bar >> 4), 0x70);
     }
     sum(page, exe, value as i32, 14)
+}
+
+/// [confirmed: F220, `06E8:346F`] the TRANSFER NEWS page: the frame `DS:2706`, the prompt `DS:4EDA`, the empty club fields,
+/// and a line a transfer (the first twelve): the initial, the surname cut at ten letters, the seller and the buyer.
+pub fn transfer_news(exe: &Exe, world: &World, news: &[TransferNews]) -> Option<Page> {
+    if !whole_league(world) {
+        return None;
+    }
+    let mut page = Page::default();
+    page.stored(exe, 0x2706)?;
+    page.stored(exe, 0x4EDA)?;
+    for row in 3..=14 {
+        club_name(&mut page, exe, world, 0, row, 33)?;
+        club_name(&mut page, exe, world, 0, row, 54)?;
+    }
+    for (line, row) in news.iter().zip(3..=14) {
+        let initial = bytes(&world.initial(line.player).to_string());
+        page.print(row, 12, &initial, line.colour);
+        let mut surname = bytes(&world.surname(line.player));
+        surname.truncate(10);
+        page.print(row, 14, &surname, line.colour);
+        club_name(&mut page, exe, world, line.seller, row, 33)?;
+        club_name(&mut page, exe, world, line.buyer, row, 54)?;
+    }
+    Some(page)
 }
 
 /// [confirmed: F253, `1B55:3108`] the view the Insert key goes to: 1, 2, 3 and 1 again.

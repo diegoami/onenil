@@ -2,7 +2,7 @@
 //! pinned by digest: the one observed week's cash movement, transfer rows and
 //! following fixture. No value here generalises beyond that week.
 use onenil_campaign::{exe::Exe, guest::Region, world::World};
-use onenil_season::{guest_rng, machine::Machine, week::menu, Inputs};
+use onenil_season::{guest_rng, machine::Machine, week::menu, Inputs, TransferNews};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
@@ -216,7 +216,7 @@ pub fn play_world_week(
     world: &World,
     exe: Option<Exe>,
     carried: Option<&Machine>,
-) -> Result<(World, Machine), String> {
+) -> Result<(World, Machine, Vec<TransferNews>), String> {
     let (first, second) = world.humans();
     if first != 0 && second != 0 {
         return Err(
@@ -246,7 +246,7 @@ pub fn play_world_week(
         answers: Vec::new(),
     };
     // the generator's state is the seed word of the image, so each week takes it up where the last one left it
-    machine.advance(&mut guest_rng(), &inputs).map_err(|stop| {
+    let report = machine.advance(&mut guest_rng(), &inputs).map_err(|stop| {
         format!(
             "The week stops at {}, which is not ported yet; nothing changed.",
             stop.0
@@ -255,7 +255,7 @@ pub fn play_world_week(
     // [confirmed: F224 item 8] the game is back at its menu, which has drawn its panel
     menu::return_to_menu(&mut machine.world);
     let next = World::new(machine.world.to_save_bytes(), world.league.clone())?;
-    Ok((next, machine))
+    Ok((next, machine, report.news))
 }
 
 /// [designed:T199] The player's own `1-0.EXE` from the private cache, when there is one.
