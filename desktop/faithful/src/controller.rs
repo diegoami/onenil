@@ -21,6 +21,8 @@ pub enum Screen {
     Configuration,
     /// [designed:T200] The loaded game's transfer news of the week (`06E8:346F`).
     WeekNews,
+    /// [designed:T200] The loaded game's league results (`01EF:3EE3`).
+    WeekResults,
     Pitch,
     History,
     Bench,
@@ -117,6 +119,8 @@ pub struct Controller {
     pub watch_match: bool,
     /// [designed:T200, rule 17] The player's own executable, for the screens drawn from it.
     pub original: Option<Original>,
+    /// [designed:T200] The division the league results show, 1 to 5.
+    pub results_league: u8,
     /// [designed:T200] The lines of the last week's transfer news.
     pub news: Vec<onenil_season::TransferNews>,
     /// [designed:T200] The main screen's middle view (`DS:0D90`): 1 the club, 2 its staff, 3 its team.
@@ -183,6 +187,7 @@ impl Default for Controller {
             watch_match: true,
             original: None,
             news: Vec::new(),
+            results_league: 1,
             club_view: 1,
             configuration_menu: 0,
             quick: None,
@@ -400,6 +405,26 @@ impl Controller {
         self.replace_requested = true;
         self.awaiting_continuation = true;
         self.screen = Screen::Preparing;
+    }
+    /// [confirmed: F219 item 3, `01EF:3EE3`] the results of the week the game stands at, of the manager's division; a week
+    /// that is not a league round (`DS:A26A`) says so.
+    fn open_results(&mut self) {
+        let Some((world, original)) = self.editor.campaign.world().zip(self.original.as_ref())
+        else {
+            return;
+        };
+        let week = world.week();
+        if week == 0 || original.exe.ds(0xA26A + usize::from(week), 1) != Some(&[0]) {
+            self.message = "No league results to see".into();
+            return;
+        }
+        let club = world.managed_club();
+        self.results_league = if club == 0 {
+            1
+        } else {
+            world.division(club).min(4) + 1
+        };
+        self.screen = Screen::WeekResults;
     }
     /// [designed:T200] A loaded world whose manager of the turn has no club.
     pub fn without_club(&self) -> bool {
@@ -806,6 +831,14 @@ impl Controller {
             Screen::Main => match key {
                 Key::Up => self.menu = (self.menu + 16) % 17,
                 Key::Down => self.menu = (self.menu + 1) % 17,
+                // [confirmed: F623 row 9, F219] League results: the last week's, or the original's message.
+                Key::Enter
+                    if self.menu == 7
+                        && self.editor.campaign.is_original_world()
+                        && self.original.is_some() =>
+                {
+                    self.open_results();
+                }
                 // [confirmed: F253] Insert steps the main screen's middle view.
                 Key::Insert if self.editor.campaign.is_original_world() => {
                     self.club_view = crate::original_screen::next_view(self.club_view);
@@ -1077,6 +1110,17 @@ impl Controller {
             },
             // handled above
             Screen::WeekNews => {}
+            // [confirmed: F219 item 3, `232A:0EC4`] the keys step the five divisions, round; Esc leaves
+            Screen::WeekResults => match key {
+                Key::Escape => self.screen = Screen::Main,
+                Key::Up | Key::Left | Key::PageUp | Key::Delete => {
+                    self.results_league = (self.results_league + 3) % 5 + 1;
+                }
+                Key::Down | Key::Right | Key::PageDown | Key::Enter => {
+                    self.results_league = self.results_league % 5 + 1;
+                }
+                _ => {}
+            },
             Screen::Configuration => match key {
                 Key::Up => self.configuration_menu = self.configuration_menu.saturating_sub(1),
                 Key::Down => self.configuration_menu = (self.configuration_menu + 1).min(5),
