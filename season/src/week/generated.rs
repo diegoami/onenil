@@ -113,6 +113,20 @@ pub fn run(
     rng: &mut GameRng,
     routine: Routine,
 ) -> Result<(), Unported> {
+    run_at(world, ds, rng, routine, LOAD_BASE)
+}
+
+/// [designed: F544] Where archaeology's harness has the program loaded (`24BC` at 11,487, `0AB9` at 4,828,
+/// `DS:D7C4` 24,776): the machine of the season takes the same.
+const LOAD_BASE: u16 = 0x0823;
+
+fn run_at(
+    world: &mut GuestWorld,
+    ds: &mut [u8],
+    rng: &mut GameRng,
+    routine: Routine,
+    load_base: u16,
+) -> Result<(), Unported> {
     for (at, r) in DIRECT {
         let b = world.region(r);
         ds[at..at + b.len()].copy_from_slice(b);
@@ -139,6 +153,7 @@ pub fn run(
     let cells = Cells {
         code: &code,
         unknown: &UNKNOWN,
+        load_base,
         // [confirmed: F423] the byte `DS:D0C0` names is byte 0x17 of the block `DCC0`
         mode: (0xDCC0, 0x17),
     };
@@ -196,7 +211,8 @@ pub(crate) fn diff(
         let out: Vec<u8> = ds[0xD142..0xD142 + 84].to_vec();
         return Some(out.iter().map(|b| format!("{b:02x}")).collect());
     }
-    if let Err(Unported(addr)) = extra_event(world, ds, &mut rng) {
+    // the differential's oracle holds the listing at its own segments
+    if let Err(Unported(addr)) = run_at(world, ds, &mut rng, Routine::ExtraEvent, 0) {
         return Some(format!("unported {addr}"));
     }
     let mut out = Vec::new();
