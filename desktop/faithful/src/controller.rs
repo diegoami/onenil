@@ -25,6 +25,7 @@ pub enum Screen {
     WeekResults,
     /// [designed:T200] The loaded game's weekly fixtures (`1B55:42D7`).
     WeekFixtures,
+    WeekStatement,
     Pitch,
     History,
     Bench,
@@ -442,6 +443,32 @@ impl Controller {
         };
         self.screen = Screen::WeekResults;
     }
+    /// [confirmed: F642] the page the league table of a loaded original game opens on, from 0: the league of the manager's
+    /// club, the first without one. The other routes open on the first.
+    fn opening_table(&self) -> usize {
+        match self.editor.campaign.world() {
+            Some(world) if self.original.is_some() && world.managed_club() != 0 => {
+                usize::from(world.division(world.managed_club()).min(4))
+            }
+            _ => 0,
+        }
+    }
+    /// [confirmed: F643] the statement of a loaded original game. Leaving it counts down a week of stadium work (`2DB9`),
+    /// which the engine has not yet: with work in progress the screen says so instead of opening.
+    fn open_statement(&mut self) {
+        let Some(world) = self.editor.campaign.world() else {
+            return;
+        };
+        if self.original.is_none() || world.managed_club() == 0 {
+            return;
+        }
+        match crate::original_screen::stadium_work(world) {
+            Some(0) => self.screen = Screen::WeekStatement,
+            _ => {
+                self.message = "Cash flow during stadium work is not in the window yet.".into();
+            }
+        }
+    }
     /// [designed:T200] A loaded world whose manager of the turn has no club.
     pub fn without_club(&self) -> bool {
         self.editor
@@ -838,6 +865,24 @@ impl Controller {
             },
             // [confirmed: W033] Down moves to DIVISION ONE, Up returns; the
             // capture exercises one step in each direction, so the edges clamp.
+            // [confirmed: F642, `06E8:0000`, `232A:0EC4`] a loaded game drawn from its own executable: the keys step the
+            // five pages, round; Home and End go to the first and the last; any other key shows the page again
+            Screen::LeagueTables
+                if self.original.is_some() && self.editor.campaign.is_original_world() =>
+            {
+                match key {
+                    Key::Escape => self.screen = Screen::Main,
+                    Key::Up | Key::Left | Key::PageUp | Key::Delete => {
+                        self.league_division = (self.league_division + 4) % 5;
+                    }
+                    Key::Down | Key::Right | Key::PageDown | Key::Enter => {
+                        self.league_division = (self.league_division + 1) % 5;
+                    }
+                    Key::Home => self.league_division = 0,
+                    Key::End => self.league_division = 4,
+                    _ => {}
+                }
+            }
             Screen::LeagueTables => match key {
                 Key::Up => self.league_division = self.league_division.saturating_sub(1),
                 Key::Down => {
@@ -919,10 +964,14 @@ impl Controller {
                 }
                 Key::Enter
                     if self.editor.campaign.is_original_world()
-                        && ![1, 6, 7, 11, 15].contains(&self.menu) =>
+                        && ![1, 6, 7, 11, 15, 16].contains(&self.menu) =>
                 {
                     self.message = "This seeded/captured route is unavailable for the loaded original world in T165."
                         .into();
+                }
+                // [confirmed: F643] the menu's Cashflow, row 18
+                Key::Enter if self.editor.campaign.is_original_world() && self.menu == 16 => {
+                    self.open_statement()
                 }
                 Key::Enter if self.menu == 0 => {
                     self.exhibition = false;
@@ -937,7 +986,7 @@ impl Controller {
                 // [confirmed: W033] League tables opens the unplayed division
                 // table; League results reports the captured empty notice.
                 Key::Enter if self.menu == 6 => {
-                    self.league_division = 0;
+                    self.league_division = self.opening_table();
                     self.screen = Screen::LeagueTables;
                 }
                 // [confirmed:T52 W049] The staff browser.
@@ -1192,6 +1241,13 @@ impl Controller {
                 let (mut cursor, mut top) = self.fixtures_at;
                 crate::original_screen::navigate(&mut cursor, &mut top, step, 16, count);
                 self.fixtures_at = (cursor, top);
+            }
+            // [confirmed: F643] every key leaves; Insert also opens the stadium work, which the window has not
+            Screen::WeekStatement => {
+                self.screen = Screen::Main;
+                if key == Key::Insert {
+                    self.message = "Buying seats is not in the window yet.".into();
+                }
             }
             // [confirmed: F219 item 3, `232A:0EC4`] the keys step the five divisions, round; Esc leaves
             Screen::WeekResults => match key {

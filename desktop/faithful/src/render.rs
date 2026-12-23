@@ -1541,6 +1541,35 @@ impl Renderer {
         self.page(&page, &exe.colours);
         true
     }
+    /// [designed:T200] The statement, as the original draws it.
+    fn original_statement(&mut self, c: &Controller) -> bool {
+        if c.screen != Screen::WeekStatement {
+            return false;
+        }
+        let (Some(world), Some(exe)) = (c.editor.campaign.world(), c.original.as_ref()) else {
+            return false;
+        };
+        let Some(page) = crate::original_screen::statement(&exe.exe, world) else {
+            return false;
+        };
+        self.page(&page, &exe.colours);
+        true
+    }
+    /// [designed:T200] The league table, as the original draws it.
+    fn original_table(&mut self, c: &Controller) -> bool {
+        if c.screen != Screen::LeagueTables {
+            return false;
+        }
+        let (Some(world), Some(exe)) = (c.editor.campaign.world(), c.original.as_ref()) else {
+            return false;
+        };
+        let page = c.league_division as u8 + 1;
+        let Some(page) = crate::original_screen::league_table(&exe.exe, world, page) else {
+            return false;
+        };
+        self.page(&page, &exe.colours);
+        true
+    }
     /// [designed:T200] The league results, as the original draws them.
     fn original_results(&mut self, c: &Controller) -> bool {
         if c.screen != Screen::WeekResults {
@@ -1580,6 +1609,8 @@ impl Renderer {
     pub fn draw(&mut self, c: &Controller) {
         if self.original_watched(c)
             || self.original_fixtures(c)
+            || self.original_table(c)
+            || self.original_statement(c)
             || self.original_news(c)
             || self.original_results(c)
             || self.original_main(c)
@@ -1590,6 +1621,10 @@ impl Renderer {
             // drawn above from the player's own files
             Screen::Watched => {
                 self.text(0, 24, "Watched match: Return to go on.", TEXT, GROUND, 80)
+            }
+            // drawn above from the player's own files
+            Screen::WeekStatement => {
+                self.text(0, 24, "Cash flow: any key leaves.", TEXT, GROUND, 80)
             }
             Screen::TransferMarket => self.market_screen(&c.market),
             Screen::Staff => self.staff_screen(&c.staff),
