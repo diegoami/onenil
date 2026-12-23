@@ -95,6 +95,8 @@ impl Hooks for MachineHooks<'_> {
         rng: &mut GameRng,
         fixture: &Fixture,
     ) -> Result<(), Unported> {
-        shown::play(world, self.ds, rng, fixture)
+        shown::play(world, self.ds, rng, fixture)?;
+        crate::watch::end(self.ds);
+        Ok(())
     }
 }

@@ -67,6 +67,16 @@ fn the_segment_is_the_exe_then_the_league_then_the_save() {
 }
 
 #[test]
+fn a_league_file_cut_short_is_refused_not_a_panic() {
+    let (exe, league, save) = files();
+    // cut inside R16, a block the load copies into the segment
+    let n = 40usize;
+    let cut = league.bytes()[..16_299 + n + 1 + 7_844 + 3_921 * 2 + 100].to_vec();
+    let refused = Machine::load(exe, League::new(cut).unwrap(), save);
+    assert_eq!(refused.unwrap_err(), "the league file is cut short");
+}
+
+#[test]
 fn a_block_of_the_segment_is_read_and_written_through_the_world() {
     let mut m = machine();
     m.set_u8(0xDCD8, 25);
