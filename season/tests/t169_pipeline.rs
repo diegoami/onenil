@@ -251,16 +251,11 @@ fn the_guest_rng_draws_through_the_seed_block_of_the_image() {
 }
 
 #[test]
-fn the_watched_and_new_game_stubs_name_their_owners() {
-    use onenil_season::{new_game, week::watched};
+fn the_new_game_stub_names_its_owner() {
+    use onenil_season::new_game;
     let mut w = world();
     let mut rng = guest_rng();
     let i = Inputs::default();
-    assert_eq!(
-        watched::run(&mut w, &mut rng, &i),
-        Err(Unported("0AB9:E1F2"))
-    );
-    assert_eq!(watched::OWNER, "T207");
     assert_eq!(
         new_game::run(&mut w, &mut rng, &i),
         Err(Unported("01EF:3CDA"))
