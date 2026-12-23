@@ -43,12 +43,16 @@ pub struct Match {
 /// [confirmed: F638 §6.4] `DS:0D32`: where an official or a mark is put away.
 const WAITING: (i8, i8) = (-9, 0);
 
-/// [confirmed: F638 §6.3] the ball: 07h, or 09h in the air [derived: the speed the original also asks for is not told].
-fn ball_at(row: i8, column: i8, airborne: bool) -> Figure {
+/// [confirmed: F638 §6.3, F261 item 4] the ball: 09h while its flag `+0Eh` says it is in the air and `0B3F`'s number is
+/// above 2, else 07h. That number is the product `(|vx| + |vy|) * t` of its words `+7`, `+9` and `+0Bh`, the low 16 bits,
+/// compared unsigned.
+fn ball_at(row: i8, column: i8, airborne: bool, [vx, vy, t]: [u16; 3]) -> Figure {
+    let size = |v: u16| (v as i16).unsigned_abs();
+    let speed = size(vx).wrapping_add(size(vy)).wrapping_mul(t);
     Figure {
         row,
         column,
-        code: if airborne { 9 } else { 7 },
+        code: if airborne && speed > 2 { 9 } else { 7 },
         attribute: 0x0F,
     }
 }
@@ -142,7 +146,8 @@ impl Match {
         let ball = &snapshot["ball"];
         if ball.get("word0").is_some() {
             let (row, column) = position(&ball["word0"]);
-            self.pitch.ball = Some(ball_at(row, column, number(&ball["byte14"]) != 0));
+            let speed = ["word7", "word9", "word11"].map(|word| number(&ball[word]) as u16);
+            self.pitch.ball = Some(ball_at(row, column, number(&ball["byte14"]) != 0, speed));
         }
         self.pitch.actor = number(&snapshot["actor"]) as u8;
         self.pitch.score = score;
@@ -158,7 +163,8 @@ impl Match {
         {
             *place = Some((player[0] as i8, player[1] as i8));
         }
-        self.pitch.ball = Some(ball_at(ball[0] as i8, ball[1] as i8, ball[14] != 0));
+        let speed = [7, 9, 11].map(|at| u16::from_le_bytes([ball[at], ball[at + 1]]));
+        self.pitch.ball = Some(ball_at(ball[0] as i8, ball[1] as i8, ball[14] != 0, speed));
         self.pitch.actor = actor;
         self.step();
     }
@@ -342,5 +348,22 @@ impl Recorder {
                 .filter(|m| !m.steps.is_empty())
                 .collect(),
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ball_at;
+
+    /// [confirmed: F261 item 4] the archaeology's two cases, a still ball, and a ball on the ground.
+    #[test]
+    fn the_ball_in_the_air_shows_by_the_product_of_its_speed_and_time() {
+        let code =
+            |airborne, vx: i16, vy: i16, t| ball_at(0, 0, airborne, [vx as u16, vy as u16, t]).code;
+        assert_eq!(code(true, 0, 1, 2), 7);
+        assert_eq!(code(true, 0, 1, 3), 9);
+        assert_eq!(code(true, 0, -1, 29), 9);
+        assert_eq!(code(true, 0, 0, 100), 7);
+        assert_eq!(code(false, 0, 1, 3), 7);
     }
 }
