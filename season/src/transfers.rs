@@ -338,7 +338,7 @@ pub fn sale(
     let contract = world.u8(Region::Players15, p15(pid, 0xC)) > 0;
     let amount = offer(world, rng, t, pid)?;
     // [designed: T202] the question: asked of the player, N in a headless week (O11)
-    let key = crate::ask::key(
+    let reply = crate::ask::reply(
         crate::ask::Question::Offer {
             player: pid as u16,
             buyer: buyer as u8,
@@ -347,7 +347,7 @@ pub fn sale(
         },
         world,
     );
-    if contract && !crate::ask::yes(key) && !managers::over_the_facility(world, m) {
+    if contract && !crate::ask::yes(&reply) && !managers::over_the_facility(world, m) {
         return Ok(false);
     }
     best_records(world, pid, seller);

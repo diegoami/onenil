@@ -238,7 +238,7 @@ pub fn jobs(world: &mut GuestWorld, rng: &mut GameRng) -> Result<(), Unported> {
                 manager: i as u8,
                 club: world.u8(Region::State, 0x18 + i),
             };
-            if crate::ask::yes(crate::ask::key(question, world)) {
+            if crate::ask::yes(&crate::ask::reply(question, world)) {
                 return Err(Unported("01EF:38C0"));
             }
             world.set_u8(Region::State, 0x18 + i, 0);

@@ -60,12 +60,13 @@ pub struct WeekReport {
 /// (a headless week) every question takes the owner's declared answer (O11-O13: N), so a week runs as before, draw for
 /// draw. With an answerer the week stops at the question, hands it the game as it stands there, and goes on with the key.
 pub mod ask {
+    use crate::week::human_contracts::{Answer, Offer};
     use onenil_campaign::guest::GuestWorld;
     use std::cell::RefCell;
     use std::sync::{Arc, Mutex};
 
     /// A question of the week, at the routine that shows it.
-    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    #[derive(Debug, Clone, PartialEq, Eq)]
     pub enum Question {
         /// `06E8:36EA` (F648): a computer club offers `amount` for a human club's player. Without a `contract` he is sold
         /// whatever the key.
@@ -77,12 +78,50 @@ pub mod ask {
         },
         /// `01EF:3A21` (F625): another club wants the manager `manager` (1 or 2).
         Job { manager: u8, club: u8 },
+        /// `06E8:3082` in the weekly pass (F326): a contract has ten weeks left; yes opens the contract screen.
+        TenWeeks { player: u16 },
+        /// `06E8:3B6B` (F479, F648): the contract of a player of 17 or less has run out; he is signed at a wage code of at
+        /// least `demanded`, or he leaves.
+        Trial {
+            player: u16,
+            offered: u8,
+            demanded: u8,
+        },
+        /// `06E8:30CB` at the season's end (F551): a youth is one no longer; yes opens the contract screen, no releases him.
+        KeepYouth { player: u16 },
+        /// `0AB9:C0A3` (F207, F624): the contract screen, asked at each confirmation.
+        Contract { player: u16, offer: Offer },
     }
 
-    /// The key that answers no, and the headless week's answer.
+    /// What the human answers.
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub enum Reply {
+        /// The key of a "(Y/N)" question or a box.
+        Key(u8),
+        /// The wage code a youth is signed at.
+        Wage(u8),
+        /// The contract screen's fields as confirmed.
+        Contract(Answer),
+        /// The screen is left with nothing done.
+        Leave,
+    }
+
+    /// The key that answers no.
     pub const NO: u8 = b'n';
 
-    type Answerer = Arc<Mutex<dyn FnMut(&Question, &GuestWorld) -> u8 + Send>>;
+    impl Question {
+        /// [designed: owner O11-O13] what a week nobody is asked about answers: N; Esc at a youth's wage; the contract
+        /// screen keeps its offer (Return).
+        pub fn headless(&self) -> Reply {
+            match self {
+                Question::Trial { .. } => Reply::Leave,
+                Question::Contract { offer, .. } => Reply::Contract(offer.clone()),
+                _ => Reply::Key(NO),
+            }
+        }
+    }
+
+    type Answerer = Arc<Mutex<dyn FnMut(&Question, &GuestWorld) -> Reply + Send>>;
 
     thread_local! {
         static ASKED: RefCell<Option<Answerer>> = const { RefCell::new(None) };
@@ -97,7 +136,7 @@ pub mod ask {
 
     /// Run `run` (a week's advance on this thread) asking `answerer` its questions; it may block, and the week waits.
     pub fn with<R>(
-        answerer: impl FnMut(&Question, &GuestWorld) -> u8 + Send + 'static,
+        answerer: impl FnMut(&Question, &GuestWorld) -> Reply + Send + 'static,
         run: impl FnOnce() -> R,
     ) -> R {
         let answerer: Answerer = Arc::new(Mutex::new(answerer));
@@ -105,17 +144,21 @@ pub mod ask {
         run()
     }
 
-    /// The key that answers `question`: the answerer's, or [`NO`] when nobody is asked.
-    pub(crate) fn key(question: Question, world: &GuestWorld) -> u8 {
-        let answerer = ASKED.with(|a| a.borrow().clone());
-        answerer
-            .and_then(|a| a.lock().ok().map(|mut a| a(&question, world)))
-            .unwrap_or(NO)
+    /// The answerer's reply to `question`; `None` when nobody is asked.
+    pub(crate) fn asked(question: &Question, world: &GuestWorld) -> Option<Reply> {
+        let answerer = ASKED.with(|a| a.borrow().clone())?;
+        let reply = answerer.lock().ok().map(|mut a| a(question, world));
+        reply
     }
 
-    /// Whether `key` says yes to a "(Y/N)" question.
-    pub(crate) fn yes(key: u8) -> bool {
-        key.eq_ignore_ascii_case(&b'y')
+    /// The reply to `question`: the answerer's, or the headless week's.
+    pub(crate) fn reply(question: Question, world: &GuestWorld) -> Reply {
+        asked(&question, world).unwrap_or_else(|| question.headless())
+    }
+
+    /// Whether `reply` says yes to a "(Y/N)" question.
+    pub(crate) fn yes(reply: &Reply) -> bool {
+        matches!(reply, Reply::Key(b'y' | b'Y'))
     }
 }
 
