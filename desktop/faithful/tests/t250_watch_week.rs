@@ -7,7 +7,7 @@ use onenil_campaign::{
 };
 use onenil_desktop::{
     controller::{Controller, Key, Screen},
-    match_view::draw,
+    match_view::{draw, Style},
     watched::{competition, Match, Playback, Step},
     week::{play_world_week_watching, with_watch_match},
 };
@@ -67,7 +67,7 @@ fn four_watched_weeks_keep_the_originals_images_and_their_matches() {
 }
 
 /// Two made-up matches of three passes: the ticks move to full time and stop, Return goes to the next match and then to the
-/// menu, Esc goes to full time first, and no key switches the view (F634).
+/// menu, Esc goes to full time first; Up and Down change only how the players show (F647).
 #[test]
 fn the_shown_matches_are_played_one_after_another() {
     let side = |club| MatchSide {
@@ -105,6 +105,15 @@ fn the_shown_matches_are_played_one_after_another() {
     c.tick();
     c.tick();
     assert_eq!(at(&c), (0, 2));
+    // the board's "display" keys step the four styles round; numbers is the first
+    let style = |c: &Controller| c.watched.as_ref().unwrap().style;
+    assert_eq!(style(&c), Style::Numbers);
+    for expected in [Style::Game, Style::Arrows, Style::Sides, Style::Numbers] {
+        c.key(Key::Down);
+        assert_eq!(style(&c), expected);
+    }
+    c.key(Key::Up);
+    assert_eq!(style(&c), Style::Sides);
     c.key(Key::Space);
     assert_eq!((c.screen, at(&c)), (Screen::Watched, (0, 2)));
     c.key(Key::Enter);

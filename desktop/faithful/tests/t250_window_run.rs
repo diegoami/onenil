@@ -1,14 +1,13 @@
 //! T250: the window's match view against a run of the original (archaeology F641, `runs/T646`): the shipped game's week 1
 //! watched, at the recorded passes, turn by turn. With `ONENIL_RESEARCH`. A recorded cell is the background's, a stored
-//! screen's (not compared) or a printed character and attribute. The original's outfield players are the running figure
-//! (the save's style 0) where the window draws numbers [designed: owner], so for those the place and the colour are
-//! compared, not the character.
+//! screen's (not compared) or a printed character and attribute. The window is set to the save's own style, the running
+//! figure; its own first choice, numbers, changes outfield characters only.
 use onenil_campaign::{
     exe::Exe,
     world::{League, World},
 };
 use onenil_desktop::{
-    match_view::{draw, View},
+    match_view::{draw, Style, View},
     watched::{competition, Match},
     week::{play_world_week_watching, with_watch_match},
 };
@@ -104,7 +103,11 @@ fn the_window_draws_what_the_originals_run_drew() {
                     .0 += 1;
                 continue;
             };
-            let view = shown.view(at, &label, attendance, 7);
+            // the save's own style, the running figure, so that the outfield characters are compared too
+            let view = View {
+                style: Style::Game,
+                ..shown.view(at, &label, attendance, 7)
+            };
             let page = draw(&exe, &view).unwrap();
             let background = draw(
                 &exe,
@@ -118,18 +121,10 @@ fn the_window_draws_what_the_originals_run_drew() {
             for (index, &cell) in screen.iter().enumerate() {
                 let (row, column) = (index / 80 + 1, index % 80 + 1);
                 let mine = page.at(row, column);
-                let figure = |code: u8| (b'0'..=b'9').contains(&code);
                 let same = match cell {
                     Cell::Stored => continue,
                     Cell::Background => mine == background.at(row, column),
-                    Cell::Printed(code, attribute) => {
-                        mine == (code, attribute)
-                            || (row >= 6
-                                && row < 25
-                                && figure(mine.0)
-                                && mine.1 == attribute
-                                && code >= 0x80)
-                    }
+                    Cell::Printed(code, attribute) => mine == (code, attribute),
                 };
                 compared += 1;
                 if !same {

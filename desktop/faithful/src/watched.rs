@@ -1,7 +1,7 @@
 //! [designed: T250] The watched matches of a week, kept from the week's own telling (`onenil_season::watch`, T249) and
 //! played back as views of the original's match screen. The week is already computed: nothing here reaches it, so speed,
 //! a skip or closing the window changes no draw.
-use crate::match_view::{Figure, Line, View};
+use crate::match_view::{Figure, Line, Style, View};
 use onenil_campaign::{exe::Exe, guest::Region, world::World};
 use onenil_season::watch::{MatchEnd, MatchStart, Moment, Seen};
 use onenil_season::week::generated::Entry;
@@ -12,7 +12,7 @@ use std::sync::Arc;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Step {
     /// The pitch cells the step writes: the cell of the screen and its character and attribute, 0 for the background.
-    pub delta: Vec<(u16, u16)>,
+    pub delta: Vec<(u16, u32)>,
     pub score: [u8; 2],
     pub clock: Option<u16>,
     /// How many of the match's lines had been said.
@@ -31,8 +31,8 @@ const EVERY: usize = 512;
 /// back one at a time, by the player, the ball or the official that moves, whatever stands there by then.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Pitch {
-    cells: Vec<u16>,
-    delta: Vec<(u16, u16)>,
+    cells: Vec<u32>,
+    delta: Vec<(u16, u32)>,
     /// Where slots 1-22, the ball and the two linesmen, the referee and the mark were last drawn.
     players: [Option<(i8, i8)>; 22],
     ball: Option<(i8, i8)>,
@@ -76,7 +76,7 @@ fn cell_of((row, column): (i8, i8)) -> Option<usize> {
 }
 
 impl Pitch {
-    fn write(&mut self, at: usize, value: u16) {
+    fn write(&mut self, at: usize, value: u32) {
         if self.cells[at] != value {
             self.cells[at] = value;
             self.delta.push((at as u16, value));
@@ -103,7 +103,8 @@ impl Pitch {
     }
 
     /// [confirmed: F638 §6.3, `6E28`] a player leaves his old cell and is written at his position.
-    fn player(&mut self, slot: usize, position: (i8, i8), code: u8, attribute: u8) {
+    /// `outfield` is the slot of an outfield player, 0 for a goalkeeper: kept with the cell for the style.
+    fn player(&mut self, slot: usize, position: (i8, i8), code: u8, attribute: u8, outfield: u8) {
         if let Some(previous) = self.players[slot - 1].filter(|&p| p != position) {
             if let Some(at) = cell_of(previous) {
                 self.write(at, 0);
@@ -111,7 +112,7 @@ impl Pitch {
         }
         self.players[slot - 1] = Some(position);
         if let Some(at) = cell_of(position) {
-            self.write(at, u16::from_le_bytes([code, attribute]));
+            self.write(at, u32::from_le_bytes([code, attribute, outfield, 0]));
         }
     }
 
@@ -126,7 +127,7 @@ impl Pitch {
         }
         self.ball = Some(position);
         if let Some(at) = cell_of(position).filter(|&at| self.cells[at] == 0) {
-            self.write(at, u16::from_le_bytes([ball.code, ball.attribute]));
+            self.write(at, u32::from_le_bytes([ball.code, ball.attribute, 0, 0]));
         }
     }
 
@@ -135,7 +136,7 @@ impl Pitch {
         let position = (new.row, new.column);
         if let Some(old) = self.officials[which].map(|f| (f.row, f.column)) {
             if let Some(at) = cell_of(old).filter(|_| old != position) {
-                let [code, attribute] = self.cells[at].to_le_bytes();
+                let [code, attribute, ..] = self.cells[at].to_le_bytes();
                 if attribute == 5
                     || matches!((code, attribute), (0xFE, 0x0E | 0x0C) | (0xAE | 0xAF, 0x0E))
                 {
@@ -145,7 +146,7 @@ impl Pitch {
         }
         self.officials[which] = Some(new);
         if let Some(at) = cell_of(position) {
-            self.write(at, u16::from_le_bytes([new.code, new.attribute]));
+            self.write(at, u32::from_le_bytes([new.code, new.attribute, 0, 0]));
         }
     }
 
@@ -177,7 +178,7 @@ pub struct Match {
     /// The step the penalty shoot-out begins at, when the match has one.
     pub shootout: Option<usize>,
     /// The pitch before every `EVERY`th step.
-    frames: Vec<Vec<u16>>,
+    frames: Vec<Vec<u32>>,
     pitch: Pitch,
 }
 
@@ -191,6 +192,7 @@ const AWAY: Figure = Figure {
     column: WAITING.1,
     code: 0,
     attribute: 0,
+    slot: 0,
 };
 
 /// [confirmed: F638 §6.3, F261 item 4] the ball: 09h while its flag `+0Eh` says it is in the air and `0B3F`'s number is
@@ -204,6 +206,7 @@ fn ball_at(row: i8, column: i8, airborne: bool, [vx, vy, t]: [u16; 3]) -> Figure
         column,
         code: if airborne && speed > 2 { 9 } else { 7 },
         attribute: 0x0F,
+        slot: 0,
     }
 }
 
@@ -271,8 +274,8 @@ impl Match {
     }
 
     /// One player's turn: his record and the ball's (`DS:CCEF + 25 slot`, `DS:CF46`). [confirmed: F638 §6.2] slots 1-11
-    /// are side 1, 12-22 side 0, and 1 and 12 the goalkeepers, who show as the face (02h with the ball); [designed: owner,
-    /// 2026-11-08, original-style numbers] the others show as the original's numbers style, `2Fh + (slot - 1) mod 11`.
+    /// are side 1, 12-22 side 0, and 1 and 12 the goalkeepers, who show as the face (02h with the ball); the others show
+    /// by the view's [`Style`].
     fn turn(&mut self, tick: usize, slot: u8, actor: u8, player: &[u8; 25], ball: &[u8; 15]) {
         self.pitch.pass_of(tick);
         self.pitch.actor = actor;
@@ -280,14 +283,21 @@ impl Match {
         if (1..=22).contains(&slot_at) {
             let keeper = slot == 1 || slot == 12;
             let side = usize::from(slot <= 11);
+            // the record's own character is what the game drew in the style the save holds (the running figure)
             let code = if keeper {
                 1 + u8::from(actor == slot)
             } else {
-                0x2F + (slot - 1) % 11
+                player[4]
             };
             let attribute = self.start.sides[side].kit[usize::from(keeper)];
-            self.pitch
-                .player(slot_at, (player[0] as i8, player[1] as i8), code, attribute);
+            let outfield = if keeper { 0 } else { slot };
+            self.pitch.player(
+                slot_at,
+                (player[0] as i8, player[1] as i8),
+                code,
+                attribute,
+                outfield,
+            );
         }
         let speed = [7, 9, 11].map(|at| u16::from_le_bytes([ball[at], ball[at + 1]]));
         self.pitch
@@ -304,6 +314,7 @@ impl Match {
             column: r[1] as i8,
             code: r[4],
             attribute: r[5],
+            slot: 0,
         };
         for (k, record) in officials.iter().enumerate() {
             let official = figure(record);
@@ -313,7 +324,9 @@ impl Match {
             // [confirmed: F638 §6.4, `093F`] one put away leaves the background where it waits
             if (official.row, official.column) == WAITING {
                 self.pitch.official(k, AWAY);
-                if let Some(at) = cell_of(WAITING).filter(|&at| self.pitch.cells[at] >> 8 == 5) {
+                if let Some(at) =
+                    cell_of(WAITING).filter(|&at| self.pitch.cells[at].to_le_bytes()[1] == 5)
+                {
                     self.pitch.write(at, 0);
                 }
             } else {
@@ -348,7 +361,7 @@ impl Match {
     }
 
     /// The pitch as it stands after the step `at`.
-    fn pitch_at(&self, at: usize) -> Vec<u16> {
+    fn pitch_at(&self, at: usize) -> Vec<u32> {
         let from = at / EVERY * EVERY;
         let mut cells = self
             .frames
@@ -375,6 +388,7 @@ impl Match {
 
     /// The view of step `at`. `competition`, `attendance` and `speed` are not told by the week's telling.
     pub fn view(&self, at: usize, competition: &[u8], attendance: i32, speed: u8) -> View {
+        // the style is the caller's: numbers unless it says otherwise
         let at = at.min(self.steps.len().saturating_sub(1));
         let step = &self.steps[at];
         let [first, second] = &self.start.sides;
@@ -388,18 +402,20 @@ impl Match {
             clock: step.clock,
             lines: self.lines[step.said.saturating_sub(3)..step.said].to_vec(),
             speed,
+            style: Style::default(),
             figures: self
                 .pitch_at(at)
                 .iter()
                 .enumerate()
                 .filter(|(_, &value)| value != 0)
                 .map(|(cell, &value)| {
-                    let [code, attribute] = value.to_le_bytes();
+                    let [code, attribute, slot, _] = value.to_le_bytes();
                     Figure {
                         row: (cell / 80 + 1) as i8 - 15,
                         column: (cell % 80 + 1) as i8 - 40,
                         code,
                         attribute,
+                        slot,
                     }
                 })
                 .collect(),
@@ -409,7 +425,7 @@ impl Match {
 }
 
 /// The changes of `steps`, made to a pitch.
-fn apply(cells: &mut [u16], steps: &[Step]) {
+fn apply(cells: &mut [u32], steps: &[Step]) {
     for step in steps {
         for &(at, value) in &step.delta {
             cells[usize::from(at)] = value;
@@ -438,6 +454,7 @@ pub struct Playback {
     pub labels: Vec<(Vec<u8>, i32)>,
     pub which: usize,
     pub at: usize,
+    pub style: Style,
 }
 
 impl Playback {
@@ -447,6 +464,7 @@ impl Playback {
             labels,
             which: 0,
             at: 0,
+            style: Style::default(),
         })
     }
     fn last(&self) -> usize {
@@ -476,7 +494,10 @@ impl Playback {
             .labels
             .get(self.which)
             .map_or((&[][..], 0), |(c, a)| (c.as_slice(), *a));
-        self.matches[self.which].view(self.at, competition, attendance, speed)
+        View {
+            style: self.style,
+            ..self.matches[self.which].view(self.at, competition, attendance, speed)
+        }
     }
 }
 

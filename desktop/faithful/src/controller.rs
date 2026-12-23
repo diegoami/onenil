@@ -833,6 +833,12 @@ impl Controller {
             match key {
                 Key::Right => self.speed = self.speed.saturating_add(1).min(24),
                 Key::Left => self.speed = self.speed.saturating_sub(1).max(1),
+                // [confirmed: F638 §6.2, the board's "display" keys; F647] how the players show
+                Key::Up | Key::Down => {
+                    if let Some(shown) = self.watched.as_mut() {
+                        shown.style = shown.style.turned(if key == Key::Down { 1 } else { 3 });
+                    }
+                }
                 Key::Enter | Key::Escape => {
                     if !self.watched.as_mut().is_some_and(|shown| shown.leave()) {
                         self.watched = None;
