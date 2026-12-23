@@ -17,6 +17,11 @@ fn half() -> (String, Vec<u8>, Vec<u8>, String) {
     let mut ds = vec![0u8; 0x10000];
     ds[0xD0B8] = 1; // the clock runs
     ds[0xD0AE] = 3; // ticks left
+    for k in 1..=22usize {
+        ds[0x0B17 + k] = k as u8; // the order of the turns
+    }
+    ds[0xCCEF + 25 * 5] = 9; // a byte of one player's record
+    ds[0xCF2E] = 7; // and of a linesman's
     let mut rng = guest_rng();
     rng.attach_trace();
     let result = generated::run(&mut world, &mut ds, &mut rng, Entry::Half);
@@ -52,6 +57,21 @@ fn a_shown_half_is_told_tick_by_tick_and_runs_as_it_does_unwatched() {
         })
         .collect();
     assert_eq!(left.last(), Some(&0));
+    let turns: Vec<(usize, u8, u8)> = seen
+        .iter()
+        .filter_map(|m| match m {
+            Moment::Seen(Seen::Turn {
+                tick, slot, player, ..
+            }) => Some((*tick, *slot, player[0])),
+            _ => None,
+        })
+        .collect();
+    let slots: Vec<u8> = turns.iter().filter(|t| t.0 == 1).map(|t| t.1).collect();
+    assert_eq!(slots, (1..=22).collect::<Vec<u8>>());
+    assert_eq!(turns.len(), 3 * 22);
+    assert!(seen
+        .iter()
+        .any(|m| matches!(m, Moment::Seen(Seen::Officials { .. }))));
     // the half's end is queued (`0F94`, code 0x40) in its tick
     assert!(seen.iter().any(|m| matches!(
         m,
@@ -208,6 +228,41 @@ fn check_matches(m: &Machine, seen: &[Moment], goals: &[(u8, u16)], subs: &[(u16
         }
     }
     assert_eq!(substitutions, subs);
+    let mut marks = std::collections::BTreeMap::new();
+    let (mut passes, mut full, mut turns) = (0, 0, Vec::new());
+    for moment in seen {
+        match moment {
+            Moment::Seen(Seen::Turn { slot, .. }) => turns.push(*slot),
+            Moment::Seen(Seen::Tick { .. }) => {
+                passes += 1;
+                full += usize::from(turns.len() == 22);
+                let mut distinct = turns.clone();
+                distinct.sort_unstable();
+                distinct.dedup();
+                assert_eq!(distinct.len(), turns.len(), "one turn a player in a pass");
+                turns.clear();
+            }
+            Moment::Seen(Seen::Officials { mark, .. }) => {
+                *marks.entry((mark[4], mark[5])).or_insert(0) += 1;
+            }
+            Moment::Seen(Seen::Event { code, .. }) if [50, 51].contains(code) => {
+                *marks.entry((0, *code)).or_insert(0) += 1;
+            }
+            _ => {}
+        }
+    }
+    assert!(passes > 3000 && full == passes, "22 turns in every pass");
+    // the mark's character and colour (F638 §6.4): a card (FEh) yellow or red exactly when a man is booked or sent off
+    assert_eq!(
+        marks.contains_key(&(0xFE, 0x0E)),
+        marks.contains_key(&(0, 50))
+    );
+    assert_eq!(
+        marks.contains_key(&(0xFE, 0x0C)),
+        marks.contains_key(&(0, 51))
+    );
+    // and a linesman's flag, to one side or the other
+    assert!(marks.contains_key(&(0xAE, 0x0E)) && marks.contains_key(&(0xAF, 0x0E)));
     for end in ends {
         for side in 0..2u8 {
             let listed = end.goals.iter().filter(|g| g.side == side).count();

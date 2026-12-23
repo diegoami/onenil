@@ -308,7 +308,7 @@ impl Controller {
             Key::Escape => self.leave_past(cursor),
             Key::Enter => match row {
                 1 => {
-                    self.league_division = 0;
+                    self.league_division = self.opening_table();
                     self.screen = Screen::LeagueTables;
                 }
                 4 => self.open_statistics(),
