@@ -3,7 +3,7 @@
 //! Sound countdown/ISR phase ownership:main amendment8fdce1d and
 //! records/T37/presentation-clock-boundary-r0001.json.
 use super::compiled::Cpu;
-use super::native::{Key, Poll};
+use super::native::{At, Key, Poll};
 pub(super) fn commentary_display(c: &mut Cpu) -> Result<(), String> {
     c.ret(false, 6)
 }
@@ -27,6 +27,16 @@ fn sound_request(c: &mut Cpu, burst: bool) -> Result<(), String> {
 /// `18 * DS:E0DA * n` ticks, writing only its own locals: with no key, time passes and no draw or state but the clock
 /// changes. [designed] The season machine has neither key nor clock, so on its path the call returns at once.
 pub(super) fn delay_wait(c: &mut Cpu) -> Result<(), String> {
+    // [confirmed: F636 §1, F637, the listing `6AF9`-`6B0E`] the offered substitution's notice: a key that comes while it
+    // waits is left in the program's queue (`DS:DE8E`, `DE90`) for the poll that follows; [designed] the source is asked
+    // once, as the wait starts
+    if c.call_chain().last() == Some(&(0x0AB9, 0x6AFE)) {
+        if let Some(key) = poll(c, At::Notice)? {
+            let ds = c.r[11];
+            c.write(ds, 0xDE90, 16, key.code())?;
+            c.write(ds, 0xDE8E, 16, 1)?;
+        }
+    }
     c.ret(true, 2)
 }
 pub(super) fn sound_delay(c: &mut Cpu) -> Result<(), String> {
@@ -46,7 +56,7 @@ pub(super) fn neutral_watch_input(c: &mut Cpu) -> Result<(), String> {
     c.presentation
         .push(serde_json::json!({"site":"0AB9:78B7","kind":"speed_status","speed":speed}));
     // [confirmed: F447, F634 §1, `7916`] the poll: a waiting key is read and acted on, else `DB68` when it is pending
-    if let Some(key) = poll(c)? {
+    if let Some(key) = poll(c, At::Play)? {
         act(c, key)?;
     } else if c.read(ds, 0xD1CC, 8)? != 0
         && c.read(ds, 0xD074, 8)? == 0
@@ -69,7 +79,7 @@ pub(super) fn neutral_watch_input(c: &mut Cpu) -> Result<(), String> {
 }
 
 /// The key the human gives at this poll, if any (no source: none).
-fn poll(c: &mut Cpu) -> Result<Option<Key>, String> {
+fn poll(c: &mut Cpu, at: At) -> Result<Option<Key>, String> {
     let Some(keys) = c.keys.clone() else {
         return Ok(None);
     };
@@ -78,7 +88,7 @@ fn poll(c: &mut Cpu) -> Result<Option<Key>, String> {
         tick: c.watch_tick,
         remaining: c.peek(ds, 0xD0AE, 16)?,
         score: [c.peek(ds, 0xD0C4, 8)? as u8, c.peek(ds, 0xD0C5, 8)? as u8],
-        screen: c.in_screen,
+        at,
     };
     let mut source = keys.lock().map_err(|_| "the key source panicked")?;
     Ok(source(poll))
@@ -490,10 +500,14 @@ pub(super) fn menu_fixture_title(c: &mut Cpu) -> Result<(), String> {
 // [designed] Reference controller uses the original harness's PLAY GAME intent:
 // option3 at sourceD8A2/D8A6. No keys are supplied during watched gameplay ticks.
 pub(super) fn continue_menu_key(c: &mut Cpu) -> Result<(), String> {
-    if c.in_screen {
+    let chain = c.call_chain();
+    // [designed: T252] with a key source, the team screen's waits are the human's: opened from a key point (`in_screen`),
+    // or by the stoppage (`6B2F`'s call at `6BC6`), and the notice's read of its queued key (`6B07`)
+    if c.keys.is_some()
+        && (c.in_screen || chain.contains(&(0x0AB9, 0x6BC9)) || chain.contains(&(0x0AB9, 0x6B0C)))
+    {
         return screen_key(c);
     }
-    let chain = c.call_chain();
     let halftime = chain.ends_with(&[(0x0AB9, 0xD81C), (0x232A, 0x0FA6), (0x232A, 0x09A3)]);
     let players = chain.ends_with(&[(0x0AB9, 0xCE3D), (0x232A, 0x09A3)]);
     let final_screen = chain.ends_with(&[(0x0AB9, 0xE1C4), (0x232A, 0x09A3)])
@@ -591,7 +605,9 @@ fn screen_key(c: &mut Cpu) -> Result<(), String> {
         c.write(ds, 0xDE8E, 16, held - 1)?;
         code
     } else {
-        poll(c)?.ok_or("the team screen waits for a key")?.code()
+        poll(c, At::Screen)?
+            .ok_or("the team screen waits for a key")?
+            .code()
     };
     c.pc = (0x24BC, 0x0C48);
     c.write(ds, 0xDE88, 16, code)?;

@@ -97,8 +97,18 @@ pub struct Poll {
     pub remaining: u16,
     /// The live goals `DS:D0C4`, `D0C5`.
     pub score: [u8; 2],
-    /// The team screen is open and waits: the key is its (`0AB9:D5D6` and its lists).
-    pub screen: bool,
+    pub at: At,
+}
+
+/// Where the key is asked for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum At {
+    /// The poll in play (`0AB9:7916`); no key goes on.
+    Play,
+    /// The team screen waits (`0AB9:D5D6` and its lists): it needs a key.
+    Screen,
+    /// The timed notice of an offered substitution (`0AB9:6A7A`); no key lets it pass.
+    Notice,
 }
 
 /// [designed: T252] Asked at every key point; `None` is no key. It may block: the match waits.

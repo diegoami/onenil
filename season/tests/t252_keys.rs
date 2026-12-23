@@ -3,7 +3,7 @@ use onenil_campaign::exe::Exe;
 use onenil_campaign::guest::Region;
 use onenil_campaign::world::League;
 use onenil_season::machine::Machine;
-use onenil_season::watch::{keys, Key, KeyPoint};
+use onenil_season::watch::{keys, At, Key, KeyPoint};
 use onenil_season::week::blank_world;
 use onenil_season::week::generated::{self, Entry};
 use onenil_season::{guest_rng, Inputs, Unported};
@@ -169,7 +169,7 @@ fn screened(dir: &Path, open: usize, screen: &[Key]) -> Screened {
     let queue = left.clone();
     keys(
         move |point| {
-            if point.poll.screen {
+            if point.poll.at == At::Screen {
                 queue.lock().unwrap().pop_front()
             } else {
                 (point.n == open).then_some(Key::Esc)
@@ -233,4 +233,71 @@ fn the_team_screen_in_play_leaves_the_match_alone_unless_a_tactic_changes() {
     let changed: Vec<usize> = (0..11).filter(|&k| own.own[k] != none.own[k]).collect();
     assert_eq!(changed, [1]);
     assert_ne!(own.draws, none.draws);
+}
+
+/// Week 1 with a substitution asked for on the squad screen at poll 100, `answer` at the first notice and then `swap`'s
+/// keys: the draws, the club's twenty squad words and the notices offered.
+fn substitution(dir: &Path, answer: Option<Key>, swap: &[Key]) -> (usize, Vec<u16>, usize) {
+    use Key::{Esc, Return, Space};
+    let save = std::fs::read(dir.join("SAVE1.1-0")).unwrap();
+    let league = League::load(dir.join("ENGL-95.DAT")).unwrap();
+    let exe = Arc::new(Exe::load(dir.join("1-0.EXE")).unwrap());
+    let mut m = Machine::load(exe, league, save).unwrap();
+    m.world.set_u8(Region::State, 0xF2, 1); // Watch match on
+    let mut rng = guest_rng();
+    rng.attach_trace();
+    let mut screen: VecDeque<Key> = [&[Space, Return, Esc, Return][..], swap]
+        .concat()
+        .into_iter()
+        .collect();
+    let notices = Arc::new(Mutex::new(0));
+    let count = notices.clone();
+    keys(
+        move |point| match point.poll.at {
+            At::Play => (point.n == 100).then_some(Esc),
+            At::Screen => screen.pop_front(),
+            At::Notice => {
+                let mut n = count.lock().unwrap();
+                *n += 1;
+                answer.filter(|_| *n == 1)
+            }
+        },
+        || m.advance(&mut rng, &Inputs::default()),
+    )
+    .unwrap();
+    let at = 62 * (usize::from(m.world.u8(Region::HumanClubs, 0)) - 1);
+    let squad = (0..20)
+        .map(|k| m.world.u16(Region::Clubs62, at + 2 * k))
+        .collect();
+    let offered = *notices.lock().unwrap();
+    (rng.take_trace().unwrap().len(), squad, offered)
+}
+
+/// [confirmed: archaeology F634 §3, F636 §1 (a request draws nothing; with no key or Escape at the notice no screen
+/// opens and it is offered again; a swap exchanges the two places and the match goes another way)]
+#[test]
+fn a_substitution_is_asked_for_offered_at_a_stoppage_and_made() {
+    let Some(root) = originals() else {
+        eprintln!("skipped: no One-Nil96 originals");
+        return;
+    };
+    let dir = root.join("One-Nil96");
+    use Key::{Down, Esc, Return, Space};
+    let (draws, squad, offered) = substitution(&dir, None, &[]);
+    assert_eq!(draws, 176_134);
+    assert!(offered > 1, "offered again at each stoppage");
+    let (same, unchanged, _) = substitution(&dir, Some(Esc), &[]);
+    assert_eq!((same, &unchanged), (draws, &squad));
+    // Space, ten Downs, Return, Down, Return: places 11 and 12
+    let mut swap = vec![Space];
+    swap.extend([Down; 10]);
+    swap.extend([Return, Down, Return, Esc, Return]);
+    let (other, after, offered) = substitution(&dir, Some(Return), &swap);
+    assert_eq!(offered, 1, "made, so not offered again");
+    assert_ne!(other, draws);
+    assert_ne!(after[..11], squad[..11]);
+    assert!(
+        after[..11].contains(&squad[11]),
+        "the first substitute came on"
+    );
 }
