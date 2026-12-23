@@ -331,3 +331,7 @@ are worth starting in archaeology now, beside Gate A.
   human watches a match and acts in it where the original lets them: tactics and strategy, substitutions, the
   set-piece taker, the kick order (T249, T250, T252, T253). The human's side never changes its strategy by itself
   after a goal: an option for that was mentioned and is not decided.
+- **O15** [designed: owner, 2026-12-23] **A line-up the original still refuses after O8.** O8 replaces who cannot play and
+  doesn't look at positions, so `0AB9:D29E` can refuse its result. A native test season then gets a declared pick for
+  that week, as a player would make it at the screen, named in its record. It is no general rule and no change to O8;
+  in the played game the player picks. First met in the watched career's week 26 (T210).
