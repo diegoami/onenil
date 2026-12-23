@@ -134,7 +134,7 @@ with tempfile.TemporaryDirectory(prefix='onenil-t250-') as tmp:
             end = wait(lambda s: s['screen'] == 'Watched' and s['watched']['at'] == s['watched']['steps'] - 1, 'full time', 300)
             step(f'week-{week}-full-time', lambda s: s['screen'] == 'Watched' and s['watched']['at'] == s['watched']['steps'] - 1)
             shot(f'3-week-{week}-full-time')
-            matches.append(dict(week=week, passes=end['watched']['steps'], score=end['watched']['score'], clock=end['watched']['clock'],
+            matches.append(dict(week=week, steps=end['watched']['steps'], score=end['watched']['score'], clock=end['watched']['clock'],
                                 lines=end['watched']['lines']))
             key('Return')
             step(f'week-{week}-menu', lambda s: s['screen'] == 'Main' and f'now week {week}.' in s['message'])
