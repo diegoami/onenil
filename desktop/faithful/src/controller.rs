@@ -25,6 +25,7 @@ pub enum Screen {
     WeekResults,
     /// [designed:T200] The loaded game's weekly fixtures (`1B55:42D7`).
     WeekFixtures,
+    WeekStatement,
     Pitch,
     History,
     Bench,
@@ -446,6 +447,22 @@ impl Controller {
                 usize::from(world.division(world.managed_club()).min(4))
             }
             _ => 0,
+        }
+    }
+    /// [confirmed: F643] the statement of a loaded original game. Leaving it counts down a week of stadium work (`2DB9`),
+    /// which the engine has not yet: with work in progress the screen says so instead of opening.
+    fn open_statement(&mut self) {
+        let Some(world) = self.editor.campaign.world() else {
+            return;
+        };
+        if self.original.is_none() || world.managed_club() == 0 {
+            return;
+        }
+        match crate::original_screen::stadium_work(world) {
+            Some(0) => self.screen = Screen::WeekStatement,
+            _ => {
+                self.message = "Cash flow during stadium work is not in the window yet.".into();
+            }
         }
     }
     /// [designed:T200] A loaded world whose manager of the turn has no club.
@@ -913,10 +930,14 @@ impl Controller {
                 }
                 Key::Enter
                     if self.editor.campaign.is_original_world()
-                        && ![1, 6, 7, 11, 15].contains(&self.menu) =>
+                        && ![1, 6, 7, 11, 15, 16].contains(&self.menu) =>
                 {
                     self.message = "This seeded/captured route is unavailable for the loaded original world in T165."
                         .into();
+                }
+                // [confirmed: F643] the menu's Cashflow, row 18
+                Key::Enter if self.editor.campaign.is_original_world() && self.menu == 16 => {
+                    self.open_statement()
                 }
                 Key::Enter if self.menu == 0 => {
                     self.exhibition = false;
@@ -1186,6 +1207,13 @@ impl Controller {
                 let (mut cursor, mut top) = self.fixtures_at;
                 crate::original_screen::navigate(&mut cursor, &mut top, step, 16, count);
                 self.fixtures_at = (cursor, top);
+            }
+            // [confirmed: F643] every key leaves; Insert also opens the stadium work, which the window has not
+            Screen::WeekStatement => {
+                self.screen = Screen::Main;
+                if key == Key::Insert {
+                    self.message = "Buying seats is not in the window yet.".into();
+                }
             }
             // [confirmed: F219 item 3, `232A:0EC4`] the keys step the five divisions, round; Esc leaves
             Screen::WeekResults => match key {

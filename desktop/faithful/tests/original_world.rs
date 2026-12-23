@@ -301,3 +301,48 @@ fn the_table_pages_go_round_in_a_loaded_original_game() {
     app.key(Key::Escape);
     assert_eq!(app.controller.screen, Screen::Main);
 }
+
+/// [confirmed: F643] with the player's executable loaded, the menu's Cashflow opens the statement and any key leaves; with
+/// stadium work in progress it says why it does not open.
+#[test]
+fn cash_flow_opens_from_the_menu_and_any_key_leaves() {
+    let fixture = Fixture::new();
+    fixture.write_world();
+    let mut app = loaded(&fixture);
+    app.controller.original = Some(onenil_desktop::controller::Original {
+        exe: std::sync::Arc::new(onenil_campaign::exe::Exe::synthetic(&[])),
+        colours: [0; 16],
+    });
+    app.controller.menu = 16;
+    for key in [Key::Enter, Key::Escape, Key::Down] {
+        app.key(Key::Enter);
+        assert_eq!(app.controller.screen, Screen::WeekStatement);
+        app.key(key);
+        assert_eq!(app.controller.screen, Screen::Main);
+    }
+    app.key(Key::Enter);
+    app.key(Key::Insert);
+    assert!(
+        app.controller.message.contains("seats"),
+        "{}",
+        app.controller.message
+    );
+    // five weeks of work in the first manager's record (word +2)
+    let (save, _) = fixture.files();
+    let mut bytes = std::fs::read(&save).unwrap();
+    bytes[onenil_campaign::guest::Region::Managers.offset() + 2] = 5;
+    std::fs::write(&save, bytes).unwrap();
+    let mut app = loaded(&fixture);
+    app.controller.original = Some(onenil_desktop::controller::Original {
+        exe: std::sync::Arc::new(onenil_campaign::exe::Exe::synthetic(&[])),
+        colours: [0; 16],
+    });
+    app.controller.menu = 16;
+    app.key(Key::Enter);
+    assert_eq!(app.controller.screen, Screen::Main);
+    assert!(
+        app.controller.message.contains("stadium"),
+        "{}",
+        app.controller.message
+    );
+}
