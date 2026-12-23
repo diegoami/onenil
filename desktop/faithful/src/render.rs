@@ -1524,6 +1524,20 @@ impl Renderer {
         self.page(&page, &exe.colours);
         true
     }
+    /// [designed:T200] The statement, as the original draws it.
+    fn original_statement(&mut self, c: &Controller) -> bool {
+        if c.screen != Screen::WeekStatement {
+            return false;
+        }
+        let (Some(world), Some(exe)) = (c.editor.campaign.world(), c.original.as_ref()) else {
+            return false;
+        };
+        let Some(page) = crate::original_screen::statement(&exe.exe, world) else {
+            return false;
+        };
+        self.page(&page, &exe.colours);
+        true
+    }
     /// [designed:T200] The league table, as the original draws it.
     fn original_table(&mut self, c: &Controller) -> bool {
         if c.screen != Screen::LeagueTables {
@@ -1578,6 +1592,7 @@ impl Renderer {
     pub fn draw(&mut self, c: &Controller) {
         if self.original_fixtures(c)
             || self.original_table(c)
+            || self.original_statement(c)
             || self.original_news(c)
             || self.original_results(c)
             || self.original_main(c)
@@ -1585,6 +1600,10 @@ impl Renderer {
             return;
         }
         match c.screen {
+            // drawn above from the player's own files
+            Screen::WeekStatement => {
+                self.text(0, 24, "Cash flow: any key leaves.", TEXT, GROUND, 80)
+            }
             Screen::TransferMarket => self.market_screen(&c.market),
             Screen::Staff => self.staff_screen(&c.staff),
             Screen::OtherTeams => self.other_teams_screen(&c.other_teams),
