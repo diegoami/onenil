@@ -1,0 +1,181 @@
+//! [designed: T249] The shown match as an output of the week.
+use onenil_campaign::exe::Exe;
+use onenil_campaign::guest::Region;
+use onenil_campaign::world::League;
+use onenil_season::machine::Machine;
+use onenil_season::watch::{watch, Moment, Seen};
+use onenil_season::week::generated::{self, Entry};
+use onenil_season::week::{blank_world, menu};
+use onenil_season::{guest_rng, Inputs};
+use sha2::{Digest, Sha256};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+
+/// One half on a blank world whose clock has three ticks to run: what it returns, its draws and its bytes.
+fn half() -> (String, Vec<u8>, Vec<u8>, String) {
+    let mut world = blank_world();
+    let mut ds = vec![0u8; 0x10000];
+    ds[0xD0B8] = 1; // the clock runs
+    ds[0xD0AE] = 3; // ticks left
+    let mut rng = guest_rng();
+    rng.attach_trace();
+    let result = generated::run(&mut world, &mut ds, &mut rng, Entry::Half);
+    let draws = format!("{:?}", rng.take_trace());
+    (format!("{result:?}"), ds, world.to_save_bytes(), draws)
+}
+
+#[test]
+fn a_shown_half_is_told_tick_by_tick_and_runs_as_it_does_unwatched() {
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let log = seen.clone();
+    let watched = watch(move |m| log.lock().unwrap().push(m), half);
+    assert_eq!(watched, half(), "observing changes nothing");
+    let seen = seen.lock().unwrap();
+    assert_eq!(seen.first(), Some(&Moment::Part(Entry::Half)));
+    let ticks: Vec<usize> = seen
+        .iter()
+        .filter_map(|m| match m {
+            Moment::Seen(Seen::Tick { tick, snapshot, .. }) => {
+                assert_eq!(snapshot["scenes"].as_array().map(Vec::len), Some(22));
+                assert!(snapshot["ball"].is_object());
+                Some(*tick)
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(ticks, [1, 2, 3]);
+    let left: Vec<u64> = seen
+        .iter()
+        .filter_map(|m| match m {
+            Moment::Seen(Seen::Clock { clock, .. }) => clock["remaining"].as_u64(),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(left.last(), Some(&0));
+    // the half's end is queued (`0F94`, code 0x40) in its tick
+    assert!(seen.iter().any(|m| matches!(
+        m,
+        Moment::Seen(Seen::Event {
+            tick: 3,
+            code: 0x40,
+            minute: 3,
+            ..
+        })
+    )));
+    assert!(seen
+        .iter()
+        .any(|m| matches!(m, Moment::Seen(Seen::Mark(mark)) if mark["kind"] == "remaining_time")));
+}
+
+fn originals() -> Option<PathBuf> {
+    std::env::var_os("ONENIL_ORIGINALS")
+        .map(PathBuf::from)
+        .or_else(|| Some(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.cache")))
+        .filter(|p| p.join("One-Nil96/1-0.EXE").is_file())
+}
+
+/// [confirmed: archaeology F160, F473, `runs/T478`] the original's weeks 1-8 with Watch on: draws and image digests,
+/// kept with the observer on; each shown match is told from its kick-off to its end.
+#[test]
+fn the_originals_weeks_keep_their_draws_and_images_under_observation() {
+    let Some(root) = originals() else {
+        eprintln!("skipped: no One-Nil96 originals");
+        return;
+    };
+    let dir = root.join("One-Nil96");
+    let save = std::fs::read(dir.join("SAVE1.1-0")).unwrap();
+    let league = League::load(dir.join("ENGL-95.DAT")).unwrap();
+    let exe = Arc::new(Exe::load(dir.join("1-0.EXE")).unwrap());
+    let mut m = Machine::load(exe, league, save).unwrap();
+    m.world.set_u8(Region::State, 0xF2, 1); // Watch match on
+    let mut rng = guest_rng();
+    // (draws, image digest, the goal lists as (side, scorer): weeks 1-4 as `records/T207/scorers-r0001.json`, weeks
+    // 5-8 [derived: what the run whose draws and image are the original's holds])
+    type Week = (usize, &'static str, &'static [(u8, u16)]);
+    let weeks: [Week; 8] = [
+        (
+            176_134,
+            "f3aa2e4f",
+            &[(0, 329), (0, 325), (0, 329), (0, 330), (1, 2591)],
+        ),
+        (187_221, "c0c3a6a3", &[(0, 2590), (1, 3510)]),
+        (183_207, "cc464890", &[(1, 556), (1, 551), (1, 556)]),
+        (188_948, "7cc8b1ba", &[(0, 976), (1, 2588), (1, 2586)]),
+        (191_146, "859e2bd1", &[(0, 2076)]),
+        (190_003, "e38d6ea5", &[(0, 2590), (0, 2591), (0, 2589)]),
+        (184_506, "4312b769", &[(1, 2588), (1, 2590)]),
+        (188_942, "a462a245", &[(1, 2590), (1, 2585), (1, 2587)]),
+    ];
+    for (draws, image, goals) in weeks {
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let log = seen.clone();
+        rng.attach_trace();
+        watch(
+            move |moment| log.lock().unwrap().push(moment),
+            || m.advance(&mut rng, &Inputs::default()),
+        )
+        .unwrap();
+        assert_eq!(rng.take_trace().unwrap().len(), draws);
+        menu::return_to_menu(&mut m.world);
+        let head: String = Sha256::digest(m.world.to_save_bytes())
+            .iter()
+            .take(4)
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        assert_eq!(head, image);
+        check_matches(&m, &seen.lock().unwrap(), goals);
+    }
+}
+
+/// Every match told is whole, and its score and goal lists agree with each other.
+fn check_matches(m: &Machine, seen: &[Moment], goals: &[(u8, u16)]) {
+    let starts = seen
+        .iter()
+        .filter(|m| matches!(m, Moment::Start(_)))
+        .count();
+    let ends: Vec<_> = seen
+        .iter()
+        .filter_map(|m| match m {
+            Moment::End(end) => Some(end),
+            _ => None,
+        })
+        .collect();
+    assert_eq!((starts, ends.len()), (1, 1));
+    let told: Vec<(u8, u16)> = ends[0].goals.iter().map(|g| (g.side, g.player)).collect();
+    assert_eq!(told, goals);
+    let mut substitutions = 0;
+    if let Some(Moment::Start(start)) = seen.iter().find(|m| matches!(m, Moment::Start(_))) {
+        let ids = |side: usize, range: std::ops::Range<usize>| {
+            start.sides[side].squad[range]
+                .iter()
+                .flatten()
+                .map(|p| p.id)
+                .collect::<Vec<_>>()
+        };
+        let mut on: Vec<u16> = [ids(0, 0..11), ids(1, 0..11)].concat();
+        let bench: Vec<u16> = [ids(0, 11..20), ids(1, 11..20)].concat();
+        for moment in seen {
+            // the announcement's first man goes off, its second comes on
+            if let Moment::Seen(Seen::Mark(mark)) = moment {
+                if mark["kind"] == "replacement_announcement" {
+                    let player = |key: &str| mark[key].as_u64().unwrap() as u16;
+                    let (off, comes) = (player("first_player"), player("second_player"));
+                    let at = on.iter().position(|&p| p == off).expect("he is on");
+                    assert!(bench.contains(&comes) && !on.contains(&comes));
+                    on[at] = comes;
+                    substitutions += 1;
+                }
+            }
+        }
+    }
+    println!("substitutions {substitutions}");
+    for end in ends {
+        for side in 0..2u8 {
+            let listed = end.goals.iter().filter(|g| g.side == side).count();
+            assert_eq!(listed, usize::from(end.score[usize::from(side)]).min(11));
+        }
+        for goal in &end.goals {
+            assert!(goal.player != 0 && !m.world.league().surname(goal.player).is_empty());
+        }
+    }
+}
