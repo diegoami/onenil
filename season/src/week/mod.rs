@@ -197,11 +197,19 @@ pub fn advance(
 const LAST_WEEK: u8 = 0x3A;
 
 /// [confirmed: F523 item 8.7, `01EF:4E71`-`4EAD`] [designed: owner O13] the season's end, after the board in week 58: the
-/// question whether to save the full seasonal information is answered N (so `1B55:7991` is not called), then the clubs'
-/// scores and ranks (`25FD`) and the new season's head (`2CD1`, which leaves the week 0 and counts the season).
-fn season_turn(world: &mut GuestWorld, rng: &mut GameRng, inputs: &Inputs) -> Result<(), Unported> {
+/// question whether to save the full seasonal information (`inputs.answers`, no answer is N; on `Y` the game is saved with
+/// the week byte one lower, F240), then the clubs' scores and ranks (`25FD`) and the new season's head (`2CD1`, which leaves
+/// the week 0 and counts the season). Returns the seasonal game's bytes.
+fn season_turn(
+    world: &mut GuestWorld,
+    rng: &mut GameRng,
+    inputs: &Inputs,
+) -> Result<Option<Vec<u8>>, Unported> {
+    // the file's name is the caller's (`seasonal_name`, from the game's own file name)
+    let seasonal = crate::season_end::history::seasonal_save(world, "", inputs).map(|f| f.bytes);
     crate::season_end::clubs::run(world, rng, inputs)?;
-    crate::season_end::head::run(world, rng, inputs)
+    crate::season_end::head::run(world, rng, inputs)?;
+    Ok(seasonal)
 }
 
 /// [designed: T173] `advance` with the matchday's hooks given: the machine (`Machine::advance`) passes its own
@@ -231,7 +239,7 @@ pub fn advance_with(
         managers::board(world, rng, manager)?;
     }
     if world.u8(Region::State, STATE_WEEK) == LAST_WEEK {
-        season_turn(world, rng, inputs)?;
+        report.seasonal = season_turn(world, rng, inputs)?;
     }
     managers::jobs(world, rng)?;
     awards::run(world, rng, inputs)?;

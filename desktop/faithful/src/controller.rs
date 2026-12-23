@@ -32,6 +32,8 @@ pub enum Screen {
     OtherTeams,
     Statistics,
     TeamHistory,
+    /// [designed:T203] The season's end: the week-58 question and the list of past seasons (`history.rs`).
+    Season,
     Quit,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -106,6 +108,9 @@ pub struct Controller {
     pub load_requested: bool,
     /// [designed:T199] PLAY NEXT GAME asked in a world session; the application runs the native week.
     pub play_week_requested: bool,
+    /// [designed:T203] The season's screens and the answers the next week takes.
+    pub season: crate::history::Season,
+    pub week_answers: Vec<u8>,
     pub load_entries: Vec<String>,
     pub load_index: usize,
     pub game_name: String,
@@ -171,6 +176,8 @@ impl Default for Controller {
             startup_new_requested: false,
             load_requested: false,
             play_week_requested: false,
+            season: Default::default(),
+            week_answers: Vec::new(),
             load_entries: Vec::new(),
             load_index: 0,
             game_name: "SAVE1".into(),
@@ -815,7 +822,12 @@ impl Controller {
                 }
                 // [designed:T199] PLAY NEXT GAME in a world session runs the native week.
                 Key::Enter if self.editor.campaign.is_original_world() && self.menu == 0 => {
-                    self.play_week_requested = true;
+                    if !self.ask_season_end() {
+                        self.play_week_requested = true;
+                    }
+                }
+                Key::Enter if self.editor.campaign.is_original_world() && self.menu == 13 => {
+                    self.open_history()
                 }
                 Key::Enter
                     if self.editor.campaign.is_original_world()
@@ -1430,6 +1442,7 @@ impl Controller {
                 }
                 _ => self.unsupported(),
             },
+            Screen::Season => self.season_key(key),
             Screen::Quit => match key {
                 Key::Y => self.close_requested = true,
                 Key::N | Key::Escape => self.screen = Screen::Main,

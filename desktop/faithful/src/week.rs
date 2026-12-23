@@ -2,7 +2,13 @@
 //! pinned by digest: the one observed week's cash movement, transfer rows and
 //! following fixture. No value here generalises beyond that week.
 use onenil_campaign::{exe::Exe, guest::Region, world::World};
-use onenil_season::{guest_rng, machine::Machine, week::menu, Inputs};
+use onenil_season::{
+    guest_rng,
+    machine::Machine,
+    season_end::history::{seasonal_name, SaveFile},
+    week::menu,
+    Inputs,
+};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
@@ -217,6 +223,22 @@ pub fn play_world_week(
     exe: Option<Exe>,
     carried: Option<&Machine>,
 ) -> Result<(World, Machine), String> {
+    play_world_week_answering(world, exe, carried, Vec::new(), "SAVE1")
+        .map(|(world, machine, _)| (world, machine))
+}
+
+/// A played week: the world, the machine to carry, and the seasonal game when the season ended with a yes (F240).
+pub type Played = (World, Machine, Option<SaveFile>);
+
+/// [designed:T203] [`play_world_week`] with the answers to the week's questions; `game` is the game's name, of which the
+/// seasonal file takes its own.
+pub fn play_world_week_answering(
+    world: &World,
+    exe: Option<Exe>,
+    carried: Option<&Machine>,
+    answers: Vec<u8>,
+    game: &str,
+) -> Result<Played, String> {
     let (first, second) = world.humans();
     if first != 0 && second != 0 {
         return Err(
@@ -243,10 +265,11 @@ pub fn play_world_week(
     machine.world.set_u8(Region::State, WATCH_AT, 0);
     let inputs = Inputs {
         watch_match: false,
-        answers: Vec::new(),
+        answers,
     };
+    let name = seasonal_name(&machine.world, game);
     // the generator's state is the seed word of the image, so each week takes it up where the last one left it
-    machine.advance(&mut guest_rng(), &inputs).map_err(|stop| {
+    let report = machine.advance(&mut guest_rng(), &inputs).map_err(|stop| {
         format!(
             "The week stops at {}, which is not ported yet; nothing changed.",
             stop.0
@@ -255,7 +278,8 @@ pub fn play_world_week(
     // [confirmed: F224 item 8] the game is back at its menu, which has drawn its panel
     menu::return_to_menu(&mut machine.world);
     let next = World::new(machine.world.to_save_bytes(), world.league.clone())?;
-    Ok((next, machine))
+    let seasonal = report.seasonal.map(|bytes| SaveFile { name, bytes });
+    Ok((next, machine, seasonal))
 }
 
 /// [designed:T199] The player's own `1-0.EXE` from the private cache, when there is one.
@@ -278,8 +302,12 @@ pub fn cached_original() -> Option<crate::controller::Original> {
 /// guest image (T166's writer: the 28 blocks in F03's order, which is the image as it stands), through a temporary file and a
 /// rename so a failed write leaves the old file whole. The league file is never written (T166's hazard).
 pub fn write_world_save(world: &World, path: &std::path::Path) -> Result<(), String> {
+    write_game_file(world.save_bytes(), path)
+}
+
+/// [designed:T203] A game file written whole or not at all.
+pub fn write_game_file(bytes: &[u8], path: &std::path::Path) -> Result<(), String> {
     use std::io::Write;
-    let bytes = world.save_bytes();
     let mut temporary = path.as_os_str().to_owned();
     temporary.push(".new");
     let temporary = std::path::PathBuf::from(temporary);

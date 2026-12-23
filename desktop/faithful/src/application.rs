@@ -24,7 +24,14 @@ pub struct Application {
     /// [designed:T199] The week being played off the UI thread.
     week_job: Option<std::thread::JoinHandle<PlayedWeek>>,
 }
-type PlayedWeek = Result<(onenil_campaign::Campaign, onenil_season::machine::Machine), String>;
+type PlayedWeek = Result<
+    (
+        onenil_campaign::Campaign,
+        onenil_season::machine::Machine,
+        Option<onenil_season::season_end::history::SaveFile>,
+    ),
+    String,
+>;
 impl Application {
     pub fn new(root: PathBuf, save_path: PathBuf, load: bool) -> Result<Self, String> {
         Self::new_with_league(root, save_path, load, None)
@@ -333,10 +340,21 @@ impl Application {
         };
         let (world, carried) = (world.clone(), self.carried.clone());
         self.controller.message = "Playing the week ...".into();
+        let answers = std::mem::take(&mut self.controller.week_answers);
+        let game = self.controller.game_name.clone();
         self.week_job = Some(std::thread::spawn(move || {
-            let (world, machine) =
-                crate::week::play_world_week(&world, crate::week::cached_exe(), carried.as_ref())?;
-            Ok((onenil_campaign::Campaign::from_world(world)?, machine))
+            let (world, machine, seasonal) = crate::week::play_world_week_answering(
+                &world,
+                crate::week::cached_exe(),
+                carried.as_ref(),
+                answers,
+                &game,
+            )?;
+            Ok((
+                onenil_campaign::Campaign::from_world(world)?,
+                machine,
+                seasonal,
+            ))
         }));
     }
     /// [designed:T199] A finished week: the world is replaced only by a week that ran to its end.
@@ -351,7 +369,18 @@ impl Application {
             Err("The week failed inside the game's code; nothing changed.".into())
         });
         self.controller.message = match played {
-            Ok((campaign, machine)) => {
+            Ok((campaign, machine, seasonal)) => {
+                // [confirmed: F240] the seasonal game is written beside the game, before the autosave
+                let kept = match seasonal {
+                    Some(file) => {
+                        let path = self.save_path.with_file_name(&file.name);
+                        match crate::week::write_game_file(&file.bytes, &path) {
+                            Ok(()) => format!(" Season kept as {}.", file.name),
+                            Err(e) => format!(" The season could not be kept: {e}"),
+                        }
+                    }
+                    None => String::new(),
+                };
                 self.controller.editor.campaign = campaign;
                 self.carried = Some(machine);
                 let world = self.controller.editor.campaign.world();
@@ -370,7 +399,7 @@ impl Application {
                 };
                 // [designed: owner O10-O13] nobody is asked yet: the answers the week took are said
                 format!(
-                    "Week played, now week {}. Offers answered No; team unchanged.{saved}",
+                    "Week played, now week {}. Offers answered No; team unchanged.{kept}{saved}",
                     week.unwrap_or(0)
                 )
             }

@@ -1511,6 +1511,21 @@ impl Renderer {
         }
     }
     pub fn draw(&mut self, c: &Controller) {
+        // [designed:T203] the season's screens are pages of their own (`history.rs`)
+        if c.screen == Screen::Season {
+            match c.season_page() {
+                Some((page, colours)) => self.page(&page, &colours),
+                None => self.text(
+                    0,
+                    24,
+                    "Your 1-0.EXE and 1-0.PAL are needed here.",
+                    0xFFFFFF,
+                    0,
+                    80,
+                ),
+            }
+            return;
+        }
         if self.original_main(c) {
             return;
         }

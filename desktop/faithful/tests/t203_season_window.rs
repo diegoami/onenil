@@ -1,0 +1,460 @@
+//! T203: the season's end in the window — the week-58 question (F240, F645) and the list of past seasons (F241, F246). The
+//! worlds are made up here, as archaeology `runs/T650/states.py` makes them; the expected digests are composed from the
+//! original's recorded screens (`runs/T650/{question,list,pages}-r0001.json`). The pages are drawn with the player's own
+//! `1-0.EXE` (skipped without it, rule 14).
+use onenil_campaign::{
+    exe::Exe,
+    world::{League, SAVE_SIZE},
+};
+use onenil_desktop::{application::Application, controller::Key, controller::Screen};
+use sha2::{Digest, Sha256};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+const STATE: usize = 144_042;
+const LENGTH: usize = 0x3B;
+const CLUBS: usize = 40;
+
+fn history_at() -> usize {
+    onenil_campaign::guest::Region::Dcbc.range().start
+}
+
+static NEXT: AtomicUsize = AtomicUsize::new(0);
+struct Fixture(PathBuf);
+impl Fixture {
+    fn new() -> Self {
+        let path = std::env::temp_dir().join(format!(
+            "onenil-desktop-t203-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        std::fs::create_dir(&path).unwrap();
+        Self(path)
+    }
+}
+impl Drop for Fixture {
+    fn drop(&mut self) {
+        std::fs::remove_dir_all(&self.0).unwrap();
+    }
+}
+
+fn word(bytes: &mut [u8], at: usize, value: u16) {
+    bytes[at..at + 2].copy_from_slice(&value.to_le_bytes());
+}
+fn text(bytes: &mut [u8], at: usize, value: &str) {
+    bytes[at] = value.len() as u8;
+    bytes[at + 1..at + 1 + value.len()].copy_from_slice(value.as_bytes());
+}
+fn league_bytes() -> Vec<u8> {
+    let pool = b"\0Player";
+    let offsets_at = 16_299 + pool.len();
+    let mut bytes = vec![0; 50_000];
+    bytes[..3].copy_from_slice(b"\x19\xcb\x07");
+    word(&mut bytes, 4, (pool.len() - 1) as u16);
+    for club in 1..=176usize {
+        let name = if club <= CLUBS && club % 4 == 0 {
+            format!("CLUB {club:02}----")
+        } else {
+            format!("CLUB {club:02}")
+        };
+        text(&mut bytes, 118 + 16 * (club - 1), &name);
+    }
+    for (division, letter) in ['A', 'B', 'C', 'D', 'E'].iter().enumerate() {
+        text(&mut bytes, 6 + 16 * division, &format!("DIVISION {letter}"));
+    }
+    bytes[16_299..16_299 + pool.len()].copy_from_slice(pool);
+    for index in 0..3922usize {
+        let offset = match index {
+            0 => 0,
+            1 => 1,
+            _ => 7,
+        };
+        word(&mut bytes, offsets_at + 2 * index, offset);
+    }
+    bytes
+}
+
+/// What a manager's nine bytes of a record hold.
+#[derive(Clone)]
+struct Own {
+    manager: usize,
+    level: u8,
+    place: Option<u8>,
+    club: Option<u8>,
+    rounds: Vec<(usize, u8)>,
+    wins: Vec<usize>,
+}
+impl Default for Own {
+    fn default() -> Self {
+        Own {
+            manager: 1,
+            level: 1,
+            place: None,
+            club: None,
+            rounds: vec![(3, 0), (4, 2)],
+            wins: Vec::new(),
+        }
+    }
+}
+
+/// The history of `runs/T650`.
+#[derive(Clone)]
+struct History {
+    seasons: usize,
+    manager: u8,
+    unplayed: bool,
+    own: Vec<Own>,
+}
+impl History {
+    fn of(seasons: usize) -> Self {
+        History {
+            seasons,
+            manager: 1,
+            unplayed: false,
+            own: Vec::new(),
+        }
+    }
+    fn record(&self, n: usize) -> [u8; LENGTH] {
+        let mut record = [0; LENGTH];
+        for k in [3, 4, 6, 7, 8] {
+            for j in 0..2 {
+                if !self.unplayed {
+                    record[2 * k + j - 6] = (1 + (3 * k + j + n) % CLUBS) as u8;
+                }
+                record[2 * k + j + 6] = (12 + (k + j) % 4) as u8;
+            }
+        }
+        for d in 0..5 {
+            for place in 0..3 {
+                record[0x18 + 3 * d + place] = (1 + (7 * d + 3 * place + n) % CLUBS) as u8;
+            }
+        }
+        word(&mut record, 0x27, (1998 + self.seasons - n) as u16);
+        let default = vec![Own::default()];
+        let own = if self.own.is_empty() {
+            &default
+        } else {
+            &self.own
+        };
+        for entry in own {
+            let at = 0x20 + 9 * entry.manager;
+            record[at..at + 9].fill(0);
+            record[at] = entry.level;
+            record[at + 1] = entry.place.unwrap_or((1 + n % 16) as u8);
+            let club = entry.club.unwrap_or((1 + (n + 9) % CLUBS) as u8);
+            record[at + 2] = club;
+            for &(k, value) in &entry.rounds {
+                // the default League Cup round changes with the season
+                let value = if value == 0 { (1 + n % 4) as u8 } else { value };
+                record[at + k] = value;
+            }
+            for &k in &entry.wins {
+                record[2 * k + 1 - 6] = club;
+            }
+        }
+        record
+    }
+}
+
+fn save_bytes(history: &History, week: u8) -> Vec<u8> {
+    let mut bytes = vec![0; SAVE_SIZE];
+    bytes[..3].copy_from_slice(b"\x19\xcb\x07");
+    bytes[STATE] = week;
+    bytes[STATE + 1] = 1;
+    bytes[STATE + 3] = 1;
+    bytes[STATE + 4] = history.manager;
+    word(&mut bytes, STATE + 5, 1);
+    text(&mut bytes, 159_651, "Boss");
+    bytes[144_577] = 7;
+    for n in 1..=history.seasons {
+        let at = history_at() + LENGTH * (n - 1);
+        bytes[at..at + LENGTH].copy_from_slice(&history.record(n));
+    }
+    bytes
+}
+
+/// The window on a made-up world, the main menu's row standing on `menu`; `None` without the player's executable.
+fn window(history: &History, week: u8, menu: usize) -> Option<(Fixture, Application)> {
+    Exe::find_cached().and_then(|path| Exe::load(path).ok())?;
+    let fixture = Fixture::new();
+    let (save, league) = (fixture.0.join("SAVE1.1-0"), fixture.0.join("ENGL-95.DAT"));
+    std::fs::write(&save, save_bytes(history, week)).unwrap();
+    std::fs::write(&league, league_bytes()).unwrap();
+    assert!(League::new(league_bytes()).is_ok());
+    let mut app =
+        Application::new_with_league(fixture.0.clone(), save, true, Some(league)).unwrap();
+    app.controller.menu = menu;
+    Some((fixture, app))
+}
+
+/// The digest of the whole page: for each cell its number (a word), character and attribute.
+fn page_digest(app: &Application) -> String {
+    let (page, _) = app.controller.season_page().expect("a season screen");
+    let mut body = Vec::new();
+    for (code, attribute) in page.0 {
+        body.extend([code, attribute]);
+    }
+    format!("{:x}", Sha256::digest(&body))[..16].to_string()
+}
+/// The digest of row 25 alone.
+fn row_digest(app: &Application) -> String {
+    let (page, _) = app.controller.season_page().expect("a season screen");
+    let body: Vec<u8> = (1..=80)
+        .flat_map(|column| {
+            let (code, attribute) = page.at(25, column);
+            [code, attribute]
+        })
+        .collect();
+    format!("{:x}", Sha256::digest(&body))[..16].to_string()
+}
+
+fn key(code: u8) -> Key {
+    match code {
+        1 => Key::Escape,
+        2 => Key::Enter,
+        5 => Key::Up,
+        6 => Key::Down,
+        7 => Key::Left,
+        8 => Key::Right,
+        9 => Key::Home,
+        10 => Key::End,
+        11 => Key::PageUp,
+        12 => Key::PageDown,
+        32 => Key::Space,
+        _ => Key::Delete,
+    }
+}
+
+const HISTORY_ROW: usize = 13;
+
+/// Opens the list and presses `keys`, the page before each being `pages`' next.
+fn walk(history: History, keys: &[u8], pages: &[&str]) {
+    let Some((_fixture, mut app)) = window(&history, 4, HISTORY_ROW) else {
+        eprintln!("skipped: no 1-0.EXE");
+        return;
+    };
+    app.key(Key::Enter);
+    assert_eq!(app.controller.screen, Screen::Season);
+    for (i, (&pressed, &page)) in keys.iter().zip(pages).enumerate() {
+        assert_eq!(page_digest(&app), page, "before key {i} ({pressed})");
+        app.key(key(pressed));
+    }
+}
+
+#[test]
+fn the_list_of_one_season_and_of_three() {
+    walk(History::of(1), &[5, 6, 9, 10, 1], &["fbbb2473d2d2f069"; 5]);
+    let (first, second, third) = ("90a7d0760d66222b", "5fb4c5441118c6c9", "c6e25df3f97bc53b");
+    walk(
+        History::of(3),
+        &[6, 6, 6, 5, 10, 9, 8, 7, 12, 11, 88, 32, 1],
+        &[
+            first, second, third, third, second, third, first, second, first, third, first, first,
+            first,
+        ],
+    );
+}
+
+#[test]
+fn the_list_of_thirty_seasons_stops_at_its_ends() {
+    let (newest, oldest) = ("4f79850e3687f471", "7fdaf7c328150461");
+    walk(
+        History::of(30),
+        &[10, 6, 9, 5, 12, 1],
+        &[newest, oldest, oldest, newest, newest, oldest],
+    );
+}
+
+#[test]
+fn what_a_record_can_show() {
+    let own = |level, place, club, rounds: &[(usize, u8)], wins: &[usize]| Own {
+        manager: 1,
+        level,
+        place,
+        club: Some(club),
+        rounds: rounds.to_vec(),
+        wins: wins.to_vec(),
+    };
+    let one = |own: Vec<Own>| History {
+        own,
+        ..History::of(1)
+    };
+    for (name, history, digest) in [
+        (
+            "wins the League Cup and the FA Cup",
+            one(vec![own(0, Some(1), 7, &[(3, 6), (4, 6)], &[3, 4])]),
+            "0c08afc6e3bf12d2",
+        ),
+        (
+            "runner-up, each round of Europe",
+            one(vec![own(
+                0,
+                Some(2),
+                8,
+                &[(3, 6), (4, 1), (6, 5), (7, 9), (8, 7)],
+                &[],
+            )]),
+            "422c1b111352a37d",
+        ),
+        (
+            "wins the three European cups",
+            one(vec![own(0, None, 9, &[(6, 7), (7, 9), (8, 9)], &[6, 7, 8])]),
+            "0bdaaf0e63b5cda8",
+        ),
+        (
+            "rounds 1 to 3 and the quarter final, the fourth division",
+            one(vec![own(
+                4,
+                Some(16),
+                12,
+                &[(3, 1), (4, 2), (6, 1), (7, 3), (8, 5)],
+                &[],
+            )]),
+            "297b9853077a2b32",
+        ),
+        (
+            "the second manager",
+            History {
+                manager: 2,
+                own: vec![
+                    Own {
+                        club: Some(3),
+                        rounds: vec![(3, 1)],
+                        ..Own::default()
+                    },
+                    Own {
+                        manager: 2,
+                        ..own(2, Some(5), 20, &[(4, 4)], &[])
+                    },
+                ],
+                ..History::of(1)
+            },
+            "6d90d547ae451100",
+        ),
+        (
+            "no club of the manager",
+            one(vec![Own {
+                club: Some(0),
+                ..Own::default()
+            }]),
+            "852d1be39443c226",
+        ),
+        (
+            "no cup played",
+            History {
+                unplayed: true,
+                ..one(vec![Own {
+                    rounds: Vec::new(),
+                    ..Own::default()
+                }])
+            },
+            "e38c64b0159c5ec1",
+        ),
+    ] {
+        let Some((_fixture, mut app)) = window(&history, 4, HISTORY_ROW) else {
+            eprintln!("skipped: no 1-0.EXE");
+            return;
+        };
+        app.key(Key::Enter);
+        assert_eq!(page_digest(&app), digest, "{name}");
+    }
+}
+
+#[test]
+fn without_a_complete_season_a_row_says_so_and_any_key_leaves() {
+    for leave in [Key::Enter, Key::Escape] {
+        let Some((_fixture, mut app)) = window(&History::of(0), 4, HISTORY_ROW) else {
+            eprintln!("skipped: no 1-0.EXE");
+            return;
+        };
+        app.key(Key::Enter);
+        assert_eq!(app.controller.screen, Screen::Season);
+        assert_eq!(row_digest(&app), "59b20ca335cba6a6");
+        app.key(leave);
+        assert_eq!(app.controller.screen, Screen::Main);
+    }
+}
+
+#[test]
+fn the_question_of_week_58_is_answered_by_y_n_or_escape() {
+    for (pressed, answer) in [(Key::Y, b'Y'), (Key::N, b'N'), (Key::Escape, b'N')] {
+        let Some((_fixture, mut app)) = window(&History::of(0), 57, 0) else {
+            eprintln!("skipped: no 1-0.EXE");
+            return;
+        };
+        app.key(Key::Enter);
+        assert_eq!(app.controller.screen, Screen::Season);
+        assert!(!app.week_playing(), "the question stands before the week");
+        assert_eq!(row_digest(&app), "b31e94cb9995b15d");
+        for other in [Key::Enter, Key::Space, Key::Up] {
+            app.key(other);
+            assert_eq!(app.controller.screen, Screen::Season, "{other:?}");
+        }
+        app.controller.week_answers.clear();
+        app.controller.key(pressed);
+        assert_eq!(app.controller.week_answers, [answer], "{pressed:?}");
+        assert!(app.controller.play_week_requested);
+        assert_eq!(app.controller.screen, Screen::Main);
+    }
+    // any other week is played at once
+    let Some((_fixture, mut app)) = window(&History::of(0), 56, 0) else {
+        return;
+    };
+    app.key(Key::Enter);
+    assert!(app.week_playing());
+}
+
+/// With the player's files: `saves/post-league30` played in the window to its season's end writes `SAVE1.95`, the file the
+/// original wrote, after `y`, and no file after `n`.
+#[test]
+fn the_window_keeps_the_season_of_post_league30_after_y_and_not_after_n() {
+    let root = std::env::var_os("ONENIL_ORIGINALS")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../.cache"));
+    let (Ok(save), Ok(league), Some(_)) = (
+        std::fs::read(root.join("saves/post-league30/SAVE1.1-0")),
+        std::fs::read(root.join("One-Nil96/ENGL-95.DAT")),
+        Exe::find_cached(),
+    ) else {
+        eprintln!("skipped: no originals under .cache (rule 14)");
+        return;
+    };
+    for (answer, kept) in [(Key::N, false), (Key::Y, true)] {
+        let fixture = Fixture::new();
+        let (path, data) = (fixture.0.join("SAVE1.1-0"), fixture.0.join("ENGL-95.DAT"));
+        std::fs::write(&path, &save).unwrap();
+        std::fs::write(&data, &league).unwrap();
+        let mut app =
+            Application::new_with_league(fixture.0.clone(), path, true, Some(data)).unwrap();
+        app.controller.watch_match = false;
+        let mut asked = false;
+        for _ in 0..4 {
+            app.controller.screen = Screen::Main;
+            app.controller.menu = 0;
+            app.key(Key::Enter);
+            if app.controller.screen == Screen::Season {
+                asked = true;
+                app.key(answer);
+            }
+            while app.week_playing() {
+                std::thread::sleep(std::time::Duration::from_millis(20));
+                app.update();
+            }
+            assert!(
+                app.controller.message.starts_with("Week played"),
+                "{}",
+                app.controller.message
+            );
+            if asked {
+                break;
+            }
+        }
+        assert!(asked, "the season ends within four weeks");
+        let file = std::fs::read(fixture.0.join("SAVE1.95"));
+        assert_eq!(file.is_ok(), kept, "{}", app.controller.message);
+        if let Ok(file) = file {
+            let digest = format!("{:x}", Sha256::digest(&file));
+            assert_eq!(&digest[..16], "d1652e7905bc0243");
+        }
+    }
+}
