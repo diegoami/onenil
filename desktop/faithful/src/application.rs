@@ -28,6 +28,7 @@ type PlayedWeek = Result<
     (
         onenil_campaign::Campaign,
         onenil_season::machine::Machine,
+        Vec<onenil_season::TransferNews>,
         Option<onenil_season::season_end::history::SaveFile>,
     ),
     String,
@@ -346,7 +347,7 @@ impl Application {
         let answers = std::mem::take(&mut self.controller.week_answers);
         let game = self.controller.game_name.clone();
         self.week_job = Some(std::thread::spawn(move || {
-            let (world, machine, seasonal) = crate::week::play_world_week_answering(
+            let (world, machine, news, seasonal) = crate::week::play_world_week_answering(
                 &world,
                 crate::week::cached_exe(),
                 carried.as_ref(),
@@ -356,6 +357,7 @@ impl Application {
             Ok((
                 onenil_campaign::Campaign::from_world(world)?,
                 machine,
+                news,
                 seasonal,
             ))
         }));
@@ -396,7 +398,7 @@ impl Application {
             Err("The week failed inside the game's code; nothing changed.".into())
         });
         self.controller.message = match played {
-            Ok((campaign, machine, seasonal)) => {
+            Ok((campaign, machine, news, seasonal)) => {
                 // [confirmed: F240] the seasonal game is written beside the game, before the autosave
                 let kept = match seasonal {
                     Some(file) => {
@@ -408,6 +410,11 @@ impl Application {
                     }
                     None => String::new(),
                 };
+                // [confirmed: F220 item 5] with a transfer the news page is shown and waits for a key
+                if !news.is_empty() && self.controller.original.is_some() {
+                    self.controller.news = news;
+                    self.controller.screen = Screen::WeekNews;
+                }
                 self.controller.editor.campaign = campaign;
                 self.carried = Some(machine);
                 let world = self.controller.editor.campaign.world();

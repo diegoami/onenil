@@ -7,7 +7,7 @@ use onenil_season::{
     machine::Machine,
     season_end::history::{seasonal_name, SaveFile},
     week::menu,
-    Inputs,
+    Inputs, TransferNews,
 };
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
@@ -222,13 +222,14 @@ pub fn play_world_week(
     world: &World,
     exe: Option<Exe>,
     carried: Option<&Machine>,
-) -> Result<(World, Machine), String> {
+) -> Result<(World, Machine, Vec<TransferNews>), String> {
     play_world_week_answering(world, exe, carried, Vec::new(), "SAVE1")
-        .map(|(world, machine, _)| (world, machine))
+        .map(|(world, machine, news, _)| (world, machine, news))
 }
 
-/// A played week: the world, the machine to carry, and the seasonal game when the season ended with a yes (F240).
-pub type Played = (World, Machine, Option<SaveFile>);
+/// A played week: the world, the machine to carry, the week's transfer news, and the seasonal game when the season ended with
+/// a yes (F240).
+pub type Played = (World, Machine, Vec<TransferNews>, Option<SaveFile>);
 
 /// [designed:T203] [`play_world_week`] with the answers to the week's questions; `game` is the game's name, of which the
 /// seasonal file takes its own.
@@ -279,7 +280,7 @@ pub fn play_world_week_answering(
     menu::return_to_menu(&mut machine.world);
     let next = World::new(machine.world.to_save_bytes(), world.league.clone())?;
     let seasonal = report.seasonal.map(|bytes| SaveFile { name, bytes });
-    Ok((next, machine, seasonal))
+    Ok((next, machine, report.news, seasonal))
 }
 
 /// [designed:T199] The player's own `1-0.EXE` from the private cache, when there is one.

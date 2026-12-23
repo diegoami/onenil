@@ -1510,6 +1510,36 @@ impl Renderer {
             );
         }
     }
+    /// [designed:T200] The week's transfer news, as the original draws it.
+    fn original_news(&mut self, c: &Controller) -> bool {
+        if c.screen != Screen::WeekNews {
+            return false;
+        }
+        let (Some(world), Some(exe)) = (c.editor.campaign.world(), c.original.as_ref()) else {
+            return false;
+        };
+        let Some(page) = crate::original_screen::transfer_news(&exe.exe, world, &c.news) else {
+            return false;
+        };
+        self.page(&page, &exe.colours);
+        true
+    }
+    /// [designed:T200] The league results, as the original draws them.
+    fn original_results(&mut self, c: &Controller) -> bool {
+        if c.screen != Screen::WeekResults {
+            return false;
+        }
+        let (Some(world), Some(exe)) = (c.editor.campaign.world(), c.original.as_ref()) else {
+            return false;
+        };
+        let Some(page) =
+            crate::original_screen::league_results(&exe.exe, world, world.week(), c.results_league)
+        else {
+            return false;
+        };
+        self.page(&page, &exe.colours);
+        true
+    }
     pub fn draw(&mut self, c: &Controller) {
         // [designed:T203] the season's screens are pages of their own (`history.rs`)
         if c.screen == Screen::Season {
@@ -1529,7 +1559,7 @@ impl Renderer {
             }
             return;
         }
-        if self.original_main(c) {
+        if self.original_news(c) || self.original_results(c) || self.original_main(c) {
             return;
         }
         match c.screen {
@@ -1768,6 +1798,9 @@ impl Renderer {
             Screen::LeagueResults => {
                 self.played_results(&c);
             }
+            // drawn by `original_news`, which a session with news always satisfies
+            Screen::WeekNews => self.text(0, 24, "Transfer news: any key.", TEXT, GROUND, 80),
+            Screen::WeekResults => self.text(0, 24, "League results: Esc.", TEXT, GROUND, 80),
             Screen::Main | Screen::Configuration | Screen::Quit => {
                 self.sheet("main");
                 self.team_panel(c);

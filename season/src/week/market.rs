@@ -6,11 +6,11 @@
 //! [confirmed: F191, `runs/T194`] the seller's three best-player records (`6447`).
 //!
 //! The sale list is `contracts::weekly_pass`'s return value (T178): its home is T240's `Machine` (`DS:D686`,
-//! `DS:D1DA`); that move is a follow-up. The human side (`06E8:36EA`) and the news page (`346F`, the rows are data
-//! for the screen, F220) are not ported here.
+//! `DS:D1DA`); that move is a follow-up. The human side (`06E8:36EA`) is not ported here. The news page's lines (`346F`, F220) are
+//! returned as data for the screen.
 use super::contracts;
 use super::new_players::{self, Tables as PlayerTables};
-use crate::{GameRng, Inputs, Unported};
+use crate::{GameRng, Inputs, TransferNews, Unported};
 use onenil_campaign::guest::{GuestWorld, LeagueRegion, Region};
 
 /// The task that ports this file.
@@ -316,7 +316,7 @@ pub fn sell(
 
 /// The market step: the contracts pass builds the list (`01EF:01B2`), then each listed player is offered (`06E8:3A1D`).
 pub fn run(world: &mut GuestWorld, rng: &mut GameRng, inputs: &Inputs) -> Result<(), Unported> {
-    run_with(world, rng, inputs, [0, 0])
+    run_with(world, rng, inputs, [0, 0]).map(drop)
 }
 
 /// `run` with `DS:D142[1]` and `[2]`, the managers' best players of their last matches, from the machine's cells.
@@ -325,7 +325,7 @@ pub fn run_with(
     rng: &mut GameRng,
     _inputs: &Inputs,
     best: [u16; 2],
-) -> Result<(), Unported> {
+) -> Result<Vec<TransferNews>, Unported> {
     let nt = PlayerTables::from_world(world).ok_or(Unported("DS:1313 (no 1-0.EXE attached)"))?;
     let t = Tables::from_world(world).ok_or(Unported("DS:A262 (no 1-0.EXE attached)"))?;
     let wages = super::finance::WageTables::from_world(world)
@@ -335,10 +335,39 @@ pub fn run_with(
         super::human_contracts::human_branch(w, r, &wages, m, list, best)
     })?;
     let league = LeagueBytes::from_world(world);
+    let mut news = Vec::new();
     for pid in list {
-        sell(world, rng, &t, &nt, &league, usize::from(pid))?;
+        let player = usize::from(pid);
+        let seller = world.u8(Region::Players8, p8(player, 0));
+        let colour = row_colour(world, player);
+        if let Some(buyer) = sell(world, rng, &t, &nt, &league, player)? {
+            // [confirmed: F192 item 4, F551] `3576` draws the line for a computer club's transfer and for a sale of a
+            // human's player alike
+            news.push(TransferNews {
+                player: pid,
+                seller,
+                buyer: buyer as u8,
+                colour,
+            });
+        }
     }
-    Ok(())
+    Ok(news)
+}
+
+/// [confirmed: F624, `1B55:724A`] a player row's colour: 6 without fitness (`p15[8]`), 5 with bit 7 or 5 of `p15[0xB]`, 4
+/// with bit 1, else the position's (`DS:8708`). Without an executable, the plain text's 7.
+fn row_colour(world: &GuestWorld, pid: usize) -> u8 {
+    let flags = world.u8(Region::Players15, p15(pid, 0xB));
+    if world.u8(Region::Players15, p15(pid, 8)) == 0 {
+        6
+    } else if flags & 0xA0 != 0 {
+        5
+    } else if flags & 2 != 0 {
+        4
+    } else {
+        let position = usize::from(world.u8(Region::Players8, p8(pid, 7)));
+        world.ds(0x8708 + position, 1).map_or(7, |b| b[0])
+    }
 }
 
 /// The synthetic tables of the differential (a formula both sides compute; no original byte).
