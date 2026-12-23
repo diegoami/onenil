@@ -335,11 +335,8 @@ fn half_time_opens_the_team_screen_only_at_the_humans_key() {
     use Key::{Down, Esc, Return, Up};
     let none = at_half_time(None, &[]);
     assert_eq!(none.0, 176_134);
-    assert!(
-        at_half_time(Some(Esc), &[Return]) == none,
-        "opened and left"
-    );
-    let tactic = at_half_time(Some(Esc), &[Down, Return, Return, Esc, Up, Return]);
+    assert!(at_half_time(Some(Return), &[]) == none, "opened and left");
+    let tactic = at_half_time(Some(Down), &[Return, Return, Esc, Up, Return]);
     assert_ne!(tactic.0, none.0);
 }
 

@@ -337,3 +337,63 @@ fn an_own_goal_is_told_by_the_goal_list_and_its_flag() {
     assert_eq!(end.score, [2, 0]);
     assert_eq!(told, [(0, 1962, true), (0, 2593, false)]);
 }
+
+/// [confirmed: archaeology `runs/T656/run-r0001.json` at 4cb94cf8, F651] the shipped save's week 18 watched, after 17
+/// weeks with Watch off, from the loaded save: 1-1 after extra time, then 103 (side 1) through 2-0 on penalties. The
+/// match's score and the goal list are told apart from the shoot-out's tally, and the score at each goal.
+#[test]
+fn a_shoot_outs_tally_is_told_apart_from_the_matchs_score_and_goals() {
+    let Some(root) = originals() else {
+        eprintln!("skipped: no One-Nil96 originals");
+        return;
+    };
+    let dir = root.join("One-Nil96");
+    let save = std::fs::read(dir.join("SAVE1.1-0")).unwrap();
+    let league = League::load(dir.join("ENGL-95.DAT")).unwrap();
+    let exe = Arc::new(Exe::load(dir.join("1-0.EXE")).unwrap());
+    let mut m = Machine::load(exe.clone(), league.clone(), save).unwrap();
+    let mut rng = guest_rng();
+    m.world.set_u8(Region::State, 0xF2, 0); // Watch match off
+    for _ in 1..=17 {
+        m.advance(&mut rng, &Inputs::default()).unwrap();
+        menu::return_to_menu(&mut m.world);
+    }
+    let mut m = Machine::load(exe, league, m.world.to_save_bytes()).unwrap();
+    m.world.set_u8(Region::State, 0xF2, 1); // Watch match on
+    let mut rng = guest_rng();
+    rng.attach_trace();
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let log = seen.clone();
+    watch(
+        move |moment| log.lock().unwrap().push(moment),
+        || m.advance(&mut rng, &Inputs::default()),
+    )
+    .unwrap();
+    assert_eq!(rng.take_trace().unwrap().len(), 234_993);
+    menu::return_to_menu(&mut m.world);
+    let head: String = Sha256::digest(m.world.to_save_bytes())
+        .iter()
+        .take(4)
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    assert_eq!(head, "583f37f2");
+    let seen = seen.lock().unwrap();
+    let Some(Moment::End(end)) = seen.iter().find(|m| matches!(m, Moment::End(_))) else {
+        panic!("no end")
+    };
+    assert_eq!((end.match_score, end.score), ([1, 1], [0, 2]));
+    let told: Vec<(u8, u16)> = end.goals.iter().map(|g| (g.side, g.player)).collect();
+    assert_eq!(told, [(0, 2589), (1, 2048)]);
+    // the score drawn before the shoot-out begins is the match's
+    let before = seen
+        .iter()
+        .take_while(|m| **m != Moment::Part(Entry::ShootOut))
+        .filter_map(|m| match m {
+            Moment::Seen(Seen::Mark(mark)) if mark["kind"] == "score" => {
+                Some(mark["score"].to_string())
+            }
+            _ => None,
+        })
+        .last();
+    assert_eq!(before.as_deref(), Some("[1,1]"));
+}
