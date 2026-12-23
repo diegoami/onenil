@@ -266,6 +266,29 @@ fn check_matches(m: &Machine, seen: &[Moment], goals: &[(u8, u16)], subs: &[(u16
         assert_eq!(drawn.last(), Some(&format!("[{},{}]", score[0], score[1])));
         assert!(drawn.len() >= goals.len());
     }
+    // the statistics at half time and at the end carry the screen's cells: the bookings and red cards among the nine
+    // numbers are those the match queued
+    let statistics: Vec<String> = seen
+        .iter()
+        .filter_map(|m| match m {
+            Moment::Seen(Seen::Mark(mark)) if mark["kind"] == "statistics" => {
+                let column = |k: usize| {
+                    (0..2)
+                        .map(|side| mark["numbers"][side][k].as_u64().expect("a number"))
+                        .sum::<u64>()
+                };
+                Some(format!("{} {}", column(7), column(8)))
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(statistics.len(), 2);
+    let queued = |code: u8| {
+        seen.iter()
+            .filter(|m| matches!(m, Moment::Seen(Seen::Event { code: c, .. }) if *c == code))
+            .count()
+    };
+    assert_eq!(statistics[1], format!("{} {}", queued(50), queued(51)));
     assert!(passes > 3000 && full == passes, "22 turns in every pass");
     // the mark's character and colour (F638 §6.4): a card (FEh) yellow or red exactly when a man is booked or sent off
     assert_eq!(

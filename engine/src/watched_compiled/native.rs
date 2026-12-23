@@ -118,6 +118,40 @@ pub enum At {
 /// [designed: T252] Asked at every key point; `None` is no key. It may block: the match waits.
 pub type Keys = Arc<Mutex<dyn FnMut(Poll) -> Option<Key> + Send>>;
 
+/// [confirmed: archaeology F383, F635 §4] What `1998:045C` reads of the data segment `ds` for its screen, added to
+/// `mark`: per side nine numbers (`DS:D0D2 + 10 k`), the two words of the possession and territory bars (`DS:D1C0`,
+/// `D1C4`), the man of the match (`DS:D142`), the scorer lines (`DS:D0E3 + 33 k + 3 m`: player and minute byte) and
+/// the skip flag `DS:D075`. Reads only.
+pub fn statistics(ds: &[u8], mark: &mut serde_json::Value) {
+    let word = |at: usize| u16::from_le_bytes([ds[at], ds[at + 1]]);
+    let sides = [0, 1];
+    mark["numbers"] = serde_json::json!(sides.map(|k| &ds[0xD0D2 + 10 * k..0xD0D2 + 10 * k + 9]));
+    mark["possession"] = serde_json::json!([word(0xD1C0), word(0xD1C2)]);
+    mark["territory"] = serde_json::json!([word(0xD1C4), word(0xD1C6)]);
+    mark["man_of_match"] = serde_json::json!(word(0xD142));
+    mark["scorers"] = serde_json::json!(sides.map(|k| {
+        (1..=11)
+            .map(|m| 0xD0E3 + 33 * k + 3 * m)
+            .filter(|&at| word(at) != 0)
+            .map(|at| [word(at), u16::from(ds[at + 2])])
+            .collect::<Vec<_>>()
+    }));
+    mark["skipped"] = serde_json::json!(ds[0xD075] != 0);
+}
+
+/// [designed: T252] The statistics the season's own code shows (half time, full time), as the mark the engine's
+/// `045C` gives.
+pub fn statistics_seen(ds: &[u8]) -> Seen {
+    let mut mark = serde_json::json!({
+        "site": "1998:045C",
+        "kind": "statistics",
+        "live_goals": [ds[0xD0C4], ds[0xD0C5]],
+        "elapsed": u16::from_le_bytes([ds[0xD0B2], ds[0xD0B3]]),
+    });
+    statistics(ds, &mut mark);
+    Seen::Mark(mark)
+}
+
 /// [designed: T249] Called during a run, in the run's own order: it may block (the run waits for it).
 pub type Observer = Arc<Mutex<dyn FnMut(Seen) + Send>>;
 

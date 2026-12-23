@@ -185,10 +185,18 @@ pub(super) fn restore_presentation_clock(c: &mut Cpu) -> Result<(), String> {
 // At7E2F the source caller restores its saved pitch before any watched tick.
 // E45E is after the final watched walk-off. Other callers remain unsupported.
 pub(super) fn statistics_display(c: &mut Cpu) -> Result<(), String> {
-    if !matches!(
-        c.call_chain().last().copied(),
-        Some((0x0AB9, 0x7E2F | 0xE45E))
-    ) {
+    // [designed: T252] the team screen's own entry (`D89B`, `DBBF`), when the human drives that screen
+    let from_screen = c.keys.is_some()
+        && matches!(
+            c.call_chain().last().copied(),
+            Some((0x0AB9, 0xD8A0 | 0xDBC4))
+        );
+    if !from_screen
+        && !matches!(
+            c.call_chain().last().copied(),
+            Some((0x0AB9, 0x7E2F | 0xE45E))
+        )
+    {
         return Err("statistics display caller is outside the proven lifecycle boundary".into());
     }
     let mode = c.read(c.r[10], c.r[4].wrapping_add(4), 16)?;
@@ -199,7 +207,14 @@ pub(super) fn statistics_display(c: &mut Cpu) -> Result<(), String> {
     let ds = c.r[11];
     let goals = [c.read(ds, 0xD0C4, 8)?, c.read(ds, 0xD0C5, 8)?];
     let elapsed = c.read(ds, 0xD0B2, 16)?;
-    c.presentation.push(serde_json::json!({"site":"1998:045C","kind":"statistics","mode":mode,"wait":wait!=0,"live_goals":goals,"elapsed":elapsed}));
+    let mut mark = serde_json::json!({"site":"1998:045C","kind":"statistics","mode":mode,"wait":wait!=0,"live_goals":goals,"elapsed":elapsed});
+    let segment = 16 * usize::from(ds);
+    super::native::statistics(&c.e.image[segment..segment + 0x10000], &mut mark);
+    c.presentation.push(mark);
+    // the screen waits for a key (`099B`) before it returns
+    if from_screen && wait != 0 {
+        poll(c, At::Screen)?.ok_or("the statistics wait for a key")?;
+    }
     c.pc = (0x1998, 0x0812);
     c.write(ds, 0xDE88, 8, 0)?; // Original0812 clears the consumed presentation key.
     c.pc = (0x1998, 0x0818);

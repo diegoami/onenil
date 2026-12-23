@@ -210,6 +210,9 @@ fn the_team_screen_in_play_leaves_the_match_alone_unless_a_tactic_changes() {
     let left = screened(&dir, 100, &[Return]);
     assert_eq!((left.draws, left.unused), (none.draws, 0));
     assert_eq!(left.image, none.image);
+    // the screen's own match statistics (`045C`): it waits for a key and changes nothing
+    let stats = screened(&dir, 100, &[Up, Return, Esc, Down, Return]);
+    assert_eq!((stats.draws, stats.unused), (none.draws, 0));
     // row 1 of the club's tactics
     let row = screened(&dir, 100, &[Down, Return, Return, Esc, Up, Return]);
     assert_eq!((row.club, row.unused), (none.club ^ 1, 0));

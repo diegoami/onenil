@@ -303,6 +303,16 @@ pub mod watch {
         tell(&s, Moment::Start(Box::new(start)));
     }
 
+    /// The statistics screen of the season's own code (`1998:045C` at `7E2A` and `E459`).
+    pub(crate) fn statistics(ds: &[u8]) {
+        if let Some(s) = sink() {
+            tell(
+                &s,
+                Moment::Seen(onenil_engine::watched_compiled::native::statistics_seen(ds)),
+            );
+        }
+    }
+
     /// The end of the match [`start`] told of, if any.
     pub(crate) fn end(ds: &[u8]) {
         let open = WATCH.with(|w| {
@@ -313,6 +323,7 @@ pub mod watch {
         let (true, Some(s)) = (open, sink()) else {
             return;
         };
+        statistics(ds);
         let mut goals = Vec::new();
         for side in 0..2u8 {
             for n in 1..=usize::from(ds[0xD128 + usize::from(side)]).min(11) {
@@ -372,7 +383,8 @@ pub mod watch {
                 },
             );
             let seen = seen.lock().unwrap();
-            let [Moment::Start(start), Moment::End(end)] = &seen[..] else {
+            let [Moment::Start(start), Moment::Seen(Seen::Mark(_)), Moment::End(end)] = &seen[..]
+            else {
                 panic!("{seen:?}");
             };
             let [first, second] = &start.sides;
