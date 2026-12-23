@@ -568,6 +568,60 @@ pub fn league_results(exe: &Exe, world: &World, week: u8, league: u8) -> Option<
     Some(page)
 }
 
+/// [confirmed: F642, `01EF:4743`, `467A`, `44D1`] the league table of `page` (1 to 5) as it is browsed from the menu: the
+/// stored screen `DS:7766`, the browsing prompt `DS:6C6C`, the league's name and sixteen places of the saved order, each row
+/// in its club's colour. A place without a club keeps its dashes and gets no numbers ([designed]: the original prints the
+/// bytes before its table there).
+pub fn league_table(exe: &Exe, world: &World, page: u8) -> Option<Page> {
+    if !(1..=5).contains(&page) || !whole_league(world) {
+        return None;
+    }
+    let order = world.table_order();
+    let order = &order[16 * usize::from(page - 1)..16 * usize::from(page)];
+    let mut screen = Page::default();
+    screen.stored(exe, 0x7766)?;
+    screen.stored(exe, 0x6C6C)?;
+    if order[0] != 0 {
+        let level = club_record(world.save_bytes(), order[0])[0x37];
+        let colour = exe.ds(0xA23C + usize::from(level), 1)?[0];
+        screen.print(2, 7, &league_text(world, level), colour);
+    }
+    for (&club, row) in order.iter().zip(4..) {
+        let attribute = club_name(&mut screen, exe, world, club, row, 7)?;
+        if club == 0 {
+            continue;
+        }
+        let line = world.league_row(club);
+        let [hw, hd, hl] = line.home.map(u16::from);
+        let [aw, ad, al] = line.away.map(u16::from);
+        let numbers = [
+            u16::from(line.played),
+            hw,
+            hd,
+            hl,
+            aw,
+            ad,
+            al,
+            line.goals_for,
+            line.goals_against,
+            u16::from(line.points),
+        ];
+        for (number, end) in numbers
+            .into_iter()
+            .zip([26, 31, 36, 41, 46, 51, 56, 62, 68, 74])
+        {
+            right(
+                &mut screen,
+                row,
+                end,
+                number.to_string().as_bytes(),
+                attribute,
+            );
+        }
+    }
+    Some(screen)
+}
+
 /// [confirmed: F558 item 1, `232A:0FD7`] the list navigator: `cursor` is the line of the window (from 1), `top` the list's
 /// entry on its first line. The keys step a line or a page and go to the first or the last.
 pub fn navigate(cursor: &mut usize, top: &mut usize, step: Step, page: usize, count: usize) {
