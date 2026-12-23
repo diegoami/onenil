@@ -47,6 +47,9 @@ pub struct TransferNews {
 pub struct WeekReport {
     pub week: u8,
     pub steps_run: Vec<u8>,
+    /// [confirmed: F240] the seasonal game `1B55:7991` wrote (the 28 blocks), when the season ended in this week and its
+    /// question was answered yes; the file's name is [`season_end::history::seasonal_name`]'s.
+    pub seasonal: Option<Vec<u8>>,
     /// The transfers, in the order the original draws them.
     pub news: Vec<TransferNews>,
     /// [designed: T201] The cup whose draw this week made, for its screen; no port sets it yet.

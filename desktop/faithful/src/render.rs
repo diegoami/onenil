@@ -1607,6 +1607,24 @@ impl Renderer {
         true
     }
     pub fn draw(&mut self, c: &Controller) {
+        // [designed:T203] the season's screens are pages of their own (`history.rs`)
+        if c.screen == Screen::Season {
+            match c.season_page() {
+                Some((page, colours)) => self.page(&page, &colours),
+                None => self.text(
+                    0,
+                    24,
+                    "Your 1-0.EXE and 1-0.PAL are needed here.",
+                    0xFFFFFF,
+                    0,
+                    80,
+                ),
+            }
+            if !c.message.is_empty() {
+                self.text(0, 24, &c.message, 0xffff55, 0, 80);
+            }
+            return;
+        }
         if self.original_watched(c)
             || self.original_fixtures(c)
             || self.original_table(c)
@@ -1630,6 +1648,8 @@ impl Renderer {
             Screen::Staff => self.staff_screen(&c.staff),
             Screen::OtherTeams => self.other_teams_screen(&c.other_teams),
             Screen::Statistics => self.statistics_screen(&c.statistics, c.statistics_locked),
+            // drawn above
+            Screen::Season => {}
             // [confirmed:T53 W044/W045] The recorded history screens, drawn
             // verbatim from the pinned fixture.
             Screen::TeamHistory => self.team_history_screen(&c.team_history),

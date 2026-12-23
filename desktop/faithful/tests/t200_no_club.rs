@@ -8,7 +8,9 @@ use onenil_campaign::{
 use onenil_desktop::{
     application::Application,
     controller::Key,
-    original_screen::{character, draw_stored, main_menu, next_view, palette, Page, COLUMNS, ROWS},
+    original_screen::{
+        character, draw_stored, main_menu, next_view, palette, viewer_menu, Page, COLUMNS, ROWS,
+    },
 };
 use sha2::{Digest, Sha256};
 
@@ -557,3 +559,103 @@ fn the_staff_and_team_views_are_the_captured_screens() {
 fn insert_steps_the_views() {
     assert_eq!([next_view(1), next_view(2), next_view(3)], [2, 3, 1]);
 }
+
+/// [confirmed: F241 item 5.6, F623] the viewer's menu of a past season, cell for cell the two states of
+/// `runs/T628/grids-r0001.json`, the highlight on the first of its seven rows.
+#[test]
+fn the_viewers_menu_is_the_originals() {
+    let Some(exe) = original_exe() else {
+        eprintln!("skipped: no 1-0.EXE");
+        return;
+    };
+    for (club, runs, digest) in [
+        (
+            5u8,
+            &VIEWER[..],
+            "853cdabec24246ca1ebf0debb2a3b9d8484cc1f4601a408bdd393f8f4685ee66",
+        ),
+        (
+            0,
+            &VIEWER_NO_CLUB[..],
+            "d7452a4e9a724efd6ba01bbb9c249b0c946530354475490fcb7e3211cb0c3729",
+        ),
+    ] {
+        let page = viewer_menu(&exe, &made_up(club, 0), "EXAMPLE", 1).unwrap();
+        let mut body = Vec::new();
+        for &(row, column, cells, attribute_only) in runs {
+            for c in column..column + cells {
+                let (code, attribute) = page.at(row, c);
+                body.extend([
+                    row as u8,
+                    c as u8,
+                    if attribute_only { 0 } else { code },
+                    attribute,
+                ]);
+            }
+        }
+        assert_eq!(
+            format!("{:x}", Sha256::digest(&body)),
+            digest,
+            "club {club}"
+        );
+    }
+}
+const VIEWER: [(usize, usize, usize, bool); 39] = [
+    (2, 71, 7, false),
+    (3, 3, 15, false),
+    (4, 39, 15, false),
+    (5, 3, 8, false),
+    (6, 49, 1, false),
+    (6, 51, 1, false),
+    (6, 53, 1, false),
+    (7, 3, 9, false),
+    (7, 59, 20, true),
+    (8, 17, 1, false),
+    (9, 11, 7, false),
+    (10, 43, 11, false),
+    (11, 1, 19, false),
+    (12, 1, 19, false),
+    (12, 53, 1, false),
+    (13, 1, 19, false),
+    (14, 1, 19, false),
+    (14, 49, 5, false),
+    (15, 1, 19, false),
+    (16, 1, 19, false),
+    (16, 50, 4, false),
+    (17, 1, 19, false),
+    (18, 1, 19, false),
+    (18, 52, 2, false),
+    (19, 1, 19, false),
+    (20, 1, 19, false),
+    (20, 42, 3, false),
+    (20, 46, 1, false),
+    (20, 48, 3, false),
+    (20, 52, 1, false),
+    (20, 54, 1, false),
+    (21, 1, 19, false),
+    (22, 1, 19, false),
+    (22, 42, 3, false),
+    (22, 46, 1, false),
+    (22, 48, 3, false),
+    (22, 52, 1, false),
+    (22, 54, 1, false),
+    (23, 1, 19, false),
+];
+const VIEWER_NO_CLUB: [(usize, usize, usize, bool); 16] = [
+    (2, 71, 7, false),
+    (5, 3, 8, false),
+    (7, 59, 20, true),
+    (11, 1, 19, false),
+    (12, 1, 19, false),
+    (13, 1, 19, false),
+    (14, 1, 19, false),
+    (15, 1, 19, false),
+    (16, 1, 19, false),
+    (17, 1, 19, false),
+    (18, 1, 19, false),
+    (19, 1, 19, false),
+    (20, 1, 19, false),
+    (21, 1, 19, false),
+    (22, 1, 19, false),
+    (23, 1, 19, false),
+];
