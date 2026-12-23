@@ -39,7 +39,11 @@ fn blank() -> Page {
 
 /// The first page `page` (1, 3, 5, 7 or 9) as the world's calendar holds it.
 pub fn first_page(exe: &Exe, world: &World, page: u8) -> Option<Page> {
-    let cup = first(page)?;
+    ties_page(exe, world, &first(page)?)
+}
+
+/// [confirmed: F257, `06E8:14E6`] a first round's list.
+fn ties_page(exe: &Exe, world: &World, cup: &First) -> Option<Page> {
     if !whole_league(world) {
         return None;
     }
@@ -60,7 +64,7 @@ pub fn first_page(exe: &Exe, world: &World, page: u8) -> Option<Page> {
             // [confirmed: F257 item 2] from the third column on the rows are written over the second
             (row, column) = (6, 59);
         }
-        tie(&mut screen, exe, world, &cup, row, column, (club, opponent))?;
+        tie(&mut screen, exe, world, cup, row, column, (club, opponent))?;
         if cup.second.is_some() {
             row += 1;
         }
@@ -195,8 +199,13 @@ fn round(
     Some(())
 }
 
-/// A second page in the game week the world stands at: 2, 4, 6, 8 or 10.
+/// A second page in the game week the world stands at: 2, 4, 6, 8 or 10, as the menu shows it (flag 0).
 pub fn second_page(exe: &Exe, world: &World, page: u8) -> Option<Page> {
+    rounds_page(exe, world, page, false)
+}
+
+/// [confirmed: F258] `1B31(kind, flag)`.
+fn rounds_page(exe: &Exe, world: &World, page: u8, flag: bool) -> Option<Page> {
     let kind = second_kind(page)?;
     if !whole_league(world) {
         return None;
@@ -232,7 +241,7 @@ pub fn second_page(exe: &Exe, world: &World, page: u8) -> Option<Page> {
         // [confirmed: F258 item 5, `06E8:1AAA`] the European Cup's first round, its groups, its final
         6 => {
             let group_week = byte(0xA26A + usize::from(now))? == 5 && now > 22 && now < 57;
-            if group_week {
+            if group_week && !flag {
                 screen.stored(exe, 0x59A6)?;
             }
             boxed(&mut screen, 20, 22, 2, 19)?;
@@ -397,4 +406,91 @@ pub fn next_page(exe: &Exe, page: u8, key: u8, week: u8) -> Option<u8> {
         page = turned(page);
     }
     Some(page)
+}
+
+/// A screen the week handler draws in a cup week (flag 1), which waits for a key.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Drawn {
+    /// `15E2(week, kind, 1)`: the League or FA Cup's first round: any key ends it.
+    Round { kind: u8, week: u8 },
+    /// `1615(kind, 1)`: a European cup's first round: Insert draws it again.
+    First { kind: u8 },
+    /// `1B31(kind, 1)`: a cup's rounds: Insert draws it again.
+    Rounds { page: u8 },
+    /// `487C(1)`: the group tables: Insert draws them again.
+    Tables,
+}
+
+impl Drawn {
+    /// Whether `key` leaves the screen.
+    pub fn ends(self, insert: bool) -> bool {
+        matches!(self, Drawn::Round { .. }) || !insert
+    }
+}
+
+/// [confirmed: F475 item 4, `01EF:4ACD`] the screens of a week of class 3 (League Cup), 4 (FA Cup) or 5 (European cups),
+/// in the order shown. `group_week` is `1B55:1798`'s answer.
+pub fn week_screens(week: u8, class: u8, group_week: bool) -> Vec<Drawn> {
+    match class {
+        3 if week < 14 => vec![Drawn::Round { kind: 3, week }],
+        3 => vec![Drawn::Rounds { page: 2 }],
+        4 if week < 29 => vec![Drawn::Round { kind: 4, week }],
+        4 => vec![Drawn::Rounds { page: 4 }],
+        5 if week < 20 => [6, 7, 8].map(|kind| Drawn::First { kind }).to_vec(),
+        // the final's week shows the European Cup alone
+        5 if week == 0x39 => vec![Drawn::Rounds { page: 10 }],
+        5 => {
+            let mut shown = vec![Drawn::Rounds { page: 10 }];
+            if group_week {
+                shown.push(Drawn::Tables);
+            }
+            if week <= 0x30 {
+                shown.push(Drawn::Rounds { page: 8 });
+            }
+            shown.push(Drawn::Rounds { page: 6 });
+            shown
+        }
+        _ => Vec::new(),
+    }
+}
+
+/// The screen `shown` as the week draws it over the game `world` (as it stood then): rows 1 to 24 and the prompt's row 25
+/// (`DS:4EF4`, or `DS:4EDA` under the group tables).
+pub fn draw_screen(exe: &Exe, world: &World, shown: Drawn) -> Option<Page> {
+    let (mut screen, prompt) = match shown {
+        Drawn::Round { kind, week } => (
+            ties_page(
+                exe,
+                world,
+                &First {
+                    kind,
+                    week,
+                    second: None,
+                },
+            )?,
+            0x4EF4,
+        ),
+        Drawn::First { kind } => (
+            ties_page(
+                exe,
+                world,
+                &First {
+                    kind,
+                    week: 10,
+                    second: Some(12),
+                },
+            )?,
+            0x4EF4,
+        ),
+        // [confirmed: F258 item 1] `DS:4EAE` only while `DS:02D6` is set, which `4ACD` leaves clear
+        Drawn::Rounds { page } => (rounds_page(exe, world, page, true)?, 0x4EF4),
+        Drawn::Tables => (tables_page(exe, world)?, 0x4EDA),
+    };
+    let mut row = Page::default();
+    row.stored(exe, prompt)?;
+    for column in 1..=80 {
+        let (code, attribute) = row.at(25, column);
+        screen.print(25, column, &[code], attribute);
+    }
+    Some(screen)
 }

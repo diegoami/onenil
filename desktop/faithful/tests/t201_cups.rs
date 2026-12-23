@@ -7,7 +7,7 @@ use onenil_campaign::{
     guest::Region,
     world::{League, World, SAVE_SIZE},
 };
-use onenil_desktop::cups::{next_page, page, second_page};
+use onenil_desktop::cups::{draw_screen, next_page, page, second_page, week_screens, Drawn};
 use std::path::PathBuf;
 
 fn league() -> League {
@@ -225,4 +225,80 @@ fn a_neutral_tie_is_listed_once_and_a_round_shows_from_its_week() {
             "week {week}"
         );
     }
+}
+
+/// [confirmed: F644 §4] with `ONENIL_RESEARCH`: the screens at a draw, rows 1 to 24, against `runs/T649`'s records.
+#[test]
+fn every_printed_cell_of_the_draw_screens_is_the_originals() {
+    let (Some(path), Some(root)) = (
+        Exe::find_cached(),
+        std::env::var_os("ONENIL_RESEARCH").map(PathBuf::from),
+    ) else {
+        eprintln!("skipped: no 1-0.EXE or no ONENIL_RESEARCH");
+        return;
+    };
+    let exe = Exe::load(&path).unwrap();
+    let mut compared = 0;
+    for (screen, drawn) in [
+        ("league-draw", Drawn::Round { kind: 3, week: 8 }),
+        ("uefa-draw", Drawn::First { kind: 8 }),
+        ("round-draw", Drawn::Rounds { page: 2 }),
+        ("tables-draw", Drawn::Tables),
+    ] {
+        let path = root.join(format!("runs/T649/{screen}-r0001.json"));
+        let record: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+        let mut shown = None;
+        for state in record["states"].as_array().unwrap() {
+            if state["capture"] == 0 {
+                shown = Some(world(&state["inputs"]));
+            }
+            let page = draw_screen(&exe, shown.as_ref().unwrap(), drawn).unwrap();
+            for cell in state["cells"].as_array().unwrap() {
+                let [row, column, code, attribute] =
+                    [0, 1, 2, 3].map(|i| cell[i].as_u64().unwrap() as usize);
+                if row == 25 {
+                    continue;
+                }
+                assert_eq!(
+                    page.at(row, column),
+                    (code as u8, attribute as u8),
+                    "{screen}: {} at {row},{column}",
+                    state["name"]
+                );
+                compared += 1;
+            }
+        }
+    }
+    assert!(compared > 5_000, "{compared} cells");
+}
+
+/// [confirmed: F475 item 4] which screens a cup week shows, in order, and which keys leave them.
+#[test]
+fn a_cup_week_shows_the_screens_of_its_class_and_week() {
+    let rounds = |page| Drawn::Rounds { page };
+    assert_eq!(
+        week_screens(8, 3, false),
+        [Drawn::Round { kind: 3, week: 8 }]
+    );
+    assert_eq!(week_screens(14, 3, false), [rounds(2)]);
+    assert_eq!(
+        week_screens(23, 4, false),
+        [Drawn::Round { kind: 4, week: 23 }]
+    );
+    assert_eq!(week_screens(29, 4, false), [rounds(4)]);
+    assert_eq!(
+        week_screens(10, 5, false),
+        [6, 7, 8].map(|kind| Drawn::First { kind })
+    );
+    assert_eq!(
+        week_screens(27, 5, true),
+        [rounds(10), Drawn::Tables, rounds(8), rounds(6)]
+    );
+    assert_eq!(week_screens(0x35, 5, false), [rounds(10), rounds(6)]);
+    assert_eq!(week_screens(0x39, 5, false), [rounds(10)]);
+    assert_eq!(week_screens(9, 0, false), []);
+    assert!(Drawn::Round { kind: 3, week: 8 }.ends(true));
+    assert!(!rounds(2).ends(true));
+    assert!(rounds(2).ends(false));
 }
