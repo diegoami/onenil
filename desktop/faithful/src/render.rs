@@ -1488,7 +1488,8 @@ impl Renderer {
         };
         // the original's menu row: 1 is PLAY NEXT GAME, 2 the second manager's, 3 Players
         let row = if c.menu == 0 { 1 } else { c.menu + 2 };
-        let Some(page) = crate::original_screen::main_menu(&exe.exe, world, &c.game_name, row)
+        let Some(page) =
+            crate::original_screen::main_menu(&exe.exe, world, &c.game_name, row, c.club_view)
         else {
             return false;
         };

@@ -8,7 +8,7 @@ use onenil_campaign::{
 use onenil_desktop::{
     application::Application,
     controller::Key,
-    original_screen::{character, draw_stored, main_menu, palette, Page, COLUMNS, ROWS},
+    original_screen::{character, draw_stored, main_menu, next_view, palette, Page, COLUMNS, ROWS},
 };
 use sha2::{Digest, Sha256};
 
@@ -162,7 +162,7 @@ fn a_stored_screen_sets_attributes_and_repeats_the_last_cell() {
 #[test]
 fn the_menu_without_a_club_without_and_with_an_offer() {
     let exe = synthetic();
-    let page = main_menu(&exe, &clubless(0), "EXAMPLE", 1).unwrap();
+    let page = main_menu(&exe, &clubless(0), "EXAMPLE", 1, 1).unwrap();
     assert_eq!(&line(&page, 2)[70..77], "EXAMPLE");
     assert_eq!(page.at(2, 71).1, 0x0B);
     assert_eq!(&line(&page, 5)[2..6], "Boss");
@@ -174,7 +174,7 @@ fn the_menu_without_a_club_without_and_with_an_offer() {
     assert_eq!(character(page.at(8, 30).0), ' ');
     assert_eq!(character(page.at(25, 30).0), 'h');
 
-    let page = main_menu(&exe, &clubless(130), "EXAMPLE", 3).unwrap();
+    let page = main_menu(&exe, &clubless(130), "EXAMPLE", 3, 1).unwrap();
     assert_eq!(character(page.at(8, 30).0), 'g', "a club wants the manager");
     assert_eq!(&line(&page, 14)[28..43], "Opponent-------");
     assert_eq!((page.at(14, 29).1, page.at(14, 43).1), (3, 9));
@@ -440,7 +440,7 @@ fn the_printed_cells_are_the_originals() {
         ),
     ];
     for (club, offer, runs, digest) in states {
-        let page = main_menu(&exe, &made_up(club, offer), "EXAMPLE", 1).unwrap();
+        let page = main_menu(&exe, &made_up(club, offer), "EXAMPLE", 1, 1).unwrap();
         let mut body = Vec::new();
         let mut shown = String::new();
         for &(row, column, cells, attribute_only) in runs {
@@ -506,3 +506,54 @@ const WITH_CLUB: [(usize, usize, usize, bool); 32] = [
     (22, 52, 1, false),
     (22, 54, 1, false),
 ];
+
+/// [confirmed: the original's captured screens of the shipped save, archaeology `runs/T45/session-r0001/step-0017.json`
+/// (view 2) and `runs/T125/session-r0001/step-0002.json` (view 3)] the middle box, columns 21 to 55 of rows 1 to 24, is
+/// the original's character for character: only its digest is kept here.
+#[test]
+fn the_staff_and_team_views_are_the_captured_screens() {
+    let (Some(exe), Some(path)) = (original_exe(), Exe::find_cached()) else {
+        eprintln!("skipped: no 1-0.EXE");
+        return;
+    };
+    let folder = path.parent().unwrap();
+    let (Ok(save), Ok(league)) = (
+        std::fs::read(folder.join("SAVE1.1-0")),
+        League::load(folder.join("ENGL-95.DAT")),
+    ) else {
+        eprintln!("skipped: no shipped save and league file");
+        return;
+    };
+    let world = World::new(save, league).unwrap();
+    for (view, digest) in [
+        (
+            2,
+            "60f09bde5da7a0e39068f47fc5017f1cc4443bd4a2c87938a26a4c1056c8ae88",
+        ),
+        (
+            3,
+            "c9898803952b4eb8cb3a2e492b19b6020295c6fab59b53b5641bf14e03e4d61e",
+        ),
+    ] {
+        let page = main_menu(&exe, &world, "SAVE1", 1, view).unwrap();
+        let middle = (1..=24)
+            .map(|row| {
+                (21..=55)
+                    .map(|column| character(page.at(row, column).0))
+                    .collect::<String>()
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert_eq!(
+            format!("{:x}", Sha256::digest(middle.as_bytes())),
+            digest,
+            "view {view}:\n{middle}"
+        );
+    }
+}
+
+/// [confirmed: F253] Insert steps the views 1, 2, 3 and 1 again.
+#[test]
+fn insert_steps_the_views() {
+    assert_eq!([next_view(1), next_view(2), next_view(3)], [2, 3, 1]);
+}

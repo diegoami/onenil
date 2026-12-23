@@ -5,7 +5,10 @@ use onenil_campaign::{
     guest::{GuestWorld, LeagueRegion, Region},
     world::World,
 };
-use onenil_season::week::finance::overdraft_facility;
+use onenil_season::{
+    transfers,
+    week::{eligibility::cannot_play, finance::overdraft_facility, team_screen},
+};
 
 /// A cell: the code page 437 byte and the text attribute.
 pub type Cell = (u8, u8);
@@ -111,11 +114,11 @@ fn club_name(
     club: u8,
     row: usize,
     column: usize,
-) -> Option<()> {
+) -> Option<u8> {
     let dashes = exe.ds(0x0F10, 16)?;
     page.print(row, column, dashes.get(1..1 + usize::from(dashes[0]))?, 9);
     if club == 0 {
-        return Some(());
+        return Some(9);
     }
     let image = world.save_bytes();
     let humans = &image[Region::HumanClubs.offset()..];
@@ -126,7 +129,7 @@ fn club_name(
         exe.ds(0xA23C + usize::from(level), 1)?[0]
     };
     page.print(row, column, &bytes(&world.club_name(club)), attribute);
-    Some(())
+    Some(attribute)
 }
 
 /// [confirmed: listing `24BC:0000`] one stored screen on a page, for the checks against the original's decoder.
@@ -337,11 +340,135 @@ fn whole_league(world: &World) -> bool {
     })
 }
 
+/// The twenty words that open a club's record: its squad, the first eleven first.
+fn squad_word(image: &[u8], club: u8, k: usize) -> u16 {
+    let record = club_record(image, club);
+    u16::from_le_bytes([record[2 * k], record[2 * k + 1]])
+}
+
+/// [confirmed: F226, `1B55:1D7E`] a staff entry's rating word, its first letter upper-cased; `colour` 9 is England's joke.
+fn staff_word(exe: &Exe, world: &World, id: u16) -> Option<Vec<u8>> {
+    let image = world.save_bytes();
+    let entry = &image[Region::Dcc8.offset() + 4 * usize::from(id)..][..4];
+    let (level, role) = (i32::from(entry[2].min(0xB0)), usize::from(entry[3].max(1)));
+    let mut word = if id == 0x3BE && image[Region::HeaderByte.offset()] == 9 {
+        code_text(exe, 0x1D73)?
+    } else {
+        // the signed division `26C9:0A67` truncates toward zero, so level 0 reads as level 1
+        let at = if role == 1 {
+            0x0FE1 + ((level - 1) / 8 + 1) as usize
+        } else {
+            0x0FE0 + 12 * role + ((level - 1) / 16 + 1) as usize
+        };
+        text(exe, 0x8A0C + 16 * usize::from(exe.ds(at, 1)?[0]))?
+    };
+    word.truncate(15);
+    if let Some(first) = word.first_mut() {
+        first.make_ascii_uppercase();
+    }
+    Some(word)
+}
+
+/// [confirmed: F226, `1B55:1F46`] view 2: the club's five staff.
+fn staff_view(page: &mut Page, exe: &Exe, world: &World, club: u8) -> Option<()> {
+    let image = world.save_bytes();
+    page.stored(exe, 0x39AA)?;
+    // the colour the club's name leaves is the one the rest is printed in
+    let colour = club_name(page, exe, world, club, 2, 34)?;
+    let record = club_record(image, club);
+    for k in 0..5 {
+        let id = u16::from_le_bytes([record[0x28 + 2 * k], record[0x29 + 2 * k]]);
+        if id == 0 {
+            continue;
+        }
+        let row = 4 + 4 * k;
+        let surname = pool_name(image, id);
+        right(page, row, 53, &surname, colour);
+        let initial = image[Region::Dcd4.offset() + usize::from(id)];
+        right(
+            page,
+            row,
+            52usize.checked_sub(surname.len())?,
+            &[initial],
+            colour,
+        );
+        let country = usize::from(image[Region::Dcd0.offset() + usize::from(id)]);
+        right(
+            page,
+            row + 1,
+            53,
+            &text(exe, 0x9A2C + 16 * country)?,
+            colour,
+        );
+        right(page, row + 2, 53, &staff_word(exe, world, id)?, colour);
+    }
+    Some(())
+}
+
+/// [confirmed: F225, `1B55:3323`] view 3: the first eleven's formation, averages, ratings, value and the eight tactics.
+fn team_view(page: &mut Page, exe: &Exe, world: &World, club: u8) -> Option<()> {
+    let image = world.save_bytes();
+    let guest = GuestWorld::load(image.to_vec(), world.league.clone())
+        .ok()?
+        .with_exe(std::sync::Arc::new(exe.clone()));
+    page.stored(exe, 0x3B82)?;
+    let colour = club_name(page, exe, world, club, 1, 0x17)?;
+    let tactics = club_record(image, club)[0x39];
+    for k in 1..=8 {
+        let bit = usize::from((tactics >> (k - 1)) & 1);
+        let word = text(exe, 0x85E8 + 32 * k + 16 * bit)?;
+        right(page, 15 + k, 53, &word, colour);
+    }
+    let mut groups = [0usize; 4];
+    let mut value = 0u32;
+    let tables = transfers::Tables::from_world(&guest)?;
+    for k in 0..11 {
+        let id = squad_word(image, club, k);
+        if id != 0 && guest.u8(Region::Players8, 8 * usize::from(id) + 1) > 17 {
+            value =
+                value.wrapping_add(transfers::default_bid(&guest, &tables, usize::from(id)) as u32);
+        }
+        if !cannot_play(&guest, id) {
+            let position = usize::from(guest.u8(Region::Players8, 8 * usize::from(id) + 6));
+            if let Some(n) = groups.get_mut(usize::from(exe.ds(0x0F22 + position, 1)?[0])) {
+                *n += 1;
+            }
+        }
+    }
+    let formation = format!("{}-{}-{}", groups[1], groups[2], groups[3]);
+    right(page, 2, 53, formation.as_bytes(), colour);
+    // a copy of the initialised data segment to compute in
+    let mut ds = vec![0u8; 0x10000];
+    ds[..0xA530].copy_from_slice(exe.ds(0, 0xA530)?);
+    let (averages, bars) = team_screen::panel_values(&guest, &mut ds, club).ok()?;
+    for (i, (average, table)) in averages
+        .into_iter()
+        .zip([0x935B, 0x93A0, 0x93C2, 0x937C])
+        .enumerate()
+    {
+        let word = usize::from(exe.ds(table + usize::from(average), 1)?[0]);
+        right(page, 4 + i, 53, &text(exe, 0x8A0C + 16 * word)?, colour);
+    }
+    for (k, bar) in bars.into_iter().enumerate() {
+        page.paint(9 + k, 39, usize::from(bar >> 4), 0x70);
+    }
+    sum(page, exe, value as i32, 14)
+}
+
+/// [confirmed: F253, `1B55:3108`] the view the Insert key goes to: 1, 2, 3 and 1 again.
+pub fn next_view(view: u8) -> u8 {
+    if view >= 3 {
+        1
+    } else {
+        view + 1
+    }
+}
+
 /// [confirmed: archaeology F623, `0006:1B52`; F224, F227] the main menu of the manager of the turn, with the highlight on the
-/// menu row `cursor` (the original's, from 1): with a club the left panel and the club's view (view 1; views 2 and 3 are not
-/// drawn), without one the sacked notice. `game` is the game's name. `None` when the executable does not hold a screen or the
+/// menu row `cursor` (the original's, from 1): with a club the left panel and the middle box in `view` (`DS:0D90`: 1 the club,
+/// 2 its staff, 3 its team), without one the sacked notice. `game` is the game's name. `None` when the executable does not hold a screen or the
 /// league file is cut short.
-pub fn main_menu(exe: &Exe, world: &World, game: &str, cursor: usize) -> Option<Page> {
+pub fn main_menu(exe: &Exe, world: &World, game: &str, cursor: usize, view: u8) -> Option<Page> {
     let image = world.save_bytes();
     let state = &image[Region::State.offset()..];
     let (humans, turn) = (state[3], usize::from(state[4]));
@@ -370,7 +497,11 @@ pub fn main_menu(exe: &Exe, world: &World, game: &str, cursor: usize) -> Option<
         left_panel(&mut page, exe, world, turn, club)?;
         page.stored(exe, 0x132E)?;
         page.stored(exe, 0x6346)?;
-        club_view(&mut page, exe, world, club)?;
+        match view {
+            2 => staff_view(&mut page, exe, world, club)?,
+            3 => team_view(&mut page, exe, world, club)?,
+            _ => club_view(&mut page, exe, world, club)?,
+        }
         page.stored(exe, 0x132E)?;
     } else {
         page.stored(exe, 0x5066)?;

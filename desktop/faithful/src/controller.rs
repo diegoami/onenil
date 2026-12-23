@@ -115,6 +115,8 @@ pub struct Controller {
     pub watch_match: bool,
     /// [designed:T200, rule 17] The player's own executable, for the screens drawn from it.
     pub original: Option<Original>,
+    /// [designed:T200] The main screen's middle view (`DS:0D90`): 1 the club, 2 its staff, 3 its team.
+    pub club_view: u8,
     pub configuration_menu: usize,
     /// [confirmed:T49/T102] The league quick board at its real boundary.
     pub quick: Option<crate::quick::Board>,
@@ -176,6 +178,7 @@ impl Default for Controller {
             speed: 23,
             watch_match: true,
             original: None,
+            club_view: 1,
             configuration_menu: 0,
             quick: None,
             quick_requested: false,
@@ -793,6 +796,10 @@ impl Controller {
             Screen::Main => match key {
                 Key::Up => self.menu = (self.menu + 16) % 17,
                 Key::Down => self.menu = (self.menu + 1) % 17,
+                // [confirmed: F253] Insert steps the main screen's middle view.
+                Key::Insert if self.editor.campaign.is_original_world() => {
+                    self.club_view = crate::original_screen::next_view(self.club_view);
+                }
                 // [confirmed: archaeology F623] without a club the original takes neither Players (row 3) nor the space bar, and
                 // says nothing; here the refusal is said.
                 Key::Enter if self.menu == 1 && self.without_club() => self.say_no_club(),
