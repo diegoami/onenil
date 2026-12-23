@@ -58,6 +58,18 @@ pub enum Key {
 }
 /// [designed:T78] Read-only interval bench selection state. The highlight and
 /// pending pick live here; the roster itself stays in the engine-owned snapshot.
+/// [designed:T200] The loaded `1-0.EXE` and the colours of the `1-0.PAL` beside it; their bytes are never printed.
+#[derive(Clone)]
+pub struct Original {
+    pub exe: std::sync::Arc<onenil_campaign::exe::Exe>,
+    pub colours: [u32; 16],
+}
+impl std::fmt::Debug for Original {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Original(..)")
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SquadSelection {
     pub highlight: usize,
@@ -101,6 +113,10 @@ pub struct Controller {
     pub speed: u8,
     /// [confirmed:T49 W031] The configuration panel's Watch match choice.
     pub watch_match: bool,
+    /// [designed:T200, rule 17] The player's own executable, for the screens drawn from it.
+    pub original: Option<Original>,
+    /// [designed:T200] The main screen's middle view (`DS:0D90`): 1 the club, 2 its staff, 3 its team.
+    pub club_view: u8,
     pub configuration_menu: usize,
     /// [confirmed:T49/T102] The league quick board at its real boundary.
     pub quick: Option<crate::quick::Board>,
@@ -161,6 +177,8 @@ impl Default for Controller {
             close_requested: false,
             speed: 23,
             watch_match: true,
+            original: None,
+            club_view: 1,
             configuration_menu: 0,
             quick: None,
             quick_requested: false,
@@ -377,6 +395,16 @@ impl Controller {
         self.replace_requested = true;
         self.awaiting_continuation = true;
         self.screen = Screen::Preparing;
+    }
+    /// [designed:T200] A loaded world whose manager of the turn has no club.
+    pub fn without_club(&self) -> bool {
+        self.editor
+            .campaign
+            .world()
+            .is_some_and(|world| world.managed_club() == 0)
+    }
+    fn say_no_club(&mut self) {
+        self.message = "You have no club: Players is not open.".into();
     }
     /// [designed] Supported prototype actions; original keeper/age guards preserved.
     pub fn option_available(&self, option: usize) -> bool {
@@ -768,6 +796,17 @@ impl Controller {
             Screen::Main => match key {
                 Key::Up => self.menu = (self.menu + 16) % 17,
                 Key::Down => self.menu = (self.menu + 1) % 17,
+                // [confirmed: F253] Insert steps the main screen's middle view.
+                Key::Insert if self.editor.campaign.is_original_world() => {
+                    self.club_view = crate::original_screen::next_view(self.club_view);
+                }
+                // [confirmed: archaeology F623] without a club the original takes neither Players (row 3) nor the space bar, and
+                // says nothing; here the refusal is said.
+                Key::Enter if self.menu == 1 && self.without_club() => self.say_no_club(),
+                Key::Space if self.without_club() => {
+                    self.menu = 1;
+                    self.say_no_club();
+                }
                 Key::Space => {
                     // [confirmed:T69 UI main-return, retained by T66] The
                     // shortcut selects Players; Escape keeps that main item.

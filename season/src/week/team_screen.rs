@@ -74,6 +74,23 @@ fn ratings(world: &GuestWorld, ds: &mut [u8], club: u8) -> Result<(), Unported> 
     Ok(())
 }
 
+/// [designed: T200] What the main screen's team panel (`1B55:3323`) computes of a club's first eleven, for the window to draw:
+/// the four averages (`311E`: confidence, fitness, energy, hardness) and the four bar lengths (`321F`: the ratings, the three
+/// outfield ones shifted right by 2, each at most 0x100). `ds` is a copy of the data segment to compute in; nothing of the
+/// world is written and nothing is drawn from the generator.
+pub fn panel_values(
+    world: &GuestWorld,
+    ds: &mut [u8],
+    club: u8,
+) -> Result<([u16; 4], [u16; 4]), Unported> {
+    averages(world, ds, usize::from(club));
+    ratings(world, ds, club)?;
+    Ok((
+        std::array::from_fn(|i| word(ds, 0xD1D4 + 2 * i)),
+        std::array::from_fn(|i| word(ds, 0xD676 + 4 * i)),
+    ))
+}
+
 /// `0AB9:D29E()` (F457): both clubs' line-ups. A human club's eleven must have exactly one goalkeeper and no more than three of any other class, and no player who cannot play, nor an empty place (`4F89(0)`, `D359`-`D39E`), while `DS:D18` is 0.
 fn lineups_accepted(world: &GuestWorld, ds: &[u8]) -> bool {
     (0..2usize).all(|i| {
