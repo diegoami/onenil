@@ -78,6 +78,7 @@ fn poll(c: &mut Cpu) -> Result<Option<Key>, String> {
         tick: c.watch_tick,
         remaining: c.peek(ds, 0xD0AE, 16)?,
         score: [c.peek(ds, 0xD0C4, 8)? as u8, c.peek(ds, 0xD0C5, 8)? as u8],
+        screen: c.in_screen,
     };
     let mut source = keys.lock().map_err(|_| "the key source panicked")?;
     Ok(source(poll))
@@ -129,9 +130,24 @@ fn act(c: &mut Cpu, key: Key) -> Result<(), String> {
         Key::F9 => c
             .presentation
             .push(serde_json::json!({"site":"232A:0256","kind":"speaker_toggle"})),
-        Key::Esc | Key::Return => return Err("the team screen during play is not ported".into()),
+        // the team screen, the original's own `D5D6(1)`
+        Key::Esc | Key::Return => {
+            c.push(1)?;
+            c.in_screen = true;
+            let screen = c.invoke(
+                super::action_graph::p_0ab9_d5d6,
+                false,
+                0x0AB9,
+                0xD5D6,
+                0x79AD,
+            );
+            c.in_screen = false;
+            screen?;
+        }
         Key::R => return Err("leaving the watched match (R) is not ported".into()),
         Key::F10 => return Err("F10 ends the program".into()),
+        // read and ignored in play
+        Key::T | Key::Home => {}
     }
     Ok(())
 }
@@ -474,6 +490,9 @@ pub(super) fn menu_fixture_title(c: &mut Cpu) -> Result<(), String> {
 // [designed] Reference controller uses the original harness's PLAY GAME intent:
 // option3 at sourceD8A2/D8A6. No keys are supplied during watched gameplay ticks.
 pub(super) fn continue_menu_key(c: &mut Cpu) -> Result<(), String> {
+    if c.in_screen {
+        return screen_key(c);
+    }
     let chain = c.call_chain();
     let halftime = chain.ends_with(&[(0x0AB9, 0xD81C), (0x232A, 0x0FA6), (0x232A, 0x09A3)]);
     let players = chain.ends_with(&[(0x0AB9, 0xCE3D), (0x232A, 0x09A3)]);
@@ -554,6 +573,33 @@ pub(super) fn continue_menu_key(c: &mut Cpu) -> Result<(), String> {
     c.xor(c.r[0], c.r[0], 16);
     c.r[0] = key;
     c.presentation.push(serde_json::json!({"site":"24BC:0C17","kind":"external_menu_key","intent":intent,"cursor_before":current,"key":key}));
+    c.ret(true, 0)
+}
+
+/// [designed: T252] The wait of the team screen opened in play (`24BC:0C17`): a key the screen pushed back comes first
+/// (`24BC:0C1A`-`0C3B`), else the human's. A screen waits: with no key the match cannot go on.
+fn screen_key(c: &mut Cpu) -> Result<(), String> {
+    let ds = c.r[11];
+    c.pc = (0x24BC, 0x0C1A);
+    let held = c.read(ds, 0xDE8E, 16)?;
+    let code = if held != 0 {
+        let code = c.read(ds, 0xDE90, 16)?;
+        for k in 0..9u16 {
+            let next = c.read(ds, 0xDE92 + 2 * k, 16)?;
+            c.write(ds, 0xDE90 + 2 * k, 16, next)?;
+        }
+        c.write(ds, 0xDE8E, 16, held - 1)?;
+        code
+    } else {
+        poll(c)?.ok_or("the team screen waits for a key")?.code()
+    };
+    c.pc = (0x24BC, 0x0C48);
+    c.write(ds, 0xDE88, 16, code)?;
+    c.pc = (0x24BC, 0x0C4D);
+    c.write(ds, 0xDE8C, 16, 0)?;
+    c.pc = (0x24BC, 0x0C53);
+    c.write(ds, 0xDE8A, 16, code)?;
+    c.r[0] = code;
     c.ret(true, 0)
 }
 

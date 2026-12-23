@@ -64,6 +64,29 @@ pub enum Key {
     F9,
     F10,
     R,
+    /// `T` and Home, read by the team screen's lists only.
+    T,
+    Home,
+}
+
+impl Key {
+    /// The code the original's handler leaves for the key (F634 §2).
+    pub(super) fn code(self) -> u16 {
+        match self {
+            Key::Esc => 1,
+            Key::Return => 2,
+            Key::Up => 5,
+            Key::Down => 6,
+            Key::Left => 7,
+            Key::Right => 8,
+            Key::Home => 9,
+            Key::Space => 0x20,
+            Key::R => 0x52,
+            Key::T => 0x54,
+            Key::F9 => 0xD1,
+            Key::F10 => 0xD2,
+        }
+    }
 }
 
 /// [confirmed: F634 §1] A key point: the poll of `0AB9:7916` that ends one player's turn, 22 a tick.
@@ -74,6 +97,8 @@ pub struct Poll {
     pub remaining: u16,
     /// The live goals `DS:D0C4`, `D0C5`.
     pub score: [u8; 2],
+    /// The team screen is open and waits: the key is its (`0AB9:D5D6` and its lists).
+    pub screen: bool,
 }
 
 /// [designed: T252] Asked at every key point; `None` is no key. It may block: the match waits.

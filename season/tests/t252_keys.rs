@@ -7,6 +7,7 @@ use onenil_season::watch::{keys, Key, KeyPoint};
 use onenil_season::week::blank_world;
 use onenil_season::week::generated::{self, Entry};
 use onenil_season::{guest_rng, Inputs, Unported};
+use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -95,7 +96,7 @@ fn keys_that_change_nothing_change_nothing_and_unread_screens_stop_by_name() {
     assert_eq!((quiet.speed, quiet.view), (0, 0));
     assert_eq!(quiet.draws, none.draws);
     assert_eq!(quiet.ds, none.ds);
-    for key in [Key::Esc, Key::Return, Key::R, Key::F10] {
+    for key in [Key::R, Key::F10] {
         let run = half(&[(1, key)]);
         assert_eq!(run.result, Err(Unported("0AB9:7C3F")), "{key:?}");
         assert_eq!(run.points.len(), 1, "{key:?}");
@@ -144,4 +145,92 @@ fn on_the_originals_week_speed_keeps_the_draws_and_view_one_does_not() {
     assert_eq!(changed, speed + 2);
     let (view_one, _) = week_one(&dir, &[(100, Key::Down)]);
     assert_ne!(view_one, draws);
+}
+
+/// What week 1 leaves when the team screen is opened at poll 100 and fed `screen`'s keys.
+struct Screened {
+    draws: usize,
+    image: Vec<u8>,
+    /// The human club's tactics byte `+0x39` and its first eleven's own bytes `+0x0A`.
+    club: u8,
+    own: Vec<u8>,
+    unused: usize,
+}
+
+fn screened(dir: &Path, open: usize, screen: &[Key]) -> Screened {
+    let save = std::fs::read(dir.join("SAVE1.1-0")).unwrap();
+    let league = League::load(dir.join("ENGL-95.DAT")).unwrap();
+    let exe = Arc::new(Exe::load(dir.join("1-0.EXE")).unwrap());
+    let mut m = Machine::load(exe, league, save).unwrap();
+    m.world.set_u8(Region::State, 0xF2, 1); // Watch match on
+    let mut rng = guest_rng();
+    rng.attach_trace();
+    let left = Arc::new(Mutex::new(screen.iter().copied().collect::<VecDeque<_>>()));
+    let queue = left.clone();
+    keys(
+        move |point| {
+            if point.poll.screen {
+                queue.lock().unwrap().pop_front()
+            } else {
+                (point.n == open).then_some(Key::Esc)
+            }
+        },
+        || m.advance(&mut rng, &Inputs::default()),
+    )
+    .unwrap();
+    let at = 62 * (usize::from(m.world.u8(Region::HumanClubs, 0)) - 1);
+    let own = (0..11)
+        .map(|k| {
+            let id = usize::from(m.world.u16(Region::Clubs62, at + 2 * k));
+            m.world.u8(Region::Players15, 15 * id + 0xA)
+        })
+        .collect();
+    let unused = left.lock().unwrap().len();
+    Screened {
+        draws: rng.take_trace().unwrap().len(),
+        image: m.world.to_save_bytes(),
+        club: m.world.u8(Region::Clubs62, at + 0x39),
+        own,
+        unused,
+    }
+}
+
+/// [confirmed: archaeology F634 §3 (leaving is neutral; a flip writes one bit of `+0x39`; a player's `T` writes his
+/// `+0x0A`), F639]
+#[test]
+fn the_team_screen_in_play_leaves_the_match_alone_unless_a_tactic_changes() {
+    let Some(root) = originals() else {
+        eprintln!("skipped: no One-Nil96 originals");
+        return;
+    };
+    let dir = root.join("One-Nil96");
+    use Key::{Down, Esc, Home, Return, Space, Up, T};
+    let none = screened(&dir, 0, &[]);
+    assert_eq!(none.draws, 176_134);
+    let left = screened(&dir, 100, &[Return]);
+    assert_eq!((left.draws, left.unused), (none.draws, 0));
+    assert_eq!(left.image, none.image);
+    // row 1 of the club's tactics
+    let row = screened(&dir, 100, &[Down, Return, Return, Esc, Up, Return]);
+    assert_eq!((row.club, row.unused), (none.club ^ 1, 0));
+    assert_ne!(row.draws, none.draws);
+    // row 8, marking: flipped once it changes the match, twice it is as it was
+    let mark = [Down, Return, Down, Down, Down, Down, Down, Down, Down];
+    let once = screened(&dir, 100, &[&mark[..], &[Return, Esc, Up, Return]].concat());
+    assert_eq!(once.club, none.club ^ 0x80);
+    assert_ne!(once.draws, none.draws);
+    let twice = screened(
+        &dir,
+        100,
+        &[&mark[..], &[Return, Return, Esc, Up, Return]].concat(),
+    );
+    assert_eq!((twice.draws, twice.club), (none.draws, none.club));
+    assert_eq!(twice.image, none.image);
+    // a player's own tactics: the second of the eleven, row 1
+    let own = screened(&dir, 100, &[Space, Down, T, Home, Return, Esc, Esc, Return]);
+    assert_eq!(own.unused, 0);
+    assert_eq!(own.club, none.club);
+    let changed: Vec<usize> = (0..11).filter(|&k| own.own[k] != none.own[k]).collect();
+    assert_eq!(changed, [1]);
+    assert_ne!(own.draws, none.draws);
 }

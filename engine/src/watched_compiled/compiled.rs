@@ -55,6 +55,8 @@ pub(super) struct Cpu {
     pub observer: Option<Observer>,
     /// [designed: T252] See `native::Keys`.
     pub keys: Option<Keys>,
+    /// [designed: T252] The team screen was opened from a key point and reads its keys from `keys`.
+    pub in_screen: bool,
     /// The slot whose turn is running, and the officials as last told: the observer's own, read by nothing else.
     turn: Option<u8>,
     officials: Option<([[u8; 7]; 3], [u8; 7])>,
@@ -104,6 +106,7 @@ impl Cpu {
             last_return: None,
             observer: None,
             keys: None,
+            in_screen: false,
             turn: None,
             officials: None,
             stack: vec![0; 65540],

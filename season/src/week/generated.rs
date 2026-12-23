@@ -27,7 +27,9 @@ const SAVED: [(u16, R); 18] = [
     (0xDCE2, R::Dce2),
 ];
 /// The league file's far blocks (read only).
-const LEAGUE: [(u16, L); 4] = [
+const LEAGUE: [(u16, L); 5] = [
+    // [confirmed: the block table of the league file, R12] the surname pool, read by a player's panel
+    (0xD7A2, L::NamePool),
     (0xD7B2, L::ClubNames),
     (0xD7B6, L::ClubBlockA),
     (0xD7AE, L::PlayerBlockB),
