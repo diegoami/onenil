@@ -122,6 +122,27 @@ pub fn repair_club(world: &mut GuestWorld, club: u8) -> Result<bool, Unported> {
     Ok(true)
 }
 
+/// [designed: owner O15] One exchange a player makes at the squad screen, declared by a native test run where
+/// `0AB9:D29E` still refuses the line-up O8 left: the two places (1 to 20) swapped, then what the screen does around an
+/// exchange, as [`repair_club`] does it: `0AB9:164F`'s order and the recount on leaving. It is no rule of the game.
+pub fn declared_exchange(
+    world: &mut GuestWorld,
+    club: u8,
+    a: usize,
+    b: usize,
+) -> Result<(), Unported> {
+    if !(1..=WORDS).contains(&a) || !(1..=WORDS).contains(&b) {
+        return Err(Unported("O15 (a place beyond the squad)"));
+    }
+    let base = RECORD * (usize::from(club) - 1);
+    line_up_order(world, club);
+    let slots = words(world, club);
+    world.set_u16(Region::Clubs62, base + 2 * (a - 1), slots[b - 1]);
+    world.set_u16(Region::Clubs62, base + 2 * (b - 1), slots[a - 1]);
+    line_up_order(world, club);
+    leave_screen(world, club)
+}
+
 /// The order `0AB9:164F` gives the first eleven (F386 item 3): the key is the position byte `+6`, 14 for a player who
 /// cannot play or an empty place, and for each `i`, each later `j` with a smaller key swaps with `i`. Not stable.
 fn line_up_order(world: &mut GuestWorld, club: u8) {
@@ -225,4 +246,27 @@ pub fn diff(input: &str) -> Option<String> {
             out.join(" ")
         }
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// [designed: O15] the declared exchange swaps the two places, keeps the eleven in `164F`'s order and recounts.
+    #[test]
+    fn a_declared_exchange_brings_the_bench_goalkeeper_into_the_eleven() {
+        let mut world = crate::week::blank_world();
+        // eleven outfield players of classes 1 to 11, and a goalkeeper (class 0) on the bench in place 12
+        for k in 1..=12usize {
+            world.set_u16(Region::Clubs62, 2 * (k - 1), k as u16);
+            world.set_u8(Region::Players8, 8 * k + 6, (k % 12) as u8);
+            world.set_u8(Region::Players15, 15 * k + 8, 100);
+        }
+        declared_exchange(&mut world, 1, 5, 12).unwrap();
+        let slots = words(&world, 1);
+        assert_eq!(slots[0], 12, "the goalkeeper leads the eleven");
+        assert_eq!(slots[11], 5);
+        assert_eq!(world.u8(Region::Clubs62, COUNT), 12);
+        assert!(declared_exchange(&mut world, 1, 0, 21).is_err());
+    }
 }
