@@ -20,6 +20,8 @@ REPO = Path(__file__).resolve().parents[1]
 CACHE = Path(os.environ.get("ONENIL_ORIGINALS") or REPO / ".cache")
 REGIONS = REPO / "tools/diff/machine_regions.json"
 GAP = 8
+# [confirmed: F03] the far blocks the oracle's dump takes (`week_oracle.FAR_CELLS`)
+FAR_BLOCKS = 22
 # [confirmed: F03, F167] what the machine builds from the league and the save, which must equal the original's byte for byte
 EXACT = {"R04 pool size": (0xD790, 2), "R05 division names": (0xDCE6, 112), "R16": (0xD886, 176), "R18": (0xDA96, 528),
          "R24": (0xDCD8, 1), "R25": (0xDCDA, 2), "R33 table order": (0xD7D6, 176), "R34": (0xDCA6, 8), "R35": (0xDCAE, 8),
@@ -52,18 +54,46 @@ def native(source, out):
                   if p.read_bytes()[:3] == (CACHE / source).read_bytes()[:3])
     subprocess.run(["cargo", "build", "--release", "--locked", "--manifest-path", str(REPO / "season/Cargo.toml"),
                     "--example", "machine_dump"], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    subprocess.run([str(REPO / "season/target/release/examples/machine_dump"), str(CACHE / source), str(league), str(out)],
-                   check=True)
+    for old in out.parent.glob("far-*.bin"):
+        old.unlink()
+    subprocess.run([str(REPO / "season/target/release/examples/machine_dump"), str(CACHE / source), str(league), str(out),
+                    str(out.parent)], check=True)
     return out.read_bytes()
+
+
+def far_compare(oracle, native):
+    """`oracle` and `native` map a cell (hex) to its far block's bytes (None: not there). Returns one row per cell
+    of either side and whether every block is on both sides and equal."""
+    rows = []
+    for cell in sorted(set(oracle) | set(native)):
+        a, b = oracle.get(cell), native.get(cell)
+        rows.append({"cell": cell, "oracle_size": None if a is None else len(a), "native_size": None if b is None else len(b),
+                     "oracle_sha256": None if a is None else sha(a), "native_sha256": None if b is None else sha(b),
+                     "equal": a is not None and a == b})
+    return rows, all(r["equal"] for r in rows)
+
+
+def self_test():
+    a = {"D7BA": b"abc", "DCB6": b"de"}
+    assert far_compare(a, dict(a))[1]
+    rows, ok = far_compare(a, {"D7BA": b"abd", "DCB6": b"de"})
+    assert not ok and [r["cell"] for r in rows if not r["equal"]] == ["D7BA"]
+    assert not far_compare(a, {"D7BA": b"abc"})[1] and not far_compare({"D7BA": b"abc"}, a)[1]
+    assert not far_compare(a, {"D7BA": b"ab", "DCB6": b"de"})[1]
+    print("self-test PASS")
+    return 0
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--source", default="One-Nil96/SAVE1.1-0")
     ap.add_argument("--check", action="store_true")
+    ap.add_argument("--self-test", action="store_true")
     ap.add_argument("--record")
     ap.add_argument("--research-root", default=str(REPO / ".cache/research"))
     a = ap.parse_args()
+    if a.self_test:
+        return self_test()
     if not (CACHE / a.source).is_file() or not (CACHE / "One-Nil96/1-0.EXE").is_file():
         print("skipped: no originals (ONENIL_ORIGINALS)")
         return 0
@@ -90,14 +120,24 @@ def main():
         print(f"UNLISTED difference DS:{s:04X}-{e:04X} ({e - s} bytes)")
     for f in quiet:
         print(f"listed region DS:{f} no longer differs: remove it from machine_regions.json")
+    # [confirmed: F160 section 1] the far blocks: the save's and the league's, byte for byte, with no listed exception
+    theirs = {p.name[4:8]: p.read_bytes() for p in (CACHE / "oracle/T240").glob("far-*-start.bin")}
+    ours = {p.name[4:8]: p.read_bytes() for p in out_dir.glob("far-*.bin")}
+    far, far_ok = far_compare(theirs, ours)
+    for r in far:
+        if not r["equal"]:
+            print(f"FAR block [DS:{r['cell']}] differs: original {r['oracle_size']} bytes, native {r['native_size']}")
+    far_ok = far_ok and len(far) == FAR_BLOCKS
+    print(f"far blocks: {sum(r['equal'] for r in far)} of {FAR_BLOCKS} equal byte for byte")
     ok = not stray and not quiet and not wrong
+    ok = ok and far_ok
     print(("PASS" if ok else "FAIL") + f": {differing} bytes of the 64 K segment differ from the original's start state, "
           f"all in {len(listed)} listed regions" if ok else f"FAIL: {differing} bytes differ")
     if a.record:
         Path(a.record).write_text(json.dumps({
             "source": a.source, "oracle_ds_sha256": sha(oracle), "native_ds_sha256": sha(mine),
             "bytes_differing": differing, "clusters": [[f"{s:04X}", f"{e:04X}"] for s, e in found],
-            "listed_regions": len(listed), "verdict": "pass" if ok else "fail"}, indent=1) + "\n")
+            "listed_regions": len(listed), "far": far, "verdict": "pass" if ok else "fail"}, indent=1) + "\n")
     return 0 if ok else 1
 
 

@@ -109,9 +109,11 @@ graph LR
   T205[T205 watched coverage] --> T207[T207 watched native] --> T210{{T210 Gate G}}
   T174 --> T207
   T173 --> T207 ; T198 --> T210
-  T166 & T180 & T196 --> T206[T206 new game world] --> T209[T209 new-game prompts] --> T212{{T212 Gate N}}
-  T199 --> T209 ; T182 --> T212
+  T166 & T180 & T196 --> T206[T206 new game world] --> T209[T209 new-game prompts]
+  T199 --> T209 ; T182 --> T212{{T212 Gate N}} ; T206 --> T212 ; T209 --> T204
   T210 & T212 --> T204
+  T207 --> T249[T249 watched match as output] --> T250[T250 watch in window] --> T253[T253 act in window] --> T204
+  T200 --> T250 ; T249 & T210 --> T252[T252 keys in a match] --> T253 ; T202 --> T253
 ```
 
 ## The tasks
@@ -162,15 +164,19 @@ it starts. Each task file is in [tasks/](tasks/README.md); each keeps its notes 
 | [T201](tasks/T201.md) cup screens from the world | F | F | M | T200 | F216, F256-F259 | |
 | [T202](tasks/T202.md) the human's decisions | F | F | M | T185, T191, T192 | F160 §3, F207, F208, F254 | |
 | [T203](tasks/T203.md) season end in the window | F | F | M | T197, T199 | F240-F247 | |
-| [T204](tasks/T204.md) **Gate F** a season in the window | F | main | M | T198-T203, T210, T212 | | review |
+| [T204](tasks/T204.md) **Gate F** a season in the window | F | main | M | T198-T203, T210, T212, T250, T253 | | review |
+| [T249](tasks/T249.md) the watched match as an output | F | M | M | T207 | F364, F282, F287, F327, F276 | |
+| [T250](tasks/T250.md) watch it in the window | F | F | M | T249, T200 | | |
+| [T252](tasks/T252.md) the human's keys in a match | F | M | L | T249, T210 | F285, F279 | `0AB9:78B7`'s key loop |
+| [T253](tasks/T253.md) act during a match in the window | F | F | M | T250, T252, T202 | F624 | the match's screens |
 | [T205](tasks/T205.md) watched coverage map | G | M | S | none | F260-F293 | **A8** |
 | [T213](tasks/T213.md)-[T234](tasks/T234.md) the watched ports T205 wrote (T213 kit colours before T207; T216 managed side; T219 extra time and shoot-out; T222/T225/T228 conformance; T231 projections; T234 stubs) | G | M | S-M | T205 | F260-F293 | T219: `E094-E18B`, `8434` |
 | [T207](tasks/T207.md) watched match from a native preparation | G | M | M | T173, T205 | F39, F40, F124, F160 | **A8** |
 | T213, T216, … the watched ports T205 lists | G | M | ? | T205 | F260-F293 | **A8** |
 | [T210](tasks/T210.md) **Gate G** Watch on, byte for byte | G | main | L | T207, the ports, T198 | F160 | **A8** |
 | [T206](tasks/T206.md) the new game's world (01EF:3CDA) | N | S | M | T166, T180, T196 | F179, F181, F183, F184, F186, F187 | **A9, A11** |
-| [T209](tasks/T209.md) new-game prompts and club choice | N | F | M | T206, T199 | F233-F238 | **A10** |
-| [T212](tasks/T212.md) **Gate N** a new game byte for byte | N | main | M | T206, T209, T182 | | **A9-A11** |
+| [T209](tasks/T209.md) new-game prompts and club choice | N | F | M | T206, T199 | F233-F238, F319 | |
+| [T212](tasks/T212.md) **Gate N** a new game byte for byte | N | main | M | T206, T182 | F318, F319, F415 | |
 
 ## Findings still too thin to port: archaeology tasks first
 
@@ -189,8 +195,8 @@ task, not a port (rule 16: "a rule not read yet is an open task, not behaviour")
 | A7 | the callers of `1B55:36EA`: who makes offers for the human's players | T192's sales | F190, F208 limits |
 | A8 | the watched engine's 151 uncited routines; F282 (the match clock chain) and F293 merged | Gate G (now in the milestone) | week.md counts; unmerged branches |
 | A9 | the new-game builder `01EF:3CDA` end to end (corrected 2026-12-20: F315 places `1B55:0BA1` as F235's players box): its unread callees `232A:0085`, `0006:0AA0`, and the routines behind F318's 3,028-iteration loops | T206 | F315 (proposed); F318 unmapped |
-| A10 | `0006:07A1(0)` the club browser in the new-game mode | T209 | F237: "not read here" |
-| A11 | an oracle record of new games: the original's week-0 image for declared prompt answers, and its weeks 1-4 | T206, T212 | no such record exists |
+| A10 | `0006:07A1(0)` the club browser in the new-game mode | T209 | done: F319 |
+| A11 | an oracle record of new games: the original's week-0 image for declared prompt answers, and its weeks 1-4 | T206, T212 | done: F318 |
 
 The draw-order questions the findings leave open (F177, F180, F181, F205, F222: "checked for
 their range only") need no archaeology task first: `compare_week.py` settles them against the
@@ -321,3 +327,7 @@ are worth starting in archaeology now, beside Gate A.
   (`1B55:67BD`). No recorded week of the original reached `3B6B` (F426, F507, F519), so its key is
   this decision, not an observation. The PLAYER CONTRACT screen `0AB9:C0A3` is not a (Y/N)
   question: it keeps the oracle's Return. In the played game every question is the player's.
+- **O14** [designed: owner, 2026-12-23] **Acting during a watched match is in the milestone.** In the window the
+  human watches a match and acts in it where the original lets them: tactics and strategy, substitutions, the
+  set-piece taker, the kick order (T249, T250, T252, T253). The human's side never changes its strategy by itself
+  after a goal: an option for that was mentioned and is not decided.

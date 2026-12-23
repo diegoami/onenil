@@ -320,6 +320,13 @@ impl GuestWorld {
         &mut self.image[region.range()]
     }
 
+    /// [designed: T240] `league_region`, or `None` when the file ends before the block does (a damaged file).
+    pub fn try_league_region(&self, region: LeagueRegion) -> Option<&[u8]> {
+        let data = self.league.bytes();
+        let n = usize::from(u16::from_le_bytes([data[4], data[5]]));
+        data.get(region.range(n))
+    }
+
     /// A league-only block (never written back).
     pub fn league_region(&self, region: LeagueRegion) -> &[u8] {
         let data = self.league.bytes();
