@@ -89,24 +89,57 @@ fn the_originals_weeks_keep_their_draws_and_images_under_observation() {
     let mut m = Machine::load(exe, league, save).unwrap();
     m.world.set_u8(Region::State, 0xF2, 1); // Watch match on
     let mut rng = guest_rng();
-    // (draws, image digest, the goal lists as (side, scorer): weeks 1-4 as `records/T207/scorers-r0001.json`, weeks
-    // 5-8 [derived: what the run whose draws and image are the original's holds])
-    type Week = (usize, &'static str, &'static [(u8, u16)]);
+    // (draws, image digest, the goal lists as (side, scorer), the substitutions as (off, on)). Goals: weeks 1-4 as
+    // `records/T207/scorers-r0001.json`; weeks 5-8 goals and substitutions as archaeology
+    // `runs/T478/watched-shots-r0005.json`..`r0008.json` at 7e2a9542. Substitutions of weeks 1-4 [derived: what the
+    // run whose draws and image are the original's holds].
+    type Week = (
+        usize,
+        &'static str,
+        &'static [(u8, u16)],
+        &'static [(u16, u16)],
+    );
     let weeks: [Week; 8] = [
         (
-            176_134,
+            176134,
             "f3aa2e4f",
             &[(0, 329), (0, 325), (0, 329), (0, 330), (1, 2591)],
+            &[],
         ),
-        (187_221, "c0c3a6a3", &[(0, 2590), (1, 3510)]),
-        (183_207, "cc464890", &[(1, 556), (1, 551), (1, 556)]),
-        (188_948, "7cc8b1ba", &[(0, 976), (1, 2588), (1, 2586)]),
-        (191_146, "859e2bd1", &[(0, 2076)]),
-        (190_003, "e38d6ea5", &[(0, 2590), (0, 2591), (0, 2589)]),
-        (184_506, "4312b769", &[(1, 2588), (1, 2590)]),
-        (188_942, "a462a245", &[(1, 2590), (1, 2585), (1, 2587)]),
+        (187221, "c0c3a6a3", &[(0, 2590), (1, 3510)], &[(3505, 3517)]),
+        (
+            183207,
+            "cc464890",
+            &[(1, 556), (1, 551), (1, 556)],
+            &[(544, 555)],
+        ),
+        (
+            188948,
+            "7cc8b1ba",
+            &[(0, 976), (1, 2588), (1, 2586)],
+            &[(966, 974)],
+        ),
+        (191146, "859e2bd1", &[(0, 2076)], &[]),
+        (
+            190003,
+            "e38d6ea5",
+            &[(0, 2590), (0, 2591), (0, 2589)],
+            &[(2666, 2665), (2669, 2672)],
+        ),
+        (
+            184506,
+            "4312b769",
+            &[(1, 2588), (1, 2590)],
+            &[(2143, 2144), (2147, 2157)],
+        ),
+        (
+            188942,
+            "a462a245",
+            &[(1, 2590), (1, 2585), (1, 2587)],
+            &[(2856, 2853), (2854, 2846)],
+        ),
     ];
-    for (draws, image, goals) in weeks {
+    for (draws, image, goals, subs) in weeks {
         let seen = Arc::new(Mutex::new(Vec::new()));
         let log = seen.clone();
         rng.attach_trace();
@@ -123,12 +156,12 @@ fn the_originals_weeks_keep_their_draws_and_images_under_observation() {
             .map(|b| format!("{b:02x}"))
             .collect();
         assert_eq!(head, image);
-        check_matches(&m, &seen.lock().unwrap(), goals);
+        check_matches(&m, &seen.lock().unwrap(), goals, subs);
     }
 }
 
 /// Every match told is whole, and its score and goal lists agree with each other.
-fn check_matches(m: &Machine, seen: &[Moment], goals: &[(u8, u16)]) {
+fn check_matches(m: &Machine, seen: &[Moment], goals: &[(u8, u16)], subs: &[(u16, u16)]) {
     let starts = seen
         .iter()
         .filter(|m| matches!(m, Moment::Start(_)))
@@ -143,7 +176,7 @@ fn check_matches(m: &Machine, seen: &[Moment], goals: &[(u8, u16)]) {
     assert_eq!((starts, ends.len()), (1, 1));
     let told: Vec<(u8, u16)> = ends[0].goals.iter().map(|g| (g.side, g.player)).collect();
     assert_eq!(told, goals);
-    let mut substitutions = 0;
+    let mut substitutions = Vec::new();
     if let Some(Moment::Start(start)) = seen.iter().find(|m| matches!(m, Moment::Start(_))) {
         let ids = |side: usize, range: std::ops::Range<usize>| {
             start.sides[side].squad[range]
@@ -163,12 +196,12 @@ fn check_matches(m: &Machine, seen: &[Moment], goals: &[(u8, u16)]) {
                     let at = on.iter().position(|&p| p == off).expect("he is on");
                     assert!(bench.contains(&comes) && !on.contains(&comes));
                     on[at] = comes;
-                    substitutions += 1;
+                    substitutions.push((off, comes));
                 }
             }
         }
     }
-    println!("substitutions {substitutions}");
+    assert_eq!(substitutions, subs);
     for end in ends {
         for side in 0..2u8 {
             let listed = end.goals.iter().filter(|g| g.side == side).count();
