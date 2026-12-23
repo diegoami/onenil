@@ -206,7 +206,7 @@ fn every_unread_step_stops_naming_it() {
         ..Answers::default()
     };
     assert_eq!(build(&mut w, &mut rng, &start), Err(Unported("26C9:181A")));
-    // the manager loop: no club answered, club 0, then a club (the staff word goes to the state, 0006:0AA0 stops)
+    // the manager loop: no club answered, then club 0 (what it does with a club is `t212_gate_n`'s)
     w.set_u8(Region::State, 3, 1);
     assert_eq!(
         managers(&mut w, &Answers::default()),
@@ -217,15 +217,6 @@ fn every_unread_step_stops_naming_it() {
         ..Answers::default()
     };
     assert_eq!(managers(&mut w, &zero), Err(Unported("26C9:0116")));
-    w.set_u16(Region::Clubs62, 62 * 4 + 0x28, 0x1234);
-    let five = Answers {
-        clubs: vec![5],
-        ..Answers::default()
-    };
-    assert_eq!(managers(&mut w, &five), Err(Unported("0006:0AA0")));
-    assert_eq!(w.u8(Region::HumanClubs, 0), 5);
-    assert_eq!(w.u16(Region::State, 5), 0x1234);
-    assert_eq!(w.u8(Region::State, 4), 1);
 }
 
 /// F399: the seed at a clock is `hour << 8 | minute` (the seconds are never read); the title state's seed is 12:29.
