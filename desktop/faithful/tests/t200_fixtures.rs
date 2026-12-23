@@ -65,7 +65,7 @@ fn week_two_is_the_captured_screens() {
 #[test]
 fn the_navigator_moves_the_cursor_and_the_window() {
     let mut at = (1, 1);
-    let mut go = |step, at: &mut (usize, usize)| {
+    let go = |step, at: &mut (usize, usize)| {
         navigate(&mut at.0, &mut at.1, step, 16, 40);
         *at
     };
