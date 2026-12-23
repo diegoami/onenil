@@ -19,6 +19,8 @@ pub enum Screen {
     Preparation,
     Preparing,
     Configuration,
+    /// [designed:T200] The loaded game's transfer news of the week (`06E8:346F`).
+    WeekNews,
     Pitch,
     History,
     Bench,
@@ -115,6 +117,8 @@ pub struct Controller {
     pub watch_match: bool,
     /// [designed:T200, rule 17] The player's own executable, for the screens drawn from it.
     pub original: Option<Original>,
+    /// [designed:T200] The lines of the last week's transfer news.
+    pub news: Vec<onenil_season::TransferNews>,
     /// [designed:T200] The main screen's middle view (`DS:0D90`): 1 the club, 2 its staff, 3 its team.
     pub club_view: u8,
     pub configuration_menu: usize,
@@ -178,6 +182,7 @@ impl Default for Controller {
             speed: 23,
             watch_match: true,
             original: None,
+            news: Vec::new(),
             club_view: 1,
             configuration_menu: 0,
             quick: None,
@@ -747,6 +752,11 @@ impl Controller {
             self.message.clear();
             return;
         }
+        // [confirmed: F220 item 5] any key leaves the news page; what the week said stays on the menu
+        if self.screen == Screen::WeekNews {
+            self.screen = Screen::Main;
+            return;
+        }
         self.message.clear();
         match self.screen {
             // [confirmed: W001] Y loads the saved game; [confirmed: W002] N continues
@@ -1065,6 +1075,8 @@ impl Controller {
                 }
                 _ => self.unsupported(),
             },
+            // handled above
+            Screen::WeekNews => {}
             Screen::Configuration => match key {
                 Key::Up => self.configuration_menu = self.configuration_menu.saturating_sub(1),
                 Key::Down => self.configuration_menu = (self.configuration_menu + 1).min(5),

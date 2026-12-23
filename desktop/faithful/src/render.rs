@@ -1510,8 +1510,22 @@ impl Renderer {
             );
         }
     }
+    /// [designed:T200] The week's transfer news, as the original draws it.
+    fn original_news(&mut self, c: &Controller) -> bool {
+        if c.screen != Screen::WeekNews {
+            return false;
+        }
+        let (Some(world), Some(exe)) = (c.editor.campaign.world(), c.original.as_ref()) else {
+            return false;
+        };
+        let Some(page) = crate::original_screen::transfer_news(&exe.exe, world, &c.news) else {
+            return false;
+        };
+        self.page(&page, &exe.colours);
+        true
+    }
     pub fn draw(&mut self, c: &Controller) {
-        if self.original_main(c) {
+        if self.original_news(c) || self.original_main(c) {
             return;
         }
         match c.screen {
@@ -1748,6 +1762,8 @@ impl Renderer {
             Screen::LeagueResults => {
                 self.played_results(&c);
             }
+            // drawn by `original_news`, which a session with news always satisfies
+            Screen::WeekNews => self.text(0, 24, "Transfer news: any key.", TEXT, GROUND, 80),
             Screen::Main | Screen::Configuration | Screen::Quit => {
                 self.sheet("main");
                 self.team_panel(c);
