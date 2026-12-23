@@ -8,6 +8,7 @@ use onenil_campaign::{
 use onenil_season::{
     transfers,
     week::{eligibility::cannot_play, finance::overdraft_facility, team_screen},
+    TransferNews,
 };
 
 /// A cell: the code page 437 byte and the text attribute.
@@ -453,6 +454,240 @@ fn team_view(page: &mut Page, exe: &Exe, world: &World, club: u8) -> Option<()> 
         page.paint(9 + k, 39, usize::from(bar >> 4), 0x70);
     }
     sum(page, exe, value as i32, 14)
+}
+
+/// [confirmed: F228 item 2, `1B55:421A`, `791E`, as corrected by F563] the week's matches as their home clubs: the clubs
+/// in the table's order with an opponent and a home or neutral venue, each tie once, then five blocks of eight (from the
+/// places `DS:1328` on) sorted by the home club's name. (A week of another class is listed unsorted; the league results are
+/// only shown for league weeks.)
+fn week_list(exe: &Exe, world: &World, week: u8) -> Option<Vec<u8>> {
+    let image = world.save_bytes();
+    let calendar = &image[Region::Clubs174.range()];
+    let at = |club: u8| 174 * (usize::from(club) - 1) + 3 * (usize::from(week) - 1);
+    let mut list: Vec<u8> = Vec::new();
+    let mut away = [false; 256];
+    for &club in &image[Region::TableOrder.range()] {
+        if club == 0 || away[usize::from(club)] {
+            continue;
+        }
+        let entry = calendar.get(at(club)..at(club) + 3)?;
+        if entry[1] != 0 && entry[2] & 0xF != 0 {
+            list.push(club);
+            away[usize::from(entry[1])] = true;
+        }
+    }
+    let sorted = exe.ds(0xA26A + usize::from(week), 1)? == [0];
+    for &first in exe.ds(0x1328, 5)?.iter().filter(|_| sorted) {
+        let start = usize::from(first).checked_sub(1)?;
+        let end = (start + 8).min(list.len()).max(start);
+        if let Some(block) = list.get_mut(start..end) {
+            block.sort_by_key(|&club| bytes(&world.club_name(club)));
+        }
+    }
+    Some(list)
+}
+
+/// [confirmed: F216 item 4, `1B55:167D`, `1542`, `15CF`] one match line around the column `middle` (38 on the league results): the home name, `v`, the
+/// away name, the score when the match is played and the tick of the side that went through.
+fn match_line(
+    page: &mut Page,
+    exe: &Exe,
+    world: &World,
+    row: usize,
+    week: u8,
+    home: u8,
+    middle: usize,
+) -> Option<()> {
+    let image = world.save_bytes();
+    let calendar = &image[Region::Clubs174.range()];
+    let at = |club: u8| 174 * (usize::from(club) - 1) + 3 * (usize::from(week) - 1);
+    let [_, away, status] = <[u8; 3]>::try_from(calendar.get(at(home)..at(home) + 3)?).ok()?;
+    let dashes = text(exe, 0x0F10)?;
+    let name = bytes(&world.club_name(home));
+    right(page, row, middle - 3, &dashes, 9);
+    // the dashed field's colour stays under the dashes; the name takes the club's
+    let record = club_record(image, home);
+    let humans = &image[Region::HumanClubs.offset()..];
+    let colour = if humans[0] == home || humans[1] == home {
+        0x0F
+    } else {
+        exe.ds(0xA23C + usize::from(record[0x37]), 1)?[0]
+    };
+    right(page, row, middle - 3, &name, colour);
+    club_name(page, exe, world, away, row, middle + 5)?;
+    page.print(row, middle + 1, b"v", 0x05);
+    let mut colour = 0x05;
+    if status >> 4 > 1 {
+        let score = image
+            [Region::Clubs58.offset() + 58 * (usize::from(home) - 1) + (usize::from(week) - 1)];
+        let (scored, conceded) = (score & 0xF, score >> 4);
+        colour = if scored == conceded {
+            6
+        } else {
+            exe.ds(0x0FE0 + usize::from(scored > conceded), 1)?[0]
+        };
+        right(page, row, middle, scored.to_string().as_bytes(), colour);
+        page.print(row, middle + 2, conceded.to_string().as_bytes(), colour);
+    }
+    let through = |club: u8| club != 0 && calendar.get(at(club) + 2).is_some_and(|b| b >> 4 == 8);
+    if through(home) {
+        page.print(row, middle - 2, &[0xFB], colour);
+    } else if through(away) {
+        page.print(row, middle + 4, &[0xFB], colour);
+    }
+    Some(())
+}
+
+/// [confirmed: F219, `01EF:3DD9`] the LEAGUE RESULTS page of `week` (1 to 57) for the division `league` (1 to 5): the frame
+/// `DS:7204`, the browsing prompt `DS:6C12`, the week's label and up to eight league matches.
+pub fn league_results(exe: &Exe, world: &World, week: u8, league: u8) -> Option<Page> {
+    if week == 0 || !whole_league(world) {
+        return None;
+    }
+    let image = world.save_bytes();
+    let mut page = Page::default();
+    page.stored(exe, 0x6C12)?;
+    page.stored(exe, 0x7204)?;
+    page.print(3, 10, &text(exe, 0x8826 + 8 * usize::from(week))?, 0x0E);
+    let first = usize::from(exe.ds(0x02B5 + usize::from(league), 1)?[0]).checked_sub(1)?;
+    let list = week_list(exe, world, week)?;
+    let mut row = 4;
+    for (i, &home) in list.iter().skip(first).take(8).enumerate() {
+        if i == 0 {
+            let level = club_record(image, home)[0x37];
+            let colour = exe.ds(0xA23C + usize::from(level), 1)?[0];
+            page.print(5, 21, &league_text(world, level), colour);
+        }
+        let at = 174 * (usize::from(home) - 1) + 3 * (usize::from(week) - 1);
+        let entry = image[Region::Clubs174.range()].get(at..at + 3)?;
+        if entry[0] == 0 && entry[2] & 0xF == 1 {
+            row += 2;
+            match_line(&mut page, exe, world, row, week, home, 38)?;
+        }
+    }
+    Some(page)
+}
+
+/// [confirmed: F558 item 1, `232A:0FD7`] the list navigator: `cursor` is the line of the window (from 1), `top` the list's
+/// entry on its first line. The keys step a line or a page and go to the first or the last.
+pub fn navigate(cursor: &mut usize, top: &mut usize, step: Step, page: usize, count: usize) {
+    let last_top = count.saturating_sub(page) + 1;
+    match step {
+        Step::Down => {
+            if *cursor < page.min(count) {
+                *cursor += 1;
+            } else if *top + page <= count {
+                *top += 1;
+            }
+        }
+        Step::Up => {
+            if *cursor > 1 {
+                *cursor -= 1;
+            } else if *top > 1 {
+                *top -= 1;
+            }
+        }
+        Step::PageUp => {
+            if *top == 1 {
+                *cursor = 1;
+            } else {
+                *top = top.saturating_sub(page).max(1);
+            }
+        }
+        Step::PageDown => {
+            if *top >= last_top {
+                *cursor = count.min(page);
+            } else {
+                *top = (*top + page).min(last_top);
+            }
+        }
+        Step::Home => {
+            (*cursor, *top) = (1, 1);
+        }
+        Step::End => {
+            (*cursor, *top) = (count.min(page), last_top);
+        }
+    }
+}
+
+/// A key of the list navigator.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Step {
+    Up,
+    Down,
+    PageUp,
+    PageDown,
+    Home,
+    End,
+}
+
+/// The matches the weekly fixtures of `week` list; `None` outside the weeks 1 to 57.
+pub fn fixture_count(exe: &Exe, world: &World, week: u8) -> Option<usize> {
+    if !(1..=57).contains(&week) || !whole_league(world) {
+        return None;
+    }
+    Some(week_list(exe, world, week)?.len())
+}
+
+/// [confirmed: F228, `1B55:42D7`] the weekly fixtures of `week`: the frames `DS:2906` and `DS:4342`, sixteen matches from the
+/// entry `top` with their numbers, the watched ones ticked, the match line and the competition, `DS:1CFC` and the cursor's
+/// cell on the line `cursor`.
+pub fn fixtures(exe: &Exe, world: &World, week: u8, top: usize, cursor: usize) -> Option<Page> {
+    if fixture_count(exe, world, week)? == 0 {
+        return None;
+    }
+    let image = world.save_bytes();
+    let list = week_list(exe, world, week)?;
+    let mut page = Page::default();
+    page.stored(exe, 0x2906)?;
+    page.stored(exe, 0x4342)?;
+    right(&mut page, 2, 24, week.to_string().as_bytes(), 0x0B);
+    for (k, (number, &home)) in list
+        .iter()
+        .enumerate()
+        .skip(top.saturating_sub(1))
+        .take(16)
+        .enumerate()
+        .map(|(k, (i, club))| (k, (i + 1, club)))
+    {
+        let row = 6 + k;
+        right(&mut page, row, 17, number.to_string().as_bytes(), 0x05);
+        if club_record(image, home)[0x3A] != 0 {
+            page.print(row, 19, &[0xFB], 0x0E);
+        }
+        match_line(&mut page, exe, world, row, week, home, 39)?;
+        let at = 174 * (usize::from(home) - 1) + 3 * (usize::from(week) - 1);
+        let kind = *image[Region::Clubs174.range()].get(at)?;
+        page.print(row, 62, &competition(exe, kind, week)?, 0x05);
+    }
+    page.stored(exe, 0x1CFC)?;
+    page.paint(cursor + 5, 19, 1, 0x70);
+    Some(page)
+}
+
+/// [confirmed: F220, `06E8:346F`] the TRANSFER NEWS page: the frame `DS:2706`, the prompt `DS:4EDA`, the empty club fields,
+/// and a line a transfer (the first twelve): the initial, the surname cut at ten letters, the seller and the buyer.
+pub fn transfer_news(exe: &Exe, world: &World, news: &[TransferNews]) -> Option<Page> {
+    if !whole_league(world) {
+        return None;
+    }
+    let mut page = Page::default();
+    page.stored(exe, 0x2706)?;
+    page.stored(exe, 0x4EDA)?;
+    for row in 3..=14 {
+        club_name(&mut page, exe, world, 0, row, 33)?;
+        club_name(&mut page, exe, world, 0, row, 54)?;
+    }
+    for (line, row) in news.iter().zip(3..=14) {
+        let initial = bytes(&world.initial(line.player).to_string());
+        page.print(row, 12, &initial, line.colour);
+        let mut surname = bytes(&world.surname(line.player));
+        surname.truncate(10);
+        page.print(row, 14, &surname, line.colour);
+        club_name(&mut page, exe, world, line.seller, row, 33)?;
+        club_name(&mut page, exe, world, line.buyer, row, 54)?;
+    }
+    Some(page)
 }
 
 /// [confirmed: F253, `1B55:3108`] the view the Insert key goes to: 1, 2, 3 and 1 again.

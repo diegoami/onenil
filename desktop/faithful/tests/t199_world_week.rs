@@ -281,6 +281,10 @@ fn next_game(app: &mut Application) {
         std::thread::sleep(std::time::Duration::from_millis(1));
         app.update();
     }
+    // [F220] a week with transfers shows its news until a key
+    if app.controller.screen == Screen::WeekNews {
+        app.key(Key::Enter);
+    }
 }
 fn turn_watch_off(app: &mut Application) {
     for _ in 0..15 {

@@ -3,7 +3,7 @@
 //! following fixture. No value here generalises beyond that week.
 use crate::watched::{Match, Recorder};
 use onenil_campaign::{exe::Exe, guest::Region, world::World};
-use onenil_season::{guest_rng, machine::Machine, watch, week::menu, Inputs};
+use onenil_season::{guest_rng, machine::Machine, watch, week::menu, Inputs, TransferNews};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use std::sync::{Arc, Mutex};
@@ -209,6 +209,9 @@ fn still_current(machine: &Machine, world: &World) -> bool {
     held.len() == now.len() && (0..held.len()).all(|at| at == watch || held[at] == now[at])
 }
 
+/// The week's world and machine, its transfer news and its shown matches.
+pub type Watched = (World, Machine, Vec<TransferNews>, Arc<Vec<Match>>);
+
 /// [designed:T199] PLAY NEXT GAME in a world session: the native week on a copy of the session's machine (the world and the
 /// data-segment cells a week leaves for the next one), made from the player's own `1-0.EXE` (rule 17) when there is none to
 /// carry. The caller keeps the returned machine for the next week. A week that stops at a routine not ported yet changes
@@ -218,8 +221,9 @@ pub fn play_world_week(
     world: &World,
     exe: Option<Exe>,
     carried: Option<&Machine>,
-) -> Result<(World, Machine), String> {
-    play_world_week_watching(world, exe, carried).map(|(world, machine, _)| (world, machine))
+) -> Result<(World, Machine, Vec<TransferNews>), String> {
+    play_world_week_watching(world, exe, carried)
+        .map(|(world, machine, news, _)| (world, machine, news))
 }
 
 /// [designed:T250] [`play_world_week`] with the shown matches it played, when Watch match is on.
@@ -227,7 +231,7 @@ pub fn play_world_week_watching(
     world: &World,
     exe: Option<Exe>,
     carried: Option<&Machine>,
-) -> Result<(World, Machine, Arc<Vec<Match>>), String> {
+) -> Result<Watched, String> {
     let (first, second) = world.humans();
     if first != 0 && second != 0 {
         return Err(
@@ -265,7 +269,7 @@ pub fn play_world_week_watching(
         },
         || machine.advance(&mut guest_rng(), &inputs),
     );
-    advanced.map_err(|stop| {
+    let report = advanced.map_err(|stop| {
         format!(
             "The week stops at {}, which is not ported yet; nothing changed.",
             stop.0
@@ -279,7 +283,7 @@ pub fn play_world_week_watching(
         .map(|mut r| std::mem::take(&mut *r))
         .unwrap_or_default()
         .finish();
-    Ok((next, machine, matches))
+    Ok((next, machine, report.news, matches))
 }
 
 /// [designed:T199] The player's own `1-0.EXE` from the private cache, when there is one.

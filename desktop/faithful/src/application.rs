@@ -28,6 +28,7 @@ type PlayedWeek = Result<
     (
         onenil_campaign::Campaign,
         onenil_season::machine::Machine,
+        Vec<onenil_season::TransferNews>,
         Option<crate::watched::Playback>,
     ),
     String,
@@ -342,7 +343,7 @@ impl Application {
         self.controller.message = "Playing the week ...".into();
         self.week_job = Some(std::thread::spawn(move || {
             let before = world.clone();
-            let (world, machine, matches) = crate::week::play_world_week_watching(
+            let (world, machine, news, matches) = crate::week::play_world_week_watching(
                 &world,
                 crate::week::cached_exe(),
                 carried.as_ref(),
@@ -368,6 +369,7 @@ impl Application {
             Ok((
                 onenil_campaign::Campaign::from_world(world)?,
                 machine,
+                news,
                 shown,
             ))
         }));
@@ -384,12 +386,18 @@ impl Application {
             Err("The week failed inside the game's code; nothing changed.".into())
         });
         self.controller.message = match played {
-            Ok((campaign, machine, shown)) => {
-                // [designed:T250] the watched match is shown once the week is played; the game is already saved
-                if shown.is_some() && self.controller.original.is_some() {
-                    self.controller.screen = crate::controller::Screen::Watched;
-                    self.controller.watched = shown;
-                    self.last_step = Instant::now();
+            Ok((campaign, machine, news, shown)) => {
+                // [confirmed: F220 item 5] with a transfer the news page is shown and waits for a key
+                if self.controller.original.is_some() {
+                    self.controller.news = news;
+                    // [designed:T250] the watched match first, then the week's news; the game is already saved
+                    if shown.is_some() {
+                        self.controller.screen = Screen::Watched;
+                        self.controller.watched = shown;
+                        self.last_step = Instant::now();
+                    } else if !self.controller.news.is_empty() {
+                        self.controller.screen = Screen::WeekNews;
+                    }
                 }
                 self.controller.editor.campaign = campaign;
                 self.carried = Some(machine);

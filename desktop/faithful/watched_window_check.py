@@ -149,6 +149,11 @@ with tempfile.TemporaryDirectory(prefix='onenil-t250-') as tmp:
             matches.append(dict(week=week, steps=end['watched']['steps'], score=end['watched']['score'], clock=end['watched']['clock'],
                                 lines=end['watched']['lines']))
             key('Return')
+            # the week's transfer news follows the match
+            after = wait(lambda s: s['screen'] in ('Main', 'WeekNews'), 'after the match')
+            if after['screen'] == 'WeekNews':
+                step(f'week-{week}-news', lambda s: s['screen'] == 'WeekNews')
+                key('Return')
             step(f'week-{week}-menu', lambda s: s['screen'] == 'Main' and f'now week {week}.' in s['message'])
         key('F7'); step('saved', lambda s: s['message'] == 'Game saved.')
         saved_sha = sha((tmp / 'SAVE1.1-0').read_bytes())

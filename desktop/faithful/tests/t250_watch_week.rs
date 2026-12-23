@@ -37,7 +37,7 @@ fn four_watched_weeks_keep_the_originals_images_and_their_matches() {
     .enumerate()
     {
         let exe = Some(Exe::load(&path).unwrap());
-        let (next, machine, matches) =
+        let (next, machine, _, matches) =
             play_world_week_watching(&world, exe, carried.as_ref()).unwrap();
         let head: String = Sha256::digest(next.save_bytes())
             .iter()
@@ -128,7 +128,7 @@ fn the_board_names_the_match_about_to_be_played() {
     let mut carried = None;
     for _ in 1..=4 {
         let exe = Some(Exe::load(&path).unwrap());
-        let (next, machine, _) = play_world_week_watching(
+        let (next, machine, _, _) = play_world_week_watching(
             &with_watch_match(&world, false).unwrap(),
             exe,
             carried.as_ref(),
