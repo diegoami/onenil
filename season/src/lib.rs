@@ -52,8 +52,18 @@ pub struct WeekReport {
     pub seasonal: Option<Vec<u8>>,
     /// The transfers, in the order the original draws them.
     pub news: Vec<TransferNews>,
-    /// [designed: T201] The cup whose draw this week made, for its screen; no port sets it yet.
-    pub cup_draw: Option<u8>,
+    /// [designed: T201] A cup week's screens (`01EF:4ACD`): the game as it stood when the week handler drew them, before
+    /// the next round's draw (`4A8F`). Output only.
+    pub cup_draw: Option<CupScreens>,
+}
+
+/// [confirmed: F475 item 4] the week's cup screens: the week played, its class (`DS:A26A`: 3 the League Cup, 4 the FA Cup,
+/// 5 the European cups) and the game as `4ACD` saw it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CupScreens {
+    pub week: u8,
+    pub class: u8,
+    pub save: Vec<u8>,
 }
 
 /// [designed: T249] The shown matches of a week as they run. The observer is called in the week's own order and

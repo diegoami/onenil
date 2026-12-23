@@ -27,6 +27,7 @@ pub enum Screen {
     WeekFixtures,
     WeekStatement,
     CupResults,
+    CupDraw,
     Pitch,
     History,
     Bench,
@@ -124,6 +125,9 @@ pub struct Controller {
     pub play_week_requested: bool,
     /// [designed:T201] The cup results' page, 1 to 11.
     pub cup_page: u8,
+    /// [designed:T201] The cup week's screens still to be shown, and the game as the week handler saw it.
+    pub draws: Vec<crate::cups::Drawn>,
+    pub drawn_world: Option<onenil_campaign::world::World>,
     /// [designed:T203] The season's screens and the answers the next week takes.
     pub season: crate::history::Season,
     pub week_answers: Vec<u8>,
@@ -204,6 +208,8 @@ impl Default for Controller {
             load_requested: false,
             play_week_requested: false,
             cup_page: 1,
+            draws: Vec::new(),
+            drawn_world: None,
             season: Default::default(),
             week_answers: Vec::new(),
             past_requested: None,
@@ -480,6 +486,16 @@ impl Controller {
                 usize::from(world.division(world.managed_club()).min(4))
             }
             _ => 0,
+        }
+    }
+    /// [designed:T201] what comes after the watched match: the cup screens, the news, the menu.
+    pub fn after_match(&self) -> Screen {
+        if !self.draws.is_empty() {
+            Screen::CupDraw
+        } else if !self.news.is_empty() {
+            Screen::WeekNews
+        } else {
+            Screen::Main
         }
     }
     /// [confirmed: F644 §3, F256] a key on the cup results: the original's code or letter for it.
@@ -913,15 +929,24 @@ impl Controller {
                 Key::Enter | Key::Escape => {
                     if !self.watched.as_mut().is_some_and(|shown| shown.leave()) {
                         self.watched = None;
-                        // the week's news follows the match
-                        self.screen = if self.news.is_empty() {
-                            Screen::Main
-                        } else {
-                            Screen::WeekNews
-                        };
+                        // the week's cup screens and news follow the match
+                        self.screen = self.after_match();
                     }
                 }
                 _ => {}
+            }
+            return;
+        }
+        // [confirmed: F475, F644 §4] a cup week's screens, each until a key; Insert draws some again
+        if self.screen == Screen::CupDraw {
+            if let Some(&shown) = self.draws.first() {
+                if shown.ends(key == Key::Insert) {
+                    self.draws.remove(0);
+                }
+            }
+            if self.draws.is_empty() {
+                self.drawn_world = None;
+                self.screen = self.after_match();
             }
             return;
         }
@@ -1297,6 +1322,8 @@ impl Controller {
             },
             // handled above
             Screen::WeekNews => {}
+            // handled above
+            Screen::CupDraw => {}
             // [confirmed: F228 item 4, F558 item 1] the keys move the list; Esc leaves. Return would toggle the watch
             // tick in the game, which this build does not do.
             Screen::WeekFixtures => {
