@@ -56,6 +56,69 @@ pub struct WeekReport {
     pub cup_draw: Option<u8>,
 }
 
+/// [designed: T202, "the week asks"] The questions the week puts to the human, and who answers them. With no one asked
+/// (a headless week) every question takes the owner's declared answer (O11-O13: N), so a week runs as before, draw for
+/// draw. With an answerer the week stops at the question, hands it the game as it stands there, and goes on with the key.
+pub mod ask {
+    use onenil_campaign::guest::GuestWorld;
+    use std::cell::RefCell;
+    use std::sync::{Arc, Mutex};
+
+    /// A question of the week, at the routine that shows it.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub enum Question {
+        /// `06E8:36EA` (F648): a computer club offers `amount` for a human club's player. Without a `contract` he is sold
+        /// whatever the key.
+        Offer {
+            player: u16,
+            buyer: u8,
+            amount: i32,
+            contract: bool,
+        },
+        /// `01EF:3A21` (F625): another club wants the manager `manager` (1 or 2).
+        Job { manager: u8, club: u8 },
+    }
+
+    /// The key that answers no, and the headless week's answer.
+    pub const NO: u8 = b'n';
+
+    type Answerer = Arc<Mutex<dyn FnMut(&Question, &GuestWorld) -> u8 + Send>>;
+
+    thread_local! {
+        static ASKED: RefCell<Option<Answerer>> = const { RefCell::new(None) };
+    }
+
+    struct Restore(Option<Answerer>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            ASKED.with(|a| *a.borrow_mut() = self.0.take());
+        }
+    }
+
+    /// Run `run` (a week's advance on this thread) asking `answerer` its questions; it may block, and the week waits.
+    pub fn with<R>(
+        answerer: impl FnMut(&Question, &GuestWorld) -> u8 + Send + 'static,
+        run: impl FnOnce() -> R,
+    ) -> R {
+        let answerer: Answerer = Arc::new(Mutex::new(answerer));
+        let _restore = Restore(ASKED.with(|a| a.borrow_mut().replace(answerer)));
+        run()
+    }
+
+    /// The key that answers `question`: the answerer's, or [`NO`] when nobody is asked.
+    pub(crate) fn key(question: Question, world: &GuestWorld) -> u8 {
+        let answerer = ASKED.with(|a| a.borrow().clone());
+        answerer
+            .and_then(|a| a.lock().ok().map(|mut a| a(&question, world)))
+            .unwrap_or(NO)
+    }
+
+    /// Whether `key` says yes to a "(Y/N)" question.
+    pub(crate) fn yes(key: u8) -> bool {
+        key.eq_ignore_ascii_case(&b'y')
+    }
+}
+
 /// [designed: T249] The shown matches of a week as they run. The observer is called in the week's own order and
 /// may block; it is told what the machine already holds and nothing it does reaches the week. With Watch match off
 /// there is no shown match to tell of.

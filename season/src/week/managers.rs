@@ -233,7 +233,14 @@ pub fn jobs(world: &mut GuestWorld, rng: &mut GameRng) -> Result<(), Unported> {
     let n = usize::from(world.u8(Region::State, 3)).min(2);
     for i in 1..=n {
         if world.u8(Region::State, 0x18 + i) != 0 {
-            // the question `3A21`: N in the headless week
+            // the question `3A21`: N in the headless week; a yes is the move `38C0`, not ported
+            let question = crate::ask::Question::Job {
+                manager: i as u8,
+                club: world.u8(Region::State, 0x18 + i),
+            };
+            if crate::ask::yes(crate::ask::key(question, world)) {
+                return Err(Unported("01EF:38C0"));
+            }
             world.set_u8(Region::State, 0x18 + i, 0);
             continue;
         }
