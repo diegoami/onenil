@@ -456,6 +456,116 @@ fn team_view(page: &mut Page, exe: &Exe, world: &World, club: u8) -> Option<()> 
     sum(page, exe, value as i32, 14)
 }
 
+/// [confirmed: F228 item 2, `1B55:421A`, `791E`, as corrected by F563] the week's matches as their home clubs: the clubs
+/// in the table's order with an opponent and a home or neutral venue, each tie once, then five blocks of eight (from the
+/// places `DS:1328` on) sorted by the home club's name. (A week of another class is listed unsorted; the league results are
+/// only shown for league weeks.)
+fn week_list(exe: &Exe, world: &World, week: u8) -> Option<Vec<u8>> {
+    let image = world.save_bytes();
+    let calendar = &image[Region::Clubs174.range()];
+    let at = |club: u8| 174 * (usize::from(club) - 1) + 3 * (usize::from(week) - 1);
+    let mut list: Vec<u8> = Vec::new();
+    let mut away = [false; 256];
+    for &club in &image[Region::TableOrder.range()] {
+        if club == 0 || away[usize::from(club)] {
+            continue;
+        }
+        let entry = calendar.get(at(club)..at(club) + 3)?;
+        if entry[1] != 0 && entry[2] & 0xF != 0 {
+            list.push(club);
+            away[usize::from(entry[1])] = true;
+        }
+    }
+    for &first in exe.ds(0x1328, 5)? {
+        let start = usize::from(first).checked_sub(1)?;
+        let end = (start + 8).min(list.len()).max(start);
+        if let Some(block) = list.get_mut(start..end) {
+            block.sort_by_key(|&club| bytes(&world.club_name(club)));
+        }
+    }
+    Some(list)
+}
+
+/// [confirmed: F216 item 4, `1B55:167D`, `1542`, `15CF`] one match line, centred on the column 38: the home name, `v`, the
+/// away name, the score when the match is played and the tick of the side that went through.
+fn match_line(
+    page: &mut Page,
+    exe: &Exe,
+    world: &World,
+    row: usize,
+    week: u8,
+    home: u8,
+) -> Option<()> {
+    let image = world.save_bytes();
+    let calendar = &image[Region::Clubs174.range()];
+    let at = |club: u8| 174 * (usize::from(club) - 1) + 3 * (usize::from(week) - 1);
+    let [_, away, status] = <[u8; 3]>::try_from(calendar.get(at(home)..at(home) + 3)?).ok()?;
+    let dashes = text(exe, 0x0F10)?;
+    let name = bytes(&world.club_name(home));
+    right(page, row, 35, &dashes, 9);
+    // the dashed field's colour stays under the dashes; the name takes the club's
+    let record = club_record(image, home);
+    let humans = &image[Region::HumanClubs.offset()..];
+    let colour = if humans[0] == home || humans[1] == home {
+        0x0F
+    } else {
+        exe.ds(0xA23C + usize::from(record[0x37]), 1)?[0]
+    };
+    right(page, row, 35, &name, colour);
+    club_name(page, exe, world, away, row, 43)?;
+    page.print(row, 39, b"v", 0x05);
+    let mut colour = 0x05;
+    if status >> 4 > 1 {
+        let score = image
+            [Region::Clubs58.offset() + 58 * (usize::from(home) - 1) + (usize::from(week) - 1)];
+        let (scored, conceded) = (score & 0xF, score >> 4);
+        colour = if scored == conceded {
+            6
+        } else {
+            exe.ds(0x0FE0 + usize::from(scored > conceded), 1)?[0]
+        };
+        right(page, row, 38, scored.to_string().as_bytes(), colour);
+        page.print(row, 40, conceded.to_string().as_bytes(), colour);
+    }
+    let through = |club: u8| club != 0 && calendar.get(at(club) + 2).is_some_and(|b| b >> 4 == 8);
+    if through(home) {
+        page.print(row, 36, &[0xFB], colour);
+    } else if through(away) {
+        page.print(row, 42, &[0xFB], colour);
+    }
+    Some(())
+}
+
+/// [confirmed: F219, `01EF:3DD9`] the LEAGUE RESULTS page of `week` (1 to 57) for the division `league` (1 to 5): the frame
+/// `DS:7204`, the browsing prompt `DS:6C12`, the week's label and up to eight league matches.
+pub fn league_results(exe: &Exe, world: &World, week: u8, league: u8) -> Option<Page> {
+    if week == 0 || !whole_league(world) {
+        return None;
+    }
+    let image = world.save_bytes();
+    let mut page = Page::default();
+    page.stored(exe, 0x6C12)?;
+    page.stored(exe, 0x7204)?;
+    page.print(3, 10, &text(exe, 0x8826 + 8 * usize::from(week))?, 0x0E);
+    let first = usize::from(exe.ds(0x02B5 + usize::from(league), 1)?[0]).checked_sub(1)?;
+    let list = week_list(exe, world, week)?;
+    let mut row = 4;
+    for (i, &home) in list.iter().skip(first).take(8).enumerate() {
+        if i == 0 {
+            let level = club_record(image, home)[0x37];
+            let colour = exe.ds(0xA23C + usize::from(level), 1)?[0];
+            page.print(5, 21, &league_text(world, level), colour);
+        }
+        let at = 174 * (usize::from(home) - 1) + 3 * (usize::from(week) - 1);
+        let entry = image[Region::Clubs174.range()].get(at..at + 3)?;
+        if entry[0] == 0 && entry[2] & 0xF == 1 {
+            row += 2;
+            match_line(&mut page, exe, world, row, week, home)?;
+        }
+    }
+    Some(page)
+}
+
 /// [confirmed: F220, `06E8:346F`] the TRANSFER NEWS page: the frame `DS:2706`, the prompt `DS:4EDA`, the empty club fields,
 /// and a line a transfer (the first twelve): the initial, the surname cut at ten letters, the seller and the buyer.
 pub fn transfer_news(exe: &Exe, world: &World, news: &[TransferNews]) -> Option<Page> {
