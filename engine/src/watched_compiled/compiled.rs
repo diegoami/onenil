@@ -32,6 +32,8 @@ pub(super) struct Cpu {
     pub require_write_baseline: bool,
     pub flat_memory: bool,
     pub code_base: u16,
+    /// [designed: F544] See `native::Cells::load_base`.
+    pub load_base: u16,
     pub stack_bounds: Option<(usize, usize)>,
     pub df: bool,
     pub track_events: bool,
@@ -74,6 +76,7 @@ impl Cpu {
             missing: Cell::new(None),
             require_write_baseline: false,
             flat_memory: false,
+            load_base: 0,
             code_base: 0,
             stack_bounds: None,
             df: false,
@@ -545,11 +548,28 @@ impl Cpu {
                 .unwrap()
                 .push(serde_json::json!({"tick":self.watch_tick,"clock":clock}));
         }
+        if self.inner_sites && self.pc == (0x0AB9, 0x1B34) {
+            self.unset_word()?;
+        }
         if self.fuel == 0 {
             return Err("compiled procedure budget exhausted".into());
         }
         self.fuel -= 1;
         Ok(())
+    }
+    /// [confirmed: F544] `1AE2` is about to add 0x20 to `[BP-4]`, which nothing of its own has set. The generated
+    /// routines keep a stack, so a later call of a pair finds the earlier one's `v` there, as the original does; after
+    /// a segment register or another frame's local the engine's own stack would hold its own value, so the original's
+    /// is written here for those callers (by return address).
+    fn unset_word(&mut self) -> Result<(), String> {
+        let value = match self.frames.last().map(|f| f.1) {
+            Some(0xDC71) => self.load_base.wrapping_add(0x24BC), // `DBC6`, first: `push cs` of `0D3F`
+            Some(0x41F8) => self.load_base.wrapping_add(0x0AB9), // `4180`, second: `push cs` of `1F3C`
+            Some(0x14FF) => self.load_base.wrapping_add(0x58A5), // `1455`, first: the club table's segment
+            Some(0x41A7) => 15968, // `4180`, first: a stack offset, fixed by the call depth
+            _ => return Ok(()),
+        };
+        self.write(self.r[10], self.r[5].wrapping_sub(4), 16, value)
     }
     pub fn push(&mut self, v: u16) -> Result<(), String> {
         self.r[4] = self.r[4].wrapping_sub(2);

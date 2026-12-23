@@ -44,6 +44,8 @@ def states(n, seed):
                 words[p15 + 8] = "100"
                 words[p15 + 0xA] = "255"
                 words[p15 + 0xB] = str(rng.choice([0, 0, 0x10, 0x08]))
+                if rng.random() < 0.5:           # over-confident: `1AE2` adds to a local nothing has set (F544)
+                    words[p15 + 6] = str(rng.choice([0x20, 0x30, 0x60]))
         out.append("dbc6 " + " ".join(words[1:]) + " " + " ".join(map(str, extra)))
     return out
 
