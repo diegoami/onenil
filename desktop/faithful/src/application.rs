@@ -24,7 +24,14 @@ pub struct Application {
     /// [designed:T199] The week being played off the UI thread.
     week_job: Option<std::thread::JoinHandle<PlayedWeek>>,
 }
-type PlayedWeek = Result<(onenil_campaign::Campaign, onenil_season::machine::Machine), String>;
+type PlayedWeek = Result<
+    (
+        onenil_campaign::Campaign,
+        onenil_season::machine::Machine,
+        Option<crate::watched::Playback>,
+    ),
+    String,
+>;
 impl Application {
     pub fn new(root: PathBuf, save_path: PathBuf, load: bool) -> Result<Self, String> {
         Self::new_with_league(root, save_path, load, None)
@@ -334,9 +341,35 @@ impl Application {
         let (world, carried) = (world.clone(), self.carried.clone());
         self.controller.message = "Playing the week ...".into();
         self.week_job = Some(std::thread::spawn(move || {
-            let (world, machine) =
-                crate::week::play_world_week(&world, crate::week::cached_exe(), carried.as_ref())?;
-            Ok((onenil_campaign::Campaign::from_world(world)?, machine))
+            let before = world.clone();
+            let (world, machine, matches) = crate::week::play_world_week_watching(
+                &world,
+                crate::week::cached_exe(),
+                carried.as_ref(),
+            )?;
+            // [confirmed: F205] the attendance is the long `DS:D6E8` the match left
+            let attendance =
+                (u32::from(machine.u16(0xD6E8)) | u32::from(machine.u16(0xD6EA)) << 16) as i32;
+            let exe = (!matches.is_empty())
+                .then(crate::week::cached_exe)
+                .flatten();
+            let labels = matches
+                .iter()
+                .map(|shown| {
+                    let club = shown.start.sides[1].club;
+                    let competition = exe
+                        .as_ref()
+                        .map(|exe| crate::watched::competition(exe, &before, club))
+                        .unwrap_or_default();
+                    (competition, attendance)
+                })
+                .collect();
+            let shown = crate::watched::Playback::new(matches, labels);
+            Ok((
+                onenil_campaign::Campaign::from_world(world)?,
+                machine,
+                shown,
+            ))
         }));
     }
     /// [designed:T199] A finished week: the world is replaced only by a week that ran to its end.
@@ -351,7 +384,13 @@ impl Application {
             Err("The week failed inside the game's code; nothing changed.".into())
         });
         self.controller.message = match played {
-            Ok((campaign, machine)) => {
+            Ok((campaign, machine, shown)) => {
+                // [designed:T250] the watched match is shown once the week is played; the game is already saved
+                if shown.is_some() && self.controller.original.is_some() {
+                    self.controller.screen = crate::controller::Screen::Watched;
+                    self.controller.watched = shown;
+                    self.last_step = Instant::now();
+                }
                 self.controller.editor.campaign = campaign;
                 self.carried = Some(machine);
                 let world = self.controller.editor.campaign.world();

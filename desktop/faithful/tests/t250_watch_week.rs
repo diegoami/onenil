@@ -6,10 +6,14 @@ use onenil_campaign::{
     world::{League, World},
 };
 use onenil_desktop::{
+    controller::{Controller, Key, Screen},
     match_view::draw,
+    watched::{Match, Playback, Step},
     week::{play_world_week_watching, with_watch_match},
 };
+use onenil_season::watch::{MatchSide, MatchStart};
 use sha2::{Digest, Sha256};
+use std::sync::Arc;
 
 #[test]
 fn four_watched_weeks_keep_the_originals_images_and_their_matches() {
@@ -56,4 +60,57 @@ fn four_watched_weeks_keep_the_originals_images_and_their_matches() {
         world = next;
         carried = Some(machine);
     }
+}
+
+/// Two made-up matches of three passes: the ticks move to full time and stop, Return goes to the next match and then to the
+/// menu, Esc goes to full time first, and no key switches the view (F634).
+#[test]
+fn the_shown_matches_are_played_one_after_another() {
+    let side = |club| MatchSide {
+        club,
+        name: format!("SIDE {club}"),
+        human: false,
+        kit: [1, 2],
+        squad: Vec::new(),
+    };
+    let start = MatchStart {
+        sides: [side(1), side(2)],
+    };
+    let step = Step {
+        figures: Vec::new(),
+        ball: None,
+        score: [0, 0],
+        clock: None,
+        said: 0,
+    };
+    let shown = Match {
+        start,
+        steps: vec![step; 3],
+        lines: Vec::new(),
+        end: None,
+    };
+    let mut c = Controller::default();
+    c.watched = Playback::new(Arc::new(vec![shown.clone(), shown]), Vec::new());
+    c.screen = Screen::Watched;
+    c.speed = 21;
+    let at = |c: &Controller| {
+        c.watched
+            .as_ref()
+            .map(|shown| (shown.which, shown.at))
+            .unwrap()
+    };
+    c.tick();
+    assert_eq!(at(&c), (0, 1));
+    c.tick();
+    c.tick();
+    assert_eq!(at(&c), (0, 2));
+    c.key(Key::Space);
+    assert_eq!((c.screen, at(&c)), (Screen::Watched, (0, 2)));
+    c.key(Key::Enter);
+    assert_eq!(at(&c), (1, 0));
+    c.key(Key::Escape);
+    assert_eq!(at(&c), (1, 2));
+    c.key(Key::Escape);
+    assert_eq!(c.screen, Screen::Main);
+    assert!(c.watched.is_none());
 }

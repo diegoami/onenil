@@ -32,6 +32,7 @@ pub enum Screen {
     OtherTeams,
     Statistics,
     TeamHistory,
+    Watched,
     Quit,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -106,6 +107,8 @@ pub struct Controller {
     pub load_requested: bool,
     /// [designed:T199] PLAY NEXT GAME asked in a world session; the application runs the native week.
     pub play_week_requested: bool,
+    /// [designed:T250] The watched matches of the week just played.
+    pub watched: Option<crate::watched::Playback>,
     pub load_entries: Vec<String>,
     pub load_index: usize,
     pub game_name: String,
@@ -171,6 +174,7 @@ impl Default for Controller {
             startup_new_requested: false,
             load_requested: false,
             play_week_requested: false,
+            watched: None,
             load_entries: Vec::new(),
             load_index: 0,
             game_name: "SAVE1".into(),
@@ -717,6 +721,13 @@ impl Controller {
         self.exhibition = false;
     }
     pub fn tick(&mut self) {
+        // [designed:T250] the existing speed keys set the passes shown a tick
+        if self.screen == Screen::Watched {
+            if let Some(shown) = self.watched.as_mut() {
+                shown.forward(usize::from(self.speed.saturating_sub(20)).max(1));
+            }
+            return;
+        }
         if self.screen != Screen::Pitch {
             return;
         }
@@ -771,6 +782,19 @@ impl Controller {
                 }
                 Key::Escape => self.screen = Screen::Main,
                 _ => (),
+            },
+            // [designed:T250] the match is already computed: Left and Right set the speed, Return or Esc goes to full
+            // time and then to the next match or the menu. [confirmed: F634] the view is not switched.
+            Screen::Watched => match key {
+                Key::Right => self.speed = self.speed.saturating_add(1).min(24),
+                Key::Left => self.speed = self.speed.saturating_sub(1).max(1),
+                Key::Enter | Key::Escape => {
+                    if !self.watched.as_mut().is_some_and(|shown| shown.leave()) {
+                        self.watched = None;
+                        self.screen = Screen::Main;
+                    }
+                }
+                _ => {}
             },
             Screen::LeagueResults => match key {
                 Key::Escape => self.screen = Screen::Main,

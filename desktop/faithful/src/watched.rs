@@ -2,6 +2,7 @@
 //! played back as views of the original's match screen. The week is already computed: nothing here reaches it, so speed,
 //! a skip or closing the window changes no draw.
 use crate::match_view::{Figure, Line, View};
+use onenil_campaign::{exe::Exe, guest::Region, world::World};
 use onenil_season::watch::{MatchEnd, MatchStart, Moment, Seen};
 use serde_json::Value;
 use std::sync::Arc;
@@ -134,6 +135,68 @@ impl Match {
             figures: step.figures.clone(),
             ball: step.ball,
         }
+    }
+}
+
+/// [confirmed: F224, F225] the competition a club's fixture of `week` is played in, as the board writes it; `week` and the
+/// fixtures are the world's before the week is played.
+pub fn competition(exe: &Exe, before: &World, club: u8) -> Vec<u8> {
+    let week = before.week();
+    let at = 174 * usize::from(club.saturating_sub(1)) + 3 * usize::from(week.saturating_sub(1));
+    before
+        .save_bytes()
+        .get(Region::Clubs174.offset() + at)
+        .and_then(|&kind| crate::original_screen::competition(exe, kind, week))
+        .unwrap_or_default()
+}
+
+/// [designed:T250] The matches of a week being shown, one after another.
+#[derive(Debug, Clone)]
+pub struct Playback {
+    pub matches: Arc<Vec<Match>>,
+    /// The competition and the attendance of each match.
+    pub labels: Vec<(Vec<u8>, i32)>,
+    pub which: usize,
+    pub at: usize,
+}
+
+impl Playback {
+    pub fn new(matches: Arc<Vec<Match>>, labels: Vec<(Vec<u8>, i32)>) -> Option<Self> {
+        (!matches.is_empty()).then_some(Self {
+            matches,
+            labels,
+            which: 0,
+            at: 0,
+        })
+    }
+    fn last(&self) -> usize {
+        self.matches[self.which].steps.len() - 1
+    }
+    pub fn ended(&self) -> bool {
+        self.at >= self.last()
+    }
+    /// `steps` further on, stopping at the match's last pass.
+    pub fn forward(&mut self, steps: usize) {
+        self.at = self.at.saturating_add(steps).min(self.last());
+    }
+    /// The full time shown, then the next match; `false` when there is none.
+    pub fn leave(&mut self) -> bool {
+        if !self.ended() {
+            self.at = self.last();
+            true
+        } else if self.which + 1 < self.matches.len() {
+            (self.which, self.at) = (self.which + 1, 0);
+            true
+        } else {
+            false
+        }
+    }
+    pub fn view(&self, speed: u8) -> View {
+        let (competition, attendance) = self
+            .labels
+            .get(self.which)
+            .map_or((&[][..], 0), |(c, a)| (c.as_slice(), *a));
+        self.matches[self.which].view(self.at, competition, attendance, speed)
     }
 }
 

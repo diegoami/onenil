@@ -1510,11 +1510,32 @@ impl Renderer {
             );
         }
     }
+    /// [designed:T250] A watched match, as the original draws it.
+    fn original_watched(&mut self, c: &Controller) -> bool {
+        if c.screen != Screen::Watched {
+            return false;
+        }
+        let (Some(shown), Some(exe)) = (c.watched.as_ref(), c.original.as_ref()) else {
+            return false;
+        };
+        // the board's number is `30 - n`: the window's speed takes `n`'s place
+        let Some(page) =
+            crate::match_view::draw(&exe.exe, &shown.view(30u8.saturating_sub(c.speed)))
+        else {
+            return false;
+        };
+        self.page(&page, &exe.colours);
+        true
+    }
     pub fn draw(&mut self, c: &Controller) {
-        if self.original_main(c) {
+        if self.original_watched(c) || self.original_main(c) {
             return;
         }
         match c.screen {
+            // drawn above from the player's own files
+            Screen::Watched => {
+                self.text(0, 24, "Watched match: Return to go on.", TEXT, GROUND, 80)
+            }
             Screen::TransferMarket => self.market_screen(&c.market),
             Screen::Staff => self.staff_screen(&c.staff),
             Screen::OtherTeams => self.other_teams_screen(&c.other_teams),
