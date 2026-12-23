@@ -15,6 +15,24 @@ pub enum Seen {
         snapshot: serde_json::Value,
         score: [u8; 2],
     },
+    /// [confirmed: archaeology F638 §7] One player's turn is over (the key read `0AB9:78B7`, where the original has drawn
+    /// him and the ball): his slot 1 to 22, the slot on the ball (`DS:D09F`), his record (`DS:CCEF + 25 slot`) and the
+    /// ball's (`DS:CF46`).
+    Turn {
+        tick: usize,
+        slot: u8,
+        actor: u8,
+        player: [u8; 25],
+        ball: [u8; 15],
+    },
+    /// [confirmed: F638 §6.4] An official or a mark was drawn or put away (`1998:087B`, `09A3`, `093F`): the two
+    /// linesmen's and the referee's records (`DS:CF2E`, `CF35`, `CF3C`) and the mark's (`CF56`: a card or a flag, by its
+    /// character). Told when one of them has changed.
+    Officials {
+        tick: usize,
+        officials: [[u8; 7]; 3],
+        mark: [u8; 7],
+    },
     /// The clock as the driver has it after the tick (`0AB9:7C94`).
     Clock {
         tick: usize,
