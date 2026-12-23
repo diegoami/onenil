@@ -22,6 +22,12 @@ fn sound_request(c: &mut Cpu, burst: bool) -> Result<(), String> {
     c.r[5] = c.pop()?;
     c.ret(true, 2)
 }
+/// [derived: listing `24BC:19A6`-`19EA`] The delay: it waits until a key or until the tick counter has passed
+/// `18 * DS:E0DA * n` ticks, writing only its own locals: with no key, time passes and no draw or state but the clock
+/// changes. [designed] The season machine has neither key nor clock, so on its path the call returns at once.
+pub(super) fn delay_wait(c: &mut Cpu) -> Result<(), String> {
+    c.ret(true, 2)
+}
 pub(super) fn sound_delay(c: &mut Cpu) -> Result<(), String> {
     sound_request(c, false)
 }
@@ -661,4 +667,33 @@ mod replacement_tests {
 // [designed:T83] Shared live-image condition kernel boundary.
 pub(super) fn post_match_condition(c: &mut Cpu) -> Result<(), String> {
     super::post_match::condition(c)
+}
+
+#[cfg(test)]
+mod delay_tests {
+    use super::*;
+
+    #[test]
+    fn on_the_machine_path_the_delay_returns_at_once_and_changes_nothing() {
+        let mut c = Cpu::new(crate::role_scores::image(Default::default()));
+        c.inner_sites = true;
+        c.flat_memory = true;
+        c.r[10] = 0x5000;
+        c.r[4] = 0x8000;
+        c.r[9] = 0x0AB9;
+        // neither `DS:E0DA` nor the tick counter `DS:DE26` points at is held
+        c.known = vec![false; c.e.image.len()];
+        c.known[0x57F00..0x58000].fill(true);
+        c.push(1).unwrap(); // the routine's argument
+        let sp = c.r[4].wrapping_add(2);
+        c.invoke(
+            super::super::action_graph::p_24bc_19a6,
+            true,
+            0x24BC,
+            0x19A6,
+            0x6B0E,
+        )
+        .unwrap();
+        assert_eq!((c.r[4], c.r[9]), (sp, 0x0AB9));
+    }
 }

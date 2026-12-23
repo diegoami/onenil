@@ -4,7 +4,7 @@
 //! 2. any other case: a computer club gets `pick := 13B8(t)` (the available player of the eleven with the largest `4EBF`, the last kept on a tie); then for both `1455(t, DS:09F6[k], k)`, k = 2 ..= 5;
 //! 3. for the 11 entries `DS:CCEF + 25 (DS:0D56[t] + k)`: byte `+0x12` += 2 * `4EBF(pick)`.
 //!
-//! [designed] The tables are read from the data segment slice (rule 17). `1AE2`'s base word when the player's byte `p15[6]` is 0x20 or more and `DS:D1CE[p8[0] == D6E6]` is 0 is stack garbage in the listing: `Unported`.
+//! [designed] The tables are read from the data segment slice (rule 17). `1AE2`'s base word when the player's byte `p15[6]` is 0x20 or more and `DS:D1CE[p8[0] == D6E6]` is 0 is a local nothing has set: it takes what `1455`'s path leaves there (F544).
 use crate::week::eligibility::cannot_play;
 use crate::Unported;
 use onenil_campaign::guest::{GuestWorld, Region};
@@ -102,8 +102,23 @@ fn role_weight(world: &GuestWorld, ds: &[u8], id: u16, k: u16) -> u16 {
     t2.wrapping_mul(u16::from(p8(world, id, 4)) + 1) >> 5
 }
 
-/// `0AB9:1AE2(number, entry)` (F370): the entry's player rated for the number.
-fn rate(world: &GuestWorld, ds: &[u8], number: u16, rec: usize) -> Result<u16, Unported> {
+/// [designed: F544] The first call's unset word is the club table's segment `DS:D7C4`, which depends on where DOS loaded
+/// the program: this is its value in archaeology's harness (24,776), taken where the machine holds no pointer there.
+const CLUB_SEGMENT: u16 = 0x60C8;
+
+/// `1AE2`'s `[BP-6]`: `9F6E` of the player for the number, halved when the record's `+0x16` is set.
+fn weighted(world: &GuestWorld, ds: &[u8], number: u16, rec: usize) -> u16 {
+    let v = role_weight(world, ds, word(ds, rec + 0xE), number);
+    if ds[rec + 0x16] != 0 {
+        v >> 1
+    } else {
+        v
+    }
+}
+
+/// `0AB9:1AE2(number, entry)` (F370): the entry's player rated for the number. `unset` is the value the stack holds
+/// where the routine adds to a local nothing has set (F544): the caller's to say.
+fn rate(world: &GuestWorld, ds: &[u8], number: u16, rec: usize, unset: u16) -> u16 {
     let id = word(ds, rec + 0xE);
     let f6 = p15(world, id, 6) as i8;
     let mut t: i32 = if f6 < 0x20 {
@@ -111,19 +126,17 @@ fn rate(world: &GuestWorld, ds: &[u8], number: u16, rec: usize) -> Result<u16, U
     } else {
         let which = usize::from(usize::from(p8(world, id, 0)) == usize::from(word(ds, 0xD6E6)));
         if ds[0xD1CE + which] == 0 {
-            return Err(Unported("0AB9:1AE2 (the frame word)"));
+            i32::from(unset) + 0x20
+        } else {
+            0
         }
-        0
     };
     t += if number >= 0x15 {
         0x20
     } else {
         i32::from(p15(world, id, 8) as i8)
     };
-    let mut v = role_weight(world, ds, id, number);
-    if ds[rec + 0x16] != 0 {
-        v >>= 1;
-    }
+    let v = weighted(world, ds, number, rec);
     let mut t = ((((t as u16).wrapping_mul(v)) >> 8).wrapping_add(v >> 2)) as i16;
     if ds[0x09FB + usize::from(number)] != 0 {
         t = t.wrapping_add(i16::from(ds[rec + 0x12]));
@@ -131,7 +144,11 @@ fn rate(world: &GuestWorld, ds: &[u8], number: u16, rec: usize) -> Result<u16, U
     if ds[rec + 7] < 12 && ds[0x0D29] != 0 {
         t = t.wrapping_add(((t as u16) >> 4) as i16);
     }
-    Ok(if t < 1 { 1 } else { t as u16 })
+    if t < 1 {
+        1
+    } else {
+        t as u16
+    }
 }
 
 /// `0AB9:1455(side, number, role)` (F374): the cache word `DS:CF5C + 10 side + 2 role` takes the available player of the side with the highest rating.
@@ -159,8 +176,13 @@ fn best_of_role(
             true
         } else {
             let other = entry(usize::from(slot_of(world, ds, cached)));
-            let first = rate(world, ds, number, other)?;
-            let second = rate(world, ds, number, rec)?;
+            // [confirmed: F544] the first call reads the club table's segment, the second the first call's `v`
+            let unset = match word(ds, 0xD7C4) {
+                0 => CLUB_SEGMENT,
+                segment => segment,
+            };
+            let first = rate(world, ds, number, other, unset);
+            let second = rate(world, ds, number, rec, weighted(world, ds, number, other));
             second > first
         };
         if take {
@@ -312,6 +334,8 @@ pub fn diff(input: &str) -> Option<String> {
         }
         at += len;
     }
+    // the segment the differential's machine holds its club table at (`tools/diff/T174_team_setup.py`, `SEG`)
+    ds[0xD7C4..0xD7C6].copy_from_slice(&0xA000u16.to_le_bytes());
     if setup(&m.world, &mut ds).is_err() {
         return Some("unported".into());
     }
