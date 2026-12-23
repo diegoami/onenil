@@ -1,5 +1,6 @@
 //! [designed] Arithmetic/ABI support for compiled native Rust procedures.
 //! No opcode decoding,original executable or instruction stream exists here.
+use super::native::{Observer, Seen};
 use crate::{Draw, Engine};
 use std::cell::Cell;
 #[derive(Clone, Copy, Debug, serde::Serialize, PartialEq, Eq)]
@@ -50,6 +51,11 @@ pub(super) struct Cpu {
     pub watch_live_goals: Vec<[u16; 2]>,
     pub watch_clocks: Option<Vec<serde_json::Value>>,
     pub last_return: Option<(u16, u16)>,
+    /// [designed: T249] See `native::run_observed`.
+    pub observer: Option<Observer>,
+    /// The slot whose turn is running, and the officials as last told: the observer's own, read by nothing else.
+    turn: Option<u8>,
+    officials: Option<([[u8; 7]; 3], [u8; 7])>,
     stack: Vec<u8>,
     stack_known: Vec<bool>,
     frames: Vec<(u16, u16)>,
@@ -94,6 +100,9 @@ impl Cpu {
             watch_live_goals: vec![],
             watch_clocks: None,
             last_return: None,
+            observer: None,
+            turn: None,
+            officials: None,
             stack: vec![0; 65540],
             stack_known: vec![false; 65540],
             frames: vec![],
@@ -491,7 +500,66 @@ impl Cpu {
     pub fn reset_root_budget(&mut self) {
         self.fuel = 1_000_000;
     }
+    fn see(&self, seen: Seen) {
+        if let Some(observer) = &self.observer {
+            // a poisoned observer is one that already panicked: nothing more is shown to it
+            if let Ok(mut f) = observer.lock() {
+                f(seen);
+            }
+        }
+    }
+    fn record<const N: usize>(&self, at: u16) -> Result<[u8; N], String> {
+        let mut bytes = [0u8; N];
+        for (i, b) in bytes.iter_mut().enumerate() {
+            *b = self.peek(self.r[11], at.wrapping_add(i as u16), 8)? as u8;
+        }
+        Ok(bytes)
+    }
+    /// What the observer is told when a call returns.
+    fn see_drawn(&mut self, cs: u16, ip: u16) -> Result<(), String> {
+        if (cs, ip) == (0x0AB9, 0x78B7) {
+            if let Some(slot) = self.turn.take() {
+                let player = self.record(0xCCEFu16.wrapping_add(25 * u16::from(slot)))?;
+                let ball = self.record(0xCF46)?;
+                let actor = self.record::<1>(0xD09F)?[0];
+                self.see(Seen::Turn {
+                    tick: self.watch_tick,
+                    slot,
+                    actor,
+                    player,
+                    ball,
+                });
+            }
+        } else if cs == 0x1998 && matches!(ip, 0x087B | 0x09A3 | 0x093F) {
+            let officials = [
+                self.record(0xCF2E)?,
+                self.record(0xCF35)?,
+                self.record(0xCF3C)?,
+            ];
+            let mark = self.record(0xCF56)?;
+            if self.officials != Some((officials, mark)) {
+                self.officials = Some((officials, mark));
+                self.see(Seen::Officials {
+                    tick: self.watch_tick,
+                    officials,
+                    mark,
+                });
+            }
+        }
+        Ok(())
+    }
+    /// The presentation boundaries reached since the last call, handed to the observer.
+    pub(super) fn see_marks(&mut self) {
+        if self.observer.is_some() {
+            for mark in std::mem::take(&mut self.presentation) {
+                self.see(Seen::Mark(mark));
+            }
+        }
+    }
     pub fn step(&mut self) -> Result<(), String> {
+        if self.observer.is_some() && !self.presentation.is_empty() {
+            self.see_marks();
+        }
         if self.watch_trace.is_some() {
             if matches!(self.pc, (0x0AB9, 0x7C67) | (0x0AB9, 0x7A02))
                 && self.read(self.r[11], 0xD074, 8)? != 0
@@ -533,12 +601,20 @@ impl Cpu {
                     .take()
                     .ok_or("watched match return without entry")?;
                 tick["draw_end"] = serde_json::json!(self.draws.len());
+                let shown = self.observer.is_some().then(|| after.clone());
                 tick["after"] = after;
                 self.watch_trace.as_mut().unwrap().push(tick);
                 // [confirmed] Original live counters;D086/87 are scratch during play.
                 let live0 = self.read(self.r[11], 0xD0C4, 8)?;
                 let live1 = self.read(self.r[11], 0xD0C5, 8)?;
                 self.watch_live_goals.push([live0, live1]);
+                if let Some(snapshot) = shown {
+                    self.see(Seen::Tick {
+                        tick: self.watch_tick,
+                        snapshot,
+                        score: [live0 as u8, live1 as u8],
+                    });
+                }
             }
         }
         if self.pc == (0x0AB9, 0x7C94) && self.watch_clocks.is_some() {
@@ -547,6 +623,17 @@ impl Cpu {
                 .as_mut()
                 .unwrap()
                 .push(serde_json::json!({"tick":self.watch_tick,"clock":clock}));
+        }
+        // [confirmed: the listing 7B10-7B19] the turn's slot is read from the order `DS:0B17 + k` into `AL`
+        if self.pc == (0x0AB9, 0x7B19) && self.observer.is_some() {
+            self.turn = Some(self.r[0] as u8);
+        }
+        if self.pc == (0x0AB9, 0x7C94) && self.observer.is_some() {
+            let clock = self.watched_clock()?;
+            self.see(Seen::Clock {
+                tick: self.watch_tick,
+                clock,
+            });
         }
         if self.inner_sites && self.pc == (0x0AB9, 0x1B34) {
             self.unset_word()?;
@@ -646,18 +733,32 @@ impl Cpu {
             f(self)?;
         }
         if let Some(mut event) = commentary {
-            let head = self.read(self.r[11], 0x380, 16)?;
+            let head = self.peek(self.r[11], 0x380, 16)?;
             if event["head_before"].as_u64() != Some(u64::from(head)) {
                 let a = 0xA52Au16.wrapping_add(6 * head);
                 let ds = self.r[11];
-                event["queue"] = serde_json::json!({"index":head,"code":self.read(ds,a,8)?,"player":self.read(ds,a.wrapping_add(1),16)?,"secondary":self.read(ds,a.wrapping_add(3),16)?,"side":self.read(ds,a.wrapping_add(5),8)?});
+                event["queue"] = serde_json::json!({"index":head,"code":self.peek(ds,a,8)?,"player":self.peek(ds,a.wrapping_add(1),16)?,"secondary":self.peek(ds,a.wrapping_add(3),16)?,"side":self.peek(ds,a.wrapping_add(5),8)?});
                 event["draw_end"] = serde_json::json!(self.draws.len());
-                event["seed_after"] = serde_json::json!(self.read(ds, crate::SEED, 16)?);
+                event["seed_after"] = serde_json::json!(self.peek(ds, crate::SEED, 16)?);
                 if self.watch_trace.is_some() {
                     event["tick"] = serde_json::json!(self.watch_tick);
                 }
+                if self.observer.is_some() {
+                    let n = |v: &serde_json::Value| v.as_u64().unwrap_or(0);
+                    self.see(Seen::Event {
+                        tick: self.watch_tick,
+                        code: n(&event["queue"]["code"]) as u8,
+                        side: n(&event["queue"]["side"]) as u8,
+                        player: n(&event["queue"]["player"]) as u16,
+                        secondary: n(&event["queue"]["secondary"]) as u16,
+                        minute: n(&event["minute"]) as u16,
+                    });
+                }
                 self.events.push(event);
             }
+        }
+        if self.observer.is_some() {
+            self.see_drawn(cs, ip)?;
         }
         if rng {
             let count = self.frames.len();
