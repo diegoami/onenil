@@ -23,7 +23,7 @@
 //! the move `01EF:38C0` (F255), not ported: it belongs to the shell. [designed: owner O12] a headless week answers N. The announcement `39F7` and the window are screens.
 use super::finance;
 use crate::{GameRng, Inputs, Unported};
-use onenil_campaign::guest::{GuestWorld, Region};
+use onenil_campaign::guest::{GuestWorld, LeagueRegion, Region};
 
 /// The task that ports this file.
 pub const OWNER: &str = "T181";
@@ -97,22 +97,61 @@ pub fn expectation(world: &GuestWorld, club: usize) -> Result<u16, Unported> {
     Ok(0x11_u16.wrapping_sub(skill).wrapping_add(add))
 }
 
-/// [confirmed: F320 item 2.3, `01EF:2A7F`-`2AAC`] `29CE(m)` with its dismissal: `291E` (`week::leave`), then the class byte of
-/// the staff entry indexed by the byte at `DS:DCB9 +` the manager's staff word becomes its half plus one. That byte is the
-/// human clubs' (`DCBA`, `DCBB`) or a byte of the block at `DCBC`.
+/// [designed] a byte of the range that no value can be given for here: a segment of the address DOS loaded the program at,
+/// state the keyboard, the mouse, DOS or the match code leaves, or the program's own strings (rule 17).
+const UNSETTLED: Unported = Unported("01EF:2A94 (a byte of the data segment that is not settled)");
+
+/// [confirmed: archaeology F629 (T634, branch `task/T634-dismissal-tail` `dd9f2d0b`, `proposed`), `runs/T634/check.py`] the
+/// byte `DS:DCB9 + id` as it stands after `291E`, by F629's map: the held clubs, the header bytes and the division names
+/// from the game's own blocks; the cells fixed after the program's start, the boot's zeros and the colour word `291E` leaves
+/// by value; the rest is a named stop.
+pub fn dismissal_byte(world: &GuestWorld, id: usize) -> Result<u8, Unported> {
+    Ok(match id {
+        1 | 2 => world.u8(Region::HumanClubs, id - 1),
+        // the low (offset) half of the far pointers DCBC .. DCD4: 8, but 0 for DCCC
+        3..=30 => match (id - 3) % 4 {
+            0 if id == 19 => 0,
+            0 => 8,
+            1 => 0,
+            _ => return Err(UNSETTLED),
+        },
+        31 => world.u8(Region::HeaderByte, 0),
+        33 | 34 => world.u8(Region::HeaderYear, id - 33),
+        39 => world.u8(Region::Dce0, 0),
+        45..=156 => world.league_region(LeagueRegion::DivisionNames)[id - 45],
+        // the pointers DCDC and DCE2 (offset 8, 0), the screen buffers' offsets, the video segment B800
+        35 | 41 => 8,
+        36 | 42 => 0,
+        159..=161 | 163 | 164 | 167 | 168 | 353..=355 | 357..=359 | 361 | 362 => 0,
+        162 | 356 | 360 => 0xB8,
+        // the printers' colour word: `291E` prints the surname last, in a human's club's colour
+        171 => 15,
+        172 => 0,
+        365 => 0x6C,
+        367 => 0x40,
+        366 | 368 => 0,
+        375 => 20,
+        457 => 0x81,
+        458 => 7,
+        459 => 0x1C,
+        460 => 0xA5,
+        // cleared at boot and written by nothing, and the queue's cells with nothing typed ahead
+        32 | 40 | 158 | 173..=332 | 352 | 369..=374 | 396..=456 | 467..=470 | 582 => 0,
+        589 | 590 | 672..=802 | 885..=966 => 0,
+        _ => return Err(UNSETTLED),
+    })
+}
+
+/// [confirmed: F320 item 2.3, F629, `01EF:2A7F`-`2AAC`] `29CE(m)` with its dismissal: `291E` (`week::leave`), then the rating
+/// byte of the staff entry indexed by the byte at `DS:DCB9 +` the manager's person id becomes its half plus one. (The
+/// original indexes by the person id where the manager's slot was surely meant: reproduced.)
 pub fn board(world: &mut GuestWorld, rng: &mut GameRng, m: usize) -> Result<(), Unported> {
     if !verdict(world, m)? {
         return Ok(());
     }
     crate::week::leave::leaving(world, rng, m)?;
     let manager = usize::from(world.u16(Region::State, 3 + 2 * m));
-    let index = match manager {
-        0 => return Err(Unported("01EF:2A94 (the byte at DS:DCB9)")),
-        1 | 2 => world.u8(Region::HumanClubs, manager - 1),
-        k if k - 3 < Region::Dcbc.size() => world.u8(Region::Dcbc, k - 3),
-        _ => return Err(Unported("01EF:2A94 (past the block at DS:DCBC)")),
-    };
-    let at = 4 * usize::from(index) + 2;
+    let at = 4 * usize::from(dismissal_byte(world, manager)?) + 2;
     let class = world.u8(Region::Dcc8, at);
     world.set_u8(Region::Dcc8, at, (class >> 1).wrapping_add(1));
     Ok(())
