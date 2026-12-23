@@ -93,6 +93,7 @@ fn the_shown_matches_are_played_one_after_another() {
     c.watched = Playback::new(Arc::new(vec![shown.clone(), shown]), Vec::new());
     c.screen = Screen::Watched;
     c.speed = 21;
+    c.message = "Week played.".into();
     let at = |c: &Controller| {
         c.watched
             .as_ref()
@@ -113,4 +114,5 @@ fn the_shown_matches_are_played_one_after_another() {
     c.key(Key::Escape);
     assert_eq!(c.screen, Screen::Main);
     assert!(c.watched.is_none());
+    assert_eq!(c.message, "Week played.");
 }

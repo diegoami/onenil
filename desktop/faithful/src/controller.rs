@@ -758,6 +758,22 @@ impl Controller {
             self.message.clear();
             return;
         }
+        // [designed:T250] the match is already computed: Left and Right set the speed, Return or Esc goes to full time and
+        // then to the next match or the menu, keeping the week's message. [confirmed: F634] the view is not switched.
+        if self.screen == Screen::Watched {
+            match key {
+                Key::Right => self.speed = self.speed.saturating_add(1).min(24),
+                Key::Left => self.speed = self.speed.saturating_sub(1).max(1),
+                Key::Enter | Key::Escape => {
+                    if !self.watched.as_mut().is_some_and(|shown| shown.leave()) {
+                        self.watched = None;
+                        self.screen = Screen::Main;
+                    }
+                }
+                _ => {}
+            }
+            return;
+        }
         self.message.clear();
         match self.screen {
             // [confirmed: W001] Y loads the saved game; [confirmed: W002] N continues
@@ -783,19 +799,8 @@ impl Controller {
                 Key::Escape => self.screen = Screen::Main,
                 _ => (),
             },
-            // [designed:T250] the match is already computed: Left and Right set the speed, Return or Esc goes to full
-            // time and then to the next match or the menu. [confirmed: F634] the view is not switched.
-            Screen::Watched => match key {
-                Key::Right => self.speed = self.speed.saturating_add(1).min(24),
-                Key::Left => self.speed = self.speed.saturating_sub(1).max(1),
-                Key::Enter | Key::Escape => {
-                    if !self.watched.as_mut().is_some_and(|shown| shown.leave()) {
-                        self.watched = None;
-                        self.screen = Screen::Main;
-                    }
-                }
-                _ => {}
-            },
+            // handled above: it keeps the week's message
+            Screen::Watched => {}
             Screen::LeagueResults => match key {
                 Key::Escape => self.screen = Screen::Main,
                 _ => (),
