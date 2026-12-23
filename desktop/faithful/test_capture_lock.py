@@ -21,6 +21,17 @@ class LockTests(unittest.TestCase):
                         current.replace(b'version = "',b'version = "99',1),
                         current.replace(b' "sha2",\n',b' "sha2",\n "invented",\n',1)]:
             self.assertFalse(c.compatible(altered,self.old))
+    def test_season_extension_is_exactly_the_one_classified(self):
+        current=c.CURRENT.read_bytes()
+        self.assertEqual(current.count(c.SEASON),1)
+        for altered in [current+b'[[package]]\nname = "invented"\nversion = "1.0.0"\n',
+                        current.replace(c.SEASON,c.SEASON.replace(b' "onenil-engine",\n',b' "onenil-engine",\n "invented",\n'),1),
+                        current.replace(c.SEASON,c.SEASON.replace(b'0.1.0',b'0.2.0'),1),
+                        current.replace(c.SEASON,b'',1),
+                        current.replace(c.SEASON_EDGE,b'',1),
+                        current.replace(c.SEASON,c.SEASON+c.SEASON,1)]:
+            self.assertNotEqual(altered,current)
+            self.assertFalse(c.compatible(altered,self.old))
     def test_wrong_recorded_lock_refuses(self):
         bad=copy.deepcopy(self.record);bad['runtime']['cargo_lock_sha256']='0'*64
         with self.assertRaisesRegex(AssertionError,'producing runtime lock'):c.capture_lock_digest(bad)
