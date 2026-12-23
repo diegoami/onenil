@@ -21,6 +21,7 @@ p.add_argument('--originals', type=Path, default=Path(os.environ.get('ONENIL_ORI
 p.add_argument('--font', type=Path, default=ROOT / '.cache/T51-font/PxPlus_IBM_VGA_8x16.ttf')
 p.add_argument('--start', type=Path, help='a save to start from instead of the shipped one')
 p.add_argument('--weeks', type=int, default=4)
+p.add_argument('--first-week', type=int, default=0, help='the week the start save stands at')
 p.add_argument('--expect', default='7cc8b1ba')
 a = p.parse_args()
 assert not a.record.exists(), 'a record is never overwritten'
@@ -129,7 +130,7 @@ with tempfile.TemporaryDirectory(prefix='onenil-t250-') as tmp:
         for _ in range(3):
             key('Right')
         matches = []
-        first_week = state()['campaign']['week_index']
+        first_week = a.first_week
         for week in range(first_week + 1, first_week + a.weeks + 1):
             key('Return')
             first = step(f'week-{week}-kick-off', lambda s: s['screen'] == 'Watched')
