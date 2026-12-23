@@ -207,6 +207,8 @@ fn players_tables_results_and_statistics_read_the_world_not_the_seed() {
     for _ in 1..6 {
         app.key(Key::Down);
     }
+    // the clamped keys are those of a session without the player's executable, which a machine that has one loads
+    app.controller.original = None;
     app.key(Key::Enter);
     assert_eq!(app.controller.screen, Screen::LeagueTables);
     for _ in 0..5 {
@@ -261,4 +263,41 @@ fn the_main_raster_has_no_seeded_opponent_residue() {
     assert!(screen.contains("Opponent"));
     assert!(!screen.contains("P St Germain"));
     assert!(!screen.contains("Fernandez"));
+}
+
+/// [confirmed: F642] with the player's executable loaded, the table opens on the manager's league and the keys go round
+/// the five pages. A synthetic executable: the keys read none of its bytes.
+#[test]
+fn the_table_pages_go_round_in_a_loaded_original_game() {
+    let fixture = Fixture::new();
+    fixture.write_world();
+    let mut app = loaded(&fixture);
+    app.controller.original = Some(onenil_desktop::controller::Original {
+        exe: std::sync::Arc::new(onenil_campaign::exe::Exe::synthetic(&[])),
+        colours: [0; 16],
+    });
+    app.controller.menu = 6;
+    app.key(Key::Enter);
+    assert_eq!(app.controller.screen, Screen::LeagueTables);
+    let world = app.controller.editor.campaign.world().unwrap();
+    let own = usize::from(world.division(world.managed_club()).min(4));
+    assert_eq!(app.controller.league_division, own);
+    app.key(Key::Home);
+    for (key, page) in [
+        (Key::Up, 4),
+        (Key::Down, 0),
+        (Key::Enter, 1),
+        (Key::Delete, 0),
+        (Key::End, 4),
+        (Key::Right, 0),
+        (Key::PageUp, 4),
+        (Key::Home, 0),
+        (Key::Insert, 0),
+    ] {
+        app.key(key);
+        assert_eq!(app.controller.league_division, page, "{key:?}");
+        assert_eq!(app.controller.screen, Screen::LeagueTables);
+    }
+    app.key(Key::Escape);
+    assert_eq!(app.controller.screen, Screen::Main);
 }

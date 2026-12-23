@@ -438,6 +438,16 @@ impl Controller {
         };
         self.screen = Screen::WeekResults;
     }
+    /// [confirmed: F642] the page the league table of a loaded original game opens on, from 0: the league of the manager's
+    /// club, the first without one. The other routes open on the first.
+    fn opening_table(&self) -> usize {
+        match self.editor.campaign.world() {
+            Some(world) if self.original.is_some() && world.managed_club() != 0 => {
+                usize::from(world.division(world.managed_club()).min(4))
+            }
+            _ => 0,
+        }
+    }
     /// [designed:T200] A loaded world whose manager of the turn has no club.
     pub fn without_club(&self) -> bool {
         self.editor
@@ -806,6 +816,24 @@ impl Controller {
             },
             // [confirmed: W033] Down moves to DIVISION ONE, Up returns; the
             // capture exercises one step in each direction, so the edges clamp.
+            // [confirmed: F642, `06E8:0000`, `232A:0EC4`] a loaded game drawn from its own executable: the keys step the
+            // five pages, round; Home and End go to the first and the last; any other key shows the page again
+            Screen::LeagueTables
+                if self.original.is_some() && self.editor.campaign.is_original_world() =>
+            {
+                match key {
+                    Key::Escape => self.screen = Screen::Main,
+                    Key::Up | Key::Left | Key::PageUp | Key::Delete => {
+                        self.league_division = (self.league_division + 4) % 5;
+                    }
+                    Key::Down | Key::Right | Key::PageDown | Key::Enter => {
+                        self.league_division = (self.league_division + 1) % 5;
+                    }
+                    Key::Home => self.league_division = 0,
+                    Key::End => self.league_division = 4,
+                    _ => {}
+                }
+            }
             Screen::LeagueTables => match key {
                 Key::Up => self.league_division = self.league_division.saturating_sub(1),
                 Key::Down => {
@@ -903,7 +931,7 @@ impl Controller {
                 // [confirmed: W033] League tables opens the unplayed division
                 // table; League results reports the captured empty notice.
                 Key::Enter if self.menu == 6 => {
-                    self.league_division = 0;
+                    self.league_division = self.opening_table();
                     self.screen = Screen::LeagueTables;
                 }
                 // [confirmed:T52 W049] The staff browser.
