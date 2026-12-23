@@ -102,7 +102,13 @@ pub fn end_and_play(
         ds[(0x0D56isize + isize::from(ds[0xD0AD] as i8)) as usize & 0xFFFF].wrapping_add(10);
     let side = usize::from(ds[0xD09F] < 12);
     let first = first_index(world, ds, side, 1);
+    if ds[0xD074] == 0 {
+        crate::watch::start(world, ds);
+    }
     event(world, ds, side, first, 0, 0x3B);
+    if ds[0xD074] == 0 {
+        crate::watch::queued(ds);
+    }
     drive(world, ds, rng)?;
     let score = word(ds, 0xD0C4);
     set_word(ds, 0xD0C6, score);

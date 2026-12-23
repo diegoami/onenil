@@ -157,7 +157,9 @@ fn run_at(
         // [confirmed: F423] the byte `DS:D0C0` names is byte 0x17 of the block `DCC0`
         mode: (0xDCC0, 0x17),
     };
-    let draws = native::run(routine, ds, &mut blocks, &cells).map_err(|e| {
+    crate::watch::part(routine);
+    let observer = crate::watch::engine_observer();
+    let draws = native::run_observed(routine, ds, &mut blocks, &cells, observer).map_err(|e| {
         // the stop names only the routine: say what refused
         eprintln!("{}: {e}", stopped(routine).0);
         stopped(routine)
