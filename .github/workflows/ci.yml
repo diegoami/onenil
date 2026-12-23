@@ -185,6 +185,7 @@ jobs:
           python3 tools/diff_rules.py --all --research-root .cache/research
           python3 tools/test_diff_traps.py --research-root .cache/research
           python3 tools/compare_week.py --self-test
+          python3 tools/machine_check.py --self-test
           python3 tools/week_oracle.py --self-test
       - name: Every draw site is the return address of a generator call (T182)
         run: |
