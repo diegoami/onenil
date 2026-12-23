@@ -4,6 +4,7 @@ pub mod application;
 pub mod campaign_match;
 pub mod controller;
 pub mod editor;
+pub mod match_view;
 pub mod original_screen;
 pub mod other_teams;
 pub mod statistics;
@@ -13,6 +14,7 @@ pub mod render;
 #[cfg(feature = "software")]
 pub mod software;
 pub mod timeline;
+pub mod watched;
 pub mod week;
 pub mod worker;
 

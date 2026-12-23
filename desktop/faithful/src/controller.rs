@@ -23,6 +23,9 @@ pub enum Screen {
     WeekNews,
     /// [designed:T200] The loaded game's league results (`01EF:3EE3`).
     WeekResults,
+    /// [designed:T200] The loaded game's weekly fixtures (`1B55:42D7`).
+    WeekFixtures,
+    WeekStatement,
     Pitch,
     History,
     Bench,
@@ -36,6 +39,7 @@ pub enum Screen {
     OtherTeams,
     Statistics,
     TeamHistory,
+    Watched,
     Quit,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -110,6 +114,8 @@ pub struct Controller {
     pub load_requested: bool,
     /// [designed:T199] PLAY NEXT GAME asked in a world session; the application runs the native week.
     pub play_week_requested: bool,
+    /// [designed:T250] The watched matches of the week just played.
+    pub watched: Option<crate::watched::Playback>,
     pub load_entries: Vec<String>,
     pub load_index: usize,
     pub game_name: String,
@@ -119,6 +125,8 @@ pub struct Controller {
     pub watch_match: bool,
     /// [designed:T200, rule 17] The player's own executable, for the screens drawn from it.
     pub original: Option<Original>,
+    /// [designed:T200] The weekly fixtures' cursor line and first entry, both from 1.
+    pub fixtures_at: (usize, usize),
     /// [designed:T200] The division the league results show, 1 to 5.
     pub results_league: u8,
     /// [designed:T200] The lines of the last week's transfer news.
@@ -179,6 +187,7 @@ impl Default for Controller {
             startup_new_requested: false,
             load_requested: false,
             play_week_requested: false,
+            watched: None,
             load_entries: Vec::new(),
             load_index: 0,
             game_name: "SAVE1".into(),
@@ -188,6 +197,7 @@ impl Default for Controller {
             original: None,
             news: Vec::new(),
             results_league: 1,
+            fixtures_at: (1, 1),
             club_view: 1,
             configuration_menu: 0,
             quick: None,
@@ -406,6 +416,13 @@ impl Controller {
         self.awaiting_continuation = true;
         self.screen = Screen::Preparing;
     }
+    /// The number of matches the weekly fixtures of the week after the one the game stands at list.
+    fn next_week_fixtures(&self) -> Option<usize> {
+        let world = self.editor.campaign.world()?;
+        let original = self.original.as_ref()?;
+        let week = world.week().checked_add(1)?;
+        crate::original_screen::fixture_count(&original.exe, world, week)
+    }
     /// [confirmed: F219 item 3, `01EF:3EE3`] the results of the week the game stands at, of the manager's division; a week
     /// that is not a league round (`DS:A26A`) says so.
     fn open_results(&mut self) {
@@ -425,6 +442,32 @@ impl Controller {
             world.division(club).min(4) + 1
         };
         self.screen = Screen::WeekResults;
+    }
+    /// [confirmed: F642] the page the league table of a loaded original game opens on, from 0: the league of the manager's
+    /// club, the first without one. The other routes open on the first.
+    fn opening_table(&self) -> usize {
+        match self.editor.campaign.world() {
+            Some(world) if self.original.is_some() && world.managed_club() != 0 => {
+                usize::from(world.division(world.managed_club()).min(4))
+            }
+            _ => 0,
+        }
+    }
+    /// [confirmed: F643] the statement of a loaded original game. Leaving it counts down a week of stadium work (`2DB9`),
+    /// which the engine has not yet: with work in progress the screen says so instead of opening.
+    fn open_statement(&mut self) {
+        let Some(world) = self.editor.campaign.world() else {
+            return;
+        };
+        if self.original.is_none() || world.managed_club() == 0 {
+            return;
+        }
+        match crate::original_screen::stadium_work(world) {
+            Some(0) => self.screen = Screen::WeekStatement,
+            _ => {
+                self.message = "Cash flow during stadium work is not in the window yet.".into();
+            }
+        }
     }
     /// [designed:T200] A loaded world whose manager of the turn has no club.
     pub fn without_club(&self) -> bool {
@@ -747,6 +790,13 @@ impl Controller {
         self.exhibition = false;
     }
     pub fn tick(&mut self) {
+        // [designed:T250] the existing speed keys set the turns shown a tick: at 22, a pass of the match loop
+        if self.screen == Screen::Watched {
+            if let Some(shown) = self.watched.as_mut() {
+                shown.forward(usize::from(self.speed));
+            }
+            return;
+        }
         if self.screen != Screen::Pitch {
             return;
         }
@@ -777,6 +827,27 @@ impl Controller {
             self.message.clear();
             return;
         }
+        // [designed:T250] the match is already computed: Left and Right set the speed, Return or Esc goes to full time and
+        // then to the next match or the menu, keeping the week's message. [confirmed: F634] the view is not switched.
+        if self.screen == Screen::Watched {
+            match key {
+                Key::Right => self.speed = self.speed.saturating_add(1).min(24),
+                Key::Left => self.speed = self.speed.saturating_sub(1).max(1),
+                Key::Enter | Key::Escape => {
+                    if !self.watched.as_mut().is_some_and(|shown| shown.leave()) {
+                        self.watched = None;
+                        // the week's news follows the match
+                        self.screen = if self.news.is_empty() {
+                            Screen::Main
+                        } else {
+                            Screen::WeekNews
+                        };
+                    }
+                }
+                _ => {}
+            }
+            return;
+        }
         // [confirmed: F220 item 5] any key leaves the news page; what the week said stays on the menu
         if self.screen == Screen::WeekNews {
             self.screen = Screen::Main;
@@ -794,6 +865,24 @@ impl Controller {
             },
             // [confirmed: W033] Down moves to DIVISION ONE, Up returns; the
             // capture exercises one step in each direction, so the edges clamp.
+            // [confirmed: F642, `06E8:0000`, `232A:0EC4`] a loaded game drawn from its own executable: the keys step the
+            // five pages, round; Home and End go to the first and the last; any other key shows the page again
+            Screen::LeagueTables
+                if self.original.is_some() && self.editor.campaign.is_original_world() =>
+            {
+                match key {
+                    Key::Escape => self.screen = Screen::Main,
+                    Key::Up | Key::Left | Key::PageUp | Key::Delete => {
+                        self.league_division = (self.league_division + 4) % 5;
+                    }
+                    Key::Down | Key::Right | Key::PageDown | Key::Enter => {
+                        self.league_division = (self.league_division + 1) % 5;
+                    }
+                    Key::Home => self.league_division = 0,
+                    Key::End => self.league_division = 4,
+                    _ => {}
+                }
+            }
             Screen::LeagueTables => match key {
                 Key::Up => self.league_division = self.league_division.saturating_sub(1),
                 Key::Down => {
@@ -807,6 +896,8 @@ impl Controller {
                 Key::Escape => self.screen = Screen::Main,
                 _ => (),
             },
+            // handled above: it keeps the week's message
+            Screen::Watched => {}
             Screen::LeagueResults => match key {
                 Key::Escape => self.screen = Screen::Main,
                 _ => (),
@@ -831,6 +922,17 @@ impl Controller {
             Screen::Main => match key {
                 Key::Up => self.menu = (self.menu + 16) % 17,
                 Key::Down => self.menu = (self.menu + 1) % 17,
+                // [confirmed: F623 row 11, F228] Weekly fixtures: the next week's; an empty list opens nothing.
+                Key::Enter
+                    if self.menu == 9
+                        && self.editor.campaign.is_original_world()
+                        && self.original.is_some() =>
+                {
+                    if self.next_week_fixtures().is_some_and(|count| count > 0) {
+                        self.fixtures_at = (1, 1);
+                        self.screen = Screen::WeekFixtures;
+                    }
+                }
                 // [confirmed: F623 row 9, F219] League results: the last week's, or the original's message.
                 Key::Enter
                     if self.menu == 7
@@ -862,10 +964,14 @@ impl Controller {
                 }
                 Key::Enter
                     if self.editor.campaign.is_original_world()
-                        && ![1, 6, 7, 11, 15].contains(&self.menu) =>
+                        && ![1, 6, 7, 11, 15, 16].contains(&self.menu) =>
                 {
                     self.message = "This seeded/captured route is unavailable for the loaded original world in T165."
                         .into();
+                }
+                // [confirmed: F643] the menu's Cashflow, row 18
+                Key::Enter if self.editor.campaign.is_original_world() && self.menu == 16 => {
+                    self.open_statement()
                 }
                 Key::Enter if self.menu == 0 => {
                     self.exhibition = false;
@@ -880,7 +986,7 @@ impl Controller {
                 // [confirmed: W033] League tables opens the unplayed division
                 // table; League results reports the captured empty notice.
                 Key::Enter if self.menu == 6 => {
-                    self.league_division = 0;
+                    self.league_division = self.opening_table();
                     self.screen = Screen::LeagueTables;
                 }
                 // [confirmed:T52 W049] The staff browser.
@@ -1110,6 +1216,39 @@ impl Controller {
             },
             // handled above
             Screen::WeekNews => {}
+            // [confirmed: F228 item 4, F558 item 1] the keys move the list; Esc leaves. Return would toggle the watch
+            // tick in the game, which this build does not do.
+            Screen::WeekFixtures => {
+                use crate::original_screen::Step;
+                let step = match key {
+                    Key::Escape => {
+                        self.screen = Screen::Main;
+                        return;
+                    }
+                    Key::Enter => {
+                        self.message = "Choosing a match to watch is not in the window yet.".into();
+                        return;
+                    }
+                    Key::Up => Step::Up,
+                    Key::Down => Step::Down,
+                    Key::PageUp => Step::PageUp,
+                    Key::PageDown => Step::PageDown,
+                    Key::Home => Step::Home,
+                    Key::End => Step::End,
+                    _ => return,
+                };
+                let count = self.next_week_fixtures().unwrap_or(0);
+                let (mut cursor, mut top) = self.fixtures_at;
+                crate::original_screen::navigate(&mut cursor, &mut top, step, 16, count);
+                self.fixtures_at = (cursor, top);
+            }
+            // [confirmed: F643] every key leaves; Insert also opens the stadium work, which the window has not
+            Screen::WeekStatement => {
+                self.screen = Screen::Main;
+                if key == Key::Insert {
+                    self.message = "Buying seats is not in the window yet.".into();
+                }
+            }
             // [confirmed: F219 item 3, `232A:0EC4`] the keys step the five divisions, round; Esc leaves
             Screen::WeekResults => match key {
                 Key::Escape => self.screen = Screen::Main,

@@ -30,19 +30,19 @@ impl Page {
     pub fn at(&self, row: usize, column: usize) -> Cell {
         self.0[(row - 1) * COLUMNS + column - 1]
     }
-    fn put(&mut self, index: usize, cell: Cell) {
+    pub(crate) fn put(&mut self, index: usize, cell: Cell) {
         if let Some(slot) = self.0.get_mut(index) {
             *slot = cell;
         }
     }
     /// [confirmed: `232A:041B`, `039D`] `text` in attribute `attribute` from a row and column.
-    fn print(&mut self, row: usize, column: usize, text: &[u8], attribute: u8) {
+    pub(crate) fn print(&mut self, row: usize, column: usize, text: &[u8], attribute: u8) {
         for (i, &code) in text.iter().enumerate() {
             self.put((row - 1) * COLUMNS + column - 1 + i, (code, attribute));
         }
     }
     /// [confirmed: `232A:0203`, `24BC:034B`] the attribute alone over `count` cells: the highlight.
-    fn paint(&mut self, row: usize, column: usize, count: usize, attribute: u8) {
+    pub(crate) fn paint(&mut self, row: usize, column: usize, count: usize, attribute: u8) {
         for i in 0..count {
             if let Some(slot) = self.0.get_mut((row - 1) * COLUMNS + column - 1 + i) {
                 slot.1 = attribute;
@@ -51,7 +51,7 @@ impl Page {
     }
     /// [confirmed: listing `24BC:0000`] a stored screen at `DS:at`: the first cell (a word, 1-based), the rows, the cells
     /// of a row; `0xFF a` sets the attribute, `0 n` repeats the last cell `n` times.
-    fn stored(&mut self, exe: &Exe, at: usize) -> Option<()> {
+    pub(crate) fn stored(&mut self, exe: &Exe, at: usize) -> Option<()> {
         let head = exe.ds(at, 4)?;
         let first = usize::from(u16::from_le_bytes([head[0], head[1]])).checked_sub(1)?;
         let (rows, width) = (usize::from(head[2]), usize::from(head[3]));
@@ -182,7 +182,7 @@ fn grouped(value: i32) -> String {
 }
 
 /// [confirmed: `232A:0283`, `030C`] `text` ending on a column.
-fn right(page: &mut Page, row: usize, end: usize, text: &[u8], attribute: u8) {
+pub(crate) fn right(page: &mut Page, row: usize, end: usize, text: &[u8], attribute: u8) {
     page.print(row, (end + 1).saturating_sub(text.len()), text, attribute);
 }
 
@@ -203,7 +203,7 @@ fn sum(page: &mut Page, exe: &Exe, value: i32, row: usize) -> Option<()> {
 }
 
 /// [confirmed: F224 item 7, `1B55:142B`, `1334`] the competition and the round of the next week.
-fn competition(exe: &Exe, kind: u8, week: u8) -> Option<Vec<u8>> {
+pub(crate) fn competition(exe: &Exe, kind: u8, week: u8) -> Option<Vec<u8>> {
     let mut label = text(exe, 0x0F30 + 16 * usize::from(kind))?;
     label.push(b' ');
     let class = exe.ds(0xA26A + usize::from(week), 1)?[0];
@@ -476,7 +476,8 @@ fn week_list(exe: &Exe, world: &World, week: u8) -> Option<Vec<u8>> {
             away[usize::from(entry[1])] = true;
         }
     }
-    for &first in exe.ds(0x1328, 5)? {
+    let sorted = exe.ds(0xA26A + usize::from(week), 1)? == [0];
+    for &first in exe.ds(0x1328, 5)?.iter().filter(|_| sorted) {
         let start = usize::from(first).checked_sub(1)?;
         let end = (start + 8).min(list.len()).max(start);
         if let Some(block) = list.get_mut(start..end) {
@@ -486,7 +487,7 @@ fn week_list(exe: &Exe, world: &World, week: u8) -> Option<Vec<u8>> {
     Some(list)
 }
 
-/// [confirmed: F216 item 4, `1B55:167D`, `1542`, `15CF`] one match line, centred on the column 38: the home name, `v`, the
+/// [confirmed: F216 item 4, `1B55:167D`, `1542`, `15CF`] one match line around the column `middle` (38 on the league results): the home name, `v`, the
 /// away name, the score when the match is played and the tick of the side that went through.
 fn match_line(
     page: &mut Page,
@@ -495,6 +496,7 @@ fn match_line(
     row: usize,
     week: u8,
     home: u8,
+    middle: usize,
 ) -> Option<()> {
     let image = world.save_bytes();
     let calendar = &image[Region::Clubs174.range()];
@@ -502,7 +504,7 @@ fn match_line(
     let [_, away, status] = <[u8; 3]>::try_from(calendar.get(at(home)..at(home) + 3)?).ok()?;
     let dashes = text(exe, 0x0F10)?;
     let name = bytes(&world.club_name(home));
-    right(page, row, 35, &dashes, 9);
+    right(page, row, middle - 3, &dashes, 9);
     // the dashed field's colour stays under the dashes; the name takes the club's
     let record = club_record(image, home);
     let humans = &image[Region::HumanClubs.offset()..];
@@ -511,9 +513,9 @@ fn match_line(
     } else {
         exe.ds(0xA23C + usize::from(record[0x37]), 1)?[0]
     };
-    right(page, row, 35, &name, colour);
-    club_name(page, exe, world, away, row, 43)?;
-    page.print(row, 39, b"v", 0x05);
+    right(page, row, middle - 3, &name, colour);
+    club_name(page, exe, world, away, row, middle + 5)?;
+    page.print(row, middle + 1, b"v", 0x05);
     let mut colour = 0x05;
     if status >> 4 > 1 {
         let score = image
@@ -524,14 +526,14 @@ fn match_line(
         } else {
             exe.ds(0x0FE0 + usize::from(scored > conceded), 1)?[0]
         };
-        right(page, row, 38, scored.to_string().as_bytes(), colour);
-        page.print(row, 40, conceded.to_string().as_bytes(), colour);
+        right(page, row, middle, scored.to_string().as_bytes(), colour);
+        page.print(row, middle + 2, conceded.to_string().as_bytes(), colour);
     }
     let through = |club: u8| club != 0 && calendar.get(at(club) + 2).is_some_and(|b| b >> 4 == 8);
     if through(home) {
-        page.print(row, 36, &[0xFB], colour);
+        page.print(row, middle - 2, &[0xFB], colour);
     } else if through(away) {
-        page.print(row, 42, &[0xFB], colour);
+        page.print(row, middle + 4, &[0xFB], colour);
     }
     Some(())
 }
@@ -560,9 +562,254 @@ pub fn league_results(exe: &Exe, world: &World, week: u8, league: u8) -> Option<
         let entry = image[Region::Clubs174.range()].get(at..at + 3)?;
         if entry[0] == 0 && entry[2] & 0xF == 1 {
             row += 2;
-            match_line(&mut page, exe, world, row, week, home)?;
+            match_line(&mut page, exe, world, row, week, home, 38)?;
         }
     }
+    Some(page)
+}
+
+/// [confirmed: F642, `01EF:4743`, `467A`, `44D1`] the league table of `page` (1 to 5) as it is browsed from the menu: the
+/// stored screen `DS:7766`, the browsing prompt `DS:6C6C`, the league's name and sixteen places of the saved order, each row
+/// in its club's colour. A place without a club keeps its dashes and gets no numbers ([designed]: the original prints the
+/// bytes before its table there).
+pub fn league_table(exe: &Exe, world: &World, page: u8) -> Option<Page> {
+    if !(1..=5).contains(&page) || !whole_league(world) {
+        return None;
+    }
+    let order = world.table_order();
+    let order = &order[16 * usize::from(page - 1)..16 * usize::from(page)];
+    let mut screen = Page::default();
+    screen.stored(exe, 0x7766)?;
+    screen.stored(exe, 0x6C6C)?;
+    if order[0] != 0 {
+        let level = club_record(world.save_bytes(), order[0])[0x37];
+        let colour = exe.ds(0xA23C + usize::from(level), 1)?[0];
+        screen.print(2, 7, &league_text(world, level), colour);
+    }
+    for (&club, row) in order.iter().zip(4..) {
+        let attribute = club_name(&mut screen, exe, world, club, row, 7)?;
+        if club == 0 {
+            continue;
+        }
+        let line = world.league_row(club);
+        let [hw, hd, hl] = line.home.map(u16::from);
+        let [aw, ad, al] = line.away.map(u16::from);
+        let numbers = [
+            u16::from(line.played),
+            hw,
+            hd,
+            hl,
+            aw,
+            ad,
+            al,
+            line.goals_for,
+            line.goals_against,
+            u16::from(line.points),
+        ];
+        for (number, end) in numbers
+            .into_iter()
+            .zip([26, 31, 36, 41, 46, 51, 56, 62, 68, 74])
+        {
+            right(
+                &mut screen,
+                row,
+                end,
+                number.to_string().as_bytes(),
+                attribute,
+            );
+        }
+    }
+    Some(screen)
+}
+
+/// [confirmed: F643] what the statement prints: the club's name, the seventeen rows in the order eight of the left column
+/// (money in, then TOTAL IN) and nine of the right (money out, then TOTAL OUT), the funds and the overdraft facility.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Statement {
+    pub club: Vec<u8>,
+    pub rows: [i32; 17],
+    pub funds: i32,
+    pub overdraft: i32,
+}
+
+/// The offsets in a manager's finance record of [`Statement::rows`]; the eleventh (staff salaries) is a word.
+const STATEMENT_ROWS: [usize; 17] = [
+    0x1E, 0x26, 0x06, 0x0A, 0x2E, 0x0E, 0x12, 0x56, 0x4A, 0x4E, 0x04, 0x46, 0x36, 0x3E, 0x42, 0x16,
+    0x5A,
+];
+
+/// [confirmed: F643, `1B55:101E`] a number ending on a column: from the right a character every second column, a comma
+/// between two digits in the column after, in attribute 7.
+fn number(page: &mut Page, value: i32, row: usize, end: usize, attribute: u8) {
+    let mut column = end;
+    for &c in grouped(value).as_bytes().iter().rev() {
+        if c == b',' {
+            page.print(row, column + 1, &[c], 7);
+        } else {
+            page.print(row, column, &[c], attribute);
+            column -= 2;
+        }
+    }
+}
+
+/// [confirmed: F643, `1B55:38EF`] the statement: the stored screen `DS:7CC4` with the club's name over its dashes and the
+/// numbers.
+pub fn statement_page(exe: &Exe, shown: &Statement) -> Option<Page> {
+    let mut page = Page::default();
+    page.stored(exe, 0x7CC4)?;
+    let dashes = exe.ds(0x0F10, 16)?;
+    page.print(2, 21, dashes.get(1..1 + usize::from(dashes[0]))?, 9);
+    page.print(2, 21, &shown.club, 0x0F);
+    let places = (6..=20)
+        .step_by(2)
+        .map(|row| (row, 38, 0x70))
+        .chain((4..=20).step_by(2).map(|row| (row, 79, 0x40)));
+    for (&value, (row, end, attribute)) in shown.rows.iter().zip(places) {
+        number(&mut page, value, row, end, attribute);
+    }
+    number(&mut page, shown.overdraft, 23, 79, 0x50);
+    number(&mut page, shown.funds, 23, 38, 0x50);
+    Some(page)
+}
+
+/// The weeks of stadium work left in the record of the manager of the turn (word `+2`).
+pub fn stadium_work(world: &World) -> Option<u16> {
+    let record = finance_record(world)?;
+    Some(u16::from_le_bytes([record[2], record[3]]))
+}
+
+/// The finance record of the manager of the turn (`0x5E` bytes).
+fn finance_record(world: &World) -> Option<Vec<u8>> {
+    let image = world.save_bytes();
+    let turn = usize::from(image[Region::State.offset() + 4]);
+    if !(1..=2).contains(&turn) {
+        return None;
+    }
+    let at = Region::Managers.offset() + 0x5E * (turn - 1);
+    image.get(at..at + 0x5E).map(<[u8]>::to_vec)
+}
+
+/// [confirmed: F643] the statement of the manager of the turn; `None` without a club.
+pub fn statement(exe: &Exe, world: &World) -> Option<Page> {
+    if !whole_league(world) {
+        return None;
+    }
+    let record = finance_record(world)?;
+    let club = world.managed_club();
+    if club == 0 {
+        return None;
+    }
+    let long = |at: usize| i32::from_le_bytes(record[at..at + 4].try_into().unwrap_or_default());
+    let mut rows = STATEMENT_ROWS.map(long);
+    rows[10] = i32::from(u16::from_le_bytes([record[4], record[5]]));
+    let guest = GuestWorld::load(world.save_bytes().to_vec(), world.league.clone())
+        .ok()?
+        .with_exe(std::sync::Arc::new(exe.clone()));
+    statement_page(
+        exe,
+        &Statement {
+            club: bytes(&world.club_name(club)),
+            rows,
+            funds: long(0x52),
+            overdraft: overdraft_facility(&guest, usize::from(club)),
+        },
+    )
+}
+
+/// [confirmed: F558 item 1, `232A:0FD7`] the list navigator: `cursor` is the line of the window (from 1), `top` the list's
+/// entry on its first line. The keys step a line or a page and go to the first or the last.
+pub fn navigate(cursor: &mut usize, top: &mut usize, step: Step, page: usize, count: usize) {
+    let last_top = count.saturating_sub(page) + 1;
+    match step {
+        Step::Down => {
+            if *cursor < page.min(count) {
+                *cursor += 1;
+            } else if *top + page <= count {
+                *top += 1;
+            }
+        }
+        Step::Up => {
+            if *cursor > 1 {
+                *cursor -= 1;
+            } else if *top > 1 {
+                *top -= 1;
+            }
+        }
+        Step::PageUp => {
+            if *top == 1 {
+                *cursor = 1;
+            } else {
+                *top = top.saturating_sub(page).max(1);
+            }
+        }
+        Step::PageDown => {
+            if *top >= last_top {
+                *cursor = count.min(page);
+            } else {
+                *top = (*top + page).min(last_top);
+            }
+        }
+        Step::Home => {
+            (*cursor, *top) = (1, 1);
+        }
+        Step::End => {
+            (*cursor, *top) = (count.min(page), last_top);
+        }
+    }
+}
+
+/// A key of the list navigator.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Step {
+    Up,
+    Down,
+    PageUp,
+    PageDown,
+    Home,
+    End,
+}
+
+/// The matches the weekly fixtures of `week` list; `None` outside the weeks 1 to 57.
+pub fn fixture_count(exe: &Exe, world: &World, week: u8) -> Option<usize> {
+    if !(1..=57).contains(&week) || !whole_league(world) {
+        return None;
+    }
+    Some(week_list(exe, world, week)?.len())
+}
+
+/// [confirmed: F228, `1B55:42D7`] the weekly fixtures of `week`: the frames `DS:2906` and `DS:4342`, sixteen matches from the
+/// entry `top` with their numbers, the watched ones ticked, the match line and the competition, `DS:1CFC` and the cursor's
+/// cell on the line `cursor`.
+pub fn fixtures(exe: &Exe, world: &World, week: u8, top: usize, cursor: usize) -> Option<Page> {
+    if fixture_count(exe, world, week)? == 0 {
+        return None;
+    }
+    let image = world.save_bytes();
+    let list = week_list(exe, world, week)?;
+    let mut page = Page::default();
+    page.stored(exe, 0x2906)?;
+    page.stored(exe, 0x4342)?;
+    right(&mut page, 2, 24, week.to_string().as_bytes(), 0x0B);
+    for (k, (number, &home)) in list
+        .iter()
+        .enumerate()
+        .skip(top.saturating_sub(1))
+        .take(16)
+        .enumerate()
+        .map(|(k, (i, club))| (k, (i + 1, club)))
+    {
+        let row = 6 + k;
+        right(&mut page, row, 17, number.to_string().as_bytes(), 0x05);
+        if club_record(image, home)[0x3A] != 0 {
+            page.print(row, 19, &[0xFB], 0x0E);
+        }
+        match_line(&mut page, exe, world, row, week, home, 39)?;
+        let at = 174 * (usize::from(home) - 1) + 3 * (usize::from(week) - 1);
+        let kind = *image[Region::Clubs174.range()].get(at)?;
+        page.print(row, 62, &competition(exe, kind, week)?, 0x05);
+    }
+    page.stored(exe, 0x1CFC)?;
+    page.paint(cursor + 5, 19, 1, 0x70);
     Some(page)
 }
 

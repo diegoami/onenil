@@ -250,8 +250,8 @@ fn the_autosave_follows_the_setting_byte() {
     assert!(auto_save_on(&World::new(bytes, league()).unwrap()));
 }
 
-/// [designed:T199] With Watch match on the week is refused and says where to turn it off; the panel's choice goes into the
-/// game, so F7 saves it.
+/// [designed:T199, T250] With Watch match on the week is played as watched (this synthetic world's stops at O8, as any
+/// week of it may); the panel's choice goes into the game, so F7 saves it.
 #[test]
 fn watch_match_is_the_games_own_setting() {
     let fixture = Fixture::new();
@@ -265,7 +265,7 @@ fn watch_match_is_the_games_own_setting() {
     let before = app.controller.editor.campaign.clone();
     next_game(&mut app);
     assert!(
-        app.controller.message.contains("Watch match off"),
+        !app.controller.message.contains("Watch match off"),
         "{}",
         app.controller.message
     );
