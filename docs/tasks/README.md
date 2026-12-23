@@ -322,3 +322,7 @@ One line per task: `- [T<nn>](T<nn>.md): <title> (#<issue>).`
 - [T241 The native week's human team repair: first-eligible-remaining-v2 (O8)](T241.md) (#415; [playable season](../playable-season.md), gates C and E).
 - [T244 CI's checks in parallel jobs, every check kept](T244.md) (#427; [playable season](../playable-season.md), all gates).
 - [T247 The cup and European weeks in the week's pipeline (01EF:4ACD, 4A8F, 1B55:3D6D)](T247.md) (#438; [playable season](../playable-season.md), gates C and D).
+- [T249 The watched match as an output of the week](T249.md) (#469; [playable season](../playable-season.md), gate F).
+- [T250 The watched match in the window, from any save](T250.md) (#470; [playable season](../playable-season.md), gate F).
+- [T252 The human's keys during a watched match, in the engine](T252.md) (#471; [playable season](../playable-season.md), gate F).
+- [T253 Acting during a watched match in the window](T253.md) (#472; [playable season](../playable-season.md), gate F).

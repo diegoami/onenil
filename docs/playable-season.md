@@ -112,6 +112,8 @@ graph LR
   T166 & T180 & T196 --> T206[T206 new game world] --> T209[T209 new-game prompts]
   T199 --> T209 ; T182 --> T212{{T212 Gate N}} ; T206 --> T212 ; T209 --> T204
   T210 & T212 --> T204
+  T207 --> T249[T249 watched match as output] --> T250[T250 watch in window] --> T253[T253 act in window] --> T204
+  T200 --> T250 ; T249 & T210 --> T252[T252 keys in a match] --> T253 ; T202 --> T253
 ```
 
 ## The tasks
@@ -162,7 +164,11 @@ it starts. Each task file is in [tasks/](tasks/README.md); each keeps its notes 
 | [T201](tasks/T201.md) cup screens from the world | F | F | M | T200 | F216, F256-F259 | |
 | [T202](tasks/T202.md) the human's decisions | F | F | M | T185, T191, T192 | F160 §3, F207, F208, F254 | |
 | [T203](tasks/T203.md) season end in the window | F | F | M | T197, T199 | F240-F247 | |
-| [T204](tasks/T204.md) **Gate F** a season in the window | F | main | M | T198-T203, T210, T212 | | review |
+| [T204](tasks/T204.md) **Gate F** a season in the window | F | main | M | T198-T203, T210, T212, T250, T253 | | review |
+| [T249](tasks/T249.md) the watched match as an output | F | M | M | T207 | F364, F282, F287, F327, F276 | |
+| [T250](tasks/T250.md) watch it in the window | F | F | M | T249, T200 | | |
+| [T252](tasks/T252.md) the human's keys in a match | F | M | L | T249, T210 | F285, F279 | `0AB9:78B7`'s key loop |
+| [T253](tasks/T253.md) act during a match in the window | F | F | M | T250, T252, T202 | F624 | the match's screens |
 | [T205](tasks/T205.md) watched coverage map | G | M | S | none | F260-F293 | **A8** |
 | [T213](tasks/T213.md)-[T234](tasks/T234.md) the watched ports T205 wrote (T213 kit colours before T207; T216 managed side; T219 extra time and shoot-out; T222/T225/T228 conformance; T231 projections; T234 stubs) | G | M | S-M | T205 | F260-F293 | T219: `E094-E18B`, `8434` |
 | [T207](tasks/T207.md) watched match from a native preparation | G | M | M | T173, T205 | F39, F40, F124, F160 | **A8** |
@@ -321,3 +327,7 @@ are worth starting in archaeology now, beside Gate A.
   (`1B55:67BD`). No recorded week of the original reached `3B6B` (F426, F507, F519), so its key is
   this decision, not an observation. The PLAYER CONTRACT screen `0AB9:C0A3` is not a (Y/N)
   question: it keeps the oracle's Return. In the played game every question is the player's.
+- **O14** [designed: owner, 2026-12-23] **Acting during a watched match is in the milestone.** In the window the
+  human watches a match and acts in it where the original lets them: tactics and strategy, substitutions, the
+  set-piece taker, the kick order (T249, T250, T252, T253). The human's side never changes its strategy by itself
+  after a goal: an option for that was mentioned and is not decided.
