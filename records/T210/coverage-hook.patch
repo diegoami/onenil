@@ -1,0 +1,45 @@
+diff --git a/engine/src/watched_compiled/compiled.rs b/engine/src/watched_compiled/compiled.rs
+index 85b3325c..069bdff2 100644
+--- a/engine/src/watched_compiled/compiled.rs
++++ b/engine/src/watched_compiled/compiled.rs
+@@ -551,6 +551,9 @@ impl Cpu {
+         if self.inner_sites && self.pc == (0x0AB9, 0x1B34) {
+             self.unset_word()?;
+         }
++        if self.inner_sites {
++            cov_hit(self.pc);
++        }
+         if self.fuel == 0 {
+             return Err("compiled procedure budget exhausted".into());
+         }
+@@ -562,6 +565,8 @@ impl Cpu {
+     /// a segment register or another frame's local the engine's own stack would hold its own value, so the original's
+     /// is written here for those callers (by return address). Any other caller stops the run by name.
+     fn unset_word(&mut self) -> Result<(), String> {
++        // SPIKE (local only): every time the branch is taken
++        eprintln!("BRANCH {:04X}", self.frames.last().map_or(0, |f| f.1));
+         let value = match self.frames.last().map(|f| f.1) {
+             Some(0xDC71) => self.load_base.wrapping_add(0x24BC), // `DBC6`, first: `push cs` of `0D3F`
+             Some(0x41F8) => self.load_base.wrapping_add(0x0AB9), // `4180`, second: `push cs` of `1F3C`
+@@ -1436,3 +1441,21 @@ mod unset_word_tests {
+         }
+     }
+ }
++
++// SPIKE (local only): every listing address executed, appended once to the file `COVLOG` names.
++fn cov_hit(pc: (u16, u16)) {
++    use std::cell::RefCell;
++    use std::io::Write;
++    thread_local!(static SEEN: RefCell<(std::collections::HashSet<u32>, Option<std::fs::File>)> = RefCell::new((Default::default(), None)));
++    SEEN.with(|s| {
++        let mut s = s.borrow_mut();
++        if s.0.insert((u32::from(pc.0) << 16) | u32::from(pc.1)) {
++            if s.1.is_none() {
++                s.1 = std::env::var("COVLOG").ok().and_then(|p| std::fs::OpenOptions::new().create(true).append(true).open(p).ok());
++            }
++            if let Some(f) = &mut s.1 {
++                let _ = writeln!(f, "{:04X}:{:04X}", pc.0, pc.1);
++            }
++        }
++    });
++}

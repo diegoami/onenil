@@ -120,6 +120,24 @@ pub struct Cells<'a> {
 pub const SCREENS_LEN: usize = PAGES.len() * PAGE_LEN;
 const PAGE_LEN: usize = 4000;
 
+/// [confirmed: archaeology F638 §1, the call at `0AB9:E2D9`] The pitch is drawn anew at a match's start (`DA41`): the
+/// next run starts on a fresh page, without the players the last match left. See [`carries_pages`].
+pub fn fresh_pitch(ds: &mut [u8]) {
+    if ds.len() >= DS_LEN + SCREENS_LEN {
+        ds[DS_LEN + 1] = 0; // a drawn page's first attribute is not 0
+    }
+}
+
+/// Whether the run takes the screen pages `ds` carries, or starts on a fresh pitch.
+///
+/// [confirmed: archaeology F638 §1, `0AB9:DA41`] a shoot-out (`8434`) draws the pitch again, and [confirmed: F278 item 5,
+/// `0AB9:6F98`] a step is refused by the character standing in the cell: the players the extra time left on the page
+/// must be gone. [designed] The stored screens are not drawn here, so the fresh pitch is the blank page the match also
+/// starts on.
+fn carries_pages(routine: Routine, ds: &[u8]) -> bool {
+    ds.len() >= DS_LEN + SCREENS_LEN && ds[DS_LEN + 1] != 0 && routine != Routine::ShootOut
+}
+
 /// A run's draws, or why it stopped (`blocks` and `ds` are then left as they were).
 ///
 /// `ds` is the data segment; where it is followed by `SCREENS_LEN` more bytes, those are the screen pages,
@@ -160,7 +178,7 @@ pub fn run_observed(
         at = (at + b.bytes.len() + 15) & !15;
     }
     // [designed: T207] a page not carried yet is a blank text screen
-    let carried = ds.len() >= DS_LEN + SCREENS_LEN && ds[DS_LEN + 1] != 0;
+    let carried = carries_pages(routine, ds);
     for (k, page) in PAGES.into_iter().enumerate() {
         if carried {
             let from = DS_LEN + k * PAGE_LEN;
@@ -279,4 +297,22 @@ pub fn run_observed(
         b.bytes.copy_from_slice(&c.e.image[a..a + n]);
     }
     Ok(std::mem::take(&mut c.draws))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A shoot-out starts on a fresh pitch; every other routine keeps the one the match has drawn.
+    #[test]
+    fn a_shoot_out_does_not_keep_the_drawn_players() {
+        let mut ds = vec![0u8; DS_LEN + SCREENS_LEN];
+        ds[DS_LEN + 1] = 7; // a drawn page's first attribute
+        for routine in [Routine::Half, Routine::ExtraFirst, Routine::ExtraSecond] {
+            assert!(carries_pages(routine, &ds), "{routine:?}");
+        }
+        assert!(!carries_pages(Routine::ShootOut, &ds));
+        fresh_pitch(&mut ds); // a new match
+        assert!(!carries_pages(Routine::Half, &ds));
+    }
 }
