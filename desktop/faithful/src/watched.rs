@@ -8,28 +8,164 @@ use onenil_season::week::generated::Entry;
 use serde_json::Value;
 use std::sync::Arc;
 
-/// The pitch after one turn or pass, as it is shown.
+/// The match as it stands after one turn or pass: what it changed on the pitch, and the board.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Step {
-    pub figures: Vec<Figure>,
-    pub ball: Option<Figure>,
+    /// The pitch cells the step writes: the cell of the screen and its character and attribute, 0 for the background.
+    pub delta: Vec<(u16, u16)>,
     pub score: [u8; 2],
     pub clock: Option<u16>,
     /// How many of the match's lines had been said.
     pub said: usize,
+    /// The pass of the match loop the step was told in, counted over the whole match, and the slot whose turn it ends.
+    pub tick: usize,
+    pub slot: Option<u8>,
 }
 
-/// What the pitch holds while the match is being told: the records the original draws from.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+/// The cells of the 80 x 25 screen.
+const CELLS: usize = 2000;
+/// A whole pitch is kept every so many steps.
+const EVERY: usize = 512;
+
+/// [confirmed: F638 §6, archaeology F641] the pitch as the original holds it: cells are written and given the background
+/// back one at a time, by the player, the ball or the official that moves, whatever stands there by then.
+#[derive(Debug, Clone, PartialEq, Eq)]
 struct Pitch {
-    /// Slots 1-22 as positions; `None` until a slot has been told.
+    cells: Vec<u16>,
+    delta: Vec<(u16, u16)>,
+    /// Where slots 1-22, the ball and the two linesmen, the referee and the mark were last drawn.
     players: [Option<(i8, i8)>; 22],
-    ball: Option<Figure>,
-    /// The linesmen, the referee and the mark (a card or a flag), in that order.
+    ball: Option<(i8, i8)>,
     officials: [Option<Figure>; 4],
     actor: u8,
+    /// The last pass told, as told, and the passes before the part it is in.
+    told: usize,
+    before: usize,
+    slot: Option<u8>,
     score: [u8; 2],
     clock: Option<u16>,
+}
+
+impl Default for Pitch {
+    fn default() -> Self {
+        Self {
+            cells: vec![0; CELLS],
+            delta: Vec::new(),
+            players: [Some(WAITING); 22],
+            ball: None,
+            officials: [Some(AWAY); 4],
+            actor: 0,
+            told: 0,
+            before: 0,
+            slot: None,
+            score: [0; 2],
+            clock: None,
+        }
+    }
+}
+
+/// [confirmed: F638 §6.1] the screen cell of a position, unless it is off the pitch (11, 0).
+fn cell_of((row, column): (i8, i8)) -> Option<usize> {
+    if (row, column) == OFF {
+        return None;
+    }
+    let row = 15 + i32::from(row);
+    let column = 40 + i32::from(column);
+    ((1..=25).contains(&row) && (1..=80).contains(&column))
+        .then(|| (row as usize - 1) * 80 + column as usize - 1)
+}
+
+impl Pitch {
+    fn write(&mut self, at: usize, value: u16) {
+        if self.cells[at] != value {
+            self.cells[at] = value;
+            self.delta.push((at as u16, value));
+        }
+    }
+
+    /// The pass `tick`, told from 1 again in each part of the match.
+    fn pass_of(&mut self, tick: usize) {
+        let part = tick < self.told;
+        if part {
+            self.before += self.told;
+        }
+        // [confirmed: F641 difference 2] the first pass of the second half draws no official
+        let new = tick != self.told && !part;
+        self.told = tick;
+        // [confirmed: F638 §7] the linesmen and the referee are drawn again each pass, after the 22
+        if new {
+            for k in 0..3 {
+                if let Some(official) = self.officials[k].filter(|f| f.code != 0) {
+                    self.official(k, official);
+                }
+            }
+        }
+    }
+
+    /// [confirmed: F638 §6.3, `6E28`] a player leaves his old cell and is written at his position.
+    fn player(&mut self, slot: usize, position: (i8, i8), code: u8, attribute: u8) {
+        if let Some(previous) = self.players[slot - 1].filter(|&p| p != position) {
+            if let Some(at) = cell_of(previous) {
+                self.write(at, 0);
+            }
+        }
+        self.players[slot - 1] = Some(position);
+        if let Some(at) = cell_of(position) {
+            self.write(at, u16::from_le_bytes([code, attribute]));
+        }
+    }
+
+    /// [confirmed: F638 §6.3, `0A16`] the ball leaves only a cell that still shows it, and is written only on the bare
+    /// background.
+    fn ball(&mut self, ball: Figure) {
+        let position = (ball.row, ball.column);
+        if let Some(at) = self.ball.filter(|&p| p != position).and_then(cell_of) {
+            if matches!(self.cells[at].to_le_bytes()[0], 7 | 9) {
+                self.write(at, 0);
+            }
+        }
+        self.ball = Some(position);
+        if let Some(at) = cell_of(position).filter(|&at| self.cells[at] == 0) {
+            self.write(at, u16::from_le_bytes([ball.code, ball.attribute]));
+        }
+    }
+
+    /// [confirmed: F638 §6.4, `087B`] an official or a mark: its old cell is given back only while it still shows one.
+    fn official(&mut self, which: usize, new: Figure) {
+        let position = (new.row, new.column);
+        if let Some(old) = self.officials[which].map(|f| (f.row, f.column)) {
+            if let Some(at) = cell_of(old).filter(|_| old != position) {
+                let [code, attribute] = self.cells[at].to_le_bytes();
+                if attribute == 5
+                    || matches!((code, attribute), (0xFE, 0x0E | 0x0C) | (0xAE | 0xAF, 0x0E))
+                {
+                    self.write(at, 0);
+                }
+            }
+        }
+        self.officials[which] = Some(new);
+        if let Some(at) = cell_of(position) {
+            self.write(at, u16::from_le_bytes([new.code, new.attribute]));
+        }
+    }
+
+    /// [confirmed: F638 §6.4, `093F`] a mark put away: it waits at (-9, 0), with the background there.
+    fn put_away(&mut self) {
+        if self.officials[3].is_some_and(|m| (m.row, m.column) != WAITING) {
+            self.official(3, AWAY);
+            if let Some(at) = cell_of(WAITING) {
+                self.write(at, 0);
+            }
+        }
+    }
+
+    /// [confirmed: F638 §1] the view built again (a shoot-out): the bare pitch.
+    fn clear(&mut self) {
+        for at in 0..CELLS {
+            self.write(at, 0);
+        }
+        (self.players, self.ball, self.officials) = ([Some(WAITING); 22], None, [Some(AWAY); 4]);
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -40,11 +176,22 @@ pub struct Match {
     pub end: Option<MatchEnd>,
     /// The step the penalty shoot-out begins at, when the match has one.
     pub shootout: Option<usize>,
+    /// The pitch before every `EVERY`th step.
+    frames: Vec<Vec<u16>>,
     pitch: Pitch,
 }
 
 /// [confirmed: F638 §6.4] `DS:0D32`: where an official or a mark is put away.
 const WAITING: (i8, i8) = (-9, 0);
+/// [confirmed: F638 §6.1] `DS:0D2E`: not on the pitch.
+const OFF: (i8, i8) = (11, 0);
+/// An official or a mark that has not come on: it waits, and shows nothing.
+const AWAY: Figure = Figure {
+    row: WAITING.0,
+    column: WAITING.1,
+    code: 0,
+    attribute: 0,
+};
 
 /// [confirmed: F638 §6.3, F261 item 4] the ball: 09h while its flag `+0Eh` says it is in the air and `0B3F`'s number is
 /// above 2, else 07h. That number is the product `(|vx| + |vy|) * t` of its words `+7`, `+9` and `+0Bh`, the low 16 bits,
@@ -64,12 +211,6 @@ fn number(v: &Value) -> u64 {
     v.as_u64().unwrap_or(0)
 }
 
-/// [confirmed: F638 §6.1] a position word: the row from the centre in the low byte, the column in the high one.
-fn position(v: &Value) -> (i8, i8) {
-    let [row, column] = (number(v) as u16).to_le_bytes();
-    (row as i8, column as i8)
-}
-
 impl Match {
     fn new(start: MatchStart) -> Self {
         Self {
@@ -78,6 +219,7 @@ impl Match {
             lines: Vec::new(),
             end: None,
             shootout: None,
+            frames: Vec::new(),
             pitch: Pitch::default(),
         }
     }
@@ -94,101 +236,127 @@ impl Match {
 
     /// A match made of the given steps, as a test builds one.
     pub fn of(start: MatchStart, steps: Vec<Step>) -> Self {
-        Self {
-            steps,
-            ..Self::new(start)
+        let mut made = Self::new(start);
+        for step in steps {
+            made.push(step);
         }
+        made
     }
 
-    /// [confirmed: F638 §7, §6.2] the pitch as it stands, added as a step. Slots 1-11 are side 1, 12-22 side 0, and 1
-    /// and 12 the goalkeepers, who show as the face (02h with the ball); [designed: owner, 2026-11-08, original-style
-    /// numbers] the others show as the original's numbers style, `2Fh + (slot - 1) mod 11`.
+    fn push(&mut self, step: Step) {
+        if self.steps.len() % EVERY == 0 {
+            let mut frame = self
+                .frames
+                .last()
+                .cloned()
+                .unwrap_or_else(|| vec![0; CELLS]);
+            let from = self.steps.len().saturating_sub(EVERY);
+            apply(&mut frame, &self.steps[from..]);
+            self.frames.push(frame);
+        }
+        self.steps.push(step);
+    }
+
+    /// What has changed since the last step, with the board as it stands, as a step.
     fn step(&mut self) {
-        let players = self
-            .pitch
-            .players
-            .iter()
-            .enumerate()
-            .filter_map(|(i, position)| {
-                let (row, column) = (*position)?;
-                let slot = i + 1;
-                let side = usize::from(slot <= 11);
-                let keeper = slot == 1 || slot == 12;
-                Some(Figure {
-                    row,
-                    column,
-                    code: if keeper {
-                        1 + u8::from(usize::from(self.pitch.actor) == slot)
-                    } else {
-                        0x2F + ((slot - 1) % 11) as u8
-                    },
-                    attribute: self.start.sides[side].kit[usize::from(keeper)],
-                })
-            });
-        self.steps.push(Step {
-            figures: players
-                .chain(self.pitch.officials.iter().flatten().copied())
-                .collect(),
-            ball: self.pitch.ball,
+        let step = Step {
+            delta: std::mem::take(&mut self.pitch.delta),
             score: self.pitch.score,
             clock: self.pitch.clock,
             said: self.lines.len(),
-        });
+            tick: self.pitch.before + self.pitch.told,
+            slot: self.pitch.slot.take(),
+        };
+        self.push(step);
     }
 
-    /// The end of a pass: all 22 and the ball as they stand.
-    fn pass(&mut self, snapshot: &Value, score: [u8; 2]) {
-        for (i, scene) in snapshot["scenes"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .take(22)
-            .enumerate()
-        {
-            self.pitch.players[i] = Some(position(&scene["word0"]));
-        }
-        let ball = &snapshot["ball"];
-        if ball.get("word0").is_some() {
-            let (row, column) = position(&ball["word0"]);
-            let speed = ["word7", "word9", "word11"].map(|word| number(&ball[word]) as u16);
-            self.pitch.ball = Some(ball_at(row, column, number(&ball["byte14"]) != 0, speed));
-        }
-        self.pitch.actor = number(&snapshot["actor"]) as u8;
-        self.pitch.score = score;
-        self.step();
-    }
-
-    /// One player's turn: his record and the ball's (`DS:CCEF + 25 slot`, `DS:CF46`).
-    fn turn(&mut self, slot: u8, actor: u8, player: &[u8; 25], ball: &[u8; 15]) {
-        if let Some(place) = self
-            .pitch
-            .players
-            .get_mut(usize::from(slot).wrapping_sub(1))
-        {
-            *place = Some((player[0] as i8, player[1] as i8));
+    /// One player's turn: his record and the ball's (`DS:CCEF + 25 slot`, `DS:CF46`). [confirmed: F638 §6.2] slots 1-11
+    /// are side 1, 12-22 side 0, and 1 and 12 the goalkeepers, who show as the face (02h with the ball); [designed: owner,
+    /// 2026-11-08, original-style numbers] the others show as the original's numbers style, `2Fh + (slot - 1) mod 11`.
+    fn turn(&mut self, tick: usize, slot: u8, actor: u8, player: &[u8; 25], ball: &[u8; 15]) {
+        self.pitch.pass_of(tick);
+        self.pitch.actor = actor;
+        let slot_at = usize::from(slot);
+        if (1..=22).contains(&slot_at) {
+            let keeper = slot == 1 || slot == 12;
+            let side = usize::from(slot <= 11);
+            let code = if keeper {
+                1 + u8::from(actor == slot)
+            } else {
+                0x2F + (slot - 1) % 11
+            };
+            let attribute = self.start.sides[side].kit[usize::from(keeper)];
+            self.pitch
+                .player(slot_at, (player[0] as i8, player[1] as i8), code, attribute);
         }
         let speed = [7, 9, 11].map(|at| u16::from_le_bytes([ball[at], ball[at + 1]]));
-        self.pitch.ball = Some(ball_at(ball[0] as i8, ball[1] as i8, ball[14] != 0, speed));
-        self.pitch.actor = actor;
+        self.pitch
+            .ball(ball_at(ball[0] as i8, ball[1] as i8, ball[14] != 0, speed));
+        self.pitch.slot = Some(slot);
         self.step();
     }
 
     /// [confirmed: F638 §6.4] the officials' records and the mark's: the position in bytes 0-1, the character and its
-    /// attribute in 4-5. A mark put away waits at (-9, 0) with the background restored, so it is not drawn there.
+    /// attribute in 4-5.
     fn officials(&mut self, officials: &[[u8; 7]; 3], mark: &[u8; 7]) {
-        let figure = |r: &[u8; 7]| {
-            (r[4] != 0).then_some(Figure {
-                row: r[0] as i8,
-                column: r[1] as i8,
-                code: r[4],
-                attribute: r[5],
-            })
+        let figure = |r: &[u8; 7]| Figure {
+            row: r[0] as i8,
+            column: r[1] as i8,
+            code: r[4],
+            attribute: r[5],
         };
-        for (place, record) in self.pitch.officials.iter_mut().zip(officials) {
-            *place = figure(record);
+        for (k, record) in officials.iter().enumerate() {
+            let official = figure(record);
+            if official.code == 0 {
+                continue;
+            }
+            // [confirmed: F638 §6.4, `093F`] one put away leaves the background where it waits
+            if (official.row, official.column) == WAITING {
+                self.pitch.official(k, AWAY);
+                if let Some(at) = cell_of(WAITING).filter(|&at| self.pitch.cells[at] >> 8 == 5) {
+                    self.pitch.write(at, 0);
+                }
+            } else {
+                self.pitch.official(k, official);
+            }
         }
-        self.pitch.officials[3] = figure(mark).filter(|f| (f.row, f.column) != WAITING);
-        self.step();
+        let mark = figure(mark);
+        if mark.code == 0 || (mark.row, mark.column) == WAITING {
+            self.pitch.put_away();
+        } else {
+            self.pitch.official(3, mark);
+        }
+    }
+
+    /// The score read at the end of a pass. [designed] A goal is told only there: it is shown from the pass's first new
+    /// line of commentary, where the original redraws it.
+    fn scored(&mut self, score: [u8; 2]) {
+        if score == self.pitch.score {
+            return;
+        }
+        self.pitch.score = score;
+        let tick = self.pitch.before + self.pitch.told;
+        let start = self
+            .steps
+            .iter()
+            .rposition(|step| step.tick != tick)
+            .map_or(0, |at| at + 1);
+        let said = self.steps.get(start.wrapping_sub(1)).map_or(0, |s| s.said);
+        for step in self.steps[start..].iter_mut().filter(|s| s.said > said) {
+            step.score = score;
+        }
+    }
+
+    /// The pitch as it stands after the step `at`.
+    fn pitch_at(&self, at: usize) -> Vec<u16> {
+        let from = at / EVERY * EVERY;
+        let mut cells = self
+            .frames
+            .get(at / EVERY)
+            .cloned()
+            .unwrap_or_else(|| vec![0; CELLS]);
+        apply(&mut cells, self.steps.get(from..=at).unwrap_or_default());
+        cells
     }
 
     /// [confirmed: F638 §4] an entry equal to the newest one is not taken.
@@ -199,17 +367,16 @@ impl Match {
             second: self.surname(secondary),
             side,
         };
+        // the line stands from the step that follows: the original says it before that turn's end
         if self.lines.last() != Some(&line) {
             self.lines.push(line);
-            if let Some(step) = self.steps.last_mut() {
-                step.said = self.lines.len();
-            }
         }
     }
 
     /// The view of step `at`. `competition`, `attendance` and `speed` are not told by the week's telling.
     pub fn view(&self, at: usize, competition: &[u8], attendance: i32, speed: u8) -> View {
-        let step = &self.steps[at.min(self.steps.len().saturating_sub(1))];
+        let at = at.min(self.steps.len().saturating_sub(1));
+        let step = &self.steps[at];
         let [first, second] = &self.start.sides;
         let name = |name: &str| name.chars().map(|c| c as u8).collect::<Vec<u8>>();
         View {
@@ -221,8 +388,31 @@ impl Match {
             clock: step.clock,
             lines: self.lines[step.said.saturating_sub(3)..step.said].to_vec(),
             speed,
-            figures: step.figures.clone(),
-            ball: step.ball,
+            figures: self
+                .pitch_at(at)
+                .iter()
+                .enumerate()
+                .filter(|(_, &value)| value != 0)
+                .map(|(cell, &value)| {
+                    let [code, attribute] = value.to_le_bytes();
+                    Figure {
+                        row: (cell / 80 + 1) as i8 - 15,
+                        column: (cell % 80 + 1) as i8 - 40,
+                        code,
+                        attribute,
+                    }
+                })
+                .collect(),
+            ball: None,
+        }
+    }
+}
+
+/// The changes of `steps`, made to a pitch.
+fn apply(cells: &mut [u16], steps: &[Step]) {
+    for step in steps {
+        for &(at, value) in &step.delta {
+            cells[usize::from(at)] = value;
         }
     }
 }
@@ -302,8 +492,9 @@ impl Recorder {
             Moment::Start(start) => self.matches.push(Match::new(*start)),
             Moment::End(end) => {
                 if let Some(last) = self.matches.last_mut() {
+                    let (said, clock) = (last.lines.len(), last.pitch.clock);
                     if let Some(step) = last.steps.last_mut() {
-                        step.score = end.score;
+                        (step.score, step.said, step.clock) = (end.score, said, clock);
                     }
                     last.end = Some(end);
                 }
@@ -313,24 +504,20 @@ impl Recorder {
                     return;
                 };
                 match seen {
-                    Seen::Tick {
-                        snapshot, score, ..
-                    } => current.pass(&snapshot, score),
+                    // the end of a pass: the players are drawn at their turns; the score is read here
+                    Seen::Tick { score, .. } => current.scored(score),
                     Seen::Turn {
+                        tick,
                         slot,
                         actor,
                         player,
                         ball,
-                        ..
-                    } => current.turn(slot, actor, &player, &ball),
+                    } => current.turn(tick, slot, actor, &player, &ball),
                     Seen::Officials {
                         officials, mark, ..
                     } => current.officials(&officials, &mark),
                     Seen::Clock { clock, .. } => {
                         current.pitch.clock = Some(number(&clock["remaining"]) as u16);
-                        if let Some(step) = current.steps.last_mut() {
-                            step.clock = current.pitch.clock;
-                        }
                     }
                     Seen::Event {
                         code,
@@ -346,6 +533,7 @@ impl Recorder {
                 let current = self.matches.last_mut().filter(|m| m.end.is_none());
                 if let Some(current) = current.filter(|_| entry == Entry::ShootOut) {
                     current.shootout = Some(current.steps.len());
+                    current.pitch.clear();
                 }
             }
         }

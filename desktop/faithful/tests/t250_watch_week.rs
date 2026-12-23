@@ -51,8 +51,11 @@ fn four_watched_weeks_keep_the_originals_images_and_their_matches() {
         assert_eq!(usize::from(end.score[0] + end.score[1]), goals);
         let last = shown.steps.len() - 1;
         assert_eq!(shown.steps[last].score, end.score);
-        // the 22, two linesmen and the referee, a mark at most
-        assert!((25..=26).contains(&shown.steps[last].figures.len()));
+        // most of the 22 are on the pitch in each half (two on one cell show as one); half way they are going off
+        for at in [last / 4, 3 * last / 4] {
+            let figures = shown.view(at, b"league", 100, 23).figures.len();
+            assert!(figures >= 18, "week {}: {figures} at {at}", week + 1);
+        }
         assert_eq!(shown.steps[last].clock, Some(0));
         assert!(!shown.lines.is_empty());
         for at in [0, last / 2, last] {
@@ -78,11 +81,12 @@ fn the_shown_matches_are_played_one_after_another() {
         sides: [side(1), side(2)],
     };
     let step = Step {
-        figures: Vec::new(),
-        ball: None,
+        delta: Vec::new(),
         score: [0, 0],
         clock: None,
         said: 0,
+        tick: 0,
+        slot: None,
     };
     let shown = Match::of(start, vec![step; 3]);
     let mut c = Controller::default();
