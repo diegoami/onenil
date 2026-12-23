@@ -4,6 +4,7 @@
 use crate::match_view::{Figure, Line, View};
 use onenil_campaign::{exe::Exe, guest::Region, world::World};
 use onenil_season::watch::{MatchEnd, MatchStart, Moment, Seen};
+use onenil_season::week::generated::Entry;
 use serde_json::Value;
 use std::sync::Arc;
 
@@ -37,6 +38,8 @@ pub struct Match {
     pub steps: Vec<Step>,
     pub lines: Vec<Line>,
     pub end: Option<MatchEnd>,
+    /// The step the penalty shoot-out begins at, when the match has one.
+    pub shootout: Option<usize>,
     pitch: Pitch,
 }
 
@@ -74,6 +77,7 @@ impl Match {
             steps: Vec::new(),
             lines: Vec::new(),
             end: None,
+            shootout: None,
             pitch: Pitch::default(),
         }
     }
@@ -337,7 +341,12 @@ impl Recorder {
                     Seen::Mark(_) => {}
                 }
             }
-            Moment::Part(_) => {}
+            Moment::Part(entry) => {
+                let current = self.matches.last_mut().filter(|m| m.end.is_none());
+                if let Some(current) = current.filter(|_| entry == Entry::ShootOut) {
+                    current.shootout = Some(current.steps.len());
+                }
+            }
         }
     }
 
