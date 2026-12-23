@@ -1634,6 +1634,7 @@ dependencies = [
  "minifb",
  "onenil-campaign",
  "onenil-engine",
+ "onenil-season",
  "serde",
  "serde_json",
  "sha2",
@@ -1646,6 +1647,14 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+]
+
+[[package]]
+name = "onenil-season"
+version = "0.1.0"
+dependencies = [
+ "onenil-campaign",
+ "onenil-engine",
 ]
 
 [[package]]

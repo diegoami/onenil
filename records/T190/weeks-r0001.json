@@ -1,0 +1,35 @@
+{
+ "pin": "0b8565b1b31432bd286cd6d908b0e7c960b02b8e",
+ "setting_after_sha256": "d230502014be76245cf174f793672a94dafdef129364838dbe47a25ad5989f0d",
+ "source": "saves/league8/SAVE1.1-0",
+ "source_sha256": "d230502014be76245cf174f793672a94dafdef129364838dbe47a25ad5989f0d",
+ "start_state_sha256": "cf7eb2d04211ba883219dc2418b60410ff0fdd473eeb5d40698288414905779f",
+ "team_policy": "first-eligible-remaining-v2",
+ "watch": 0,
+ "weeks": [
+  {
+   "draws": 21407,
+   "image_sha256": "20492a0dbca2f6435d22f193ac93aacdddadcab30310f9f857ad85b6d166a5a3",
+   "seconds": 66,
+   "trace_sha256": "c0623985b430d3c981f1ecf3d903e47000dd9e29cb8f0144594a1a4b70936808",
+   "week": 1,
+   "week_byte": 17
+  },
+  {
+   "draws": 16540,
+   "image_sha256": "73f5da7f716067fdf626a1d956c5ee6a42fa52601566890b99b6135ae3756aea",
+   "seconds": 63,
+   "trace_sha256": "80433eea0768ca04152bb28299a1bc2560494d3125d2c2cba226c92b68868219",
+   "week": 2,
+   "week_byte": 18
+  },
+  {
+   "draws": 21276,
+   "image_sha256": "f485d86ae1e81b8328cf5ca6c0e2b57395b9342a89174b388efaf6fed7f849b6",
+   "seconds": 76,
+   "trace_sha256": "d820722ef059dcff6f9ba5c28b783c8ea1bfb6b21ac7a21e31dbcb037a22e468",
+   "week": 3,
+   "week_byte": 19
+  }
+ ]
+}

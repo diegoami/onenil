@@ -1,0 +1,33 @@
+{
+ "source": "saves/league8/SAVE1.1-0",
+ "watch": 0,
+ "weeks": [
+  {
+   "week": 1,
+   "reached": true,
+   "native_draws": 21407,
+   "oracle_draws": 21407,
+   "native_image_sha256": "20492a0dbca2f6435d22f193ac93aacdddadcab30310f9f857ad85b6d166a5a3",
+   "oracle_image_sha256": "20492a0dbca2f6435d22f193ac93aacdddadcab30310f9f857ad85b6d166a5a3",
+   "divergence": null
+  },
+  {
+   "week": 2,
+   "reached": true,
+   "native_draws": 16540,
+   "oracle_draws": 16540,
+   "native_image_sha256": "73f5da7f716067fdf626a1d956c5ee6a42fa52601566890b99b6135ae3756aea",
+   "oracle_image_sha256": "73f5da7f716067fdf626a1d956c5ee6a42fa52601566890b99b6135ae3756aea",
+   "divergence": null
+  },
+  {
+   "week": 3,
+   "reached": true,
+   "native_draws": 21276,
+   "oracle_draws": 21276,
+   "native_image_sha256": "f485d86ae1e81b8328cf5ca6c0e2b57395b9342a89174b388efaf6fed7f849b6",
+   "oracle_image_sha256": "f485d86ae1e81b8328cf5ca6c0e2b57395b9342a89174b388efaf6fed7f849b6",
+   "divergence": null
+  }
+ ]
+}
