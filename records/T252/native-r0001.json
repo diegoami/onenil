@@ -1,0 +1,75 @@
+{
+ "what": "[blind] native values of the two key scripts, given before the original runs them",
+ "commit": "cceab510",
+ "command": "season/examples/script.rs <image> ENGL-95.DAT <script>",
+ "runs": [
+  {
+   "script": "records/T252/order-and-own-tactic-script.json",
+   "start": "Watch-off image, end of week 40",
+   "start_sha256": "31285558000d9d80e5eef25a04890346c1991805f43eace784f4b9e4a7d7ce6b",
+   "draws": 236563,
+   "image_sha256": "a1a849c96a88ea5ae006123da4235715c3eeff2d3d13009caf9a4623f5ca8fe1",
+   "score_cells": [
+    2,
+    3
+   ],
+   "match_score": [
+    1,
+    1
+   ],
+   "goals": [
+    [
+     0,
+     2586,
+     59
+    ],
+    [
+     1,
+     2228,
+     84
+    ]
+   ],
+   "club_130": {
+    "+39h": 75,
+    "own_of_second": 179
+   }
+  },
+  {
+   "script": "records/T252/after-goal-sub-view-script.json",
+   "start": "Watch-off image, end of week 7",
+   "start_sha256": "aa118b459585056b0c104fc2fa00d35805d02387d405adf654a307c31687b3fd",
+   "draws": 176495,
+   "image_sha256": "3ffdfd2ffb0b5273c43d82a56cd1eec4093cdb6e9861376a3d4b5d08805a3a16",
+   "score_cells": [
+    0,
+    3
+   ],
+   "match_score": [
+    0,
+    3
+   ],
+   "goals": [
+    [
+     1,
+     2591,
+     5
+    ],
+    [
+     1,
+     2586,
+     8
+    ],
+    [
+     1,
+     2588,
+     75
+    ]
+   ],
+   "club_130": {
+    "+39h": 74,
+    "came_on": 2588,
+    "went_off": 2591
+   }
+  }
+ ]
+}
