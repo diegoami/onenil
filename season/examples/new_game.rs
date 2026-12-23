@@ -1,6 +1,6 @@
 //! [designed: T212] A native new game with declared answers, then its first weeks, for `tools/newgame_check.py`:
 //!
-//!     new_game <league> <1-0.EXE> <out-dir> <club name> <nationality name | -> [--weeks N]
+//!     new_game <league> <1-0.EXE> <out-dir> <club name> <nationality name | -> [--weeks N] [--name TYPED]
 //!
 //! Prints `D <bound> <seed> <value> <site>` per draw of the build, then per week `W <n>`, the draws and `OK`/`S <stop>`; writes
 //! `week-<n>.1-0` (original bytes: the caller keeps them under `.cache`, never git). The clocks are archaeology's (F318, F399):
@@ -21,10 +21,11 @@ fn main() {
     let league = League::load(&args[0]).expect("the league file");
     let exe = Arc::new(Exe::load(&args[1]).expect("an unpacked 1-0.EXE"));
     let out = &args[2];
-    let weeks: usize = match args.get(5).map(String::as_str) {
-        Some("--weeks") => args[6].parse().expect("a number of weeks"),
-        _ => 0,
+    let option = |name: &str| {
+        let at = args.iter().position(|a| a == name)?;
+        Some(args.get(at + 1).expect("an option's value").clone())
     };
+    let weeks: usize = option("--weeks").map_or(0, |w| w.parse().expect("a number of weeks"));
     let club = (1..=176u8)
         .find(|&c| {
             let at = 118 + 16 * (usize::from(c) - 1);
@@ -48,6 +49,7 @@ fn main() {
     rng.attach_trace();
     let mut answers = new_game::Answers::with_clocks((12, 29), (10, 0), vec![club]);
     answers.nationalities = vec![nationality];
+    answers.names = vec![option("--name")];
     let built = new_game::build(&mut world, &mut rng, &answers);
     for d in rng.take_trace().unwrap_or_default() {
         println!("D {} {} {} {}", d.n, d.seed_before, d.value, d.site);
