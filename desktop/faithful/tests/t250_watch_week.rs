@@ -51,7 +51,8 @@ fn four_watched_weeks_keep_the_originals_images_and_their_matches() {
         assert_eq!(usize::from(end.score[0] + end.score[1]), goals);
         let last = shown.steps.len() - 1;
         assert_eq!(shown.steps[last].score, end.score);
-        assert_eq!(shown.steps[last].figures.len(), 22);
+        // the 22, two linesmen and the referee, a mark at most
+        assert!((25..=26).contains(&shown.steps[last].figures.len()));
         assert_eq!(shown.steps[last].clock, Some(0));
         assert!(!shown.lines.is_empty());
         for at in [0, last / 2, last] {
@@ -83,16 +84,11 @@ fn the_shown_matches_are_played_one_after_another() {
         clock: None,
         said: 0,
     };
-    let shown = Match {
-        start,
-        steps: vec![step; 3],
-        lines: Vec::new(),
-        end: None,
-    };
+    let shown = Match::of(start, vec![step; 3]);
     let mut c = Controller::default();
     c.watched = Playback::new(Arc::new(vec![shown.clone(), shown]), Vec::new());
     c.screen = Screen::Watched;
-    c.speed = 21;
+    c.speed = 1;
     c.message = "Week played.".into();
     let at = |c: &Controller| {
         c.watched

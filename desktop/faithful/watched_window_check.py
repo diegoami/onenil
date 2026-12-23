@@ -129,12 +129,12 @@ with tempfile.TemporaryDirectory(prefix='onenil-t250-') as tmp:
             first = step(f'week-{week}-kick-off', lambda s: s['screen'] == 'Watched')
             if week == 1:
                 shot('1-kick-off')
-                wait(lambda s: s['watched'] and s['watched']['at'] > s['watched']['passes'] // 3, 'a third in')
+                wait(lambda s: s['watched'] and s['watched']['at'] > s['watched']['steps'] // 3, 'a third in')
                 shot('2-first-half')
-            end = wait(lambda s: s['screen'] == 'Watched' and s['watched']['at'] == s['watched']['passes'] - 1, 'full time', 300)
-            step(f'week-{week}-full-time', lambda s: s['screen'] == 'Watched' and s['watched']['at'] == s['watched']['passes'] - 1)
+            end = wait(lambda s: s['screen'] == 'Watched' and s['watched']['at'] == s['watched']['steps'] - 1, 'full time', 300)
+            step(f'week-{week}-full-time', lambda s: s['screen'] == 'Watched' and s['watched']['at'] == s['watched']['steps'] - 1)
             shot(f'3-week-{week}-full-time')
-            matches.append(dict(week=week, passes=end['watched']['passes'], score=end['watched']['score'], clock=end['watched']['clock'],
+            matches.append(dict(week=week, passes=end['watched']['steps'], score=end['watched']['score'], clock=end['watched']['clock'],
                                 lines=end['watched']['lines']))
             key('Return')
             step(f'week-{week}-menu', lambda s: s['screen'] == 'Main' and f'now week {week}.' in s['message'])

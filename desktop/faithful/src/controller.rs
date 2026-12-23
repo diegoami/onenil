@@ -721,10 +721,10 @@ impl Controller {
         self.exhibition = false;
     }
     pub fn tick(&mut self) {
-        // [designed:T250] the existing speed keys set the passes shown a tick
+        // [designed:T250] the existing speed keys set the turns shown a tick: at 22, a pass of the match loop
         if self.screen == Screen::Watched {
             if let Some(shown) = self.watched.as_mut() {
-                shown.forward(usize::from(self.speed.saturating_sub(20)).max(1));
+                shown.forward(usize::from(self.speed));
             }
             return;
         }

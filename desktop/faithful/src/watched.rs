@@ -7,7 +7,7 @@ use onenil_season::watch::{MatchEnd, MatchStart, Moment, Seen};
 use serde_json::Value;
 use std::sync::Arc;
 
-/// One pass of the match loop as it is shown.
+/// The pitch after one turn or pass, as it is shown.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Step {
     pub figures: Vec<Figure>,
@@ -18,12 +18,39 @@ pub struct Step {
     pub said: usize,
 }
 
+/// What the pitch holds while the match is being told: the records the original draws from.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+struct Pitch {
+    /// Slots 1-22 as positions; `None` until a slot has been told.
+    players: [Option<(i8, i8)>; 22],
+    ball: Option<Figure>,
+    /// The linesmen, the referee and the mark (a card or a flag), in that order.
+    officials: [Option<Figure>; 4],
+    actor: u8,
+    score: [u8; 2],
+    clock: Option<u16>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Match {
     pub start: MatchStart,
     pub steps: Vec<Step>,
     pub lines: Vec<Line>,
     pub end: Option<MatchEnd>,
+    pitch: Pitch,
+}
+
+/// [confirmed: F638 §6.4] `DS:0D32`: where an official or a mark is put away.
+const WAITING: (i8, i8) = (-9, 0);
+
+/// [confirmed: F638 §6.3] the ball: 07h, or 09h in the air [derived: the speed the original also asks for is not told].
+fn ball_at(row: i8, column: i8, airborne: bool) -> Figure {
+    Figure {
+        row,
+        column,
+        code: if airborne { 9 } else { 7 },
+        attribute: 0x0F,
+    }
 }
 
 fn number(v: &Value) -> u64 {
@@ -43,6 +70,7 @@ impl Match {
             steps: Vec::new(),
             lines: Vec::new(),
             end: None,
+            pitch: Pitch::default(),
         }
     }
 
@@ -56,50 +84,101 @@ impl Match {
             .unwrap_or_default()
     }
 
-    /// [confirmed: F638 §6.2] the 22 and the ball of a pass. Slots 1-11 are side 1, 12-22 side 0, and 1 and 12 the
-    /// goalkeepers, who show as the face (02h with the ball); [designed: owner, 2026-11-08, original-style numbers] the
-    /// others show as the original's numbers style, `2Fh + (slot - 1) mod 11`.
-    fn step(&self, snapshot: &Value, score: [u8; 2]) -> Step {
-        let actor = number(&snapshot["actor"]);
-        let figures = snapshot["scenes"]
-            .as_array()
-            .map(Vec::as_slice)
-            .unwrap_or_default()
+    /// A match made of the given steps, as a test builds one.
+    pub fn of(start: MatchStart, steps: Vec<Step>) -> Self {
+        Self {
+            steps,
+            ..Self::new(start)
+        }
+    }
+
+    /// [confirmed: F638 §7, §6.2] the pitch as it stands, added as a step. Slots 1-11 are side 1, 12-22 side 0, and 1
+    /// and 12 the goalkeepers, who show as the face (02h with the ball); [designed: owner, 2026-11-08, original-style
+    /// numbers] the others show as the original's numbers style, `2Fh + (slot - 1) mod 11`.
+    fn step(&mut self) {
+        let players = self
+            .pitch
+            .players
             .iter()
             .enumerate()
-            .map(|(i, scene)| {
+            .filter_map(|(i, position)| {
+                let (row, column) = (*position)?;
                 let slot = i + 1;
                 let side = usize::from(slot <= 11);
                 let keeper = slot == 1 || slot == 12;
-                let (row, column) = position(&scene["word0"]);
-                Figure {
+                Some(Figure {
                     row,
                     column,
                     code: if keeper {
-                        1 + u8::from(actor == slot as u64)
+                        1 + u8::from(usize::from(self.pitch.actor) == slot)
                     } else {
                         0x2F + ((slot - 1) % 11) as u8
                     },
                     attribute: self.start.sides[side].kit[usize::from(keeper)],
-                }
-            })
-            .collect();
-        let ball = &snapshot["ball"];
-        let (row, column) = position(&ball["word0"]);
-        let previous = self.steps.last();
-        Step {
-            figures,
-            // [confirmed: F638 §6.3] 07h, or 09h in the air [derived: the speed test is not told]
-            ball: ball.get("word0").map(|_| Figure {
-                row,
-                column,
-                code: if number(&ball["byte14"]) == 0 { 7 } else { 9 },
-                attribute: 0x0F,
-            }),
-            score,
-            clock: previous.and_then(|step| step.clock),
+                })
+            });
+        self.steps.push(Step {
+            figures: players
+                .chain(self.pitch.officials.iter().flatten().copied())
+                .collect(),
+            ball: self.pitch.ball,
+            score: self.pitch.score,
+            clock: self.pitch.clock,
             said: self.lines.len(),
+        });
+    }
+
+    /// The end of a pass: all 22 and the ball as they stand.
+    fn pass(&mut self, snapshot: &Value, score: [u8; 2]) {
+        for (i, scene) in snapshot["scenes"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .take(22)
+            .enumerate()
+        {
+            self.pitch.players[i] = Some(position(&scene["word0"]));
         }
+        let ball = &snapshot["ball"];
+        if ball.get("word0").is_some() {
+            let (row, column) = position(&ball["word0"]);
+            self.pitch.ball = Some(ball_at(row, column, number(&ball["byte14"]) != 0));
+        }
+        self.pitch.actor = number(&snapshot["actor"]) as u8;
+        self.pitch.score = score;
+        self.step();
+    }
+
+    /// One player's turn: his record and the ball's (`DS:CCEF + 25 slot`, `DS:CF46`).
+    fn turn(&mut self, slot: u8, actor: u8, player: &[u8; 25], ball: &[u8; 15]) {
+        if let Some(place) = self
+            .pitch
+            .players
+            .get_mut(usize::from(slot).wrapping_sub(1))
+        {
+            *place = Some((player[0] as i8, player[1] as i8));
+        }
+        self.pitch.ball = Some(ball_at(ball[0] as i8, ball[1] as i8, ball[14] != 0));
+        self.pitch.actor = actor;
+        self.step();
+    }
+
+    /// [confirmed: F638 §6.4] the officials' records and the mark's: the position in bytes 0-1, the character and its
+    /// attribute in 4-5. A mark put away waits at (-9, 0) with the background restored, so it is not drawn there.
+    fn officials(&mut self, officials: &[[u8; 7]; 3], mark: &[u8; 7]) {
+        let figure = |r: &[u8; 7]| {
+            (r[4] != 0).then_some(Figure {
+                row: r[0] as i8,
+                column: r[1] as i8,
+                code: r[4],
+                attribute: r[5],
+            })
+        };
+        for (place, record) in self.pitch.officials.iter_mut().zip(officials) {
+            *place = figure(record);
+        }
+        self.pitch.officials[3] = figure(mark).filter(|f| (f.row, f.column) != WAITING);
+        self.step();
     }
 
     /// [confirmed: F638 §4] an entry equal to the newest one is not taken.
@@ -225,13 +304,21 @@ impl Recorder {
                 match seen {
                     Seen::Tick {
                         snapshot, score, ..
-                    } => {
-                        let step = current.step(&snapshot, score);
-                        current.steps.push(step);
-                    }
+                    } => current.pass(&snapshot, score),
+                    Seen::Turn {
+                        slot,
+                        actor,
+                        player,
+                        ball,
+                        ..
+                    } => current.turn(slot, actor, &player, &ball),
+                    Seen::Officials {
+                        officials, mark, ..
+                    } => current.officials(&officials, &mark),
                     Seen::Clock { clock, .. } => {
+                        current.pitch.clock = Some(number(&clock["remaining"]) as u16);
                         if let Some(step) = current.steps.last_mut() {
-                            step.clock = Some(number(&clock["remaining"]) as u16);
+                            step.clock = current.pitch.clock;
                         }
                     }
                     Seen::Event {
