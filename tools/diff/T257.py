@@ -1,0 +1,274 @@
+"""[designed: T257] The menu's actions against the original's own routines run as machine code.
+
+`0AB9:A0A4` (the release, with `1B55:3875`, `3673`, `6447`, `67BD`), `01EF:311D` and `32DE` (hire and sack, with `2D98`,
+`2DDA`, `2E1C`, `2E68`, `06E8:01DF`) and `0AB9:CBF0` (the squad screen opened and left, with `1B55:7777`) are rebuilt from
+archaeology's committed listings and run by Unicorn. Screens, strings and keys are stubbed; the questions `232A:0098`
+answer the flag they are given and `06E5` yes; the overdraft `364E`, the wage `483C` and the club's rank `265B` answer the
+state's values (the rules of each are checked elsewhere); the draw `232A:076D` is the generator's arithmetic. The role
+table is synthetic (`diff_tables`): no original byte is read.
+
+A payload is integers: kind (0 release, 1 staff, 2 squad visit), the manager, his or her club, the other manager's club,
+a count of patches and that many `region offset value` (the blocks of `season/src/menu/mod.rs`'s `diff`), then the
+kind's arguments: `row facility`; or `member own_rank their_rank window*5 seed`; or nothing.
+The answer: the outcome, a checksum of the seven blocks and the seed.
+"""
+import importlib.util
+import random
+import sys
+from pathlib import Path
+
+TASK = "T257"
+RULE = "menu"
+MUTATION = ("season/src/menu/squad.rs", ".wrapping_sub(1);\n    world.set_u8(Region::Clubs62, base + COUNT", ".wrapping_sub(2);\n    world.set_u8(Region::Clubs62, base + COUNT")
+
+# the blocks of the port's list, with the DS cell that points at each and its length
+BLOCKS = [(0xD7D2, 247), (0xD7BA, 31368), (0xD7BE, 58815), (0xD7C2, 10912), (0xDCC4, 188), (0xDCC0, 8096),
+          (0xDCC8, 4004), (0xD7AA, 3921)]
+SEGMENTS = [0x4000, 0x4100, 0x5000, 0x6000, 0x7000, 0x7100, 0x7400, 0x7600]
+STATE, P8, P15, CLUBS, MANAGERS, CLUBS46, STAFF, INITIALS = range(8)
+ROLE_TABLE, WINDOWS = 0x02DC, (1, 201, 401, 601, 801)
+CODE_SEGMENTS = (0x01EF, 0x06E8, 0x0AB9, 0x1B55, 0x24BC, 0x26C9, 0x232A)
+STUBS = {
+    "ask": (0x232A, 0x0098, b"\xca\x06\x00"), "yes": (0x232A, 0x06E5, b"\xca\x04\x00"),
+    "digits": (0x232A, 0x07C9, b"\xca\x04\x00"), "f0b53": (0x26C9, 0x0B53, b"\xca\x04\x00"),
+    "f0bd2": (0x26C9, 0x0BD2, b"\xca\x04\x00"), "f0c6f": (0x26C9, 0x0C6F, b"\xca\x02\x00"),
+    "name": (0x1B55, 0x44DC, b"\xca\x02\x00"), "wage": (0x1B55, 0x483C, b"\xca\x02\x00"),
+    "overdraft": (0x1B55, 0x364E, b"\xca\x02\x00"), "rank": (0x1B55, 0x265B, b"\xca\x02\x00"),
+    "draw": (0x232A, 0x076D, b"\xca\x02\x00"), "wait": (0x24BC, 0x0702, b"\xca\x04\x00"),
+    "message": (0x232A, 0x041B, b"\xca\x0e\x00"), "text": (0x232A, 0x052F, b"\xca\x08\x00"),
+    "paint": (0x24BC, 0x034B, b"\xca\x08\x00"), "blit": (0x26C9, 0x0A12, b"\xca\x0a\x00"),
+    "getkey": (0x232A, 0x099B, b"\xcb"), "list": (0x0AB9, 0xAC87, b"\xca\x06\x00"),
+    "rights": (0x1B55, 0x4759, b"\xca\x02\x00"),
+}
+
+
+def wage(code):
+    return (min(19000, code + code * code // 7) << 1) & 0xFFFF
+
+
+def patches(entries):
+    return [len(entries)] + [x for entry in entries for x in entry]
+
+
+def word(region, at, value):
+    return [(region, at, value & 255), (region, at + 1, value >> 8 & 255)]
+
+
+def long(region, at, value):
+    return [(region, at + k, value >> (8 * k) & 255) for k in range(4)]
+
+
+def release_state(rng):
+    m, club, other = rng.choice([1, 2]), rng.randrange(1, 177), rng.randrange(1, 177)
+    row = rng.choice([0, 21] + [rng.randrange(1, 21)] * 16)
+    pid = rng.choice([0] + [rng.randrange(1, 3920)] * 12)
+    entries = []
+    for k in range(1, 21):
+        entries += word(CLUBS, 62 * (club - 1) + 2 * (k - 1), pid if k == row else rng.randrange(0, 3920))
+    entries.append((CLUBS, 62 * (club - 1) + 0x32, rng.choice([0, 1, 15, 20])))
+    if pid:
+        human1 = club if m == 1 else other
+        for k, value in ((0, rng.choice([human1, human1, club, other, 0])), (5, rng.randrange(256)),
+                         (7, rng.choice([0, 1, 5, 14]))):
+            entries.append((P8, 8 * pid + k, value))
+        entries += word(P15, 15 * pid, rng.randrange(0, 600)) + word(P15, 15 * pid + 2, rng.randrange(0, 600))
+        for k, value in ((5, rng.randrange(256)), (9, rng.randrange(256)),
+                         (0xC, rng.choice([0, 0, 1, 2, 5, rng.randrange(256)])), (0xD, rng.choice([0, 1, 2, 3]))):
+            entries.append((P15, 15 * pid + k, value))
+        entries.append((INITIALS, pid, rng.randrange(256)))
+    for at in (0x1C, 0x22, 0x28):
+        entries += word(CLUBS46, 46 * (club - 1) + at + 2, rng.choice([0, rng.randrange(0, 600), 65535]))
+    cost = wage(entries[0][2]) * 2
+    for payer in (0, 1):
+        for at, value in ((0x2A, rng.choice([0, rng.randrange(400_000)])), (0x32, rng.choice([0, rng.randrange(400_000)])),
+                          (0x3A, rng.choice([0, rng.randrange(400_000)])),
+                          (0x52, rng.choice([rng.randrange(-3_000_000, 9_000_000), rng.randrange(-700_000, 100_000)]))):
+            entries += long(MANAGERS, 0x5E * payer + at, value)
+    facility = rng.choice([0, 100_000, rng.randrange(0, 9_000_000), 2_000_000 + cost])
+    return [0, m, club, other, *patches(entries), row, facility]
+
+
+def staff_state(rng):
+    m, club = rng.choice([1, 2]), rng.randrange(1, 177)
+    other = rng.choice([c for c in range(1, 177) if c != club])
+    role = rng.randrange(3)
+    base = WINDOWS[role]
+    ids = rng.sample(range(base, base + 200), 4)
+    member, holder, excluded_a, excluded_b = ids
+    team = rng.choice([0, club, other, other])
+    previous = rng.choice([0, 0, club, other])
+    entries = []
+    free = set(rng.sample(range(base, base + 200), rng.choice([1, 2, 5, 30]))) - {member, holder}
+    free.add(next(i for i in range(base + 100, base + 200) if i not in ids))
+    for i in range(base, base + 200):
+        entries.append((STAFF, 4 * i, 0 if i in free else 1 + i % 3))
+        entries.append((STAFF, 4 * i + 3, role))
+    entries += [(STAFF, 4 * member, team), (STAFF, 4 * member + 1, previous), (STAFF, 4 * member + 2, rng.randrange(256))]
+    held = rng.choice([0, holder, holder])
+    if held:
+        entries += [(STAFF, 4 * held, club), (STAFF, 4 * held + 1, rng.randrange(177))]
+    entries += word(CLUBS, 62 * (club - 1) + 0x28 + 2 * role, member if team == club else held)
+    if team not in (0, club):
+        entries += word(CLUBS, 62 * (team - 1) + 0x28 + 2 * role, member)
+    entries += word(STATE, 5, rng.choice([0, excluded_a, min(free)])) + word(STATE, 7, rng.choice([0, excluded_b]))
+    entries += long(MANAGERS, 0x5E * (m - 1) + 0x3A, rng.randrange(0, 5_000_000))
+    own_rank, their_rank = rng.randrange(-20, 200), rng.randrange(-20, 200)
+    return [1, m, club, other, *patches(entries), member, own_rank, rng.choice([their_rank, own_rank]),
+            *WINDOWS, rng.randrange(65536)]
+
+
+def visit_state(rng):
+    m, club = rng.choice([1, 2]), rng.randrange(1, 177)
+    other = rng.choice([c for c in range(1, 177) if c != club])
+    ids = rng.sample(range(1, 3920), 40)
+    squad = [0 if rng.random() < .2 else ids[k] for k in range(20)]
+    second = [0] * 20 if rng.random() < .6 else [0 if rng.random() < .7 else ids[20 + k] for k in range(20)]
+    entries = []
+    for k in range(20):
+        entries += word(CLUBS, 62 * (club - 1) + 2 * k, squad[k]) + word(STATE, 0x28 * m + 0x30 + 2 * k, second[k])
+    for i in ids:
+        entries.append((P8, 8 * i + 6, rng.randrange(1, 15)))
+    entries.append((CLUBS, 62 * (club - 1) + 0x32, rng.randrange(0, 21)))
+    return [2, m, club, other, *patches(entries)]
+
+
+def states(n, seed):
+    rng = random.Random(seed)
+    makers = (release_state, staff_state, visit_state)
+    return [" ".join(map(str, makers[i % 3](rng))) for i in range(n)]
+
+
+def fnv(data):
+    h = 0x811C9DC5
+    for b in data:
+        h = ((h ^ b) * 0x01000193) & 0xFFFFFFFF
+    return h
+
+
+class Machine:
+    def __init__(self, research_root):
+        import unicorn
+        from unicorn import x86_const as x86
+
+        sys.dont_write_bytecode = True
+        root = Path(research_root)
+        spec = importlib.util.spec_from_file_location("arch_t256_t257", root / "runs/T256/oracle.py")
+        t256 = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(t256)
+        self.x86, self.ds, self.ss = x86, t256.DS_SEG, t256.SS_SEG
+        uc = unicorn.Uc(unicorn.UC_ARCH_X86, unicorn.UC_MODE_16)
+        uc.mem_map(0, 0x100000)
+        for seg in CODE_SEGMENTS:
+            parts = sorted(p.name for p in (root / "static/1-0-exe/code").glob(f"seg_{seg:04X}_*.asm"))
+            runs = sorted(t256.listing_bytes(seg, parts).items())
+            start = 0
+            for i in range(1, len(runs) + 1):
+                if i == len(runs) or runs[i][0] != runs[i - 1][0] + 1:
+                    uc.mem_write(runs[start][0], bytes(b for _, b in runs[start:i]))
+                    start = i
+        self.stubs = {}
+        for name, (seg, offset, code) in STUBS.items():
+            uc.mem_write(seg * 16 + offset, code)
+            self.stubs[seg * 16 + offset] = name
+        uc.mem_write(0xF0000, b"\xf4")
+        for address in self.stubs:
+            uc.hook_add(unicorn.UC_HOOK_CODE, self._hook, begin=address, end=address)
+        self.uc = uc
+
+    def _argument(self, k):
+        sp = self.uc.reg_read(self.x86.UC_X86_REG_SP)
+        return int.from_bytes(self.uc.mem_read(self.ss * 16 + sp + 4 + 2 * k, 2), "little")
+
+    def _answer(self, value):
+        self.uc.reg_write(self.x86.UC_X86_REG_AX, value & 0xFFFF)
+        self.uc.reg_write(self.x86.UC_X86_REG_DX, (value >> 16) & 0xFFFF)
+
+    def _hook(self, uc, address, size, user):
+        name = self.stubs[address]
+        if name == "ask":
+            # the flag was pushed before the message's far pointer
+            flag = self._argument(2) & 0xFF
+            self.asked.append(flag)
+            self._answer(flag)
+        elif name == "yes":
+            self._answer(1)
+        elif name == "wage":
+            self._answer(wage(self._argument(0) & 0xFF))
+        elif name == "overdraft":
+            self._answer(self.facility)
+        elif name == "rank":
+            self._answer(self.ranks[0] if self._argument(0) & 0xFF == self.club else self.ranks[1])
+        elif name == "draw":
+            self.seed = (self.seed * 0x7ABD + 0x1B0F) & 0xFFFF
+            self._answer(((self.seed * self._argument(0)) >> 16) + 1)
+        elif name == "rights":
+            self._answer(0)
+        elif name == "getkey":
+            uc.mem_write(self.ds * 16 + 0xDE88, b"\x01")
+
+    def call(self, segment, offset, words, far):
+        uc, x86 = self.uc, self.x86
+        sp = 0xFF00
+        for value in [*words, *([0xF000, 0] if far else [0])]:
+            sp -= 2
+            uc.mem_write(self.ss * 16 + sp, (value & 0xFFFF).to_bytes(2, "little"))
+        for register, value in ((x86.UC_X86_REG_SS, self.ss), (x86.UC_X86_REG_SP, sp), (x86.UC_X86_REG_DS, self.ds),
+                                (x86.UC_X86_REG_ES, self.ds), (x86.UC_X86_REG_CS, segment),
+                                (x86.UC_X86_REG_BP, 0x1000)):
+            uc.reg_write(register, value)
+        # a near call returns to offset 0 of its own segment
+        stop = 0xF0000 if far else segment * 16
+        uc.emu_start(segment * 16 + offset, stop, count=5_000_000)
+
+    def run(self, v):
+        kind, m, club, other, count = v[:5]
+        entries, rest = v[5:5 + 3 * count], v[5 + 3 * count:]
+        uc, ds = self.uc, self.ds * 16
+        uc.mem_write(ds, bytes(0x10000))
+        uc.mem_write(self.ss * 16, bytes(0x10000))
+        for (cell, size), segment in zip(BLOCKS, SEGMENTS):
+            uc.mem_write(segment * 16, bytes(size))
+            uc.mem_write(ds + cell, (0).to_bytes(2, "little") + segment.to_bytes(2, "little"))
+        for i in range(0, len(entries), 3):
+            region, at, value = entries[i:i + 3]
+            uc.mem_write(SEGMENTS[region] * 16 + at, bytes([value]))
+        state = SEGMENTS[STATE] * 16
+        uc.mem_write(state + 3, bytes([2, m]))
+        uc.mem_write(ds + 0xDCB9 + m, bytes([club]))
+        uc.mem_write(ds + 0xDCB9 + 3 - m, bytes([other]))
+        uc.mem_write(ds + ROLE_TABLE, bytes((7 * r + 3) & 255 for r in range(256)))
+        self.asked, self.seed, self.club, self.facility, self.ranks = [], 0, club, 0, (0, 0)
+        clubs = SEGMENTS[CLUBS]
+        if kind == 0:
+            row, self.facility = rest
+            at = 62 * (club - 1) + 2 * (row - 1)
+            who = int.from_bytes(uc.mem_read(clubs * 16 + at, 2), "little") if 1 <= row <= 20 else 0
+            if who == 0:
+                outcome = 0
+            else:
+                self.call(0x0AB9, 0xA0A4, [clubs, 62 * (club - 1), row], far=False)
+                if uc.mem_read(clubs * 16 + at, 2) == b"\0\0":
+                    outcome = 3
+                else:
+                    outcome = 1 if self.asked[0] else 2
+        elif kind == 1:
+            member, own, theirs, *windows, seed = rest
+            self.ranks, self.seed = (own, theirs), seed
+            for k, start in enumerate(windows):
+                uc.mem_write(ds + 0x0272 + 2 * k, start.to_bytes(2, "little"))
+            if uc.mem_read(SEGMENTS[STAFF] * 16 + 4 * member, 1)[0] == club:
+                self.call(0x01EF, 0x32DE, [member, 0], far=False)
+                outcome = 4
+            else:
+                self.call(0x01EF, 0x311D, [member, 0], far=False)
+                outcome = 1 if self.asked and self.asked[0] else 3
+        else:
+            self.call(0x0AB9, 0xCBF0, [1], far=True)
+            outcome = 5
+        sums = [fnv(bytes(uc.mem_read(segment * 16, size))) for (_, size), segment in zip(BLOCKS[:7], SEGMENTS)]
+        return " ".join(map(str, [outcome, *sums, self.seed]))
+
+
+def oracle(research_root, payloads):
+    machine = Machine(research_root)
+    return [machine.run([int(x) for x in p.split()]) for p in payloads]

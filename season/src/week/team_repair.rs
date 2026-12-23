@@ -176,7 +176,7 @@ const MANAGER_RECORD: usize = 0x28;
 /// [confirmed: `0AB9:D128`-`D1D4`, F169, F170 item 2] what every exit of the squad screen does: `+0x32` becomes the
 /// count of the occupied words of the squad and of the manager's second list, then `1B55:7777` sorts that second list
 /// with the human club. An empty slot writes its sort key 14 into player record 0, so an empty list leaves 14 there.
-fn leave_screen(world: &mut GuestWorld, club: u8) -> Result<(), Unported> {
+pub(crate) fn leave_screen(world: &mut GuestWorld, club: u8) -> Result<(), Unported> {
     let base = RECORD * (usize::from(club) - 1);
     let mut count = words(world, club).iter().filter(|&&id| id != 0).count();
     let Some(m) = (0..2).find(|&m| world.u8(Region::HumanClubs, m) == club) else {
