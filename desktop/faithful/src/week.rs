@@ -1,10 +1,19 @@
 //! [designed:T80] The authenticated friendly-week receipt (research T81/T82),
 //! pinned by digest: the one observed week's cash movement, transfer rows and
 //! following fixture. No value here generalises beyond that week.
+use crate::watched::{Match, Recorder};
 use onenil_campaign::{exe::Exe, guest::Region, world::World};
-use onenil_season::{guest_rng, machine::Machine, week::menu, Inputs, TransferNews};
+use onenil_season::{
+    guest_rng,
+    machine::Machine,
+    season_end::history::{seasonal_name, SaveFile},
+    watch,
+    week::menu,
+    Inputs, TransferNews,
+};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
+use std::sync::{Arc, Mutex};
 
 fn pinned_receipt(text: &str, sha: &str) -> WeekReceipt {
     let digest = format!("{:x}", Sha256::digest(text.as_bytes()));
@@ -207,27 +216,58 @@ fn still_current(machine: &Machine, world: &World) -> bool {
     held.len() == now.len() && (0..held.len()).all(|at| at == watch || held[at] == now[at])
 }
 
+/// The week's world and machine, its transfer news and its shown matches.
+pub type Watched = (World, Machine, Vec<TransferNews>, Arc<Vec<Match>>);
+
 /// [designed:T199] PLAY NEXT GAME in a world session: the native week on a copy of the session's machine (the world and the
 /// data-segment cells a week leaves for the next one), made from the player's own `1-0.EXE` (rule 17) when there is none to
 /// carry. The caller keeps the returned machine for the next week. A week that stops at a routine not ported yet changes
-/// nothing and says where; no panic. A second human manager is refused first (owner decision O5), and so is Watch match on:
-/// watching is not in the window yet. The questions of the week are answered No and the team plays unchanged (O10-O13).
+/// nothing and says where; no panic. A second human manager is refused first (owner decision O5). With Watch match on
+/// the shown matches are kept for the window. The questions of the week are answered No and the team plays unchanged (O10-O13).
 pub fn play_world_week(
     world: &World,
     exe: Option<Exe>,
     carried: Option<&Machine>,
 ) -> Result<(World, Machine, Vec<TransferNews>), String> {
+    play_world_week_watching(world, exe, carried)
+        .map(|(world, machine, news, _)| (world, machine, news))
+}
+
+/// [designed:T250] [`play_world_week`] with the shown matches it played, when Watch match is on.
+pub fn play_world_week_watching(
+    world: &World,
+    exe: Option<Exe>,
+    carried: Option<&Machine>,
+) -> Result<Watched, String> {
+    play_world_week_answering(world, exe, carried, Vec::new(), "SAVE1")
+        .map(|(world, machine, news, matches, _)| (world, machine, news, matches))
+}
+
+/// A played week: what [`Watched`] holds, and the seasonal game when the season ended with a yes (F240).
+pub type Played = (
+    World,
+    Machine,
+    Vec<TransferNews>,
+    Arc<Vec<Match>>,
+    Option<SaveFile>,
+);
+
+/// [designed:T203] [`play_world_week_watching`] with the answers to the week's questions; `game` is the game's name, of
+/// which the seasonal file takes its own.
+pub fn play_world_week_answering(
+    world: &World,
+    exe: Option<Exe>,
+    carried: Option<&Machine>,
+    answers: Vec<u8>,
+    game: &str,
+) -> Result<Played, String> {
     let (first, second) = world.humans();
     if first != 0 && second != 0 {
         return Err(
             "Two-manager weeks are not played here (owner decision O5); nothing changed.".into(),
         );
     }
-    if watch_match_on(world) {
-        return Err(
-            "Turn Watch match off in Game configuration: watching is not in the window yet.".into(),
-        );
-    }
+    let watching = watch_match_on(world);
     let mut machine = match carried.filter(|m| still_current(m, world)) {
         Some(machine) => machine.clone(),
         None => {
@@ -240,13 +280,26 @@ pub fn play_world_week(
             )?
         }
     };
-    machine.world.set_u8(Region::State, WATCH_AT, 0);
+    machine
+        .world
+        .set_u8(Region::State, WATCH_AT, u8::from(watching));
     let inputs = Inputs {
-        watch_match: false,
-        answers: Vec::new(),
+        watch_match: watching,
+        answers,
     };
+    let name = seasonal_name(&machine.world, game);
     // the generator's state is the seed word of the image, so each week takes it up where the last one left it
-    let report = machine.advance(&mut guest_rng(), &inputs).map_err(|stop| {
+    let recorder = Arc::new(Mutex::new(Recorder::default()));
+    let log = recorder.clone();
+    let advanced = watch::watch(
+        move |moment| {
+            if let Ok(mut recorder) = log.lock() {
+                recorder.take(moment);
+            }
+        },
+        || machine.advance(&mut guest_rng(), &inputs),
+    );
+    let report = advanced.map_err(|stop| {
         format!(
             "The week stops at {}, which is not ported yet; nothing changed.",
             stop.0
@@ -255,7 +308,13 @@ pub fn play_world_week(
     // [confirmed: F224 item 8] the game is back at its menu, which has drawn its panel
     menu::return_to_menu(&mut machine.world);
     let next = World::new(machine.world.to_save_bytes(), world.league.clone())?;
-    Ok((next, machine, report.news))
+    let seasonal = report.seasonal.map(|bytes| SaveFile { name, bytes });
+    let matches = recorder
+        .lock()
+        .map(|mut r| std::mem::take(&mut *r))
+        .unwrap_or_default()
+        .finish();
+    Ok((next, machine, report.news, matches, seasonal))
 }
 
 /// [designed:T199] The player's own `1-0.EXE` from the private cache, when there is one.
@@ -278,8 +337,21 @@ pub fn cached_original() -> Option<crate::controller::Original> {
 /// guest image (T166's writer: the 28 blocks in F03's order, which is the image as it stands), through a temporary file and a
 /// rename so a failed write leaves the old file whole. The league file is never written (T166's hazard).
 pub fn write_world_save(world: &World, path: &std::path::Path) -> Result<(), String> {
+    write_game_file(world.save_bytes(), path)
+}
+
+/// [confirmed: F241 item 5.4] a seasonal file as a world of its own, with the game's league data and the manager of the turn.
+pub fn past_world(live: &World, mut bytes: Vec<u8>) -> Result<World, String> {
+    let at = Region::State.offset() + 4;
+    if let Some(manager) = bytes.get_mut(at) {
+        *manager = live.manager_slot();
+    }
+    World::new(bytes, live.league.clone())
+}
+
+/// [designed:T203] A game file written whole or not at all.
+pub fn write_game_file(bytes: &[u8], path: &std::path::Path) -> Result<(), String> {
     use std::io::Write;
-    let bytes = world.save_bytes();
     let mut temporary = path.as_os_str().to_owned();
     temporary.push(".new");
     let temporary = std::path::PathBuf::from(temporary);

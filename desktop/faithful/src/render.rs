@@ -1510,6 +1510,23 @@ impl Renderer {
             );
         }
     }
+    /// [designed:T250] A watched match, as the original draws it.
+    fn original_watched(&mut self, c: &Controller) -> bool {
+        if c.screen != Screen::Watched {
+            return false;
+        }
+        let (Some(shown), Some(exe)) = (c.watched.as_ref(), c.original.as_ref()) else {
+            return false;
+        };
+        // the board's number is `30 - n`: the window's speed takes `n`'s place
+        let Some(page) =
+            crate::match_view::draw(&exe.exe, &shown.view(30u8.saturating_sub(c.speed)))
+        else {
+            return false;
+        };
+        self.page(&page, &exe.colours);
+        true
+    }
     /// [designed:T200] The week's transfer news, as the original draws it.
     fn original_news(&mut self, c: &Controller) -> bool {
         if c.screen != Screen::WeekNews {
@@ -1590,7 +1607,26 @@ impl Renderer {
         true
     }
     pub fn draw(&mut self, c: &Controller) {
-        if self.original_fixtures(c)
+        // [designed:T203] the season's screens are pages of their own (`history.rs`)
+        if c.screen == Screen::Season {
+            match c.season_page() {
+                Some((page, colours)) => self.page(&page, &colours),
+                None => self.text(
+                    0,
+                    24,
+                    "Your 1-0.EXE and 1-0.PAL are needed here.",
+                    0xFFFFFF,
+                    0,
+                    80,
+                ),
+            }
+            if !c.message.is_empty() {
+                self.text(0, 24, &c.message, 0xffff55, 0, 80);
+            }
+            return;
+        }
+        if self.original_watched(c)
+            || self.original_fixtures(c)
             || self.original_table(c)
             || self.original_statement(c)
             || self.original_news(c)
@@ -1601,6 +1637,10 @@ impl Renderer {
         }
         match c.screen {
             // drawn above from the player's own files
+            Screen::Watched => {
+                self.text(0, 24, "Watched match: Return to go on.", TEXT, GROUND, 80)
+            }
+            // drawn above from the player's own files
             Screen::WeekStatement => {
                 self.text(0, 24, "Cash flow: any key leaves.", TEXT, GROUND, 80)
             }
@@ -1608,6 +1648,8 @@ impl Renderer {
             Screen::Staff => self.staff_screen(&c.staff),
             Screen::OtherTeams => self.other_teams_screen(&c.other_teams),
             Screen::Statistics => self.statistics_screen(&c.statistics, c.statistics_locked),
+            // drawn above
+            Screen::Season => {}
             // [confirmed:T53 W044/W045] The recorded history screens, drawn
             // verbatim from the pinned fixture.
             Screen::TeamHistory => self.team_history_screen(&c.team_history),

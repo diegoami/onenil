@@ -30,7 +30,7 @@ impl Page {
     pub fn at(&self, row: usize, column: usize) -> Cell {
         self.0[(row - 1) * COLUMNS + column - 1]
     }
-    fn put(&mut self, index: usize, cell: Cell) {
+    pub(crate) fn put(&mut self, index: usize, cell: Cell) {
         if let Some(slot) = self.0.get_mut(index) {
             *slot = cell;
         }
@@ -42,7 +42,7 @@ impl Page {
         }
     }
     /// [confirmed: `232A:0203`, `24BC:034B`] the attribute alone over `count` cells: the highlight.
-    fn paint(&mut self, row: usize, column: usize, count: usize, attribute: u8) {
+    pub(crate) fn paint(&mut self, row: usize, column: usize, count: usize, attribute: u8) {
         for i in 0..count {
             if let Some(slot) = self.0.get_mut((row - 1) * COLUMNS + column - 1 + i) {
                 slot.1 = attribute;
@@ -51,7 +51,7 @@ impl Page {
     }
     /// [confirmed: listing `24BC:0000`] a stored screen at `DS:at`: the first cell (a word, 1-based), the rows, the cells
     /// of a row; `0xFF a` sets the attribute, `0 n` repeats the last cell `n` times.
-    fn stored(&mut self, exe: &Exe, at: usize) -> Option<()> {
+    pub(crate) fn stored(&mut self, exe: &Exe, at: usize) -> Option<()> {
         let head = exe.ds(at, 4)?;
         let first = usize::from(u16::from_le_bytes([head[0], head[1]])).checked_sub(1)?;
         let (rows, width) = (usize::from(head[2]), usize::from(head[3]));
@@ -182,7 +182,7 @@ fn grouped(value: i32) -> String {
 }
 
 /// [confirmed: `232A:0283`, `030C`] `text` ending on a column.
-fn right(page: &mut Page, row: usize, end: usize, text: &[u8], attribute: u8) {
+pub(crate) fn right(page: &mut Page, row: usize, end: usize, text: &[u8], attribute: u8) {
     page.print(row, (end + 1).saturating_sub(text.len()), text, attribute);
 }
 
@@ -897,6 +897,49 @@ pub fn next_view(view: u8) -> u8 {
     } else {
         view + 1
     }
+}
+
+/// [confirmed: F241 item 5.6, F623, `0006:1553-1687`] the menu of the viewer of a past season over its world: the left panel
+/// and the club (view 1) or the sacked notice, the highlight on the viewer's row `cursor` (from 1, of 7). `game` is the current
+/// game's name, which the load leaves.
+pub fn viewer_menu(exe: &Exe, world: &World, game: &str, cursor: usize) -> Option<Page> {
+    let image = world.save_bytes();
+    let state = &image[Region::State.offset()..];
+    let turn = usize::from(state[4]);
+    if !(1..=2).contains(&turn) || !whole_league(world) {
+        return None;
+    }
+    let club = image[Region::HumanClubs.offset() + turn - 1];
+    let mut page = Page::default();
+    page.stored(exe, 0x4C6E)?;
+    page.stored(exe, 0x4342)?;
+    page.print(2, 71, &bytes(game), 0x0B);
+    page.paint(usize::from(exe.ds(0x0029 + cursor, 1)?[0]), 59, 20, 0x70);
+    page.stored(exe, 0x69C4)?;
+    page.print(5, 3, &bytes(&world.manager_name()), 0x07);
+    if club != 0 {
+        left_panel(&mut page, exe, world, turn, club)?;
+    }
+    for row in 11..=23 {
+        page.print(row, 1, &[b' '; 19], 0);
+    }
+    if club != 0 {
+        page.stored(exe, 0x132E)?;
+        page.stored(exe, 0x6346)?;
+        club_view(&mut page, exe, world, club)?;
+    } else {
+        page.stored(exe, 0x5066)?;
+        match state[0x18 + turn] {
+            0 => page.stored(exe, 0x516E)?,
+            offer => {
+                page.stored(exe, 0x55D6)?;
+                club_name(&mut page, exe, world, offer, 14, 29)?;
+            }
+        }
+    }
+    page.stored(exe, 0x6322)?;
+    page.stored(exe, 0x4C4A)?;
+    Some(page)
 }
 
 /// [confirmed: archaeology F623, `0006:1B52`; F224, F227] the main menu of the manager of the turn, with the highlight on the

@@ -1,0 +1,147 @@
+//! T250: PLAY NEXT GAME with Watch match on. With the player's originals, weeks 1-4 of the shipped save give the images of
+//! the original's watched weeks (the heads are those of `season/tests/t249_observation.rs`), and each week's match is kept
+//! from its kick-off to its end with its goals on the board.
+use onenil_campaign::{
+    exe::Exe,
+    world::{League, World},
+};
+use onenil_desktop::{
+    controller::{Controller, Key, Screen},
+    match_view::draw,
+    watched::{competition, Match, Playback, Step},
+    week::{play_world_week_watching, with_watch_match},
+};
+use onenil_season::watch::{MatchSide, MatchStart};
+use sha2::{Digest, Sha256};
+use std::sync::Arc;
+
+#[test]
+fn four_watched_weeks_keep_the_originals_images_and_their_matches() {
+    let Some(path) = Exe::find_cached() else {
+        eprintln!("skipped: no 1-0.EXE");
+        return;
+    };
+    let folder = path.parent().unwrap();
+    let save = std::fs::read(folder.join("SAVE1.1-0")).unwrap();
+    let league = League::load(folder.join("ENGL-95.DAT")).unwrap();
+    let mut world = with_watch_match(&World::new(save, league).unwrap(), true).unwrap();
+    let mut carried = None;
+    let view_exe = Exe::load(&path).unwrap();
+    for (week, (image, goals)) in [
+        ("f3aa2e4f", 5),
+        ("c0c3a6a3", 2),
+        ("cc464890", 3),
+        ("7cc8b1ba", 3),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let exe = Some(Exe::load(&path).unwrap());
+        let (next, machine, _, matches) =
+            play_world_week_watching(&world, exe, carried.as_ref()).unwrap();
+        let head: String = Sha256::digest(next.save_bytes())
+            .iter()
+            .take(4)
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        assert_eq!(head, image, "week {}", week + 1);
+        assert_eq!(matches.len(), 1);
+        let shown = &matches[0];
+        let end = shown.end.as_ref().unwrap();
+        assert_eq!(usize::from(end.score[0] + end.score[1]), goals);
+        let last = shown.steps.len() - 1;
+        assert_eq!(shown.steps[last].score, end.score);
+        // the 22, two linesmen and the referee, a mark at most
+        assert!((25..=26).contains(&shown.steps[last].figures.len()));
+        assert_eq!(shown.steps[last].clock, Some(0));
+        assert!(!shown.lines.is_empty());
+        for at in [0, last / 2, last] {
+            draw(&view_exe, &shown.view(at, b"league", 100, 23)).unwrap();
+        }
+        world = next;
+        carried = Some(machine);
+    }
+}
+
+/// Two made-up matches of three passes: the ticks move to full time and stop, Return goes to the next match and then to the
+/// menu, Esc goes to full time first, and no key switches the view (F634).
+#[test]
+fn the_shown_matches_are_played_one_after_another() {
+    let side = |club| MatchSide {
+        club,
+        name: format!("SIDE {club}"),
+        human: false,
+        kit: [1, 2],
+        squad: Vec::new(),
+    };
+    let start = MatchStart {
+        sides: [side(1), side(2)],
+    };
+    let step = Step {
+        figures: Vec::new(),
+        ball: None,
+        score: [0, 0],
+        clock: None,
+        said: 0,
+    };
+    let shown = Match::of(start, vec![step; 3]);
+    let mut c = Controller::default();
+    c.watched = Playback::new(Arc::new(vec![shown.clone(), shown]), Vec::new());
+    c.screen = Screen::Watched;
+    c.speed = 1;
+    c.message = "Week played.".into();
+    let at = |c: &Controller| {
+        c.watched
+            .as_ref()
+            .map(|shown| (shown.which, shown.at))
+            .unwrap()
+    };
+    c.tick();
+    assert_eq!(at(&c), (0, 1));
+    c.tick();
+    c.tick();
+    assert_eq!(at(&c), (0, 2));
+    c.key(Key::Space);
+    assert_eq!((c.screen, at(&c)), (Screen::Watched, (0, 2)));
+    c.key(Key::Enter);
+    assert_eq!(at(&c), (1, 0));
+    c.key(Key::Escape);
+    assert_eq!(at(&c), (1, 2));
+    c.key(Key::Escape);
+    assert_eq!(c.screen, Screen::Main);
+    assert!(c.watched.is_none());
+    assert_eq!(c.message, "Week played.");
+}
+
+/// The board's competition is that of the week about to be played: after four weeks of the shipped save, the manager's
+/// club's next match is the original's `LEAGUE MATCH #1` (`runs/T04/T04-week-r0005.json`).
+#[test]
+fn the_board_names_the_match_about_to_be_played() {
+    let Some(path) = Exe::find_cached() else {
+        eprintln!("skipped: no 1-0.EXE");
+        return;
+    };
+    let folder = path.parent().unwrap();
+    let save = std::fs::read(folder.join("SAVE1.1-0")).unwrap();
+    let league = League::load(folder.join("ENGL-95.DAT")).unwrap();
+    let mut world = World::new(save, league).unwrap();
+    let mut carried = None;
+    for _ in 1..=4 {
+        let exe = Some(Exe::load(&path).unwrap());
+        let (next, machine, _, _) = play_world_week_watching(
+            &with_watch_match(&world, false).unwrap(),
+            exe,
+            carried.as_ref(),
+        )
+        .unwrap();
+        (world, carried) = (next, Some(machine));
+    }
+    let exe = Exe::load(&path).unwrap();
+    let label = competition(&exe, &world, world.managed_club());
+    assert_eq!(
+        label.to_ascii_uppercase(),
+        b"LEAGUE MATCH #1",
+        "{}",
+        String::from_utf8_lossy(&label)
+    );
+}

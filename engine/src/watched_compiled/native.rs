@@ -3,6 +3,56 @@
 //! the result copied back. Only bytes placed here are known: a read of any other is an error, never a zero.
 use super::{compiled::Cpu, match_graph};
 use crate::{Draw, Engine};
+use std::sync::{Arc, Mutex};
+
+/// [designed: T249] What a run shows while it runs. Every value is read without changing anything.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Seen {
+    /// The end of one tick (`0AB9:7B79`): the 22 scene records, the ball, the actor and the clock cells
+    /// (`watched_match`'s snapshot), and the live goals `DS:D0C4`, `D0C5`.
+    Tick {
+        tick: usize,
+        snapshot: serde_json::Value,
+        score: [u8; 2],
+    },
+    /// [confirmed: archaeology F638 §7] One player's turn is over (the key read `0AB9:78B7`, where the original has drawn
+    /// him and the ball): his slot 1 to 22, the slot on the ball (`DS:D09F`), his record (`DS:CCEF + 25 slot`) and the
+    /// ball's (`DS:CF46`).
+    Turn {
+        tick: usize,
+        slot: u8,
+        actor: u8,
+        player: [u8; 25],
+        ball: [u8; 15],
+    },
+    /// [confirmed: F638 §6.4] An official or a mark was drawn or put away (`1998:087B`, `09A3`, `093F`): the two
+    /// linesmen's and the referee's records (`DS:CF2E`, `CF35`, `CF3C`) and the mark's (`CF56`: a card or a flag, by its
+    /// character). Told when one of them has changed.
+    Officials {
+        tick: usize,
+        officials: [[u8; 7]; 3],
+        mark: [u8; 7],
+    },
+    /// The clock as the driver has it after the tick (`0AB9:7C94`).
+    Clock {
+        tick: usize,
+        clock: serde_json::Value,
+    },
+    /// A record appended to the event queue (`0AB9:0F94`): the players are ids, 0 for none.
+    Event {
+        tick: usize,
+        code: u8,
+        side: u8,
+        player: u16,
+        secondary: u16,
+        minute: u16,
+    },
+    /// A presentation boundary the screen shows or waits at: a delay, a name, the statistics, an announcement.
+    Mark(serde_json::Value),
+}
+
+/// [designed: T249] Called during a run, in the run's own order: it may block (the run waits for it).
+pub type Observer = Arc<Mutex<dyn FnMut(Seen) + Send>>;
 
 /// The flat image: the data segment at 0, the blocks from `BASE`, the screen pages, the stack at `B0000`.
 const LEN: usize = 0x110000;
@@ -34,7 +84,7 @@ pub struct Block {
 }
 
 /// The routines this entry runs.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Routine {
     /// `0AB9:DBC6`: the extra event of a match step (F361); near, `ret 2`.
     ExtraEvent,
@@ -70,6 +120,24 @@ pub struct Cells<'a> {
 pub const SCREENS_LEN: usize = PAGES.len() * PAGE_LEN;
 const PAGE_LEN: usize = 4000;
 
+/// [confirmed: archaeology F638 §1, the call at `0AB9:E2D9`] The pitch is drawn anew at a match's start (`DA41`): the
+/// next run starts on a fresh page, without the players the last match left. See [`carries_pages`].
+pub fn fresh_pitch(ds: &mut [u8]) {
+    if ds.len() >= DS_LEN + SCREENS_LEN {
+        ds[DS_LEN + 1] = 0; // a drawn page's first attribute is not 0
+    }
+}
+
+/// Whether the run takes the screen pages `ds` carries, or starts on a fresh pitch.
+///
+/// [confirmed: archaeology F638 §1, `0AB9:DA41`] a shoot-out (`8434`) draws the pitch again, and [confirmed: F278 item 5,
+/// `0AB9:6F98`] a step is refused by the character standing in the cell: the players the extra time left on the page
+/// must be gone. [designed] The stored screens are not drawn here, so the fresh pitch is the blank page the match also
+/// starts on.
+fn carries_pages(routine: Routine, ds: &[u8]) -> bool {
+    ds.len() >= DS_LEN + SCREENS_LEN && ds[DS_LEN + 1] != 0 && routine != Routine::ShootOut
+}
+
 /// A run's draws, or why it stopped (`blocks` and `ds` are then left as they were).
 ///
 /// `ds` is the data segment; where it is followed by `SCREENS_LEN` more bytes, those are the screen pages,
@@ -79,6 +147,17 @@ pub fn run(
     ds: &mut [u8],
     blocks: &mut [Block],
     cells: &Cells<'_>,
+) -> Result<Vec<Draw>, String> {
+    run_observed(routine, ds, blocks, cells, None)
+}
+
+/// [designed: T249] [`run`] with an observer. It changes no draw and no byte.
+pub fn run_observed(
+    routine: Routine,
+    ds: &mut [u8],
+    blocks: &mut [Block],
+    cells: &Cells<'_>,
+    observer: Option<Observer>,
 ) -> Result<Vec<Draw>, String> {
     let mut image = vec![0u8; LEN];
     let mut known = vec![false; LEN];
@@ -99,7 +178,7 @@ pub fn run(
         at = (at + b.bytes.len() + 15) & !15;
     }
     // [designed: T207] a page not carried yet is a blank text screen
-    let carried = ds.len() >= DS_LEN + SCREENS_LEN && ds[DS_LEN + 1] != 0;
+    let carried = carries_pages(routine, ds);
     for (k, page) in PAGES.into_iter().enumerate() {
         if carried {
             let from = DS_LEN + k * PAGE_LEN;
@@ -177,6 +256,8 @@ pub fn run(
     c.r[4] = 0xFDF4;
     c.stack_bounds = Some((0xBEDF4, 0xBFE0A));
     c.watch_trace = Some(vec![]);
+    c.track_events = observer.is_some();
+    c.observer = observer;
     let result = match routine {
         Routine::ExtraEvent => c
             .push(0)
@@ -190,6 +271,7 @@ pub fn run(
         Routine::Pause => c.invoke(match_graph::p_0ab9_7d53, false, 0x0AB9, 0x7D53, 0xE1A8),
         Routine::Best => c.invoke(match_graph::p_0ab9_b42e, false, 0x0AB9, 0xB42E, 0xE1AB),
     };
+    c.see_marks();
     if let Err(e) = result {
         return Err(match c.missing.get() {
             Some(m) => format!("{e}; unknown byte {:05X}", m.address),
@@ -215,4 +297,22 @@ pub fn run(
         b.bytes.copy_from_slice(&c.e.image[a..a + n]);
     }
     Ok(std::mem::take(&mut c.draws))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A shoot-out starts on a fresh pitch; every other routine keeps the one the match has drawn.
+    #[test]
+    fn a_shoot_out_does_not_keep_the_drawn_players() {
+        let mut ds = vec![0u8; DS_LEN + SCREENS_LEN];
+        ds[DS_LEN + 1] = 7; // a drawn page's first attribute
+        for routine in [Routine::Half, Routine::ExtraFirst, Routine::ExtraSecond] {
+            assert!(carries_pages(routine, &ds), "{routine:?}");
+        }
+        assert!(!carries_pages(Routine::ShootOut, &ds));
+        fresh_pitch(&mut ds); // a new match
+        assert!(!carries_pages(Routine::Half, &ds));
+    }
 }

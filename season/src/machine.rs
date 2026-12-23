@@ -51,6 +51,19 @@ const LEAGUE_DIRECT: [(usize, LeagueRegion); 4] = [
     (0xDA96, LeagueRegion::ClubBlock528),
 ];
 
+/// The league blocks a week reads.
+const WEEK_BLOCKS: [LeagueRegion; 9] = [
+    LeagueRegion::PoolSize,
+    LeagueRegion::DivisionNames,
+    LeagueRegion::ClubNames,
+    LeagueRegion::ClubBlockA,
+    LeagueRegion::NamePool,
+    LeagueRegion::NameOffsets,
+    LeagueRegion::PlayerBlockB,
+    LeagueRegion::ClubBlockC,
+    LeagueRegion::ClubBlock528,
+];
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Machine {
     /// The world: a save's far blocks and its blocks of the segment (the authority for both).
@@ -67,6 +80,14 @@ impl Machine {
             .ok_or("the executable's image does not hold the initialised data segment")?
             .to_vec();
         let world = GuestWorld::load(save, league)?.with_exe(exe);
+        // [designed: T240] every block a week reads must be there: a damaged file is refused, not met by a panic.
+        // R20 is read by a new game only, which asks for it itself.
+        if WEEK_BLOCKS
+            .iter()
+            .any(|&block| world.try_league_region(block).is_none())
+        {
+            return Err("the league file is cut short".into());
+        }
         // [designed: T207] the screen pages follow the segment (`native::run`): the watched match reads its pitch
         let mut ds = vec![0u8; DS_SIZE + onenil_engine::watched_compiled::native::SCREENS_LEN];
         ds[..DS_INIT].copy_from_slice(&init);

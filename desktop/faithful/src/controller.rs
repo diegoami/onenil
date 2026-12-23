@@ -39,6 +39,9 @@ pub enum Screen {
     OtherTeams,
     Statistics,
     TeamHistory,
+    /// [designed:T203] The season's end: the week-58 question and the list of past seasons (`history.rs`).
+    Season,
+    Watched,
     Quit,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -113,6 +116,14 @@ pub struct Controller {
     pub load_requested: bool,
     /// [designed:T199] PLAY NEXT GAME asked in a world session; the application runs the native week.
     pub play_week_requested: bool,
+    /// [designed:T203] The season's screens and the answers the next week takes.
+    pub season: crate::history::Season,
+    pub week_answers: Vec<u8>,
+    /// [designed:T203] The past season's file is wanted (the list's cursor); and, while one is viewed, the game set aside.
+    pub past_requested: Option<usize>,
+    pub live: Option<Box<onenil_campaign::Campaign>>,
+    /// [designed:T250] The watched matches of the week just played.
+    pub watched: Option<crate::watched::Playback>,
     pub load_entries: Vec<String>,
     pub load_index: usize,
     pub game_name: String,
@@ -184,6 +195,11 @@ impl Default for Controller {
             startup_new_requested: false,
             load_requested: false,
             play_week_requested: false,
+            season: Default::default(),
+            week_answers: Vec::new(),
+            past_requested: None,
+            live: None,
+            watched: None,
             load_entries: Vec::new(),
             load_index: 0,
             game_name: "SAVE1".into(),
@@ -373,9 +389,17 @@ impl Controller {
             .take(crate::history::PAGE_LINES)
             .collect()
     }
-    fn players(&mut self) {
+    pub(crate) fn players(&mut self) {
         self.caller = self.screen;
         self.screen = Screen::Players;
+    }
+    pub(crate) fn open_statistics(&mut self) {
+        self.statistics_locked = match self.editor.campaign.world() {
+            Some(world) => world.played_fixture_count(self.editor.campaign.club.id as u8) < 4,
+            None => self.editor.campaign.cup_played.is_none(),
+        };
+        self.statistics = crate::statistics::Statistics::for_campaign(&self.editor.campaign);
+        self.screen = Screen::Statistics;
     }
     fn unsupported(&mut self) {
         self.message = "This action is outside the desktop feasibility slice.".into();
@@ -441,7 +465,7 @@ impl Controller {
     }
     /// [confirmed: F642] the page the league table of a loaded original game opens on, from 0: the league of the manager's
     /// club, the first without one. The other routes open on the first.
-    fn opening_table(&self) -> usize {
+    pub(crate) fn opening_table(&self) -> usize {
         match self.editor.campaign.world() {
             Some(world) if self.original.is_some() && world.managed_club() != 0 => {
                 usize::from(world.division(world.managed_club()).min(4))
@@ -786,6 +810,13 @@ impl Controller {
         self.exhibition = false;
     }
     pub fn tick(&mut self) {
+        // [designed:T250] the existing speed keys set the turns shown a tick: at 22, a pass of the match loop
+        if self.screen == Screen::Watched {
+            if let Some(shown) = self.watched.as_mut() {
+                shown.forward(usize::from(self.speed));
+            }
+            return;
+        }
         if self.screen != Screen::Pitch {
             return;
         }
@@ -809,11 +840,48 @@ impl Controller {
         }
     }
     pub fn key(&mut self, key: Key) {
+        // [designed:T203] a past season is only looked at: no save, load, quit or week of it
+        if self.live.is_some() && matches!(key, Key::F7 | Key::F9 | Key::F10 | Key::Exhibition) {
+            return;
+        }
+        self.route_key(key);
+        if self.live.is_some() {
+            self.save_requested = false;
+            self.play_week_requested = false;
+            self.prepare_requested = false;
+            // its screens are left to the viewer's menu, not to the main menu
+            if self.screen == Screen::Main {
+                self.screen = Screen::Season;
+            }
+        }
+    }
+    fn route_key(&mut self, key: Key) {
         // [confirmed: W033] "hit any key" dismisses the notice; it does not also
         // act on the menu underneath.
         if self.notice {
             self.notice = false;
             self.message.clear();
+            return;
+        }
+        // [designed:T250] the match is already computed: Left and Right set the speed, Return or Esc goes to full time and
+        // then to the next match or the menu, keeping the week's message. [confirmed: F634] the view is not switched.
+        if self.screen == Screen::Watched {
+            match key {
+                Key::Right => self.speed = self.speed.saturating_add(1).min(24),
+                Key::Left => self.speed = self.speed.saturating_sub(1).max(1),
+                Key::Enter | Key::Escape => {
+                    if !self.watched.as_mut().is_some_and(|shown| shown.leave()) {
+                        self.watched = None;
+                        // the week's news follows the match
+                        self.screen = if self.news.is_empty() {
+                            Screen::Main
+                        } else {
+                            Screen::WeekNews
+                        };
+                    }
+                }
+                _ => {}
+            }
             return;
         }
         // [confirmed: F220 item 5] any key leaves the news page; what the week said stays on the menu
@@ -864,6 +932,8 @@ impl Controller {
                 Key::Escape => self.screen = Screen::Main,
                 _ => (),
             },
+            // handled above: it keeps the week's message
+            Screen::Watched => {}
             Screen::LeagueResults => match key {
                 Key::Escape => self.screen = Screen::Main,
                 _ => (),
@@ -926,7 +996,12 @@ impl Controller {
                 }
                 // [designed:T199] PLAY NEXT GAME in a world session runs the native week.
                 Key::Enter if self.editor.campaign.is_original_world() && self.menu == 0 => {
-                    self.play_week_requested = true;
+                    if !self.ask_season_end() {
+                        self.play_week_requested = true;
+                    }
+                }
+                Key::Enter if self.editor.campaign.is_original_world() && self.menu == 13 => {
+                    self.open_history()
                 }
                 Key::Enter
                     if self.editor.campaign.is_original_world()
@@ -971,17 +1046,7 @@ impl Controller {
                 // fourth played fixture (the League Cup Round 1 - F133) the
                 // slot shows the witnessed prerequisite message; after it the
                 // populated screen opens.
-                Key::Enter if self.menu == 11 => {
-                    self.statistics_locked = match self.editor.campaign.world() {
-                        Some(world) => {
-                            world.played_fixture_count(self.editor.campaign.club.id as u8) < 4
-                        }
-                        None => self.editor.campaign.cup_played.is_none(),
-                    };
-                    self.statistics =
-                        crate::statistics::Statistics::for_campaign(&self.editor.campaign);
-                    self.screen = Screen::Statistics;
-                }
+                Key::Enter if self.menu == 11 => self.open_statistics(),
                 // [confirmed:T50 W036/W037] The transfer market's witnessed
                 // viewport; only the recorded player's terms are known (T128).
                 Key::Enter if self.menu == 3 => {
@@ -1591,6 +1656,7 @@ impl Controller {
                 }
                 _ => self.unsupported(),
             },
+            Screen::Season => self.season_key(key),
             Screen::Quit => match key {
                 Key::Y => self.close_requested = true,
                 Key::N | Key::Escape => self.screen = Screen::Main,
