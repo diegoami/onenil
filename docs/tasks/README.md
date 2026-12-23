@@ -326,3 +326,5 @@ One line per task: `- [T<nn>](T<nn>.md): <title> (#<issue>).`
 - [T250 The watched match in the window, from any save](T250.md) (#470; [playable season](../playable-season.md), gate F).
 - [T252 The human's keys during a watched match, in the engine](T252.md) (#471; [playable season](../playable-season.md), gate F).
 - [T253 Acting during a watched match in the window](T253.md) (#472; [playable season](../playable-season.md), gate F).
+- [T254 The stadium work: the weekly countdown and the purchase](T254.md) (#485; [playable season](../playable-season.md), gate F).
+- [T257 The menu's own actions as rules of the world](T257.md) (#486; [playable season](../playable-season.md), gate F).
