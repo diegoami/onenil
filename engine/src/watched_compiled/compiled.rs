@@ -32,6 +32,8 @@ pub(super) struct Cpu {
     pub require_write_baseline: bool,
     pub flat_memory: bool,
     pub code_base: u16,
+    /// [designed: F544] See `native::Cells::load_base`.
+    pub load_base: u16,
     pub stack_bounds: Option<(usize, usize)>,
     pub df: bool,
     pub track_events: bool,
@@ -74,6 +76,7 @@ impl Cpu {
             missing: Cell::new(None),
             require_write_baseline: false,
             flat_memory: false,
+            load_base: 0,
             code_base: 0,
             stack_bounds: None,
             df: false,
@@ -545,11 +548,36 @@ impl Cpu {
                 .unwrap()
                 .push(serde_json::json!({"tick":self.watch_tick,"clock":clock}));
         }
+        if self.inner_sites && self.pc == (0x0AB9, 0x1B34) {
+            self.unset_word()?;
+        }
         if self.fuel == 0 {
             return Err("compiled procedure budget exhausted".into());
         }
         self.fuel -= 1;
         Ok(())
+    }
+    /// [confirmed: F544] `1AE2` is about to add 0x20 to `[BP-4]`, which nothing of its own has set. The generated
+    /// routines keep a stack, so the second call of a pair finds the first one's `v` there, as the original does; after
+    /// a segment register or another frame's local the engine's own stack would hold its own value, so the original's
+    /// is written here for those callers (by return address). Any other caller stops the run by name.
+    fn unset_word(&mut self) -> Result<(), String> {
+        let value = match self.frames.last().map(|f| f.1) {
+            Some(0xDC71) => self.load_base.wrapping_add(0x24BC), // `DBC6`, first: `push cs` of `0D3F`
+            Some(0x41F8) => self.load_base.wrapping_add(0x0AB9), // `4180`, second: `push cs` of `1F3C`
+            Some(0x14FF) => self.load_base.wrapping_add(0x58A5), // `1455`, first: the club table's segment
+            Some(0x41A7) => 15968, // `4180`, first: a stack offset, fixed by the call depth
+            // the second call of a pair: the first one's `v` is where the original leaves it
+            Some(0x150C | 0xDC7D) => return Ok(()),
+            // every other caller: what the engine's stack holds there is unchecked, so no rating is made up
+            ret => {
+                return Err(format!(
+                    "0AB9:1AE2 (the frame word) is unchecked for the call returning to {:04X}",
+                    ret.unwrap_or(0)
+                ))
+            }
+        };
+        self.write(self.r[10], self.r[5].wrapping_sub(4), 16, value)
     }
     pub fn push(&mut self, v: u16) -> Result<(), String> {
         self.r[4] = self.r[4].wrapping_sub(2);
@@ -1360,5 +1388,51 @@ mod tests {
         assert!(c.cf && c.of);
         assert_eq!(c.rol(0x8000, 1, 16), 1);
         assert!(c.cf && c.of);
+    }
+}
+
+#[cfg(test)]
+mod unset_word_tests {
+    use super::*;
+
+    fn at(ret: u16) -> (Cpu, Result<(), String>) {
+        let mut c = Cpu::new(crate::role_scores::image(Default::default()));
+        c.inner_sites = true;
+        c.flat_memory = true;
+        c.load_base = 0x0823;
+        c.r[10] = 0x5000;
+        c.r[5] = 0x8000;
+        c.known = vec![true; c.e.image.len()];
+        c.frames.push((0x0AB9, ret));
+        c.pc = (0x0AB9, 0x1B34);
+        let r = c.step();
+        (c, r)
+    }
+
+    #[test]
+    fn a_caller_with_no_checked_word_stops_the_run_with_its_return_address() {
+        // `2625`, `1BD6`, `3663`, `54E2`, `8256` (F544's callers no recorded run checks)
+        for ret in [0x27CB, 0x1C00, 0x37BC, 0x55CB, 0x8300] {
+            let e = at(ret).1.unwrap_err();
+            assert!(e.contains(&format!("{ret:04X}")), "{e}");
+        }
+    }
+
+    #[test]
+    fn the_checked_callers_run_on() {
+        for (ret, word) in [
+            (0xDC71u16, Some(0x2CDFu16)),
+            (0x14FF, Some(0x60C8)),
+            (0x41F8, Some(0x12DC)),
+            (0x41A7, Some(15968)),
+            (0xDC7D, None),
+            (0x150C, None),
+        ] {
+            let (mut c, r) = at(ret);
+            r.unwrap();
+            if let Some(word) = word {
+                assert_eq!(c.read(0x5000, 0x8000 - 4, 16).unwrap(), word, "{ret:04X}");
+            }
+        }
     }
 }
