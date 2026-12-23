@@ -80,8 +80,10 @@ pub mod watch {
     pub struct MatchGoal {
         pub side: u8,
         pub player: u16,
-        /// The minute byte as the list holds it: bit 7 is set for a goal of the shoot-out or a set piece's flag.
+        /// The list's minute byte without its bit 7.
         pub minute: u8,
+        /// Bit 7 of that byte: set for an own goal (`DS:D1CA`, listed for the side it counts for) or with `DS:D0B7`.
+        pub flagged: bool,
     }
 
     #[derive(Debug, Clone, PartialEq, Eq)]
@@ -220,7 +222,8 @@ pub mod watch {
                 goals.push(MatchGoal {
                     side,
                     player: u16::from_le_bytes([ds[at], ds[at + 1]]),
-                    minute: ds[at + 2],
+                    minute: ds[at + 2] & 0x7F,
+                    flagged: ds[at + 2] & 0x80 != 0,
                 });
             }
         }
@@ -256,7 +259,7 @@ pub mod watch {
             ds[0xD0C5] = 1;
             ds[0xD129] = 1;
             set(&mut ds, 0xD0E3 + 0x21 + 3, 8);
-            ds[0xD0E3 + 0x21 + 5] = 44;
+            ds[0xD0E3 + 0x21 + 5] = 0x80 | 44;
             let seen = Arc::new(Mutex::new(Vec::new()));
             let log = seen.clone();
             watch(
@@ -287,7 +290,8 @@ pub mod watch {
                 [MatchGoal {
                     side: 1,
                     player: 8,
-                    minute: 44
+                    minute: 44,
+                    flagged: true
                 }]
             );
         }
