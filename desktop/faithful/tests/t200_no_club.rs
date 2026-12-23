@@ -1,13 +1,14 @@
-//! T200: the main menu of a manager without a club, drawn as the original draws it (archaeology F623). The synthetic
+//! T200: the main menu, drawn as the original draws it, with a club and without (archaeology F623, F224, F227). The synthetic
 //! executable and world hold no original byte; the checks against the original's screens read the player's own files.
 use onenil_campaign::{
     exe::Exe,
+    guest::{GuestWorld, LeagueRegion, Region},
     world::{League, World, SAVE_SIZE},
 };
 use onenil_desktop::{
     application::Application,
     controller::Key,
-    original_screen::{character, draw_stored, menu_without_club, palette, Page, COLUMNS, ROWS},
+    original_screen::{character, draw_stored, main_menu, palette, Page, COLUMNS, ROWS},
 };
 use sha2::{Digest, Sha256};
 
@@ -25,7 +26,7 @@ fn league_bytes() -> Vec<u8> {
     let pool = b"\0Player";
     let offsets_at = 16_299 + pool.len();
     // as long as a real league file, whose later blocks the machine reads at load
-    let mut bytes = vec![0; 40_000];
+    let mut bytes = vec![0; 50_000];
     assert!(offsets_at + 2 * 3922 + 3921 + 3921 <= bytes.len());
     bytes[..3].copy_from_slice(b"\x19\xcb\x07");
     word(&mut bytes, 4, (pool.len() - 1) as u16);
@@ -161,7 +162,7 @@ fn a_stored_screen_sets_attributes_and_repeats_the_last_cell() {
 #[test]
 fn the_menu_without_a_club_without_and_with_an_offer() {
     let exe = synthetic();
-    let page = menu_without_club(&exe, &clubless(0), "EXAMPLE", 1).unwrap();
+    let page = main_menu(&exe, &clubless(0), "EXAMPLE", 1).unwrap();
     assert_eq!(&line(&page, 2)[70..77], "EXAMPLE");
     assert_eq!(page.at(2, 71).1, 0x0B);
     assert_eq!(&line(&page, 5)[2..6], "Boss");
@@ -173,18 +174,12 @@ fn the_menu_without_a_club_without_and_with_an_offer() {
     assert_eq!(character(page.at(8, 30).0), ' ');
     assert_eq!(character(page.at(25, 30).0), 'h');
 
-    let page = menu_without_club(&exe, &clubless(130), "EXAMPLE", 3).unwrap();
+    let page = main_menu(&exe, &clubless(130), "EXAMPLE", 3).unwrap();
     assert_eq!(character(page.at(8, 30).0), 'g', "a club wants the manager");
     assert_eq!(&line(&page, 14)[28..43], "Opponent-------");
     assert_eq!((page.at(14, 29).1, page.at(14, 43).1), (3, 9));
     assert_eq!(page.at(7, 59).1, 0x70);
     assert_eq!(page.0.len(), COLUMNS * ROWS);
-}
-
-#[test]
-fn a_manager_with_a_club_is_not_drawn_from_here() {
-    let world = World::new(save_bytes(), League::new(league_bytes()).unwrap()).unwrap();
-    assert!(menu_without_club(&synthetic(), &world, "EXAMPLE", 1).is_none());
 }
 
 /// [confirmed: archaeology F623's table] without a club Players and the space bar open nothing; the refusal is said.
@@ -343,4 +338,171 @@ const DIGESTS: [(usize, usize, &str); 10] = [
         80,
         "f172cfc58e34d67f1cecf26ca67707690dfd557910092436ced96be762b15f26",
     ),
+];
+
+/// The made-up game of archaeology `runs/T628/states.py` (commit 651be856): every name and number in it is invented.
+fn made_up(club: u8, offer: u8) -> World {
+    let mut save = vec![0u8; SAVE_SIZE];
+    save[..3].copy_from_slice(b"\x19\xcb\x07");
+    let n = 40usize;
+    let mut data = vec![0u8; 16_299 + n + 1 + 7_844 + 3_921 * 2 + 176 * 2 + 528 + 3_920 * 2];
+    data[..3].copy_from_slice(&save[..3]);
+    data[4..6].copy_from_slice(&(n as u16).to_le_bytes());
+    // where the league file's blocks lie
+    let probe = GuestWorld::load(save.clone(), League::new(data.clone()).unwrap()).unwrap();
+    let at = |region| {
+        probe.league_region(region).as_ptr() as usize - probe.league().bytes().as_ptr() as usize
+    };
+    let (names, lands, colours, leagues) = (
+        at(LeagueRegion::ClubNames),
+        at(LeagueRegion::ClubBlockA),
+        at(LeagueRegion::ClubBlock528),
+        at(LeagueRegion::DivisionNames),
+    );
+    drop(probe);
+    for (k, name) in ["ALPHA LEAGUE", "BETA LEAGUE", "GAMMA LEAGUE"]
+        .iter()
+        .enumerate()
+    {
+        text(&mut data, leagues + 16 * k, name);
+    }
+    let block = |region: Region| region.offset();
+    for (id, name) in [
+        (5usize, "Northfield"),
+        (9, "Eastvale"),
+        (12, "Westmoor Town"),
+    ] {
+        text(&mut data, names + 16 * (id - 1), name);
+        data[lands + id - 1] = 2;
+        save[block(Region::D9e6) + id - 1] = 30;
+        save[block(Region::D936) + id - 1] = 90;
+        data[colours + 3 * (id - 1)..colours + 3 * id].copy_from_slice(&[1, 2, 3]);
+    }
+    for (id, name) in [(7usize, "A.Sample"), (8, "B.Example"), (9, "C.Person")] {
+        text(&mut save, block(Region::Names11) + 11 * id, name);
+    }
+    let game = block(Region::State);
+    save[game] = 8; // the week
+    save[game + 1] = 1;
+    save[game + 3] = 1;
+    save[game + 4] = 1;
+    word(&mut save, game + 5, 7);
+    word(&mut save, game + 7, 8);
+    save[game + 0x19] = offer;
+    save[block(Region::HumanClubs)] = club;
+    for (id, level, place, manager) in [(5usize, 1u8, 4u8, 7u16), (9, 2, 11, 8), (12, 1, 2, 9)] {
+        let record = block(Region::Clubs62) + 62 * (id - 1);
+        word(&mut save, record + 0x28, manager);
+        word(&mut save, record + 0x30, 20 + id as u16);
+        save[record + 0x32] = 19;
+        save[record + 0x33] = 100;
+        save[record + 0x36] = place;
+        save[record + 0x37] = level;
+        save[block(Region::Dcc8) + 4 * (20 + id) + 2] = 100;
+    }
+    let money = block(Region::Managers) + 0x5E - 12;
+    save[money..money + 4].copy_from_slice(&1_234_567i32.to_le_bytes());
+    for (id, opponent, venue) in [(5usize, 12u8, 1u8), (9, 12, 0)] {
+        let entry = block(Region::Clubs174) + 174 * (id - 1) + 3 * 8;
+        save[entry..entry + 3].copy_from_slice(&[0, opponent, venue]);
+    }
+    word(&mut save, block(Region::HeaderYear), 1995);
+    World::new(save, League::new(data).unwrap()).unwrap()
+}
+
+/// Every cell the original prints over its stored screens, for the three one-manager states of `runs/T628/grids-r0001.json`:
+/// (row, column, cells, attribute only) and the digest of row, column, code and attribute. With a club, row 8 columns 20 to 55
+/// is left out: the made-up country is a word of the grid's data segment, not of the executable's.
+#[test]
+fn the_printed_cells_are_the_originals() {
+    let Some(exe) = original_exe() else {
+        eprintln!("skipped: no 1-0.EXE");
+        return;
+    };
+    let states: [(u8, u8, &[(usize, usize, usize, bool)], &str); 3] = [
+        (
+            5,
+            0,
+            &WITH_CLUB,
+            "5c2a5624f50465dbaa08c2f7d47f7ed301ca9b8e784d4ad5b8ad1fe8a89006f9",
+        ),
+        (
+            0,
+            0,
+            &NO_CLUB,
+            "8dd6049df8394e72642a8e1f9c0e530bf14a862817f79690dde36ddc7476ad2b",
+        ),
+        (
+            0,
+            12,
+            &OFFERED,
+            "6067bcdf70ad2a0fee2e60f9168bdcbefbe5e126006c76ba823fafd51346bd3c",
+        ),
+    ];
+    for (club, offer, runs, digest) in states {
+        let page = main_menu(&exe, &made_up(club, offer), "EXAMPLE", 1).unwrap();
+        let mut body = Vec::new();
+        let mut shown = String::new();
+        for &(row, column, cells, attribute_only) in runs {
+            for c in column..column + cells {
+                let (code, attribute) = page.at(row, c);
+                let code = if attribute_only { 0 } else { code };
+                body.extend([row as u8, c as u8, code, attribute]);
+            }
+            shown += &format!(
+                "\n{row},{column} {:02X} |{}|",
+                page.at(row, column).1,
+                (column..column + cells)
+                    .map(|c| character(page.at(row, c).0))
+                    .collect::<String>()
+            );
+        }
+        assert_eq!(
+            format!("{:x}", Sha256::digest(&body)),
+            digest,
+            "club {club}, offer {offer}: {shown}"
+        );
+    }
+}
+const NO_CLUB: [(usize, usize, usize, bool); 3] =
+    [(2, 71, 7, false), (5, 3, 8, false), (5, 59, 20, true)];
+const OFFERED: [(usize, usize, usize, bool); 4] = [
+    (2, 71, 7, false),
+    (5, 3, 8, false),
+    (5, 59, 20, true),
+    (14, 29, 15, false),
+];
+const WITH_CLUB: [(usize, usize, usize, bool); 32] = [
+    (2, 71, 7, false),
+    (3, 3, 15, false),
+    (4, 39, 15, false),
+    (5, 3, 8, false),
+    (5, 59, 20, true),
+    (6, 49, 1, false),
+    (6, 51, 1, false),
+    (6, 53, 1, false),
+    (7, 3, 9, false),
+    (8, 17, 1, false),
+    (9, 11, 7, false),
+    (10, 43, 11, false),
+    (12, 53, 1, false),
+    (13, 3, 15, false),
+    (14, 49, 5, false),
+    (15, 3, 8, false),
+    (16, 50, 4, false),
+    (17, 3, 11, false),
+    (18, 17, 1, false),
+    (18, 52, 2, false),
+    (20, 42, 3, false),
+    (20, 46, 1, false),
+    (20, 48, 3, false),
+    (20, 52, 1, false),
+    (20, 54, 1, false),
+    (21, 2, 15, false),
+    (22, 14, 4, false),
+    (22, 42, 3, false),
+    (22, 46, 1, false),
+    (22, 48, 3, false),
+    (22, 52, 1, false),
+    (22, 54, 1, false),
 ];

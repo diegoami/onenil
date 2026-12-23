@@ -1477,9 +1477,9 @@ impl Renderer {
         );
     }
 
-    /// [designed:T200] The main menu of a manager without a club, as the original draws it; the message, when there is
-    /// one, goes on the bottom row, which that screen leaves blank.
-    fn without_club(&mut self, c: &Controller) -> bool {
+    /// [designed:T200] The main menu of a loaded game, as the original draws it; a message, when there is one, goes over the
+    /// bottom row.
+    fn original_main(&mut self, c: &Controller) -> bool {
         if c.screen != Screen::Main {
             return false;
         }
@@ -1488,8 +1488,7 @@ impl Renderer {
         };
         // the original's menu row: 1 is PLAY NEXT GAME, 2 the second manager's, 3 Players
         let row = if c.menu == 0 { 1 } else { c.menu + 2 };
-        let Some(page) =
-            crate::original_screen::menu_without_club(&exe.exe, world, &c.game_name, row)
+        let Some(page) = crate::original_screen::main_menu(&exe.exe, world, &c.game_name, row)
         else {
             return false;
         };
@@ -1511,7 +1510,7 @@ impl Renderer {
         }
     }
     pub fn draw(&mut self, c: &Controller) {
-        if self.without_club(c) {
+        if self.original_main(c) {
             return;
         }
         match c.screen {
