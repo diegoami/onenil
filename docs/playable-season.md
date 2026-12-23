@@ -169,7 +169,7 @@ it starts. Each task file is in [tasks/](tasks/README.md); each keeps its notes 
 | T213, T216, … the watched ports T205 lists | G | M | ? | T205 | F260-F293 | **A8** |
 | [T210](tasks/T210.md) **Gate G** Watch on, byte for byte | G | main | L | T207, the ports, T198 | F160 | **A8** |
 | [T206](tasks/T206.md) the new game's world (01EF:3CDA) | N | S | M | T166, T180, T196 | F179, F181, F183, F184, F186, F187 | **A9, A11** |
-| [T209](tasks/T209.md) new-game prompts and club choice | N | F | M | T206, T199 | F233-F238 | **A10** |
+| [T209](tasks/T209.md) new-game prompts and club choice | N | F | M | T206, T199 | F233-F238, F319 | |
 | [T212](tasks/T212.md) **Gate N** a new game byte for byte | N | main | M | T206, T209, T182 | | **A9-A11** |
 
 ## Findings still too thin to port: archaeology tasks first
@@ -189,7 +189,7 @@ task, not a port (rule 16: "a rule not read yet is an open task, not behaviour")
 | A7 | the callers of `1B55:36EA`: who makes offers for the human's players | T192's sales | F190, F208 limits |
 | A8 | the watched engine's 151 uncited routines; F282 (the match clock chain) and F293 merged | Gate G (now in the milestone) | week.md counts; unmerged branches |
 | A9 | the new-game builder `01EF:3CDA` end to end (corrected 2026-12-20: F315 places `1B55:0BA1` as F235's players box): its unread callees `232A:0085`, `0006:0AA0`, and the routines behind F318's 3,028-iteration loops | T206 | F315 (proposed); F318 unmapped |
-| A10 | `0006:07A1(0)` the club browser in the new-game mode | T209 | F237: "not read here" |
+| A10 | `0006:07A1(0)` the club browser in the new-game mode | T209 | done: F319 |
 | A11 | an oracle record of new games: the original's week-0 image for declared prompt answers, and its weeks 1-4 | T206, T212 | no such record exists |
 
 The draw-order questions the findings leave open (F177, F180, F181, F205, F222: "checked for
