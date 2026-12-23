@@ -1,10 +1,12 @@
 //! [designed:T80] The authenticated friendly-week receipt (research T81/T82),
 //! pinned by digest: the one observed week's cash movement, transfer rows and
 //! following fixture. No value here generalises beyond that week.
+use crate::watched::{Match, Recorder};
 use onenil_campaign::{exe::Exe, guest::Region, world::World};
-use onenil_season::{guest_rng, machine::Machine, week::menu, Inputs};
+use onenil_season::{guest_rng, machine::Machine, watch, week::menu, Inputs};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
+use std::sync::{Arc, Mutex};
 
 fn pinned_receipt(text: &str, sha: &str) -> WeekReceipt {
     let digest = format!("{:x}", Sha256::digest(text.as_bytes()));
@@ -210,24 +212,29 @@ fn still_current(machine: &Machine, world: &World) -> bool {
 /// [designed:T199] PLAY NEXT GAME in a world session: the native week on a copy of the session's machine (the world and the
 /// data-segment cells a week leaves for the next one), made from the player's own `1-0.EXE` (rule 17) when there is none to
 /// carry. The caller keeps the returned machine for the next week. A week that stops at a routine not ported yet changes
-/// nothing and says where; no panic. A second human manager is refused first (owner decision O5), and so is Watch match on:
-/// watching is not in the window yet. The questions of the week are answered No and the team plays unchanged (O10-O13).
+/// nothing and says where; no panic. A second human manager is refused first (owner decision O5). With Watch match on
+/// the shown matches are kept for the window. The questions of the week are answered No and the team plays unchanged (O10-O13).
 pub fn play_world_week(
     world: &World,
     exe: Option<Exe>,
     carried: Option<&Machine>,
 ) -> Result<(World, Machine), String> {
+    play_world_week_watching(world, exe, carried).map(|(world, machine, _)| (world, machine))
+}
+
+/// [designed:T250] [`play_world_week`] with the shown matches it played, when Watch match is on.
+pub fn play_world_week_watching(
+    world: &World,
+    exe: Option<Exe>,
+    carried: Option<&Machine>,
+) -> Result<(World, Machine, Arc<Vec<Match>>), String> {
     let (first, second) = world.humans();
     if first != 0 && second != 0 {
         return Err(
             "Two-manager weeks are not played here (owner decision O5); nothing changed.".into(),
         );
     }
-    if watch_match_on(world) {
-        return Err(
-            "Turn Watch match off in Game configuration: watching is not in the window yet.".into(),
-        );
-    }
+    let watching = watch_match_on(world);
     let mut machine = match carried.filter(|m| still_current(m, world)) {
         Some(machine) => machine.clone(),
         None => {
@@ -240,13 +247,25 @@ pub fn play_world_week(
             )?
         }
     };
-    machine.world.set_u8(Region::State, WATCH_AT, 0);
+    machine
+        .world
+        .set_u8(Region::State, WATCH_AT, u8::from(watching));
     let inputs = Inputs {
-        watch_match: false,
+        watch_match: watching,
         answers: Vec::new(),
     };
     // the generator's state is the seed word of the image, so each week takes it up where the last one left it
-    machine.advance(&mut guest_rng(), &inputs).map_err(|stop| {
+    let recorder = Arc::new(Mutex::new(Recorder::default()));
+    let log = recorder.clone();
+    let advanced = watch::watch(
+        move |moment| {
+            if let Ok(mut recorder) = log.lock() {
+                recorder.take(moment);
+            }
+        },
+        || machine.advance(&mut guest_rng(), &inputs),
+    );
+    advanced.map_err(|stop| {
         format!(
             "The week stops at {}, which is not ported yet; nothing changed.",
             stop.0
@@ -255,7 +274,12 @@ pub fn play_world_week(
     // [confirmed: F224 item 8] the game is back at its menu, which has drawn its panel
     menu::return_to_menu(&mut machine.world);
     let next = World::new(machine.world.to_save_bytes(), world.league.clone())?;
-    Ok((next, machine))
+    let matches = recorder
+        .lock()
+        .map(|mut r| std::mem::take(&mut *r))
+        .unwrap_or_default()
+        .finish();
+    Ok((next, machine, matches))
 }
 
 /// [designed:T199] The player's own `1-0.EXE` from the private cache, when there is one.

@@ -6,12 +6,14 @@ use onenil_campaign::exe::Exe;
 use onenil_desktop::match_view::{draw, Line, View};
 use std::path::PathBuf;
 
-fn name(player: u64) -> Vec<u8> {
-    match player {
-        0 => Vec::new(),
-        1..=20 => format!("PLAYER {}", char::from(b'A' + player as u8 - 1)).into_bytes(),
-        _ => format!("RIVAL {}", char::from(b'A' + (player - 21) as u8)).into_bytes(),
+/// The record's players are squad places of the event's side: side 1 is the managed club, side 0 the rivals.
+fn name(place: u64, side: u8) -> Vec<u8> {
+    if place == 0 {
+        return Vec::new();
     }
+    let letter = char::from(b'A' + place as u8 - 1);
+    let who = if side == 1 { "PLAYER" } else { "RIVAL" };
+    format!("{who} {letter}").into_bytes()
 }
 
 /// [the states' defaults] the opponent is side 0; a cup match is kind 4 (the label is the executable's).
@@ -82,9 +84,6 @@ fn every_printed_cell_is_the_originals() {
     view.colours = [cup_colour(cup, 4).unwrap(), cup_colour(cup, 2).unwrap()];
     check(&view, cup, &[25]);
     for state in record("clock")["states"].as_array().unwrap() {
-        if state["step"] == 0 {
-            continue;
-        }
         let mut view = base();
         view.competition = label(built);
         view.clock = Some(match state["name"].as_str().unwrap() {
@@ -111,12 +110,13 @@ fn every_printed_cell_is_the_originals() {
         let step = state["step"].as_u64().unwrap() as usize;
         let mut view = base();
         view.competition = label(built);
-        view.lines = said[..step]
+        // a state's step is the number of the action it was taken after
+        view.lines = said[..=step]
             .iter()
             .map(|&(code, first, second, side)| Line {
                 code,
-                first: name(first),
-                second: name(second),
+                first: name(first, side),
+                second: name(second, side),
                 side,
             })
             .collect();
@@ -126,9 +126,6 @@ fn every_printed_cell_is_the_originals() {
         let Some(number) = state["name"].as_str().unwrap().strip_prefix("number ") else {
             continue;
         };
-        if state["step"] == 0 {
-            continue;
-        }
         let mut view = base();
         view.competition = label(built);
         view.speed = number.parse().unwrap();
