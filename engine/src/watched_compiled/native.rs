@@ -102,6 +102,14 @@ pub struct Cells<'a> {
 pub const SCREENS_LEN: usize = PAGES.len() * PAGE_LEN;
 const PAGE_LEN: usize = 4000;
 
+/// [confirmed: archaeology F638 §1, the call at `0AB9:E2D9`] The pitch is drawn anew at a match's start (`DA41`): the
+/// next run starts on a fresh page, without the players the last match left. See [`carries_pages`].
+pub fn fresh_pitch(ds: &mut [u8]) {
+    if ds.len() >= DS_LEN + SCREENS_LEN {
+        ds[DS_LEN + 1] = 0; // a drawn page's first attribute is not 0
+    }
+}
+
 /// Whether the run takes the screen pages `ds` carries, or starts on a fresh pitch.
 ///
 /// [confirmed: archaeology F638 §1, `0AB9:DA41`] a shoot-out (`8434`) draws the pitch again, and [confirmed: F278 item 5,
@@ -286,5 +294,7 @@ mod tests {
             assert!(carries_pages(routine, &ds), "{routine:?}");
         }
         assert!(!carries_pages(Routine::ShootOut, &ds));
+        fresh_pitch(&mut ds); // a new match
+        assert!(!carries_pages(Routine::Half, &ds));
     }
 }

@@ -136,7 +136,8 @@ pub fn play(
     }
     let attendance = income::post_match(world, rng, &tables, away, home, ds[0xD6DD] != 0);
     ds[0xD6E8..0xD6EC].copy_from_slice(&attendance.to_le_bytes());
-    // `E2D7` `0AB9:DA41()` (F349, the "HANG ON" screen): it writes no data byte; the screen is the shell's
+    // `E2D9` `0AB9:DA41()` (F349, F638 §1): it writes no data byte; the screen is the shell's, but the pitch is drawn anew
+    onenil_engine::watched_compiled::native::fresh_pitch(ds);
     // [confirmed: F380 item 4] then `DS:0D91` := 1; `DS:CF5E ..` 0x14 bytes := 0; `DS:D1CC`, `D074`, `D075` := 0
     ds[0x0D91] = 1;
     ds[0xCF5E..0xCF5E + 0x14].fill(0);
