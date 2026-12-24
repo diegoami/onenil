@@ -199,6 +199,9 @@ fn players_tables_results_and_statistics_read_the_world_not_the_seed() {
     let fixture = Fixture::new();
     fixture.write_world();
     let mut app = loaded(&fixture);
+    // the views and clamped keys here are those of a session without the player's executable, which a machine that has
+    // one loads (and then has the original's screens, T202)
+    app.controller.original = None;
     app.key(Key::Space);
     assert_eq!(app.controller.screen, Screen::Players);
     assert_eq!(app.controller.editor.player(1).unwrap().name, "A Player");
@@ -207,8 +210,6 @@ fn players_tables_results_and_statistics_read_the_world_not_the_seed() {
     for _ in 1..6 {
         app.key(Key::Down);
     }
-    // the clamped keys are those of a session without the player's executable, which a machine that has one loads
-    app.controller.original = None;
     app.key(Key::Enter);
     assert_eq!(app.controller.screen, Screen::LeagueTables);
     for _ in 0..5 {
