@@ -1,0 +1,60 @@
+//! [designed:T202] The new-contract screen as drawn (`0AB9:C0A3`, F624 section 1): the player's panel and the box in the
+//! columns 56 to 80, for any screen that asks for a contract. The keys are `asking::Dialog`'s; the interface is the world,
+//! the player, the terms in hand and the page.
+use crate::{
+    original_screen::Page,
+    player_panel::{self, View},
+};
+use onenil_campaign::{
+    exe::Exe,
+    guest::{GuestWorld, Region},
+};
+use onenil_season::week::human_contracts::Offer;
+
+/// Draw the screen: `field` 1 to 5 is the one in hand; `end` is the end screen, agreement or disagreement.
+#[allow(clippy::too_many_arguments)]
+pub fn draw(
+    page: &mut Page,
+    exe: &Exe,
+    world: &GuestWorld,
+    player: usize,
+    view: View,
+    offer: &Offer,
+    field: u8,
+    end: Option<bool>,
+) -> Option<()> {
+    player_panel::draw(page, exe, world, player, view)?;
+    page.stored(exe, 0x14A0)?;
+    let initial = world.u8(Region::Initials, player);
+    let mut name = vec![initial, b' '];
+    name.extend(
+        world
+            .league()
+            .surname(player as u16)
+            .chars()
+            .map(|c| c as u8),
+    );
+    name.truncate(18);
+    page.print(4, 61, &name, 3);
+    let row = [6, 9, 12, 15, 18][usize::from(field.clamp(1, 5) - 1)];
+    page.print(row, 57, &[0x10], 14);
+    let column_of =
+        |page: &Page, row: usize, code: u8| (57..=79).find(|&c| page.at(row, c).0 == code);
+    if let Some(column) = column_of(page, 7, b'0' + offer.length as u8) {
+        page.paint(7, column, 1, 0x70);
+    }
+    let (word, width) = if offer.clause { (b'y', 3) } else { (b'n', 2) };
+    if let Some(column) = column_of(page, 13, word) {
+        page.paint(13, column, width, 0x70);
+    }
+    let lit = |k: u8| if field == k { 14 } else { 5 };
+    page.print(10, 59, offer.offered.to_string().as_bytes(), lit(2));
+    page.print(16, 59, offer.fee.to_string().as_bytes(), lit(4));
+    match end {
+        Some(agreed) => page.stored(exe, if agreed { 0x16C0 } else { 0x1660 })?,
+        // on the fifth field the help says Return offers
+        None if field == 5 => page.stored(exe, 0x1600)?,
+        None => {}
+    }
+    Some(())
+}
