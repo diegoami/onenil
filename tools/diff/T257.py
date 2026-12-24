@@ -10,7 +10,7 @@ state's values (the rules of each are checked elsewhere); the draw `232A:076D` i
 table is synthetic (`diff_tables`): no original byte is read.
 
 A payload is integers: kind (0 release, 1 staff, 2 squad visit, 3 a squad action, 4 a team tactic, 5 the staff list, 6 the contract screen, 7 the youth hire: `1B55:5E79` with its screen `5A60`, then `0AB9:95D1`,
-8 the job application `0006:01D0` with `01EF:38C0`, `368A`, `23B9`, `27E1`; the squad rebuild `68EB` (T198) stubbed, 9 the watch mark `1B55:4119`, 10 the configuration box `0006:10BF`, argument the row), the manager, his or her club, the other manager's club,
+8 the job application `0006:01D0` with `01EF:38C0`, `368A`, `23B9`, `27E1`; the squad rebuild `68EB` (T198) stubbed, 9 the watch mark `1B55:4119`, 10 the configuration box `0006:10BF`, argument the row, 11 the bid `01EF:0D49` with `0B1F` and `07CC`, the contract screen `C0A3` stubbed; `player count keys seed`), the manager, his or her club, the other manager's club,
 a count of patches and that many `region offset value` (the blocks of `season/src/menu/mod.rs`'s `diff`), then the
 kind's arguments: `row facility`; `member own_rank their_rank window*5 seed`; nothing; `action a b` (0 exchange rows a and
 b; 1 reposition, b up; 2 club position; 3 sell; 4 off the market, b the facility; 5 own tactic, b the panel's row); `row`; or `kind base`, answered `8 count checksum`; or `player step leave seed`; or `line period seed` (answered with the initials' checksum too).
@@ -212,7 +212,7 @@ def contract_state(rng):
 
 
 # the port's made-up tables (season/src/menu/mod.rs, DIFF_SPANS)
-SPANS = [(0x101C, 8, 3, 7, 1), (0x0D9A, 1, 1, 1, 4), (0x0D9B, 4, 3, 13, 1), (0x0DA6, 196, 5, 17, 3), (0x130A, 8, 3, 5, 1),
+SPANS = [(0xA262, 16, 3, 20, 0), (0x101C, 8, 3, 7, 1), (0x0D9A, 1, 1, 1, 4), (0x0D9B, 4, 3, 13, 1), (0x0DA6, 196, 5, 17, 3), (0x130A, 8, 3, 5, 1),
          (0x12BA, 3, 1, 3, 0), (0x129E, 42, 1, 2, 0), (0x12CE, 2, 3, 40, 20), (0x12E3, 21, 11, 200, 0),
          (0x1312, 7, 5, 30, 10), (0x12E2, 1, 1, 1, 21)]
 
@@ -299,10 +299,39 @@ def settings_state(rng):
     return [10, m, club, 0, *patches(entries), rng.randrange(1, 7)]
 
 
+def bid_state(rng):
+    m, club = rng.choice([1, 2]), rng.randrange(1, 177)
+    other, seller, unused = rng.sample([c for c in range(1, 177) if c != club], 3)
+    ids = rng.sample(range(1, 3920), 48)
+    pid = ids.pop()
+    chairman = rng.randrange(1, 40)
+    entries = []
+    for c in (club, seller):
+        base = 62 * (c - 1)
+        entries += [(CLUBS, base + 0x33, rng.randrange(1, 177)), (CLUBS, base + 0x36, rng.randrange(1, 17)),
+                    (CLUBS, base + 0x37, rng.randrange(16)), (CLUBS, base + 0x32, rng.choice([0, 5, 12, 16, 19, 25]))]
+        entries += word(CLUBS, base + 0x30, chairman)
+    entries.append((STAFF, 4 * chairman + 2, rng.choice([0, 16, 17, rng.randrange(256)])))
+    listed = rng.choice([0, 10, 19, 20, 20])
+    second = rng.choice([0, 3, 20]) if listed == 20 else rng.choice([0, 3, 12])
+    for k in range(20):
+        entries += word(CLUBS, 62 * (club - 1) + 2 * k, ids[k] if k < listed else 0)
+        entries += word(STATE, 0x28 * m + 0x30 + 2 * k, ids[20 + k] if k < second else 0)
+    for i in ids[:listed] + ids[20:20 + second]:
+        entries += [(P8, 8 * i + 1, rng.choice([17, 18] + [25] * 12)), (P15, 15 * i + 0xC, rng.choice([0] + [5] * 12))]
+    entries += [(P8, 8 * pid, seller), (P8, 8 * pid + 1, rng.choice([17, 18, 22, 27, 31, 36])),
+                (P8, 8 * pid + 2, rng.randrange(17, 34)), (P8, 8 * pid + 4, rng.randrange(4, 256)),
+                (P8, 8 * pid + 7, rng.randrange(14)), (P15, 15 * pid + 0xD, rng.choice([0, 0, 2]))]
+    entries += word(P15, 15 * pid + 2, rng.randrange(600))
+    entries += long(MANAGERS, 0x5E * (m - 1) + 0x52, rng.choice([rng.randrange(-700_000, 100_000), 5_000_000, 90_000_000]))
+    keys = [rng.randrange(5, 13) for _ in range(rng.randrange(8))] + rng.choice([[], [9] * 20, [11] * 30])
+    return [11, m, club, other, *patches(entries), pid, len(keys), *keys, rng.randrange(65536)]
+
+
 def states(n, seed):
     rng = random.Random(seed)
     makers = (release_state, staff_state, visit_state, action_state, action_state, action_state, team_state, list_state, contract_state, contract_state,
-              youth_state, youth_state, job_state, job_state, watch_state, settings_state)
+              youth_state, youth_state, job_state, job_state, watch_state, settings_state, bid_state, bid_state)
     return [" ".join(map(str, makers[i % len(makers)](rng))) for i in range(n)]
 
 
@@ -314,7 +343,7 @@ def fnv(data):
 
 
 class Machine:
-    def __init__(self, research_root):
+    def __init__(self, research_root, extra=None):
         import unicorn
         from unicorn import x86_const as x86
 
@@ -335,7 +364,7 @@ class Machine:
                     uc.mem_write(runs[start][0], bytes(b for _, b in runs[start:i]))
                     start = i
         self.stubs = {}
-        for name, (seg, offset, code) in STUBS.items():
+        for name, (seg, offset, code) in {**STUBS, **(extra or {})}.items():
             uc.mem_write(seg * 16 + offset, code)
             self.stubs[seg * 16 + offset] = name
         uc.mem_write(0xF0000, b"\xf4")
@@ -353,7 +382,11 @@ class Machine:
 
     def _hook(self, uc, address, size, user):
         name = self.stubs[address]
-        if name == "ask":
+        if name == "contract":
+            # `C0A3(player, bid)`: the call is noted and refused
+            self.signed = self._argument(0) | self._argument(1) << 16
+            self._answer(0)
+        elif name == "ask":
             # the flag was pushed before the message's far pointer
             flag = self._argument(2) & 0xFF
             self.asked.append(flag)
@@ -491,6 +524,33 @@ class Machine:
             self.menu = [(rest[0], RETURN), (rest[0], ESCAPE)]
             self.call(0x0006, 0x10BF, [], far=False)
             return f"{fnv(bytes(uc.mem_read(SEGMENTS[STATE] * 16, 247)))}"
+        elif kind == 11:
+            pid, n = rest[:2]
+            keys, self.seed = rest[2:2 + n], rest[2 + n]
+            self.ranks, self.signed = None, None
+            for at, length, step, modulus, plus in SPANS:
+                uc.mem_write(ds + at, bytes(((i * step + i // 7) % modulus + plus) & 255 for i in range(length)))
+            for code in range(257):
+                uc.mem_write(ds + 0x9828 + 2 * code, min(19000, code + code * code // 7).to_bytes(2, "little"))
+            uc.mem_write(ds + 0x1274, bytes(((level * 5) % 11 - 5) & 255 for level in range(16)))
+            uc.mem_write(ds + 0x1284, bytes([27, 30]))
+            for key, amount in zip(range(5, 13), (7, -7, 700, -700, 7000, -7000, 70_000, -70_000)):
+                uc.mem_write(ds + 0xEC + 4 * key, (amount & 0xFFFFFFFF).to_bytes(4, "little"))
+            record = bytes(uc.mem_read(clubs * 16 + 62 * (club - 1), 62))
+            chairman = int.from_bytes(record[0x30:0x32], "little")
+            total = uc.mem_read(SEGMENTS[STAFF] * 16 + 4 * chairman + 2, 1)[0] + rank(record[0x33], record[0x36])
+            self.facility = (total // 2 if total >= 0 else -(-total // 2)) * 20000
+            self.keys = [(k, None) for k in keys] + [(RETURN, None), (ESCAPE, None), (ESCAPE, None)]
+            self.call(0x01EF, 0x0D49, [pid], far=False)
+            # the gates ask `0098` once (the chairman) or twice (the player too), `3875` a third time
+            if self.asked and self.asked[-1] and len(self.asked) <= 2:
+                return f"{41 if len(self.asked) == 1 else 42} {rest[2 + n]}"
+            if not self.asked:
+                return f"40 {rest[2 + n]}"
+            if self.signed is not None:
+                return f"3 {self.signed} {self.seed}"
+            # refused by the chairman (`3875` asks) or by the club
+            return f"{1 if len(self.asked) > 2 and self.asked[2] else 2} {self.seed}"
         elif kind == 8:
             target, self.yes, self.seed = rest
             self.ranks = None
@@ -574,5 +634,6 @@ class Machine:
 
 
 def oracle(research_root, payloads):
-    machine = Machine(research_root)
-    return [machine.run([int(x) for x in p.split()]) for p in payloads]
+    # the bid runs with the contract screen stubbed (the screen itself is kind 6), the others with it listed
+    machines = {False: Machine(research_root), True: Machine(research_root, {"contract": (0x0AB9, 0xC0A3, b"\xca\x06\x00")})}
+    return [machines[p.split()[0] == "11"].run([int(x) for x in p.split()]) for p in payloads]

@@ -292,3 +292,30 @@ fn each_setting_toggles_its_byte_and_continue_none() {
     }
     assert_eq!(bytes(&w), [1, 1, 0, 1, 1]);
 }
+
+#[test]
+fn a_bid_is_gated_by_the_full_squad_the_chairman_and_a_small_club() {
+    let mut w = world().with_exe(Arc::new(Exe::synthetic(&[(0xA262, &[19])])));
+    let pid = 500;
+    w.set_u8(Region::Players8, 8 * pid, 30);
+    w.set_u8(Region::Clubs62, 62 * 29 + 0x32, 18);
+    assert_eq!(bid::gate(&w, pid), Ok(Some(bid::Gate::Unwilling)));
+    w.set_u8(Region::Clubs62, 62 * 29 + 0x32, 19);
+    assert_eq!(bid::gate(&w, pid), Ok(None));
+    for k in 16..=20usize {
+        word(&mut w, 2 * (k - 1), (100 + k) as u16);
+    }
+    for s in 1..=2usize {
+        w.set_u16(Region::State, 0x28 + 0x30 + 2 * (s - 1), 120 + s as u16);
+    }
+    for id in 101..=122usize {
+        w.set_u8(Region::Players8, 8 * id + 1, 20);
+        w.set_u8(Region::Players15, 15 * id + 0xC, 1);
+    }
+    // the chairman's rating 0: 22 players are enough
+    assert_eq!(bid::gate(&w, pid), Ok(Some(bid::Gate::Chairman)));
+    for s in 3..=20usize {
+        w.set_u16(Region::State, 0x28 + 0x30 + 2 * (s - 1), 120 + s as u16);
+    }
+    assert_eq!(bid::gate(&w, pid), Ok(Some(bid::Gate::Full)));
+}
