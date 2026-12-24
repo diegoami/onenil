@@ -374,3 +374,57 @@ fn the_squads_boxes_answer_as_the_original_draws_them() {
     );
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+/// [confirmed: F339, F333] Space opens the player's screen: a letter or Return chooses an item that can be chosen, and the
+/// fifth opens his tactics, whose Return gives him his own; the world the week plays takes both.
+#[test]
+fn the_player_screen_runs_its_items_on_the_world() {
+    let Some((mut app, dir)) = shipped("player") else {
+        eprintln!("skipped: no originals");
+        return;
+    };
+    app.controller.menu = 1;
+    app.key(Key::Enter);
+    let id = app.controller.squad_screen.as_ref().unwrap().player_at(2);
+    let at = Region::Players15.offset() + 15 * id + 0xA;
+    let before = app.controller.editor.campaign.world().unwrap().save_bytes()[at];
+    let mode = |app: &Application| app.controller.squad_screen.as_ref().unwrap().mode;
+    for key in [Key::Down, Key::Space, Key::Char('t')] {
+        app.key(key);
+    }
+    assert_eq!(mode(&app), Mode::OwnTactics);
+    let page = app
+        .controller
+        .squad_screen
+        .as_ref()
+        .unwrap()
+        .page()
+        .unwrap();
+    assert_eq!(page.at(14, 2).1, 0x70);
+    app.key(Key::Enter);
+    app.key(Key::Escape);
+    assert_eq!(mode(&app), Mode::Player);
+    let page = app
+        .controller
+        .squad_screen
+        .as_ref()
+        .unwrap()
+        .page()
+        .unwrap();
+    let item: String = (59..76)
+        .map(|c| original_screen::character(page.at(14, c).0))
+        .collect();
+    assert!(item.contains("Change tactics"), "{item}");
+    for key in [Key::Escape, Key::Escape] {
+        app.key(key);
+    }
+    assert_eq!(app.controller.screen, Screen::Main);
+    let after = app.controller.editor.campaign.world().unwrap().save_bytes()[at];
+    // the shipped player's first tactic is his own and off: Return turns it on
+    assert_eq!(
+        (before & 0x11, after),
+        (0x10, before | 0x01),
+        "{before:02x} {after:02x}"
+    );
+    std::fs::remove_dir_all(dir).unwrap();
+}

@@ -9,6 +9,7 @@ use crate::original_screen::Page;
 use crate::{
     contract_screen, original_screen,
     player_panel::{self, View},
+    player_screen,
 };
 use onenil_campaign::{
     exe::Exe,
@@ -56,6 +57,10 @@ pub enum Mode {
     PayOff(usize),
     /// A notice waits for any key.
     Notice,
+    /// [confirmed: F339] the screen of the player under the list's bar.
+    Player,
+    /// [confirmed: F333 item 2] his four tactics, from the list's `T` or the player screen's fifth item.
+    OwnTactics,
     /// [confirmed: F639] the team's tactics, from the main menu; the cursor is the row, 1 to 8.
     Tactics,
 }
@@ -82,6 +87,11 @@ pub struct SquadScreen {
     pub contract: Option<Box<Contracting>>,
     /// Which page of the panel shows (`DS:9A2A`).
     pub view: View,
+    /// The player screen stands under the question or screen in hand.
+    on_player: bool,
+    /// The player screen's item (`DS:0CD4`) and the tactic in hand (`DS:0C74`), kept between openings.
+    pub item: usize,
+    pub own_row: usize,
     /// The main menu behind the tactics: its row and the game's name.
     behind: (usize, String),
     /// Changes made, so that the window draws them.
@@ -100,6 +110,9 @@ impl SquadScreen {
             message: String::new(),
             contract: None,
             view: View::default(),
+            on_player: false,
+            item: 1,
+            own_row: 1,
             behind: (0, String::new()),
             revision: 0,
         })
@@ -115,6 +128,9 @@ impl SquadScreen {
             message: String::new(),
             contract: None,
             view: View::default(),
+            on_player: false,
+            item: 1,
+            own_row: 1,
             behind: (menu, game.to_owned()),
             revision: 0,
         }
@@ -157,7 +173,11 @@ impl SquadScreen {
     }
 
     fn back(&mut self) {
-        self.mode = Mode::List;
+        self.mode = if self.on_player {
+            Mode::Player
+        } else {
+            Mode::List
+        };
         self.message.clear();
     }
 
@@ -165,7 +185,11 @@ impl SquadScreen {
     pub fn key(&mut self, key: Key) -> Result<bool, String> {
         self.revision += 1;
         // [confirmed: F624 §1, §2.1] INS turns the panel on the list and on the contract
-        if key == Key::Insert && matches!(self.mode, Mode::List | Mode::Picked(_) | Mode::Contract)
+        if key == Key::Insert
+            && matches!(
+                self.mode,
+                Mode::List | Mode::Picked(_) | Mode::Contract | Mode::Player
+            )
         {
             self.view = self.view.other();
             return Ok(false);
@@ -184,6 +208,19 @@ impl SquadScreen {
                 _ => {}
             },
             Mode::Notice => self.back(),
+            Mode::Player => self.player_key(key)?,
+            // [confirmed: F333 item 2] four rows outside a match; Return takes the tactic round
+            Mode::OwnTactics => match key {
+                Key::Up | Key::Left => self.own_row = (self.own_row + 2) % 4 + 1,
+                Key::Down | Key::Right => self.own_row = self.own_row % 4 + 1,
+                Key::Home | Key::PageUp => self.own_row = 1,
+                Key::End | Key::PageDown => self.own_row = 4,
+                Key::Enter => {
+                    player::own_tactic(&mut self.machine.world, self.cursor, self.own_row as u8);
+                }
+                Key::Escape => self.back(),
+                _ => {}
+            },
             Mode::Contract => self.contract_key(key)?,
             // [confirmed: F624 §1] any key closes the message; then the terms again, or the end screen
             Mode::Answered { over, agreed } => {
@@ -260,41 +297,9 @@ impl SquadScreen {
                 return Ok(true);
             }
             Key::Enter if !empty => self.ask(Mode::Picked(row), "Where do you want to put him?"),
-            // [confirmed: F680 §2] a listed player nothing, a youth player a message and no question
-            Key::Char('s' | 'S') if !empty => {
-                let id = self.player_at(row);
-                let world = &self.machine.world;
-                if world.u8(Region::Players15, 15 * id + 0xD) != 2 {
-                    if world.u8(Region::Players8, 8 * id + 1) < 0x12 {
-                        self.say("You can't sell youth players : hit any key");
-                    } else {
-                        let name = self.name(row);
-                        self.ask(Mode::Sell(row), format!("Sell {name}? (Y/N)"));
-                    }
-                }
-            }
-            // [confirmed: F680 §1] a trialist is refused before any question
-            Key::Char('f' | 'F') if !empty => {
-                let tables = self.wages()?;
-                if squad::release_cost(&self.machine.world, &tables, row)
-                    == squad::Release::Trialist
-                {
-                    self.say("You can't sack trialists : hit any key");
-                } else {
-                    let name = self.name(row);
-                    self.ask(Mode::Release(row), format!("Get rid of {name}? (Y/N)"));
-                }
-            }
-            Key::Char('u' | 'U') if !empty => {
-                match player::off_market(&mut self.machine.world, row) {
-                    player::OffMarket::Refused => {
-                        self.say("Your chairman won't let you : hit any key")
-                    }
-                    // [confirmed: F680 §3] no weeks left: the contract screen
-                    player::OffMarket::Contract => self.open_contract(row)?,
-                    player::OffMarket::Off | player::OffMarket::Nothing => {}
-                }
-            }
+            Key::Char('s' | 'S') if !empty => self.ask_sale(row),
+            Key::Char('f' | 'F') if !empty => self.ask_release(row)?,
+            Key::Char('u' | 'U') if !empty => self.take_off_market(row)?,
             Key::Char(letter @ ('r' | 'R')) if !empty => {
                 if !player::reposition(&mut self.machine.world, row, letter == 'r') {
                     self.say("Goalkeepers cannot be repositioned : hit any key");
@@ -305,8 +310,15 @@ impl SquadScreen {
                 player::club_position(&mut self.machine.world, row);
             }
             Key::Char('n' | 'N') if !empty => self.open_contract(row)?,
-            // the youth player, the tactics and the player's screen
-            Key::Char('h' | 'H' | 't' | 'T') | Key::Space => self.say(NOT_BUILT),
+            Key::Char('t' | 'T') if !empty => self.own_tactics(),
+            Key::Space if !empty => {
+                self.on_player = true;
+                self.view = View::Details;
+                self.mode = Mode::Player;
+                self.message.clear();
+            }
+            // the youth player
+            Key::Char('h' | 'H') => self.say(NOT_BUILT),
             _ => self.move_bar(key),
         }
         Ok(false)
@@ -434,6 +446,116 @@ impl SquadScreen {
         human_contracts::judge(world, &tables, m, id, answer, own, 0)
     }
 
+    /// [confirmed: F680 §2] `S`: a listed player nothing, a youth player a message and no question.
+    fn ask_sale(&mut self, row: usize) {
+        let id = self.player_at(row);
+        let world = &self.machine.world;
+        if world.u8(Region::Players15, 15 * id + 0xD) == 2 {
+            return;
+        }
+        if world.u8(Region::Players8, 8 * id + 1) < 0x12 {
+            self.say("You can't sell youth players : hit any key");
+        } else {
+            let name = self.name(row);
+            self.ask(Mode::Sell(row), format!("Sell {name}? (Y/N)"));
+        }
+    }
+
+    /// [confirmed: F680 §1] `F`: a trialist is refused before any question.
+    fn ask_release(&mut self, row: usize) -> Result<(), String> {
+        let tables = self.wages()?;
+        if squad::release_cost(&self.machine.world, &tables, row) == squad::Release::Trialist {
+            self.say("You can't sack trialists : hit any key");
+        } else {
+            let name = self.name(row);
+            self.ask(Mode::Release(row), format!("Get rid of {name}? (Y/N)"));
+        }
+        Ok(())
+    }
+
+    /// [confirmed: F680 §3] `U`: with no weeks left, the contract screen.
+    fn take_off_market(&mut self, row: usize) -> Result<(), String> {
+        match player::off_market(&mut self.machine.world, row) {
+            player::OffMarket::Refused => self.say("Your chairman won't let you : hit any key"),
+            player::OffMarket::Contract => self.open_contract(row)?,
+            player::OffMarket::Off | player::OffMarket::Nothing => {}
+        }
+        Ok(())
+    }
+
+    /// [confirmed: F333 item 2, `0AB9:B271`] the player's tactics open on the details.
+    fn own_tactics(&mut self) {
+        self.view = View::Details;
+        self.mode = Mode::OwnTactics;
+        self.message.clear();
+    }
+
+    /// [confirmed: F339] the eight items: the arrows, Return on one that can be chosen, and the letters of the first seven.
+    fn player_key(&mut self, key: Key) -> Result<(), String> {
+        let row = self.cursor;
+        let mut upwards = true;
+        let chosen = match key {
+            Key::Up | Key::Left => {
+                self.item = (self.item + 6) % 8 + 1;
+                return Ok(());
+            }
+            Key::Down | Key::Right => {
+                self.item = self.item % 8 + 1;
+                return Ok(());
+            }
+            Key::Home | Key::PageUp => {
+                self.item = 1;
+                return Ok(());
+            }
+            Key::End | Key::PageDown => {
+                self.item = 8;
+                return Ok(());
+            }
+            Key::Escape => 8,
+            Key::Enter => self.item,
+            // `r` moves him one way, `R` the other
+            Key::Char(letter) => {
+                upwards = letter != 'R';
+                match "rcsutnf".find(letter.to_ascii_lowercase()) {
+                    Some(k) => k + 1,
+                    None => return Ok(()),
+                }
+            }
+            _ => return Ok(()),
+        };
+        if key != Key::Escape {
+            self.item = chosen;
+        }
+        let id = self.player_at(row);
+        if chosen < 8 && !player_screen::choices(&self.machine.world, id)[chosen - 1] {
+            return Ok(());
+        }
+        match chosen {
+            1 => {
+                if !player::reposition(&mut self.machine.world, row, upwards) {
+                    self.say("Goalkeepers cannot be repositioned : hit any key");
+                }
+            }
+            2 => {
+                player::club_position(&mut self.machine.world, row);
+            }
+            3 => self.ask_sale(row),
+            4 => self.take_off_market(row)?,
+            5 => self.own_tactics(),
+            6 => self.open_contract(row)?,
+            // the screen ends with the release, whatever is answered
+            7 => {
+                self.on_player = false;
+                self.ask_release(row)?;
+            }
+            _ => {
+                self.on_player = false;
+                self.back();
+            }
+        }
+        Ok(())
+    }
+
     /// [confirmed: F254] the cursor moves over the twenty rows; Left and Right do nothing. [designed] the ends stop.
     fn move_bar(&mut self, key: Key) {
         self.cursor = match key {
@@ -471,10 +593,27 @@ impl SquadScreen {
         let under = self.player_at(self.cursor);
         player_panel::draw(&mut page, &self.exe, &self.machine.world, under, self.view)?;
         page.stored(&self.exe, 0x4924)?;
+        if self.mode == Mode::OwnTactics {
+            player_panel::draw(&mut page, &self.exe, &self.machine.world, under, self.view)?;
+            page.stored(&self.exe, 0x176C)?;
+            page.stored(&self.exe, 0x145E)?;
+            page.paint(13 + self.own_row, 2, 35, 0x70);
+            return Some(page);
+        }
         if let Mode::Picked(row) = self.mode {
             page.paint(screen_row(row), 59, 14, 0x8F);
         }
         page.paint(screen_row(self.cursor), 59, 14, 0x70);
+        if self.on_player && self.contract.is_none() {
+            player_screen::draw(
+                &mut page,
+                &self.exe,
+                &self.machine.world,
+                under,
+                self.view,
+                self.item,
+            )?;
+        }
         if let Some(contract) = &self.contract {
             let (offer, field) = contract.dialog.contract()?;
             let end = match self.mode {

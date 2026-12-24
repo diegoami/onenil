@@ -3,7 +3,8 @@
 `0AB9:95B3` (the details `8D6F` or the skills `1B55:478C`) runs whole as machine code from archaeology's committed
 listings (its T629 harness, nothing stubbed), on the regions of the player's own save and league file, which
 `desktop/faithful/tests/t202_panel.rs` dumps (`ONENIL_T202_DUMP=<dir>`). The record holds each case's patches and the
-digest of the cells of the columns 1 to 54, rows 1 to 24 (code and attribute): no original byte.
+digest of the cells of the columns 1 to 54, rows 1 to 24 (code and attribute), and of the whole screen of one player
+(`0AB9:C4CD`) with the bar on a declared item: no original byte.
 
     python3 tools/t202_panel_record.py --arch <archaeology checkout> --dump <dir> records/T202/panel-r0001.json
 """
@@ -86,7 +87,19 @@ def main():
             screen = bytes(machine.uc.mem_read(BACK[1] * 16, 4000))
             cells = b''.join(screen[160 * r:160 * r + 108] for r in range(24))
             digests.append(hashlib.sha256(cells).hexdigest()[:16])
-        rows.append({'player': player, 'patch': patch, 'details': digests[0], 'skills': digests[1]})
+        # the screen of one player (`0AB9:C4CD`, called `push cs; call`: a far frame), at its first key read, the bar on the item the case gives
+        item = 1 + len(rows) % 8
+        ds = bytearray(base)
+        ds[0x0CD4] = item
+        patches = [(seg * 16, bytes(regions[name])) for name, (_, seg) in REGIONS.items()]
+        patches += [(BACK[1] * 16, bytes(4000)), (0x5D00 * 16, bytes(4000))]
+        done = machine.run('0AB9:C4CD', [player], bytes(ds), blank, [], patches=patches)
+        if not done['shots']:
+            sys.exit(f'player {player}: the screen read no key')
+        screen = done['shots'][0]['screen']
+        digests.append(hashlib.sha256(screen[:4000]).hexdigest()[:16])
+        rows.append({'player': player, 'patch': patch, 'details': digests[0], 'skills': digests[1],
+                     'item': item, 'screen': digests[2]})
     commit = subprocess.check_output(['git', '-C', str(args.arch), 'rev-parse', 'HEAD'], text=True).strip()
     head = {'schema': 'onenil/t202-panel/1', 'archaeology': commit, 'seed': 202}
     lines = ',\n'.join(json.dumps(row, separators=(',', ':')) for row in rows)

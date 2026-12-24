@@ -253,6 +253,7 @@ impl Application {
             ),
         };
         let c = &self.controller;
+        let c_items = c.squad_items;
         let tactics = c.tactics_requested;
         let (row, menu, game) = (
             c.tactics_row,
@@ -260,6 +261,7 @@ impl Application {
             c.game_name.clone(),
         );
         self.controller.tactics_requested = false;
+        let items = c_items;
         match machine.and_then(|machine| {
             use crate::squad_screen::SquadScreen;
             if tactics {
@@ -268,7 +270,8 @@ impl Application {
                 SquadScreen::open(machine, exe)
             }
         }) {
-            Ok(squad) => {
+            Ok(mut squad) => {
+                (squad.item, squad.own_row) = items;
                 self.controller.squad_screen = Some(Box::new(squad));
                 self.controller.screen = Screen::Squad;
                 self.controller.message.clear();
@@ -293,6 +296,7 @@ impl Application {
             self.controller.tactics_row = squad.cursor;
             self.controller.club_view = 3;
         }
+        self.controller.squad_items = (squad.item, squad.own_row);
         let played = onenil_campaign::world::World::new(
             squad.machine.world.to_save_bytes(),
             world.league.clone(),

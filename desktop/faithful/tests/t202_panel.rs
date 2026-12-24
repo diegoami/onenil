@@ -8,6 +8,7 @@ use onenil_campaign::{
 use onenil_desktop::{
     original_screen::{character, Page},
     player_panel::{self, View},
+    player_screen,
 };
 use sha2::{Digest, Sha256};
 use std::sync::Arc;
@@ -29,6 +30,27 @@ fn region(name: &str) -> Region {
         "players15" => Region::Players15,
         other => panic!("{other}"),
     }
+}
+
+/// The world with a case's declared changes.
+fn patched(world: &GuestWorld, case: &serde_json::Value) -> GuestWorld {
+    let mut world = world.clone();
+    for patch in case["patch"].as_array().unwrap() {
+        let at = patch[1].as_u64().unwrap() as usize;
+        world.set_u8(
+            region(patch[0].as_str().unwrap()),
+            at,
+            patch[2].as_u64().unwrap() as u8,
+        );
+    }
+    world
+}
+
+fn hex(cells: &[u8]) -> String {
+    Sha256::digest(cells)[..8]
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
 }
 
 /// The dump the recorder runs the original on; written only when asked for.
@@ -71,15 +93,7 @@ fn the_panel_is_the_originals_cell_for_cell() {
     let cases = record["cases"].as_array().unwrap();
     for case in cases {
         let player = case["player"].as_u64().unwrap() as usize;
-        let mut world = world.clone();
-        for patch in case["patch"].as_array().unwrap() {
-            let at = patch[1].as_u64().unwrap() as usize;
-            world.set_u8(
-                region(patch[0].as_str().unwrap()),
-                at,
-                patch[2].as_u64().unwrap() as u8,
-            );
-        }
+        let world = patched(&world, case);
         for (view, key) in [(View::Details, "details"), (View::Skills, "skills")] {
             let mut page = Page::default();
             player_panel::draw(&mut page, &exe, &world, player, view).expect("a panel");
@@ -90,10 +104,7 @@ fn the_panel_is_the_originals_cell_for_cell() {
                     cells.extend([code, attribute]);
                 }
             }
-            let got: String = Sha256::digest(&cells)[..8]
-                .iter()
-                .map(|b| format!("{b:02x}"))
-                .collect();
+            let got = hex(&cells);
             if got != case[key].as_str().unwrap() {
                 if wrong.is_empty() && std::env::var_os("ONENIL_T202_SHOW").is_some() {
                     for row in 1..=24 {
@@ -103,6 +114,28 @@ fn the_panel_is_the_originals_cell_for_cell() {
                 }
                 wrong.push(format!("{player} {key} {}", case["patch"]));
             }
+        }
+    }
+    for case in cases {
+        let player = case["player"].as_u64().unwrap() as usize;
+        // the screen of no player is never opened
+        if player == 0 {
+            continue;
+        }
+        let world = patched(&world, case);
+        let item = case["item"].as_u64().unwrap() as usize;
+        let mut page = Page::default();
+        player_screen::draw(&mut page, &exe, &world, player, View::Details, item)
+            .expect("a screen");
+        let cells: Vec<u8> = page.0.iter().flat_map(|&(code, at)| [code, at]).collect();
+        if hex(&cells) != case["screen"].as_str().unwrap() {
+            if wrong.is_empty() && std::env::var_os("ONENIL_T202_SHOW").is_some() {
+                for row in 1..=25 {
+                    let line: String = (1..=80).map(|c| character(page.at(row, c).0)).collect();
+                    println!("{line}|");
+                }
+            }
+            wrong.push(format!("{player} screen {item} {}", case["patch"]));
         }
     }
     assert!(

@@ -145,6 +145,8 @@ pub struct Controller {
     /// [designed:T202] the request is for the team's tactics, and the row they were left on (`DS:0BEE`)
     pub tactics_requested: bool,
     pub tactics_row: usize,
+    /// [designed:T202] the player screen's item (`DS:0CD4`) and his tactic in hand (`DS:0C74`)
+    pub squad_items: (usize, usize),
     pub squad_screen: Option<Box<crate::squad_screen::SquadScreen>>,
     pub load_requested: bool,
     /// [designed:T199] PLAY NEXT GAME asked in a world session; the application runs the native week.
@@ -240,6 +242,7 @@ impl Default for Controller {
             squad_requested: false,
             tactics_requested: false,
             tactics_row: 1,
+            squad_items: (1, 1),
             squad_screen: None,
             load_requested: false,
             play_week_requested: false,
