@@ -202,7 +202,7 @@ const SCREENS: [(usize, usize); 8] = [
     (0xDD60, 0x93000),
 ];
 const DS_LEN: usize = 0x10000;
-const CODE_BASE: u16 = 0xD79C;
+pub(super) const CODE_BASE: u16 = 0xD79C;
 /// [confirmed: F236, F419] `DS:F872`, the video state the start writes (`24BC:19ED`), read by the text output: it
 /// changes what is drawn, not what is computed (tried by hand with 0 and with 1: a shoot-out's draws and saved image
 /// are the same; no test holds this).

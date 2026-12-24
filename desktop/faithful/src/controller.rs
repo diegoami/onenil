@@ -84,8 +84,14 @@ pub enum Key {
     Y,
     N,
     Exhibition,
-    /// [confirmed: F672 §1] stop watching
+    /// [confirmed: F672 §1] `r`: stop watching; in a squad list, the positions one way
     R,
+    /// [confirmed: the listings `CE64`, `CE8F`] `R`, with shift: the positions the other way
+    ShiftR,
+    /// [confirmed: the listings `CBF0`, `E1C4`] hire a youth, sell, and print at the result screen
+    H,
+    S,
+    P,
     /// [confirmed: F634, F639] the tactics: in a match from the team screen, and from the main menu.
     T,
     /// [confirmed: F256] the letters of the cup screens (E is [`Key::Exhibition`]).
@@ -93,6 +99,35 @@ pub enum Key {
     F,
     U,
     C,
+}
+/// [designed: T253] The original's key for a key of the window, on the screens of a match: every one the engine names.
+fn match_key(key: Key) -> Option<onenil_season::watch::Key> {
+    use onenil_season::watch::Key as Match;
+    Some(match key {
+        Key::Escape => Match::Esc,
+        Key::Enter => Match::Return,
+        Key::Up => Match::Up,
+        Key::Down => Match::Down,
+        Key::Left => Match::Left,
+        Key::Right => Match::Right,
+        Key::Home => Match::Home,
+        Key::Space => Match::Space,
+        Key::Insert => Match::Ins,
+        Key::F9 => Match::F9,
+        Key::F10 => Match::F10,
+        Key::Y => Match::Y,
+        Key::N => Match::N,
+        Key::T => Match::T,
+        Key::R => Match::SmallR,
+        Key::ShiftR => Match::R,
+        Key::C => Match::C,
+        Key::F => Match::F,
+        Key::H => Match::H,
+        Key::S => Match::S,
+        Key::U => Match::U,
+        Key::P => Match::P,
+        _ => return None,
+    })
 }
 /// [designed:T78] Read-only interval bench selection state. The highlight and
 /// pending pick live here; the roster itself stays in the engine-owned snapshot.
@@ -1108,20 +1143,7 @@ impl Controller {
     fn route_key(&mut self, key: Key) {
         // [designed:T253] the week waits at the team screen: its keys are the original's
         if self.screen == Screen::TeamScreen {
-            use onenil_season::watch::Key as Match;
-            self.match_key = self.match_key.or(match key {
-                Key::Escape => Some(Match::Esc),
-                Key::Enter => Some(Match::Return),
-                Key::Up => Some(Match::Up),
-                Key::Down => Some(Match::Down),
-                Key::Left => Some(Match::Left),
-                Key::Right => Some(Match::Right),
-                Key::Home => Some(Match::Home),
-                Key::Space => Some(Match::Space),
-                Key::T => Some(Match::T),
-                Key::F9 => Some(Match::F9),
-                _ => None,
-            });
+            self.match_key = self.match_key.or_else(|| match_key(key));
             return;
         }
         // [designed:T202] the week waits for this box: its keys answer it and do nothing else
@@ -1153,9 +1175,11 @@ impl Controller {
                 if at == Some(At::Result)
                     && !matches!(key, Key::Left | Key::Right | Key::F7 | Key::F9 | Key::F10)
                 {
+                    // [confirmed: the listing `E1C4`] `P` leaves the screen standing
                     let pressed = match key {
                         Key::Enter => Match::Return,
                         Key::Space => Match::Space,
+                        Key::P => Match::P,
                         _ => Match::Esc,
                     };
                     if pressed == Match::Esc {
@@ -1166,21 +1190,7 @@ impl Controller {
                 }
                 if shown.shown == Shown::Play || at.is_some_and(|at| at != At::Result) {
                     let waits = at.is_some();
-                    let pressed = match key {
-                        Key::Escape => Some(Match::Esc),
-                        Key::Enter => Some(Match::Return),
-                        Key::Up => Some(Match::Up),
-                        Key::Down => Some(Match::Down),
-                        Key::Left => Some(Match::Left),
-                        Key::Right => Some(Match::Right),
-                        Key::Home => Some(Match::Home),
-                        Key::Space => Some(Match::Space),
-                        Key::T => Some(Match::T),
-                        // [confirmed: F672 §1] read at the polls in play
-                        Key::R => Some(Match::R),
-                        Key::F9 => Some(Match::F9),
-                        _ => None,
-                    };
+                    let pressed = match_key(key);
                     match (key, pressed) {
                         (Key::End, _) if !waits => {
                             shown.leave();
