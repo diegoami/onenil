@@ -12,8 +12,8 @@ archaeology's set A (ENGLAND 1994/95, Arsenal, the default manager, ENGLAND) und
 Each box of a week is answered with the headless week's reply (owner O10-O13). After every week the game is saved with F7
 and the file's digest is set beside the expected image of that week where there is one: the original's (`records/T182` and
 `records/T193`, Watch off, and past them `records/T204/original-weeks-r0001.json`, the weeks 37 to 126 of one career of
-archaeology's F687; `records/T212`, the new game) or the native career's (`records/T210/career-r0003.jsonl`, Watch
-on, of which the original witnessed weeks 1 to 9). A week that differs is listed, and the run goes on. The record holds
+archaeology's F687; `records/T212`, the new game) or the native career's (`records/T210/career-r0004.jsonl`, Watch
+on, of which the original witnessed weeks 1 to 9 and 18). A week that differs is listed, and the run goes on. The record holds
 keys, weeks, screens and digests only; screenshots go to `--shots`, outside git (rule 14).
 
 With `--work DIR` the game is played there and each week is appended to `DIR/progress.jsonl` as it ends. A run that stops
@@ -52,7 +52,7 @@ if a.new_game:
         if row['set'] == 'A':
             ORACLE[row['week']] = row['original_image_sha256']
 elif a.watch:
-    for line in (ROOT / 'records/T210/career-r0003.jsonl').read_text().splitlines():
+    for line in (ROOT / 'records/T210/career-r0004.jsonl').read_text().splitlines():
         row = json.loads(line)
         ORACLE[row['week']] = row['image_sha256']
 else:
@@ -105,11 +105,12 @@ def title(w):
 # run of the original in records/T210/weeks-r0001.jsonl)
 if a.watch:
     ran = {}
-    for line in (ROOT / 'records/T210/weeks-r0001.jsonl').read_text().splitlines():
-        row = json.loads(line)
-        if isinstance(row.get('week'), int) and str(row.get('watch')) == '1':
-            ran[row['week']] = (row.get('original') or {}).get('image_sha256')
-    SOURCE = {week: 'original' if ran.get(week) == digest else 'native' for week, digest in ORACLE.items()}
+    for name in ('weeks-r0001', 'weeks-r0002', 'weeks-r0003'):
+        for line in (ROOT / f'records/T210/{name}.jsonl').read_text().splitlines():
+            row = json.loads(line)
+            if isinstance(row.get('week'), int) and str(row.get('watch')) == '1':
+                ran.setdefault(row['week'], set()).add((row.get('original') or {}).get('image_sha256'))
+    SOURCE = {week: 'original' if digest in ran.get(week, ()) else 'native' for week, digest in ORACLE.items()}
 else:
     SOURCE = {week: 'original' for week in ORACLE}
 
@@ -203,7 +204,7 @@ ANSWERS = {'Contract': 'Return', 'Offer': 'n', 'Job': 'n', 'TenWeeks': 'n', 'Kee
 # [designed: owner O15] the exchanges the watched career declares where the line-up O8 leaves is still refused
 PICKS = {}
 if a.watch:
-    for line in (ROOT / 'records/T210/career-r0003.jsonl').read_text().splitlines():
+    for line in (ROOT / 'records/T210/career-r0004.jsonl').read_text().splitlines():
         row = json.loads(line)
         pick = row.get('declared_pick')
         if pick:
@@ -402,7 +403,7 @@ with tempfile.TemporaryDirectory(prefix='onenil-t204-') as scratch:
         if week == 1 and not a.new_game:
             # the first image set beside both settings' rows: the other setting's means the run is not what was asked
             rows = {'off': json.loads((ROOT / 'records/T182/weeks-r0001.json').read_text())['weeks'][0]['oracle_image_sha256'],
-                    'on': json.loads((ROOT / 'records/T210/career-r0003.jsonl').read_text().splitlines()[0])['image_sha256']}
+                    'on': json.loads((ROOT / 'records/T210/career-r0004.jsonl').read_text().splitlines()[0])['image_sha256']}
             print('week 1 image', digest[:8], '; Watch off row', rows['off'][:8], '; Watch on row', rows['on'][:8])
             assert digest != rows['off' if a.watch else 'on'], 'week 1 is the other Watch setting\'s image'
         weeks.append(dict(week=week, screens=seen, sha256=digest, expected_sha256=want, expected_from=SOURCE.get(week),
