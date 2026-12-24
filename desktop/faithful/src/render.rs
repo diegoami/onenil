@@ -1669,6 +1669,15 @@ impl Renderer {
             // drawn above from the player's own files
             Screen::CupResults => self.text(0, 24, "Cup results: Esc.", TEXT, GROUND, 80),
             Screen::CupDraw => self.text(0, 24, "Cup results: a key goes on.", TEXT, GROUND, 80),
+            // [designed:T202] the week's box as plain lines
+            Screen::Asked => {
+                self.rect(0, 0, 80, 25, GROUND);
+                if let Some(dialog) = c.asked.as_ref() {
+                    for (row, line) in dialog.lines().iter().enumerate() {
+                        self.text(4, 8 + row, line, TEXT, GROUND, 74);
+                    }
+                }
+            }
             // drawn above from the player's own files
             Screen::Watched => {
                 self.text(0, 24, "Watched match: Return to go on.", TEXT, GROUND, 80)

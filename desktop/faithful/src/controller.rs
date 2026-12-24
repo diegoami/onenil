@@ -28,6 +28,8 @@ pub enum Screen {
     WeekStatement,
     CupResults,
     CupDraw,
+    /// [designed:T202] A question of the week being played.
+    Asked,
     Pitch,
     History,
     Bench,
@@ -131,6 +133,9 @@ pub struct Controller {
     /// [designed:T203] The season's screens and the answers the next week takes.
     pub season: crate::history::Season,
     pub week_answers: Vec<u8>,
+    /// [designed:T202] The question on the screen, and the reply its keys have made, for the week to take.
+    pub asked: Option<crate::asking::Dialog>,
+    pub reply: Option<onenil_season::ask::Reply>,
     /// [designed:T203] The past season's file is wanted (the list's cursor); and, while one is viewed, the game set aside.
     pub past_requested: Option<usize>,
     pub live: Option<Box<onenil_campaign::Campaign>>,
@@ -212,6 +217,8 @@ impl Default for Controller {
             drawn_world: None,
             season: Default::default(),
             week_answers: Vec::new(),
+            asked: None,
+            reply: None,
             past_requested: None,
             live: None,
             watched: None,
@@ -913,6 +920,13 @@ impl Controller {
         }
     }
     fn route_key(&mut self, key: Key) {
+        // [designed:T202] the week waits for this box: its keys answer it and do nothing else
+        if self.screen == Screen::Asked {
+            if self.reply.is_none() {
+                self.reply = self.asked.as_mut().and_then(|dialog| dialog.key(key));
+            }
+            return;
+        }
         // [confirmed: W033] "hit any key" dismisses the notice; it does not also
         // act on the menu underneath.
         if self.notice {
@@ -1340,6 +1354,8 @@ impl Controller {
             Screen::WeekNews => {}
             // handled above
             Screen::CupDraw => {}
+            // answered above
+            Screen::Asked => {}
             // [confirmed: F228 item 4, F558 item 1] the keys move the list; Esc leaves. Return would toggle the watch
             // tick in the game, which this build does not do.
             Screen::WeekFixtures => {
