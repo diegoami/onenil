@@ -16,7 +16,7 @@ pub type Cell = (u8, u8);
 pub const COLUMNS: usize = 80;
 pub const ROWS: usize = 25;
 
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Page(pub Vec<Cell>);
 
 impl Default for Page {
