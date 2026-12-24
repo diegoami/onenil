@@ -236,6 +236,14 @@ pub fn fresh_pitch(ds: &mut [u8]) {
     }
 }
 
+/// [confirmed: the listing `0AB9:7E12`-`7E21`] At half time the pitch's page `[DS:DD58]` is copied to `[DS:DD60]`, which
+/// the team screen `D5D6(0)` copies back over the pitch as it is left (`D8DD`-`D8F3`).
+pub fn save_pitch(ds: &mut [u8]) {
+    if ds.len() >= DS_LEN + SCREENS_LEN {
+        ds.copy_within(DS_LEN..DS_LEN + PAGE_LEN, DS_LEN + 3 * PAGE_LEN);
+    }
+}
+
 /// Whether the run takes the screen pages `ds` carries, or starts on a fresh pitch.
 ///
 /// [confirmed: archaeology F638 §1, `0AB9:DA41`] a shoot-out (`8434`) draws the pitch again, and [confirmed: F278 item 5,

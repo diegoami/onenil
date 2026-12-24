@@ -240,7 +240,12 @@ fn the_team_screen_in_play_leaves_the_match_alone_unless_a_tactic_changes() {
 
 /// Week 1 with a substitution asked for on the squad screen at poll 100, `answer` at the first notice and then `swap`'s
 /// keys: the draws, the club's twenty squad words and the notices offered.
-fn substitution(dir: &Path, answer: Option<Key>, swap: &[Key]) -> (usize, Vec<u16>, usize) {
+fn substitution(
+    dir: &Path,
+    answer: Option<Key>,
+    swap: &[Key],
+    half_time: Option<Key>,
+) -> (usize, Vec<u16>, usize) {
     use Key::{Esc, Return, Space};
     let save = std::fs::read(dir.join("SAVE1.1-0")).unwrap();
     let league = League::load(dir.join("ENGL-95.DAT")).unwrap();
@@ -266,7 +271,8 @@ fn substitution(dir: &Path, answer: Option<Key>, swap: &[Key]) -> (usize, Vec<u1
                 *n += 1;
                 answer.filter(|_| *n == 1)
             }
-            At::Order | At::Interval | At::PreMatch => None,
+            At::Interval => half_time,
+            At::Order | At::PreMatch => None,
         },
         || m.advance(&mut rng, &Inputs::default()),
     )
@@ -289,16 +295,16 @@ fn a_substitution_is_asked_for_offered_at_a_stoppage_and_made() {
     };
     let dir = root.join("One-Nil96");
     use Key::{Down, Esc, Return, Space};
-    let (draws, squad, offered) = substitution(&dir, None, &[]);
+    let (draws, squad, offered) = substitution(&dir, None, &[], None);
     assert_eq!(draws, 176_134);
     assert!(offered > 1, "offered again at each stoppage");
-    let (same, unchanged, _) = substitution(&dir, Some(Esc), &[]);
+    let (same, unchanged, _) = substitution(&dir, Some(Esc), &[], None);
     assert_eq!((same, &unchanged), (draws, &squad));
     // Space, ten Downs, Return, Down, Return: places 11 and 12
     let mut swap = vec![Space];
     swap.extend([Down; 10]);
     swap.extend([Return, Down, Return, Esc, Return]);
-    let (other, after, offered) = substitution(&dir, Some(Return), &swap);
+    let (other, after, offered) = substitution(&dir, Some(Return), &swap, None);
     assert_eq!(offered, 1, "made, so not offered again");
     assert_ne!(other, draws);
     assert_ne!(after[..11], squad[..11]);
@@ -306,6 +312,16 @@ fn a_substitution_is_asked_for_offered_at_a_stoppage_and_made() {
         after[..11].contains(&squad[11]),
         "the first substitute came on"
     );
+    // [confirmed: the listing `7E12`-`7E21`, `D8DD`-`D8F3`; archaeology `runs/T661` (the original opens the screen at
+    // half time)] after the substitution, the half-time screen opened and left changes nothing
+    for open in [Return, Key::F9] {
+        let swap_and_open = match open {
+            Return => swap.clone(),
+            _ => [swap.clone(), vec![Return]].concat(),
+        };
+        let (opened, side, _) = substitution(&dir, Some(Return), &swap_and_open, Some(open));
+        assert_eq!((opened, side), (other, after.clone()), "{open:?}");
+    }
 }
 
 /// [confirmed: archaeology F636 §3] Half time: left alone the week is unchanged; opened and left too; a tactic changed
