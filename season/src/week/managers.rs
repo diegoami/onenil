@@ -20,7 +20,8 @@
 //!
 //! [derived: archaeology `runtime/emul/match.py`, the week oracles press `n` at every `(Y/N)` question; O11 is the same key for
 //! the transfer question] The headless week answers **N** to the job offer's question (`01EF:3A21`): the byte clears. A yes is
-//! the move `01EF:38C0` (F255), not ported: it belongs to the shell. [designed: owner O12] a headless week answers N. The announcement `39F7` and the window are screens.
+//! the move `01EF:38C0` (F255; `menu::job::take_job`, T257). [designed: owner O12] a headless week answers N. The announcement
+//! `39F7` and the window are screens.
 use super::finance;
 use crate::{GameRng, Inputs, Unported};
 use onenil_campaign::guest::{GuestWorld, LeagueRegion, Region};
@@ -236,14 +237,15 @@ pub fn jobs(world: &mut GuestWorld, rng: &mut GameRng) -> Result<(), Unported> {
     let n = usize::from(world.u8(Region::State, 3)).min(2);
     for i in 1..=n {
         if world.u8(Region::State, 0x18 + i) != 0 {
-            // the question `3A21`: N in the headless week; a yes is the move `38C0`, not ported
+            // the question `3A21`: N in the headless week; a yes is the move `38C0`
+            let club = world.u8(Region::State, 0x18 + i);
             let question = crate::ask::Question::Job {
                 manager: i as u8,
-                club: world.u8(Region::State, 0x18 + i),
+                club,
             };
             // [confirmed: F625] only `Y` and `N` answer it: Escape and Return are ignored
             if crate::ask::yes_or_no(question, false, world) {
-                return Err(Unported("01EF:38C0"));
+                crate::menu::job::take_job(world, rng, i, club)?;
             }
             world.set_u8(Region::State, 0x18 + i, 0);
             continue;
