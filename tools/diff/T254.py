@@ -15,6 +15,8 @@ import random
 import sys
 from pathlib import Path
 
+import traps  # the shared trap helper (tools/diff/traps.py)
+
 TASK = "T254"
 RULE = "week::stadium"
 MUTATION = ("season/src/week/stadium.rs", "cash.wrapping_sub(PRICE) <= limit", "cash.wrapping_sub(PRICE) < limit")
@@ -43,6 +45,12 @@ STUBS = {
     "blit": (0x26C9, 0x0A12, b"\xca\x0a\x00"),
 }
 PARTS = {0x1B55: (5, 6), 0x26C9: (2,), 0x232A: (2,), 0x24BC: (1,)}
+
+
+def trap_addresses(root):
+    """The return address this spec halts on, the far one the harness pushes (`F000:0`); `tools/test_diff_traps.py` checks it
+    against the listing."""
+    return [traps.far(root)]
 
 
 def states(n, seed):
