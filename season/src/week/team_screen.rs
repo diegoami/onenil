@@ -3,7 +3,7 @@
 //! `D5D6(arg)`: (with `arg` non-zero a screen copy, not modelled) `164F()`; the menu: the side is that of `D6E6` when it is a human's club, else that of `D6E4`, else side 1; `9702(club, 0)` draws the club's panel, the third view of
 //! `345A`, whose state writes are the four averages `DS:D1D4 .. D1DA` (`311E`) and the ratings `DS:D676 + 4 k` (`321F`, `50EB(club, 1, 0)`, the outfield ratings shifted by 2 and each capped at 0x100); Return with the selection 3 leaves;
 //! `D29E()` must accept the two human line-ups; `DS:D18` := 1; `164F()` again (a pick that must be renewed is then chosen by `B6BD`, `team_setup`).
-//! Any other key path, another view (`DS:0D90`) and a refused line-up stop with `Unported`: they need the player.
+//! Any other key path and a refused line-up stop with `Unported`: they need the player.
 use crate::week::computer_team::hardness;
 use crate::week::eligibility::cannot_play;
 use crate::week::headless::rate_side;
@@ -133,12 +133,17 @@ pub fn team_screen(world: &mut GuestWorld, ds: &mut [u8]) -> Result<(), Unported
     if club == 0 || club > 176 {
         return Err(Unported("0AB9:D5D6 (no club)"));
     }
-    // `9702(club, 0)` -> `345A`: the panel's view; only the third is read (F225)
-    if ds[0x0D90] != 3 {
-        return Err(Unported("1B55:345A (view 1 or 2)"));
+    // [confirmed: the listing `1B55:345A`: the view `DS:0D90` picks the panel; F225] only the third, the team's, computes
+    // the averages and ratings; the player's and the staff's (left so by a change of information) only draw
+    match ds[0x0D90] {
+        1 | 2 => {}
+        3 => {
+            averages(world, ds, usize::from(club));
+            ratings(world, ds, club)?;
+        }
+        // no screen of the original sets another view
+        _ => return Err(Unported("1B55:345A (no panel view)")),
     }
-    averages(world, ds, usize::from(club));
-    ratings(world, ds, club)?;
     if !lineups_accepted(world, ds) {
         return Err(Unported("0AB9:D29E (a refused line-up asks the player)"));
     }
