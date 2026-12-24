@@ -123,6 +123,13 @@ pub fn diff(input: &str) -> Option<String> {
             player::team_tactic(&mut w, next()? as u8);
             7
         }
+        // the staff list: the kind and the entry before its group
+        5 => {
+            let (kind, base) = (next()? as usize, next()? as u16);
+            let list = staff::list_with(&w, kind, base);
+            let bytes: Vec<u8> = list.iter().flat_map(|w| w.to_le_bytes()).collect();
+            return Some(format!("8 {} {}", list.len(), fnv(&bytes)));
+        }
         _ => return None,
     };
     let sums: Vec<String> = regions[..7]

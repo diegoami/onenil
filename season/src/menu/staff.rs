@@ -16,6 +16,36 @@ pub enum Staff {
     Sacked,
 }
 
+/// [confirmed: F471 item 3, `01EF:2EFA`] the browser's list of one kind of staff (`DS:027F`: 1 assistants, 2 physios,
+/// 3 scouts): the clubs' own, the club ranked first (byte `+0x33`) first, then the free entries of the kind's group in
+/// order. It is built again after every hire and sack. `None` without the player's `1-0.EXE`.
+pub fn list(world: &GuestWorld, kind: usize) -> Option<Vec<u16>> {
+    let windows = awards::Tables::from_world(world)?.windows;
+    Some(list_with(world, kind, windows.get(kind)?.wrapping_sub(1)))
+}
+
+/// [`list`] with the entry before the kind's group (`DS:027E + 2 kind`) given.
+pub(super) fn list_with(world: &GuestWorld, kind: usize, base: u16) -> Vec<u16> {
+    // the club of each rank; a rank nobody has holds 0, and of two with one rank the higher number stands
+    let mut ranked = [0u8; 256];
+    for club in 1..=176u8 {
+        let rank = world.u8(Region::Clubs62, 62 * (usize::from(club) - 1) + 0x33);
+        ranked[usize::from(rank)] = club;
+    }
+    let mut out: Vec<u16> = (1..=176)
+        .filter_map(|rank| {
+            let club = usize::from(ranked[rank]);
+            (club != 0).then(|| awards::word(world, club, kind) as u16)
+        })
+        .filter(|&w| w != 0)
+        .collect();
+    out.extend(
+        (base + 1..=base + 200).filter(|&j| world.u8(Region::Dcc8, 4 * usize::from(j)) == 0),
+    );
+    out.truncate(400);
+    out
+}
+
 /// [confirmed: F523 item 4] whether Return on `id` offers to sack (he or she works for the manager's club) or to hire.
 pub fn is_own(world: &GuestWorld, id: usize) -> bool {
     turn(world).is_some_and(|(_, club)| id != 0 && world.u8(Region::Dcc8, 4 * id) == club)
