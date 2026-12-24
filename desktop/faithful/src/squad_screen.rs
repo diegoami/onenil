@@ -808,7 +808,7 @@ pub(crate) fn screen_row(k: usize) -> usize {
 }
 
 /// [confirmed: F624 §2.1, `1B55:1FF1`, `724A`] the list in the columns 58 to 74: the stored frame, each player's initial
-/// and surname in the colour of his state or position, and his position's letter.
+/// and surname in the colour of his state or position, and his position's letter (column 74, as the original's routine draws it).
 pub(crate) fn list_column(
     page: &mut Page,
     exe: &Exe,
@@ -843,7 +843,7 @@ pub(crate) fn list_column(
             .collect();
         page.print(row, 62, &surname, colour);
         // [confirmed: F690] the letter keeps the position's colour: only the name is marked
-        page.print(row, 73, exe.ds(0x8716 + role, 1)?, position);
+        page.print(row, 74, exe.ds(0x8716 + role, 1)?, position);
     }
     Some(())
 }

@@ -54,6 +54,8 @@ pub enum Screen {
     Market,
     /// [designed:T260] A loaded game's staff browser (`staff_screen.rs`).
     Hiring,
+    /// [designed:T260] A loaded game's other teams (`teams_screen.rs`).
+    Teams,
     /// [designed:T209] A new game's prompts (`new_game.rs`).
     NewGame,
     Quit,
@@ -198,6 +200,10 @@ pub struct Controller {
     pub staff_requested: bool,
     pub staff_at: (usize, crate::market_screen::Place),
     pub staff_screen: Option<Box<crate::staff_screen::StaffScreen>>,
+    /// [designed:T260] the other teams' browser, and the squad's bar and panel as last left (`DS:037E`, `9A2A`)
+    pub teams_requested: bool,
+    pub teams_at: (usize, crate::player_panel::View),
+    pub teams_screen: Option<Box<crate::teams_screen::TeamsScreen>>,
     pub market_screen: Option<Box<crate::market_screen::MarketScreen>>,
     pub load_requested: bool,
     /// [designed:T199] PLAY NEXT GAME asked in a world session; the application runs the native week.
@@ -307,6 +313,9 @@ impl Default for Controller {
             staff_requested: false,
             staff_at: (1, crate::market_screen::Place::default()),
             staff_screen: None,
+            teams_requested: false,
+            teams_at: (1, crate::player_panel::View::Details),
+            teams_screen: None,
             market_screen: None,
             load_requested: false,
             play_week_requested: false,
@@ -1208,6 +1217,10 @@ impl Controller {
             self.staff_key(key);
             return;
         }
+        if self.screen == Screen::Teams {
+            self.teams_key(key);
+            return;
+        }
         if self.screen == Screen::Squad {
             self.squad_key(key);
             return;
@@ -1221,7 +1234,7 @@ impl Controller {
             // [confirmed: W001] Y loads the saved game; [confirmed: W002] N continues
             // to new-game setup, which this rebuild does not implement. The
             // original's invalid-key behaviour is unvisited, so other keys are ignored.
-            Screen::NewGame | Screen::Squad | Screen::Market | Screen::Hiring => {}
+            Screen::NewGame | Screen::Squad | Screen::Market | Screen::Hiring | Screen::Teams => {}
             Screen::Startup => match key {
                 Key::Y => self.startup_load_requested = true,
                 Key::N => self.startup_new_requested = true,
@@ -1335,6 +1348,14 @@ impl Controller {
                         && self.menu == 3 =>
                 {
                     self.market_requested = true;
+                }
+                // [confirmed: F682] Other teams
+                Key::Enter
+                    if self.editor.campaign.is_original_world()
+                        && self.original.is_some()
+                        && self.menu == 14 =>
+                {
+                    self.teams_requested = true;
                 }
                 // [confirmed: F523, F682] New staff
                 Key::Enter
@@ -2047,6 +2068,23 @@ impl Controller {
         (self.screen == Screen::NewGame && self.new_game.as_ref().is_some_and(|game| game.typing()))
             || self.screen == Screen::Squad
             || self.screen == Screen::Hiring
+            || self.screen == Screen::Teams
+    }
+
+    /// [designed:T260] A key of the other teams' browser.
+    fn teams_key(&mut self, key: Key) {
+        let Some(teams) = self.teams_screen.as_mut() else {
+            self.screen = Screen::Main;
+            return;
+        };
+        match teams.key(key) {
+            Ok(false) => {}
+            Ok(true) => self.screen = Screen::Main,
+            Err(e) => {
+                self.message = e;
+                self.screen = Screen::Main;
+            }
+        }
     }
 
     /// [designed:T260] A key of the staff browser; leaving it, the application takes the game back.
