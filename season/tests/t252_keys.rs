@@ -591,6 +591,7 @@ fn before_the_match(
     unfit: Option<usize>,
     before: Option<Key>,
     screen: &[Key],
+    rows: &Arc<Mutex<Vec<Vec<u8>>>>,
 ) -> (usize, Vec<u8>, Vec<u16>, usize) {
     let save = std::fs::read(dir.join("SAVE1.1-0")).unwrap();
     let league = League::load(dir.join("ENGL-95.DAT")).unwrap();
@@ -606,10 +607,15 @@ fn before_the_match(
     rng.attach_trace();
     let left = Arc::new(Mutex::new(screen.iter().copied().collect::<VecDeque<_>>()));
     let queue = left.clone();
+    let bottom = rows.clone();
     keys(
         move |point| match point.poll.at {
             At::PreMatch => before,
-            At::Screen => queue.lock().unwrap().pop_front(),
+            At::Screen => {
+                let page = onenil_season::watch::screen().unwrap();
+                bottom.lock().unwrap().push(page[160 * 24..].to_vec());
+                queue.lock().unwrap().pop_front()
+            }
             _ => None,
         },
         || m.advance(&mut rng, &Inputs::default()),
@@ -637,9 +643,10 @@ fn the_team_screen_before_kick_off_left_alone_changes_nothing() {
     };
     let dir = root.join("One-Nil96");
     for (watched, draws) in [(0, 23_006), (1, 176_134)] {
-        let none = before_the_match(&dir, watched, None, None, &[]);
+        let rows = Arc::default();
+        let none = before_the_match(&dir, watched, None, None, &[], &rows);
         assert_eq!(none.0, draws);
-        let opened = before_the_match(&dir, watched, None, Some(Key::F9), &[Key::Return]);
+        let opened = before_the_match(&dir, watched, None, Some(Key::F9), &[Key::Return], &rows);
         let differ: Vec<usize> = (0..none.1.len())
             .filter(|&i| none.1[i] != opened.1[i])
             .collect();
@@ -668,14 +675,26 @@ fn a_refused_line_up_waits_for_the_human_before_kick_off() {
     };
     let dir = root.join("One-Nil96");
     use Key::{Down, Esc, Return, Space, F9};
-    // the screen sorts the eleven, so the injured man of place 10 stands in place 11. PLAY GAME is refused and the
-    // screen stands; then Space, ten Downs to place 11, Return, five to place 16, Return, out and PLAY GAME
-    let mut screen = vec![Return, Space];
+    // the screen sorts the eleven, so the injured man of place 10 stands in place 11. PLAY GAME is refused: the reason
+    // is on the bottom row and takes a key, the screen stands; then Space, ten Downs to place 11, Return, five to place 16, Return, out and PLAY GAME
+    let mut screen = vec![Return, Space, Space];
     screen.extend([Down; 10]);
     screen.extend([Return]);
     screen.extend([Down; 5]);
     screen.extend([Return, Esc, Return]);
-    let picked = before_the_match(&dir, 0, Some(10), Some(F9), &screen);
+    let rows = Arc::default();
+    let picked = before_the_match(&dir, 0, Some(10), Some(F9), &screen, &rows);
+    // [confirmed: the listing `D258`, `06F2`, `06F6`] the message's row, then the menu's own again
+    let rows = rows.lock().unwrap();
+    let text = |row: &[u8]| (0..80).map(|k| char::from(row[2 * k])).collect::<String>();
+    assert_ne!(rows[1], rows[0]);
+    assert!(
+        text(&rows[1]).contains(" : hit any key"),
+        "{}",
+        text(&rows[1])
+    );
+    assert_eq!(page_digest(&rows[1]), "fdf79eabf1069889");
+    assert_eq!(rows[2], rows[0], "the row is put back");
     assert_eq!(picked.3, 0, "every key asked for");
     let shipped = std::fs::read(dir.join("SAVE1.1-0")).unwrap();
     let league = League::load(dir.join("ENGL-95.DAT")).unwrap();

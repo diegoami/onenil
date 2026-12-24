@@ -705,7 +705,7 @@ pub(super) fn continue_menu_key(c: &mut Cpu) -> Result<(), String> {
 
 /// [designed: T252] The wait of the team screen opened in play (`24BC:0C17`): a key the screen pushed back comes first
 /// (`24BC:0C1A`-`0C3B`), else the human's. A screen waits: with no key the match cannot go on.
-fn screen_key(c: &mut Cpu) -> Result<(), String> {
+pub(super) fn screen_wait(c: &mut Cpu) -> Result<(), String> {
     let ds = c.r[11];
     c.pc = (0x24BC, 0x0C1A);
     let held = c.read(ds, 0xDE8E, 16)?;
@@ -733,6 +733,11 @@ fn screen_key(c: &mut Cpu) -> Result<(), String> {
     c.pc = (0x24BC, 0x0C53);
     c.write(ds, 0xDE8A, 16, code)?;
     c.r[0] = code;
+    Ok(())
+}
+
+fn screen_key(c: &mut Cpu) -> Result<(), String> {
+    screen_wait(c)?;
     c.ret(true, 0)
 }
 
