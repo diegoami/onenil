@@ -106,3 +106,55 @@ fn the_recorded_visits_and_their_week_end_in_the_originals_images() {
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
+
+/// `runs/T662/staff-r0001.json`: each staff visit's keys give its image, and the week after its image.
+#[test]
+fn the_recorded_staff_visits_and_their_week_end_in_the_originals_images() {
+    let record: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../records/T260/staff-visits-r0001.json"
+        ))
+        .unwrap(),
+    )
+    .unwrap();
+    let digest = |bytes: &[u8]| -> String {
+        Sha256::digest(bytes)
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect()
+    };
+    let mut wrong = Vec::new();
+    for (name, visit) in record["visits"].as_object().unwrap() {
+        let Some((mut app, dir)) = shipped(&format!("staff-{name}")) else {
+            eprintln!("skipped: no originals");
+            return;
+        };
+        app.controller.menu = 5;
+        app.key(Key::Enter);
+        assert_eq!(app.controller.screen, Screen::Hiring, "{name}");
+        for code in visit["keys"].as_array().unwrap() {
+            app.key(match code.as_u64().unwrap() {
+                1 => Key::Escape,
+                2 => Key::Enter,
+                6 => Key::Down,
+                8 => Key::Right,
+                121 => Key::Char('y'),
+                other => panic!("{other}"),
+            });
+        }
+        assert_eq!(app.controller.screen, Screen::Main, "{name}");
+        let after = digest(app.controller.editor.campaign.world().unwrap().save_bytes());
+        week(&mut app);
+        app.key(Key::F7);
+        let played = digest(&std::fs::read(dir.join("SAVE1.1-0")).unwrap());
+        if after != visit["image"].as_str().unwrap() || played != visit["week"].as_str().unwrap() {
+            wrong.push(format!(
+                "{name}: {after:.8} {played:.8} {}",
+                app.controller.message
+            ));
+        }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
