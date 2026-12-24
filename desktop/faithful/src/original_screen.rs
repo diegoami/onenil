@@ -108,7 +108,7 @@ fn bytes(text: &str) -> Vec<u8> {
 
 /// [confirmed: `1B55:0EE3`, `0EA2`] a club's name field: fifteen dashes (`DS:0F10`) in attribute 9, then the name over them
 /// in the club's colour (`DS:A23C` by its level; 0xF for a human's club). Club 0 leaves the dashes.
-fn club_name(
+pub(crate) fn club_name(
     page: &mut Page,
     exe: &Exe,
     world: &World,
@@ -152,13 +152,13 @@ pub fn character(code: u8) -> char {
 }
 
 /// [confirmed: `26C9:0B53`] the length-prefixed string at `DS:at`.
-fn text(exe: &Exe, at: usize) -> Option<Vec<u8>> {
+pub(crate) fn text(exe: &Exe, at: usize) -> Option<Vec<u8>> {
     let length = usize::from(exe.ds(at, 1)?[0]);
     Some(exe.ds(at + 1, length)?.to_vec())
 }
 
 /// A string of the code segment `1B55` (the labels `1334` copies), read from the executable.
-fn code_text(exe: &Exe, offset: usize) -> Option<Vec<u8>> {
+pub(crate) fn code_text(exe: &Exe, offset: usize) -> Option<Vec<u8>> {
     let at = 0x1B550 + offset;
     let image = exe.image();
     let length = usize::from(*image.get(at)?);
@@ -333,7 +333,7 @@ fn club_view(page: &mut Page, exe: &Exe, world: &World, club: u8) -> Option<()> 
 }
 
 /// A league file holds every block the screens read; a shorter one is not drawn from.
-fn whole_league(world: &World) -> bool {
+pub(crate) fn whole_league(world: &World) -> bool {
     let data = world.league.bytes();
     data.get(4..6).is_some_and(|n| {
         let n = usize::from(u16::from_le_bytes([n[0], n[1]]));
@@ -498,10 +498,37 @@ fn match_line(
     home: u8,
     middle: usize,
 ) -> Option<()> {
+    let (away, status) = entry(world, home, week)?;
+    let goals = (status >> 4 > 1).then(|| score(world, home, week));
+    fields(page, exe, world, row, home, away, middle)?;
+    result(page, exe, world, row, middle, goals, (home, away), week)
+}
+
+/// A club's calendar entry of a week: its opponent and the venue and state byte.
+pub(crate) fn entry(world: &World, club: u8, week: u8) -> Option<(u8, u8)> {
+    let at = 174 * (usize::from(club).checked_sub(1)?) + 3 * (usize::from(week).checked_sub(1)?);
+    let entry = world.save_bytes()[Region::Clubs174.range()].get(at..at + 3)?;
+    Some((entry[1], entry[2]))
+}
+
+/// The goals of a club's match of a week: its own, then its opponent's (`DS:D7CE`, the two nibbles).
+pub(crate) fn score(world: &World, club: u8, week: u8) -> (u8, u8) {
+    let at = Region::Clubs58.offset() + 58 * (usize::from(club) - 1) + (usize::from(week) - 1);
+    let byte = world.save_bytes()[at];
+    (byte & 0xF, byte >> 4)
+}
+
+/// The two club fields of a match line with `v` between them.
+pub(crate) fn fields(
+    page: &mut Page,
+    exe: &Exe,
+    world: &World,
+    row: usize,
+    home: u8,
+    away: u8,
+    middle: usize,
+) -> Option<()> {
     let image = world.save_bytes();
-    let calendar = &image[Region::Clubs174.range()];
-    let at = |club: u8| 174 * (usize::from(club) - 1) + 3 * (usize::from(week) - 1);
-    let [_, away, status] = <[u8; 3]>::try_from(calendar.get(at(home)..at(home) + 3)?).ok()?;
     let dashes = text(exe, 0x0F10)?;
     let name = bytes(&world.club_name(home));
     right(page, row, middle - 3, &dashes, 9);
@@ -516,20 +543,45 @@ fn match_line(
     right(page, row, middle - 3, &name, colour);
     club_name(page, exe, world, away, row, middle + 5)?;
     page.print(row, middle + 1, b"v", 0x05);
-    let mut colour = 0x05;
-    if status >> 4 > 1 {
-        let score = image
-            [Region::Clubs58.offset() + 58 * (usize::from(home) - 1) + (usize::from(week) - 1)];
-        let (scored, conceded) = (score & 0xF, score >> 4);
-        colour = if scored == conceded {
-            6
-        } else {
-            exe.ds(0x0FE0 + usize::from(scored > conceded), 1)?[0]
-        };
-        right(page, row, middle, scored.to_string().as_bytes(), colour);
-        page.print(row, middle + 2, conceded.to_string().as_bytes(), colour);
-    }
-    let through = |club: u8| club != 0 && calendar.get(at(club) + 2).is_some_and(|b| b >> 4 == 8);
+    Some(())
+}
+
+/// [confirmed: `1B55:1542`] a score, its first number ending on `column` and its second from `column + 2`, in the colour
+/// of a draw or of the first side's win or loss. The colour is answered.
+pub(crate) fn goals_at(
+    page: &mut Page,
+    exe: &Exe,
+    row: usize,
+    column: usize,
+    (scored, conceded): (u8, u8),
+) -> Option<u8> {
+    let colour = if scored == conceded {
+        6
+    } else {
+        exe.ds(0x0FE0 + usize::from(scored > conceded), 1)?[0]
+    };
+    right(page, row, column, scored.to_string().as_bytes(), colour);
+    page.print(row, column + 2, conceded.to_string().as_bytes(), colour);
+    Some(colour)
+}
+
+/// The score of a match line, if there is one, and the tick of the side marked through in the week `tick`.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn result(
+    page: &mut Page,
+    exe: &Exe,
+    world: &World,
+    row: usize,
+    middle: usize,
+    goals: Option<(u8, u8)>,
+    (home, away): (u8, u8),
+    tick: u8,
+) -> Option<()> {
+    let colour = match goals {
+        Some(goals) => goals_at(page, exe, row, middle, goals)?,
+        None => 0x05,
+    };
+    let through = |club: u8| club != 0 && entry(world, club, tick).is_some_and(|e| e.1 >> 4 == 8);
     if through(home) {
         page.print(row, middle - 2, &[0xFB], colour);
     } else if through(away) {
@@ -594,32 +646,36 @@ pub fn league_table(exe: &Exe, world: &World, page: u8) -> Option<Page> {
         let line = world.league_row(club);
         let [hw, hd, hl] = line.home.map(u16::from);
         let [aw, ad, al] = line.away.map(u16::from);
-        let numbers = [
-            u16::from(line.played),
-            hw,
-            hd,
-            hl,
-            aw,
-            ad,
-            al,
-            line.goals_for,
-            line.goals_against,
-            u16::from(line.points),
-        ];
-        for (number, end) in numbers
-            .into_iter()
-            .zip([26, 31, 36, 41, 46, 51, 56, 62, 68, 74])
-        {
-            right(
-                &mut screen,
-                row,
-                end,
-                number.to_string().as_bytes(),
-                attribute,
-            );
-        }
+        table_numbers(
+            &mut screen,
+            row,
+            attribute,
+            [
+                u16::from(line.played),
+                hw,
+                hd,
+                hl,
+                aw,
+                ad,
+                al,
+                line.goals_for,
+                line.goals_against,
+                u16::from(line.points),
+            ],
+        );
     }
     Some(screen)
+}
+
+/// [confirmed: F642, F217, `01EF:44D1`] the ten numbers of a table's row, each ending on its column: played, the home and
+/// away wins, draws and losses, goals for and against, points.
+pub(crate) fn table_numbers(page: &mut Page, row: usize, attribute: u8, numbers: [u16; 10]) {
+    for (number, end) in numbers
+        .into_iter()
+        .zip([26, 31, 36, 41, 46, 51, 56, 62, 68, 74])
+    {
+        right(page, row, end, number.to_string().as_bytes(), attribute);
+    }
 }
 
 /// [confirmed: F643] what the statement prints: the club's name, the seventeen rows in the order eight of the left column

@@ -43,6 +43,7 @@ pub mod scene_fill;
 pub mod short_step;
 pub mod shown;
 pub mod squad_pass;
+pub mod stadium;
 pub mod staff_ratings;
 pub mod substitute;
 pub mod substitutions;
@@ -205,8 +206,16 @@ fn season_turn(
     rng: &mut GameRng,
     inputs: &Inputs,
 ) -> Result<Option<Vec<u8>>, Unported> {
+    // [designed: T202] an answer fixed beforehand stands; else the player is asked here, where the original asks
+    let mut said = inputs.clone();
+    if said.answers.is_empty() {
+        let question = crate::ask::Question::SaveSeason;
+        if crate::ask::yes_or_no(question, true, world) {
+            said.answers.push(b'y');
+        }
+    }
     // the file's name is the caller's (`seasonal_name`, from the game's own file name)
-    let seasonal = crate::season_end::history::seasonal_save(world, "", inputs).map(|f| f.bytes);
+    let seasonal = crate::season_end::history::seasonal_save(world, "", &said).map(|f| f.bytes);
     crate::season_end::clubs::run(world, rng, inputs)?;
     crate::season_end::head::run(world, rng, inputs)?;
     Ok(seasonal)
@@ -227,6 +236,7 @@ pub fn advance_with(
     matchday::run_with(world, rng, inputs, hooks)?;
     // the later steps call their stubs in the original's order once step 2 is ported
     league_round::run(world, rng, inputs)?;
+    report.cup_draw = league_round::cup_screens(world);
     cups::run(world, rng, inputs)?;
     // 4D08 (F523 item 8): a cup week draws its next round, any other week may run a European round
     european::run(world, rng, inputs)?;

@@ -1,0 +1,118 @@
+{
+ "task": "T250",
+ "producer": "4ed4b25a8e125f14fd5a3032535654c5b6243ee3",
+ "display": "Xvfb, XTest keys",
+ "source_save_sha256": "5540361e289346afc111e8847358aa0b292fd933f719d6795a3afcfbbfa4b47d",
+ "saved_after_week_4_sha256": "be9cc13481e44a9cfd420e983a608d9f8ccea82c755bda54cb5dac64650dc696",
+ "matches": [
+  {
+   "week": 41,
+   "steps": 134904,
+   "score": [
+    2,
+    4
+   ],
+   "clock": 0,
+   "lines": 1461
+  }
+ ],
+ "keys": [
+  "Right",
+  "Right",
+  "Right",
+  "Return",
+  "Return",
+  "Return",
+  "F7"
+ ],
+ "steps": [
+  {
+   "name": "loaded",
+   "screen": "Main",
+   "menu": 0,
+   "watch_match": true,
+   "message": "",
+   "week_index": 40,
+   "cash": -121098
+  },
+  {
+   "name": "week-41-kick-off",
+   "screen": "Watched",
+   "menu": 0,
+   "watch_match": true,
+   "message": "Week played, now week 41. Offers answered No; team unchanged. Saved.",
+   "week_index": 41,
+   "cash": 213474
+  },
+  {
+   "name": "week-41-full-time",
+   "screen": "Watched",
+   "menu": 0,
+   "watch_match": true,
+   "message": "Week played, now week 41. Offers answered No; team unchanged. Saved.",
+   "week_index": 41,
+   "cash": 213474
+  },
+  {
+   "name": "week-41-news",
+   "screen": "WeekNews",
+   "menu": 0,
+   "watch_match": true,
+   "message": "Week played, now week 41. Offers answered No; team unchanged. Saved.",
+   "week_index": 41,
+   "cash": 213474
+  },
+  {
+   "name": "week-41-menu",
+   "screen": "Main",
+   "menu": 0,
+   "watch_match": true,
+   "message": "Week played, now week 41. Offers answered No; team unchanged. Saved.",
+   "week_index": 41,
+   "cash": 213474
+  },
+  {
+   "name": "saved",
+   "screen": "Main",
+   "menu": 0,
+   "watch_match": true,
+   "message": "Game saved.",
+   "week_index": 41,
+   "cash": 213474
+  }
+ ],
+ "screenshots_outside_git": [
+  {
+   "name": "4-shoot-out-1",
+   "size": [
+    1440,
+    900
+   ],
+   "sha256": "ee5e4b7e091ff9b359c0e046e505c57f545d96917432f9a9e5cb36522b2bd485"
+  },
+  {
+   "name": "4-shoot-out-2",
+   "size": [
+    1440,
+    900
+   ],
+   "sha256": "e4a61f18b6a528344398132fd0c79a956809dfb0976294011e48ac125e14a680"
+  },
+  {
+   "name": "4-shoot-out-3",
+   "size": [
+    1440,
+    900
+   ],
+   "sha256": "6a99837bbf949801ad3a9eb3d5d87142422fa5b002869f3d517371171957d7eb"
+  },
+  {
+   "name": "3-week-41-full-time",
+   "size": [
+    1440,
+    900
+   ],
+   "sha256": "d1263c73d2ed29a2419b38c3394c510ab82597ec5e2bd5327e198dcf82d18c84"
+  }
+ ]
+}

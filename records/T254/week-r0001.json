@@ -1,0 +1,43 @@
+{
+ "pin": "0b8565b1b31432bd286cd6d908b0e7c960b02b8e",
+ "setting_after_sha256": "55a8a60bff2032ac496e5686c1a63edbf6b2355f4c1d24ca1f254af8bbfe0e56",
+ "source": "oracle/T254/src/SAVE1.1-0",
+ "source_sha256": "293dc3da285dc15540145d5aa879da4b63a1ec2723e6926a5b61b292cb4f35a4",
+ "start_state_sha256": "cf7eb2d04211ba883219dc2418b60410ff0fdd473eeb5d40698288414905779f",
+ "team_policy": null,
+ "watch": 0,
+ "weeks": [
+  {
+   "draws": 23006,
+   "image_sha256": "1ed7639806e1fb84b813735dc0e29554060f16f53bae79d41728276dd728cd76",
+   "seconds": 43,
+   "trace_sha256": "4c89d5707f427aca1c7db37b8d862a64ea2826a0fe75068d5f1d4b154c6a8de8",
+   "week": 1,
+   "week_byte": 1
+  },
+  {
+   "draws": 22554,
+   "image_sha256": "e05b4a60277c3db46ae81179ad32927e47b606f44d719f6c0568b7433fb9c244",
+   "seconds": 44,
+   "trace_sha256": "3db163a2c4ac2218441c7c967288bbbdb24f2e8bd07b90c6e7b35fa033846669",
+   "week": 2,
+   "week_byte": 2
+  },
+  {
+   "draws": 22643,
+   "image_sha256": "cb84833c091d63bf37fedec06951b07baba7b9ac0b4455936edb9e4abd65637c",
+   "seconds": 54,
+   "trace_sha256": "e5ec2dafac8d46c021b71b34557679aed28c8e4387adff3663dadcf04904c715",
+   "week": 3,
+   "week_byte": 3
+  },
+  {
+   "draws": 22695,
+   "image_sha256": "14d9319e3ffac774cb9f1a319d59311409276228e3d823a8819ce6e2b21e4fe9",
+   "seconds": 42,
+   "trace_sha256": "9804ee3c99818d3be074fb447c4b258be087d67c76c5d3e44c6ab36d435147d0",
+   "week": 4,
+   "week_byte": 4
+  }
+ ]
+}

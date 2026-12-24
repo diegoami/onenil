@@ -20,6 +20,8 @@ pub struct Figure {
     pub column: i8,
     pub code: u8,
     pub attribute: u8,
+    /// The slot, 1 to 22, of an outfield player, whose character the style may replace; 0 for anything else.
+    pub slot: u8,
 }
 
 /// [confirmed: F638 §1] what the view shows. Side 1 is the listed club (`DS:D6E6`, the upper name), side 0 the other.
@@ -37,10 +39,49 @@ pub struct View {
     pub lines: Vec<Line>,
     /// The game record's byte `+2`.
     pub speed: u8,
+    /// How outfield players show.
+    pub style: Style,
     /// The players, then the officials, in the order they are drawn.
     pub figures: Vec<Figure>,
     /// The ball, drawn only on a cell that shows the bare background.
     pub ball: Option<Figure>,
+}
+
+/// [confirmed: F638 §6.2; F647: these give the same match] how an outfield player shows: as the game drew him (the
+/// running figure in the shipped save), by the way his side attacks, by `H` or `A`, or by number.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Style {
+    Game,
+    Arrows,
+    Sides,
+    /// [designed: owner, 2026-11-08] original-style numbers, the window's first choice.
+    #[default]
+    Numbers,
+}
+
+impl Style {
+    const ORDER: [Style; 4] = [Style::Numbers, Style::Game, Style::Arrows, Style::Sides];
+    /// The next style, `step` places on (4 - 1 places back).
+    pub fn turned(self, step: usize) -> Style {
+        let at = Self::ORDER.iter().position(|&s| s == self).unwrap_or(0);
+        Self::ORDER[(at + step) % Self::ORDER.len()]
+    }
+}
+
+/// [confirmed: F638 §6.2, `02D7`] the character of an outfield figure in the style. Side 1 holds the slots below 12; the
+/// sides change ends once the clock is at the half's mark.
+fn character_of(exe: &Exe, view: &View, figure: &Figure) -> Option<u8> {
+    let side = u8::from(figure.slot < 12);
+    Some(match view.style {
+        _ if figure.slot == 0 => figure.code,
+        Style::Game => figure.code,
+        Style::Numbers => 0x2F + (figure.slot - 1) % 11,
+        Style::Sides => exe.ds(0x096C + usize::from(side), 1)?[0],
+        Style::Arrows => {
+            let first_half = u8::from(view.clock.is_none_or(|clock| clock > 45));
+            exe.ds(0x096E + usize::from(side != first_half), 1)?[0]
+        }
+    })
 }
 
 /// [confirmed: F638 §6.1] a position is off the pitch at (11, 0).
@@ -140,7 +181,8 @@ pub fn draw(exe: &Exe, view: &View) -> Option<Page> {
     let background = page.clone();
     for figure in &view.figures {
         if let Some((row, column)) = cell(figure) {
-            page.print(row, column, &[figure.code], figure.attribute);
+            let code = character_of(exe, view, figure)?;
+            page.print(row, column, &[code], figure.attribute);
         }
     }
     if let Some(ball) = &view.ball {

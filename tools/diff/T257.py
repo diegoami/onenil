@@ -21,6 +21,8 @@ import random
 import sys
 from pathlib import Path
 
+import traps  # the shared trap helper (tools/diff/traps.py)
+
 TASK = "T257"
 RULE = "menu"
 MUTATION = ("season/src/menu/squad.rs", ".wrapping_sub(1);\n    world.set_u8(Region::Clubs62, base + COUNT", ".wrapping_sub(2);\n    world.set_u8(Region::Clubs62, base + COUNT")
@@ -396,6 +398,16 @@ def market_state(rng):
     return [14, m, club, other, *patches(entries), *order, rng.randrange(2)]
 
 
+# the code segments whose routines are called near: a near return keeps the segment, so each needs a trap of its own
+NEAR_SEGMENTS = (0x0006, 0x01EF, 0x0AB9)
+
+
+def trap_addresses(root):
+    """The return addresses this spec halts on, as (segment, offset): the far one the harness pushes (`F000:0`) and one in
+    each segment it calls near; `tools/test_diff_traps.py` checks them against the listing."""
+    return [traps.far(root), *((seg, traps.near(root, seg)) for seg in NEAR_SEGMENTS)]
+
+
 def states(n, seed):
     rng = random.Random(seed)
     makers = (release_state, staff_state, visit_state, action_state, action_state, action_state, team_state, list_state, contract_state, contract_state,
@@ -421,6 +433,7 @@ class Machine:
         t256 = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(t256)
         self.x86, self.ds, self.ss = x86, t256.DS_SEG, t256.SS_SEG
+        self.near = {seg: traps.near(root, seg) for seg in NEAR_SEGMENTS}
         uc = unicorn.Uc(unicorn.UC_ARCH_X86, unicorn.UC_MODE_16)
         uc.mem_map(0, 0x100000)
         for seg in CODE_SEGMENTS:
@@ -497,7 +510,7 @@ class Machine:
     def call(self, segment, offset, words, far):
         uc, x86 = self.uc, self.x86
         sp = 0xFF00
-        for value in [*words, *([0xF000, 0] if far else [0])]:
+        for value in [*words, *([0xF000, 0] if far else [self.near[segment]])]:
             sp -= 2
             uc.mem_write(self.ss * 16 + sp, (value & 0xFFFF).to_bytes(2, "little"))
         # nothing of the state before carries over: the flags (the string direction) and the free registers
@@ -509,8 +522,8 @@ class Machine:
                                 (x86.UC_X86_REG_ES, self.ds), (x86.UC_X86_REG_CS, segment),
                                 (x86.UC_X86_REG_BP, 0x1000)):
             uc.reg_write(register, value)
-        # a near call returns to offset 0 of its own segment
-        stop = 0xF0000 if far else segment * 16
+        # a near call returns to its segment's trap
+        stop = 0xF0000 if far else segment * 16 + self.near[segment]
         uc.emu_start(segment * 16 + offset, stop, count=5_000_000)
 
     def run(self, v):

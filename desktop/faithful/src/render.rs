@@ -1541,6 +1541,36 @@ impl Renderer {
         self.page(&page, &exe.colours);
         true
     }
+    /// [designed:T201] A cup week's screen, over the game as the week handler saw it.
+    fn original_draw(&mut self, c: &Controller) -> bool {
+        if c.screen != Screen::CupDraw {
+            return false;
+        }
+        let (Some(world), Some(&shown), Some(exe)) =
+            (c.drawn_world.as_ref(), c.draws.first(), c.original.as_ref())
+        else {
+            return false;
+        };
+        let Some(page) = crate::cups::draw_screen(&exe.exe, world, shown) else {
+            return false;
+        };
+        self.page(&page, &exe.colours);
+        true
+    }
+    /// [designed:T201] The cup results, as the original draws them.
+    fn original_cups(&mut self, c: &Controller) -> bool {
+        if c.screen != Screen::CupResults {
+            return false;
+        }
+        let (Some(world), Some(exe)) = (c.editor.campaign.world(), c.original.as_ref()) else {
+            return false;
+        };
+        let Some(page) = crate::cups::page(&exe.exe, world, c.cup_page) else {
+            return false;
+        };
+        self.page(&page, &exe.colours);
+        true
+    }
     /// [designed:T200] The statement, as the original draws it.
     fn original_statement(&mut self, c: &Controller) -> bool {
         if c.screen != Screen::WeekStatement {
@@ -1629,6 +1659,8 @@ impl Renderer {
             || self.original_fixtures(c)
             || self.original_table(c)
             || self.original_statement(c)
+            || self.original_cups(c)
+            || self.original_draw(c)
             || self.original_news(c)
             || self.original_results(c)
             || self.original_main(c)
@@ -1636,6 +1668,9 @@ impl Renderer {
             return;
         }
         match c.screen {
+            // drawn above from the player's own files
+            Screen::CupResults => self.text(0, 24, "Cup results: Esc.", TEXT, GROUND, 80),
+            Screen::CupDraw => self.text(0, 24, "Cup results: a key goes on.", TEXT, GROUND, 80),
             // drawn above from the player's own files
             Screen::Watched => {
                 self.text(0, 24, "Watched match: Return to go on.", TEXT, GROUND, 80)
