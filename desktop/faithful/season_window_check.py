@@ -97,6 +97,7 @@ steps, keys, weeks = [], [], []
 class Session:
     def __init__(self, tmp, save='SAVE1.1-0', load=True):
         self.tmp = tmp
+        self.game = tmp / save
         self.statepath = tmp / 'state.json'
         self.statepath.unlink(missing_ok=True)
         self.stderr = tmp / 'stderr.txt'
@@ -203,22 +204,34 @@ def bar(page):
     return next(k for k, row in ROWS.items() if cell(page, row, 62)[1] == 0x70)
 
 
-def squad(session):
-    """Each occupied row and whether its player cannot play, read from his panel as the bar passes (`Can't play`, F213
-    item 7: exactly the unavailable, `4F89`)."""
-    while bar(session.state()['team']) != 1:
-        pressed(session, 'Up')
-    held = {}
-    for k in range(1, 21):
-        page = session.state()['team']
-        if bar(page) != k:
-            break
-        if cell(page, ROWS[k], 62)[0] not in (0, 32):
-            line = ''.join(chr(cell(page, 23, c)[0]) for c in range(1, 55))
-            held[k] = "Can't play" in line
-        if k < 20:
-            pressed(session, 'Down')
+def unavailable(session):
+    """Who of the manager's squad cannot play (`1B55:4F89`: the signed fitness below 1, or a card or duty bit), by surname,
+    from the game saved after the last week and the league file's name pool."""
+    save, league = session.game.read_bytes(), (session.tmp / 'ENGL-95.DAT').read_bytes()
+    pool = 16299
+    offsets = pool + int.from_bytes(league[4:6], 'little') + 1
+    word = lambda data, at: int.from_bytes(data[at:at + 2], 'little')
+    club_words, held = 31371 + 58815, {}
+    club = save[144577]  # the first manager's club (R37)
+    for k in range(20):
+        player = word(save, club_words + 62 * (club - 1) + 2 * k)
+        if not player:
+            continue
+        name = league[pool + word(league, offsets + 2 * player):pool + word(league, offsets + 2 * player + 2)]
+        fitness, flags = save[31371 + 15 * player + 8], save[31371 + 15 * player + 0xB]
+        held[name[:11].decode('latin-1').strip()] = fitness == 0 or fitness > 127 or bool(flags & 0xA6)
     return held
+
+
+def squad(session):
+    """Each occupied row of the screen's list and whether its player cannot play (the list draws some in their
+    position's colour)."""
+    page, out, known = session.state()['team'], {}, unavailable(session)
+    for k, row in ROWS.items():
+        name = ''.join(chr(cell(page, row, c)[0]) for c in range(62, 73) if cell(page, row, c)[0] >= 32).strip()
+        if name:
+            out[k] = known[name]
+    return out
 
 
 def exchange(session, out, into):
@@ -353,6 +366,7 @@ with tempfile.TemporaryDirectory(prefix='onenil-t204-') as tmp:
     try:
         if a.new_game:
             game = start_new_game(session)
+            session.game = tmp / game
             note(0, saved(session, game), [])
         set_watch(session, a.watch)
         for week in range(1, a.weeks + 1):
