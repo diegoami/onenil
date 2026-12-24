@@ -242,13 +242,22 @@ def exchange(session, out, into):
         pressed(session, 'Return')
 
 
+def refusal(s):
+    """The refusal line of the team screen's row 25 (`0AB9:D29E`), else nothing."""
+    if s['screen'] != 'TeamScreen':
+        return ''
+    line = ''.join(chr(c) for c in s['team'][2 * 80 * 24::2] if 32 <= c < 127).strip()
+    return line if line.endswith('hit any key') else ''
+
+
 def team_screen(session, week, said):
     """[F624 section 2.3] PLAY GAME; a refused eleven gets owner O8's repair at the screen's player list (the first starter
     who cannot play, else the first empty place, for the first of the bench who can), then O15's declared pick."""
     s = pressed(session, 'Return')
-    if s['screen'] != 'TeamScreen':
+    # the screen stands again for what follows too (extra time, another match): only the refusal is repaired
+    if not refusal(s):
         return s
-    said.append(''.join(chr(c) for c in s['team'][2 * 80 * 24::2] if 32 <= c < 127).strip())
+    said.append(refusal(s))
     pressed(session, 'Return')
     pressed(session, 'space')
     for _ in range(12):
@@ -261,10 +270,7 @@ def team_screen(session, week, said):
         exchange(session, *PICKS[week])
     pressed(session, 'Escape')
     s = pressed(session, 'Return')
-    # the screen may stand again for what follows (extra time, another match): only the refusal is a failure
-    if s['screen'] == 'TeamScreen':
-        line = ''.join(chr(c) for c in s['team'][2 * 80 * 24::2] if 32 <= c < 127).strip()
-        assert 'hit any key' not in line, f'week {week}: the eleven is still refused after the repair: {line}'
+    assert not refusal(s), f'week {week}: the eleven is still refused after the repair: {refusal(s)}'
     return s
 
 
