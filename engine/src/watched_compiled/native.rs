@@ -115,8 +115,9 @@ pub enum At {
     Interval,
 }
 
-/// [designed: T252] Asked at every key point; `None` is no key. It may block: the match waits.
-pub type Keys = Arc<Mutex<dyn FnMut(Poll) -> Option<Key> + Send>>;
+/// [designed: T252] Asked at every key point, with the text page the player sees (80 x 25 cells of a character and an
+/// attribute byte; nothing in play); `None` is no key. It may block: the match waits.
+pub type Keys = Arc<Mutex<dyn FnMut(Poll, &[u8]) -> Option<Key> + Send>>;
 
 /// [confirmed: archaeology F383, F635 §4] What `1998:045C` reads of the data segment `ds` for its screen, added to
 /// `mark`: per side nine numbers (`DS:D0D2 + 10 k`), the two words of the possession and territory bars (`DS:D1C0`,

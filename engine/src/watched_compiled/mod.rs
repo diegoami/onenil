@@ -44,6 +44,7 @@ pub mod prepared;
 // unused `mut`, dead tail after an unported-instruction return and unused
 // sibling globs are generator artefacts, and rewriting them would invalidate
 // those records. The lints are allowed here, with this reason, instead.
+mod cells;
 #[allow(unused_mut, unreachable_code, unused_imports)]
 mod prepared_graph;
 mod projections;

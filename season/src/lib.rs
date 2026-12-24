@@ -333,6 +333,19 @@ pub mod watch {
         }
     }
 
+    thread_local! {
+        static SCREEN: RefCell<Option<Vec<u8>>> = const { RefCell::new(None) };
+    }
+
+    /// [designed: T252] Inside the key source, at a wait that shows a screen: the 4,000 bytes of the text page the
+    /// player sees, 25 rows of 80 cells, each a CP437 character and an attribute byte, as the original's own text
+    /// routines wrote them. `None` in play and outside the source.
+    pub fn screen() -> Option<Vec<u8>> {
+        SCREEN
+            .with(|s| s.borrow().clone())
+            .filter(|cells| !cells.is_empty())
+    }
+
     /// [designed: T252] Run `run` (a week's advance on this thread) asking `source` for the human's key at every key
     /// point of its shown matches. It may block: the match waits for it. With no key the week is the week without it.
     pub fn keys<R>(
@@ -385,7 +398,7 @@ pub mod watch {
             score: [ds[0xD0C4], ds[0xD0C5]],
             at: At::Interval,
         };
-        let key = keys.lock().ok().and_then(|mut f| f(poll));
+        let key = keys.lock().ok().and_then(|mut f| f(poll, &[]));
         OPENING.with(|k| *k.borrow_mut() = key);
         key.is_some()
     }
@@ -404,7 +417,7 @@ pub mod watch {
     /// The engine's key source for a generated routine, when the week has one. Only the polls in play are counted.
     pub(crate) fn engine_keys() -> Option<Keys> {
         let (source, count) = KEYS.with(|k| k.borrow().clone())?;
-        Some(Arc::new(Mutex::new(move |poll: Poll| {
+        Some(Arc::new(Mutex::new(move |poll: Poll, cells: &[u8]| {
             if poll.at == At::Screen {
                 if let Some(key) = OPENING.with(|k| k.borrow_mut().take()) {
                     return Some(key);
@@ -414,7 +427,10 @@ pub mod watch {
             *n += usize::from(poll.at == At::Play);
             let point = KeyPoint { n: *n, poll };
             drop(n);
-            source.lock().ok().and_then(|mut f| f(point))
+            SCREEN.with(|s| s.borrow_mut().replace(cells.to_vec()).map(drop));
+            let key = source.lock().ok().and_then(|mut f| f(point));
+            SCREEN.with(|s| s.borrow_mut().take());
+            key
         })))
     }
 
