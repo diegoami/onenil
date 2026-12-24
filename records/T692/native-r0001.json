@@ -1,0 +1,520 @@
+{
+ "note": "[designed: T692] Native values for archaeology T692/F687, written before any of the original's runs of these weeks was read. Calls 63 on; calls 1-62 are archaeology's T619 records.",
+ "engine": "379b6522",
+ "start": "shipped SAVE1.1-0, Watch match off, headless (O8, O11-O13), no declared pick",
+ "stopped": null,
+ "weeks": [
+  {
+   "call": 63,
+   "season": 2,
+   "week_before": 4,
+   "week_after": 5,
+   "draws": 15271,
+   "image_sha256": "64eecc756612fe882a6aee7a57a24bf6751dd92c4122f86d75583afe1385ac94"
+  },
+  {
+   "call": 64,
+   "season": 2,
+   "week_before": 5,
+   "week_after": 6,
+   "draws": 15519,
+   "image_sha256": "1b151cc0d31811d147b9d20e6ce12298d811c73491d8be06c0ac4e40f9432466"
+  },
+  {
+   "call": 65,
+   "season": 2,
+   "week_before": 6,
+   "week_after": 7,
+   "draws": 14903,
+   "image_sha256": "47b88935813fc8cc0e21b37a9338c1ab8effc7145531acf7231de9f69624aff0"
+  },
+  {
+   "call": 66,
+   "season": 2,
+   "week_before": 7,
+   "week_after": 8,
+   "draws": 7285,
+   "image_sha256": "b4a7d10210f7f9a015c919bd457f25645f1ee15ba97479a6dd425ecc84fbba4c"
+  },
+  {
+   "call": 67,
+   "season": 2,
+   "week_before": 8,
+   "week_after": 9,
+   "draws": 15283,
+   "image_sha256": "56eecac7d8ac3c4bac9a59f1d24b66b748e9ac3c94043062db0e2749340c57ca"
+  },
+  {
+   "call": 68,
+   "season": 2,
+   "week_before": 9,
+   "week_after": 10,
+   "draws": 11141,
+   "image_sha256": "ba284a8b4f71058e75236fa11ba1f8d4c7119110c6a3258a912a2c55bcaa69da"
+  },
+  {
+   "call": 69,
+   "season": 2,
+   "week_before": 10,
+   "week_after": 11,
+   "draws": 15474,
+   "image_sha256": "ee29dd83aa876fcd667d1f13c072cfcf92ee54271aad9551e8dd1e5d3fd70348"
+  },
+  {
+   "call": 70,
+   "season": 2,
+   "week_before": 11,
+   "week_after": 12,
+   "draws": 11250,
+   "image_sha256": "00fcc89bce9eb105578b6da4392457d3fe1b70e0c914be9946a9f6b721d43a6a"
+  },
+  {
+   "call": 71,
+   "season": 2,
+   "week_before": 12,
+   "week_after": 13,
+   "draws": 15851,
+   "image_sha256": "e3f4411d90a315dc4ecb32790a7098c3dbd9d4d47d7659bd921e5cb18e1eacd2"
+  },
+  {
+   "call": 72,
+   "season": 2,
+   "week_before": 13,
+   "week_after": 14,
+   "draws": 10945,
+   "image_sha256": "a530e59049f13c2399d1762f05592e1e7b85b28d929da9667ab6854c24c922b2"
+  },
+  {
+   "call": 73,
+   "season": 2,
+   "week_before": 14,
+   "week_after": 15,
+   "draws": 15613,
+   "image_sha256": "d10b68e34fb8aa91de4efa96bd100f57891462343fbbe1c344f9b196c3012ff6"
+  },
+  {
+   "call": 74,
+   "season": 2,
+   "week_before": 15,
+   "week_after": 16,
+   "draws": 15529,
+   "image_sha256": "6c73cf65cf9ca9d40e3476accfd5ddceb774c14db2ae24f7fef714517c118419"
+  },
+  {
+   "call": 75,
+   "season": 2,
+   "week_before": 16,
+   "week_after": 17,
+   "draws": 15607,
+   "image_sha256": "309d8b00ed7e6f994d71889bd301521d6c40848533d52b63a2aa22f9c81db644"
+  },
+  {
+   "call": 76,
+   "season": 2,
+   "week_before": 17,
+   "week_after": 18,
+   "draws": 11091,
+   "image_sha256": "fe508edf7e995674b8bca365ef59b83ecae1598683b716727993529539b34cc1"
+  },
+  {
+   "call": 77,
+   "season": 2,
+   "week_before": 18,
+   "week_after": 19,
+   "draws": 15546,
+   "image_sha256": "b44ee91146f554a0427f9a85a1449a334e7c86519e16453d0f8faf19f9891d83"
+  },
+  {
+   "call": 78,
+   "season": 2,
+   "week_before": 19,
+   "week_after": 20,
+   "draws": 12063,
+   "image_sha256": "0977b7219fb093ebd9f785e0dd26ea22593b3644c3a22239188dc5d57e3931a7"
+  },
+  {
+   "call": 79,
+   "season": 2,
+   "week_before": 20,
+   "week_after": 21,
+   "draws": 15845,
+   "image_sha256": "293cd232646a759d0bd12eb978d92feb5fb86dfd9d7ea33eac6a21451e0baa68"
+  },
+  {
+   "call": 80,
+   "season": 2,
+   "week_before": 21,
+   "week_after": 22,
+   "draws": 5535,
+   "image_sha256": "ab382b01f72110dfe5b9384fba7266ed215ab6670328568ebcb3190bf1f677aa"
+  },
+  {
+   "call": 81,
+   "season": 2,
+   "week_before": 22,
+   "week_after": 23,
+   "draws": 7224,
+   "image_sha256": "2a158f95b3c87c1cf2b7e12e5c37064757578e7a9f180cabbe1128a629892de2"
+  },
+  {
+   "call": 82,
+   "season": 2,
+   "week_before": 23,
+   "week_after": 24,
+   "draws": 15319,
+   "image_sha256": "a031f7a84c56610630b19d2db61e0cd8fe943db360264949943581c1d36af6a8"
+  },
+  {
+   "call": 83,
+   "season": 2,
+   "week_before": 24,
+   "week_after": 25,
+   "draws": 10918,
+   "image_sha256": "c72492573acd364a603024e525955893ea0790eed858bca4e03d05b9e75d6057"
+  },
+  {
+   "call": 84,
+   "season": 2,
+   "week_before": 25,
+   "week_after": 26,
+   "draws": 15469,
+   "image_sha256": "0e6ed14567649038410bafb2d3d3164949b9f3926f0b6bc81360178aff414b49"
+  },
+  {
+   "call": 85,
+   "season": 2,
+   "week_before": 26,
+   "week_after": 27,
+   "draws": 2934,
+   "image_sha256": "95a23bf6507ac92cc32cb9c0da52a4f769d5999fa58c6e142b66881745e9cf5e"
+  },
+  {
+   "call": 86,
+   "season": 2,
+   "week_before": 27,
+   "week_after": 28,
+   "draws": 15290,
+   "image_sha256": "210946d77c085f7d99d52d230d5ac17c4454c9d0c6558e9fc88b9c5a85992a9c"
+  },
+  {
+   "call": 87,
+   "season": 2,
+   "week_before": 28,
+   "week_after": 29,
+   "draws": 10084,
+   "image_sha256": "b2df5cbe5b1b6ef673410f89788576ac405aee250eda9f1952bf94dcfd1af366"
+  },
+  {
+   "call": 88,
+   "season": 2,
+   "week_before": 29,
+   "week_after": 30,
+   "draws": 15402,
+   "image_sha256": "7d46d61151568278b6aa8151f66e1abfc3eea6ddc1bfa30b9a233237ffbebf82"
+  },
+  {
+   "call": 89,
+   "season": 2,
+   "week_before": 30,
+   "week_after": 31,
+   "draws": 582,
+   "image_sha256": "d4705ee0a9f4349029952a21392306dc128253cbba175a852748de5aab396847"
+  },
+  {
+   "call": 90,
+   "season": 2,
+   "week_before": 31,
+   "week_after": 32,
+   "draws": 15419,
+   "image_sha256": "37e39b77991c1fc20996cf5b85894bfeb1133f7cbd73d2f237c5ca35c9598a57"
+  },
+  {
+   "call": 91,
+   "season": 2,
+   "week_before": 32,
+   "week_after": 33,
+   "draws": 2999,
+   "image_sha256": "212a7729c0f51b4b788b7960c5abb0391520f937f84bd8c9b07d3e4ef8b4fffa"
+  },
+  {
+   "call": 92,
+   "season": 2,
+   "week_before": 33,
+   "week_after": 34,
+   "draws": 15351,
+   "image_sha256": "d90352d1ae5bfe38fe2775bb4a57343a543894fc89498e807d5aa68f353ba5d9"
+  },
+  {
+   "call": 93,
+   "season": 2,
+   "week_before": 34,
+   "week_after": 35,
+   "draws": 10210,
+   "image_sha256": "85460929201ccebfb9fa04d8672e95bbca04e41f5447346bbc9400075714f2df"
+  },
+  {
+   "call": 94,
+   "season": 2,
+   "week_before": 35,
+   "week_after": 36,
+   "draws": 14672,
+   "image_sha256": "a593436c41f724f6eeb8635a51344721ce7843cd51848846c7d8dfd18eae11d7"
+  },
+  {
+   "call": 95,
+   "season": 2,
+   "week_before": 36,
+   "week_after": 37,
+   "draws": 6455,
+   "image_sha256": "ff16588461b5d4076dd5eade3aa32fb845c59c9d4172f6552f693bfeaa7e6b33"
+  },
+  {
+   "call": 96,
+   "season": 2,
+   "week_before": 37,
+   "week_after": 38,
+   "draws": 15352,
+   "image_sha256": "df08def1f785ed240a8b7b27394bffd37d6428d780532d5f55dba5267acaef67"
+  },
+  {
+   "call": 97,
+   "season": 2,
+   "week_before": 38,
+   "week_after": 39,
+   "draws": 1961,
+   "image_sha256": "a7cc77dd344cb35e1dc3b67ec333adcf9318c6c21b6bf3a430675d2b3fca2417"
+  },
+  {
+   "call": 98,
+   "season": 2,
+   "week_before": 39,
+   "week_after": 40,
+   "draws": 15357,
+   "image_sha256": "2702a08902f0b840531dc2867e82d4c3de8f0a0d415d493964d36dba53479f71"
+  },
+  {
+   "call": 99,
+   "season": 2,
+   "week_before": 40,
+   "week_after": 41,
+   "draws": 11616,
+   "image_sha256": "dfcef0f94291ea4ac9c245aa1672e86e5d8f2a6dfba2adbab727905c0fd96bcd"
+  },
+  {
+   "call": 100,
+   "season": 2,
+   "week_before": 41,
+   "week_after": 42,
+   "draws": 15814,
+   "image_sha256": "9e81674681a2c0da64773b2d3602ff2fa57503a1d0794e14938f68b0f775a3eb"
+  },
+  {
+   "call": 101,
+   "season": 2,
+   "week_before": 42,
+   "week_after": 43,
+   "draws": 1840,
+   "image_sha256": "97d4e384be1796826db418bfed85d25c8f6f4cbe0d38af68bc34c539bdffe926"
+  },
+  {
+   "call": 102,
+   "season": 2,
+   "week_before": 43,
+   "week_after": 44,
+   "draws": 15578,
+   "image_sha256": "e623d3833a87e788663d5a734f9a85882839c1fcf0b4a05b54e09bbb5bd8d103"
+  },
+  {
+   "call": 103,
+   "season": 2,
+   "week_before": 44,
+   "week_after": 45,
+   "draws": 15797,
+   "image_sha256": "c6c07e30d158c5db6256dfb9e70f8db35a294e75f750f50cc5a4eb9e4e96382c"
+  },
+  {
+   "call": 104,
+   "season": 2,
+   "week_before": 45,
+   "week_after": 46,
+   "draws": 677,
+   "image_sha256": "75f98af3ddca7762b0e3c5e6a9e33047644ed0e058143049fe9146c75969dab5"
+  },
+  {
+   "call": 105,
+   "season": 2,
+   "week_before": 46,
+   "week_after": 47,
+   "draws": 15302,
+   "image_sha256": "a499db49d2710e4cbcd659a9d4fc57fadb7d527eec6daee1fe1448fd0fc22fd2"
+  },
+  {
+   "call": 106,
+   "season": 2,
+   "week_before": 47,
+   "week_after": 48,
+   "draws": 1568,
+   "image_sha256": "acb69695601f26680f0a1b7490b1ea0e5e4e66142500065dbde9245fe4f71531"
+  },
+  {
+   "call": 107,
+   "season": 2,
+   "week_before": 48,
+   "week_after": 49,
+   "draws": 15640,
+   "image_sha256": "ee88c583a1465ffe030638729acba17b7ac81a58b7626302f4bd38a021422d51"
+  },
+  {
+   "call": 108,
+   "season": 2,
+   "week_before": 49,
+   "week_after": 50,
+   "draws": 15749,
+   "image_sha256": "386a7f156de382656d58e5679fb045f96a6e9adf6b61f8d1b98935553cac6b24"
+  },
+  {
+   "call": 109,
+   "season": 2,
+   "week_before": 50,
+   "week_after": 51,
+   "draws": 6602,
+   "image_sha256": "57fdbd89a9837d2430f7f0db87af2f6cfba21316c0c34c0d29808e0a8b084d12"
+  },
+  {
+   "call": 110,
+   "season": 2,
+   "week_before": 51,
+   "week_after": 52,
+   "draws": 15170,
+   "image_sha256": "3afba9035389bb8b67f1b3085c4005a5072cce7b79544e625bd7cc41470a47ab"
+  },
+  {
+   "call": 111,
+   "season": 2,
+   "week_before": 52,
+   "week_after": 53,
+   "draws": 1355,
+   "image_sha256": "8a87caa6c03c52127b57a28edb84d5085eb65532d5ea4b8a121a130a922e99fb"
+  },
+  {
+   "call": 112,
+   "season": 2,
+   "week_before": 53,
+   "week_after": 54,
+   "draws": 15473,
+   "image_sha256": "edcc6b9dbcdd62a56eaeaedbcb0ea389f7834477a0c566eef7b56f1a3c2f0786"
+  },
+  {
+   "call": 113,
+   "season": 2,
+   "week_before": 54,
+   "week_after": 55,
+   "draws": 15713,
+   "image_sha256": "5eb1a62360eedd0dc42b703e0879b39d8438498c8a5e5261566c4423b6f246ab"
+  },
+  {
+   "call": 114,
+   "season": 2,
+   "week_before": 55,
+   "week_after": 56,
+   "draws": 15592,
+   "image_sha256": "ea510da9047698d12004f994177704440ffa10a75b649893e117abd9d19a2ccb"
+  },
+  {
+   "call": 115,
+   "season": 2,
+   "week_before": 56,
+   "week_after": 57,
+   "draws": 11624,
+   "image_sha256": "afa63caa9ac674ad5ba0dc0561d42aa3680c0c78a6246077bb232232c037d5fa"
+  },
+  {
+   "call": 116,
+   "season": 2,
+   "week_before": 57,
+   "week_after": 0,
+   "draws": 9265,
+   "image_sha256": "dfb483c9c909c1dad8501eb98d21bc2df472fbeb51eda5dc0e21216740726b75"
+  },
+  {
+   "call": 117,
+   "season": 3,
+   "week_before": 0,
+   "week_after": 1,
+   "draws": 17238,
+   "image_sha256": "b41675b7132d723ddfa0e7ce3ef2bde37bc0cf188db1339f1065e52bdb29eaee"
+  },
+  {
+   "call": 118,
+   "season": 3,
+   "week_before": 1,
+   "week_after": 2,
+   "draws": 17191,
+   "image_sha256": "47c069edc6a6fd0ceb25950b242584ce679f07512ce70e12dabcf9ff55cc4de5"
+  },
+  {
+   "call": 119,
+   "season": 3,
+   "week_before": 2,
+   "week_after": 3,
+   "draws": 17249,
+   "image_sha256": "8bc848cd10d8623933b6928139cd6fce623a755c652294c63db58da4e7fc3b44"
+  },
+  {
+   "call": 120,
+   "season": 3,
+   "week_before": 3,
+   "week_after": 4,
+   "draws": 17228,
+   "image_sha256": "d173149b6d86aa29efdd9cd8cce5b6422b1c7f8e74c1a4844dff0cdbfe28f9ea"
+  },
+  {
+   "call": 121,
+   "season": 3,
+   "week_before": 4,
+   "week_after": 5,
+   "draws": 15646,
+   "image_sha256": "eca85cdecb1aac57f637e534e5f0b5b65b65cadd41a789b25c78f4a6e0eb367c"
+  },
+  {
+   "call": 122,
+   "season": 3,
+   "week_before": 5,
+   "week_after": 6,
+   "draws": 15273,
+   "image_sha256": "7bdabaad2ad1eb0fe96861107e67bf157bb88009d79a94e02dcd6364bcb050c3"
+  },
+  {
+   "call": 123,
+   "season": 3,
+   "week_before": 6,
+   "week_after": 7,
+   "draws": 15620,
+   "image_sha256": "9177e198a952d49670cb760d702280b81b86d37cfb97becbeed239b5605b94b6"
+  },
+  {
+   "call": 124,
+   "season": 3,
+   "week_before": 7,
+   "week_after": 8,
+   "draws": 7615,
+   "image_sha256": "4947d3101597d46b8d33261ac3705d251f9813a0dd9e3cd0671d75612173ae66"
+  },
+  {
+   "call": 125,
+   "season": 3,
+   "week_before": 8,
+   "week_after": 9,
+   "draws": 15556,
+   "image_sha256": "fa12be72311f81a11f61da896c6625a1b1f52278b76478d4b52f0b735228b537"
+  },
+  {
+   "call": 126,
+   "season": 3,
+   "week_before": 9,
+   "week_after": 10,
+   "draws": 10946,
+   "image_sha256": "0bd05f635c548479be0a5b38aea8b3cd4a1ae3b9b1fe66304372bedbd0706e02"
+  }
+ ]
+}

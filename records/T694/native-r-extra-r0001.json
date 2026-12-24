@@ -1,0 +1,35 @@
+{
+ "what": "R in extra time of T660's match; engine values given before any run of the original",
+ "start_image_sha256": "31285558000d9d80e5eef25a04890346c1991805f43eace784f4b9e4a7d7ce6b",
+ "script": "records/T252/order-and-own-tactic-script.json plus one R entry; the week run to its end",
+ "watch": true,
+ "control": {
+  "draws": 236563,
+  "after_sha256": "a1a849c96a88ea5ae006123da4235715c3eeff2d3d13009caf9a4623f5ca8fe1",
+  "score": [
+   2,
+   3
+  ],
+  "match_score": [
+   1,
+   1
+  ]
+ },
+ "runs": [
+  {
+   "r_at_poll": 87306,
+   "minutes_left": 31,
+   "draws": 187654,
+   "after_sha256": "4074a8636a5a59d0d314589f528431021d906cfe169935683c0d055df35cec1c",
+   "score": [
+    7,
+    6
+   ],
+   "match_score": [
+    2,
+    2
+   ]
+  }
+ ],
+ "left_out": "R at poll 103,013: not compared yet"
+}
