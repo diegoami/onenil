@@ -98,6 +98,9 @@ pub fn asked(question: &Question, world: &GuestWorld) -> Asked {
             club(*to)
         )],
         Question::MonthAward => vec!["Manager of the month. Press any key.".into()],
+        Question::StadiumReady { .. } => {
+            vec!["The work on your stadium is finished.   Press ESC".into()]
+        }
     };
     Asked {
         question: question.clone(),
@@ -146,6 +149,18 @@ pub fn page(exe: &Exe, question: &Question, world: &GuestWorld) -> Option<Page> 
         }
         Question::AssistantLeaves { from, to } => Some(assistant_page(&club(*from), &club(*to))),
         Question::Dismissed { .. } => dismissed_page(exe),
+        Question::StadiumReady { manager } => {
+            let id = usize::from(world.u16(Region::State, 3 + 2 * usize::from(*manager)));
+            let entry = 11 * id;
+            let length = usize::from(world.u8(Region::Names11, entry)).min(10);
+            let name: Vec<u8> = (1..=length)
+                .map(|k| world.u8(Region::Names11, entry + k))
+                .collect();
+            let mut page = Page::default();
+            let initial = world.u8(Region::Initials, id);
+            crate::cashflow::draw(&mut page, exe, crate::cashflow::Row::Finished, (initial, &name))?;
+            Some(page)
+        }
         _ => None,
     }
 }
@@ -293,8 +308,10 @@ impl Dialog {
                 Key::N => no,
                 _ => None,
             },
-            // [confirmed: F648 §4] only Esc closes the debt notice
-            Question::Debt { .. } => (key == Key::Escape).then_some(Reply::Key(0x1B)),
+            // [confirmed: F648 §4, F643] only Esc closes the debt notice and the finished work's
+            Question::Debt { .. } | Question::StadiumReady { .. } => {
+                (key == Key::Escape).then_some(Reply::Key(0x1B))
+            }
             Question::Retiring { .. }
             | Question::Retired { .. }
             | Question::Dismissed { .. }
