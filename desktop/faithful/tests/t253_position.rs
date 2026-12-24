@@ -1,6 +1,6 @@
 //! [confirmed: the listings `CBF0`, `CE64`, `CE8F`; `docs/season/T252.md`] In a match the squad list takes `r` and `R`,
 //! from the window: the symbol of the player's position in the list steps and steps back, and the match goes on. The
-//! screen is reached at week 8's substitution notice, by T252's script up to it.
+//! screen is reached at week 8's substitution notice, by T252's script up to it. A natural goalkeeper is refused.
 use onenil_campaign::exe::Exe;
 use onenil_campaign::guest::Region;
 use onenil_campaign::world::League;
@@ -73,13 +73,15 @@ fn a_players_position_is_stepped_in_the_match_from_the_window() {
         Key::Escape,
         Key::Enter,
     ]);
-    // after the notice's Return: the squad, down to the tenth place, `r` and back by `R`, then out and on
-    let mut after = VecDeque::from([Key::Space]);
+    // after the notice's Return: the squad; `r` on the goalkeeper at the first place and the key its line waits for; down
+    // to the tenth place, `r` and back by `R`, then out and on
+    let mut after = VecDeque::from([Key::Space, Key::R, Key::Enter]);
     after.extend([Key::Down; 9]);
     after.extend([Key::R, Key::ShiftR, Key::Escape, Key::Enter]);
     let (mut held, mut seen, mut noticed) = (false, 0, false);
     // the position's symbol in the squad list: before `r`, before `R`, and after it
     let mut positions: Vec<u8> = Vec::new();
+    let mut refusal = String::new();
     let end = Instant::now() + Duration::from_secs(90);
     while app.week_playing() || app.controller.screen != Screen::Main {
         app.update();
@@ -119,7 +121,13 @@ fn a_players_position_is_stepped_in_the_match_from_the_window() {
                 }
                 At::Screen | At::Interval if noticed => {
                     let next = after.pop_front();
-                    if matches!(next, Some(Key::R | Key::ShiftR))
+                    // the line's wait: `Enter` with the keys of the tenth place still to come
+                    if next == Some(Key::Enter) && after.len() > 3 {
+                        let text: Vec<u8> = page[3840..4000].iter().step_by(2).copied().collect();
+                        refusal = String::from_utf8_lossy(&text).trim().to_owned();
+                    }
+                    let tenth = !after.contains(&Key::Down) && after.len() < 4;
+                    if tenth && matches!(next, Some(Key::R | Key::ShiftR))
                         || (next == Some(Key::Escape) && positions.len() == 2)
                     {
                         // the tenth place's row: its position's symbol of the game's font
@@ -138,6 +146,8 @@ fn a_players_position_is_stepped_in_the_match_from_the_window() {
         }
     }
     assert!(after.is_empty(), "keys never asked for: {after:?}");
+    // [confirmed: the listing `0AB9:ABD9`] a natural goalkeeper is refused
+    assert_eq!(refusal, "Goalkeepers cannot be repositioned : hit any key");
     assert_eq!(positions.len(), 3, "{positions:?}");
     assert_ne!(positions[0], positions[1], "`r` steps the position");
     assert_eq!(positions[0], positions[2], "`R` steps it back");

@@ -337,11 +337,11 @@ fn a_refused_eleven_put_right_at_the_screen_before_the_match() {
 /// no goalkeeper: the screen before the match is given the repair and then the declared pick as keys.
 #[test]
 fn the_declared_pick_of_week_26_given_as_keys() {
-    // Players; Flowers, at the eleventh row, for the first on the bench
+    // Players; player 2581, at the eleventh row, for the first on the bench
     let mut keys = vec![Key::Space];
     keys.extend([Key::Down; 10]);
     keys.extend([Key::Enter, Key::Down, Key::Enter]);
-    // the pick: Berg, at the fifth row, for Mimms, at the eighteenth; back, then PLAY GAME
+    // the pick: player 2585, at the fifth row, for 2598, at the eighteenth; back, then PLAY GAME
     keys.extend([Key::Up; 7]);
     keys.push(Key::Enter);
     keys.extend([Key::Down; 13]);
