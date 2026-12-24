@@ -172,6 +172,7 @@ fn week(app: &mut Application, answer: Option<Key>) -> Vec<Question> {
             app.key(Key::Enter);
         }
         if app.controller.screen == Screen::Asked {
+            drawn(app);
             asked.push(
                 app.controller
                     .asked
@@ -193,6 +194,16 @@ fn week(app: &mut Application, answer: Option<Key>) -> Vec<Question> {
         app.controller.message
     );
     asked
+}
+
+/// Every box but week 58's question is drawn from the player's files.
+fn drawn(app: &Application) {
+    let dialog = app.controller.asked.as_ref().unwrap();
+    assert!(
+        dialog.page().is_some() || dialog.asked.question == Question::SaveSeason,
+        "{:?}",
+        dialog.asked.question
+    );
 }
 
 fn image(app: &Application) -> Vec<u8> {

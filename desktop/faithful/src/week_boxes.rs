@@ -179,6 +179,44 @@ pub fn draw(exe: &Exe, world: &GuestWorld, question: &Question, held: &Held) -> 
                 .collect();
             page.print(25, 39, &name, club_ink(exe, world, *club)?);
         }
+        // [confirmed: F610, `1B55:7090`] five rows from the nineteenth: each league, the club of the month, its manager
+        Question::MonthAward => {
+            page.stored(exe, 0x716A)?;
+            page.stored(exe, 0x4EDA)?;
+            for k in 0..5usize {
+                let ink = exe.ds(0xA23C + k, 1)?[0];
+                let league: Vec<u8> = world
+                    .league()
+                    .division_name(k as u8)
+                    .chars()
+                    .map(|c| c as u8)
+                    .collect();
+                page.print(19 + k, 15, &league, ink);
+                let club = world.u8(Region::State, 0x21 + k);
+                let dashes = exe.ds(0x0F10, 16)?;
+                page.print(19 + k, 51, dashes.get(1..1 + usize::from(dashes[0]))?, 9);
+                let attribute = if club == 0 {
+                    9
+                } else {
+                    let name: Vec<u8> = world
+                        .league()
+                        .club_name(club)
+                        .chars()
+                        .map(|c| c as u8)
+                        .collect();
+                    let attribute = club_ink(exe, world, club)?;
+                    page.print(19 + k, 51, &name, attribute);
+                    attribute
+                };
+                let person = usize::from(world.u16(Region::State, 0x26 + 2 * k));
+                let entry = 11 * person;
+                let length = usize::from(world.u8(Region::Names11, entry)).min(10);
+                let name: Vec<u8> = (1..=length)
+                    .map(|i| world.u8(Region::Names11, entry + i))
+                    .collect();
+                page.print(19 + k, 32, &name, attribute);
+            }
+        }
         // [confirmed: F624 section 1]
         Question::Contract { player, .. } => contract_screen::draw(
             &mut page,

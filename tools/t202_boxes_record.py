@@ -139,6 +139,30 @@ def main():
                 (args.pages / f'job-{offered}-{view}.bin').write_bytes(screen)
         rows.append({'box': 'job', 'player': offered, 'patch': [['state', 0x19, offered]],
                      'screens': [hashlib.sha256(screen).hexdigest()[:16]] * 2})
+    # the managers of the month (`1B55:7090`, near, no argument): the clubs and staff words `7164` leaves in the game record
+    held_club = base[HUMANS]
+    for clubs, staff in (((1, 20, held_club, 100, 150), (1, 2, 3, 40, 200)), ((60, 61, 0, 99, held_club), (5, 0, 7, 8, 9))):
+        regions = {name: bytearray(data) for name, data in dump.items()}
+        state = regions['state']
+        patch = []
+        for k, (shown, person) in enumerate(zip(clubs, staff)):
+            for at, value in ((0x21 + k, shown), (0x26 + 2 * k, person & 255), (0x27 + 2 * k, person >> 8)):
+                state[at] = value
+                patch.append(['state', at, value])
+        ds = bytearray(base)
+        # the seven division names stand in the data segment, read there from the league file
+        ds[0xDCE6:0xDCE6 + 112] = (args.dump / 'divisions').read_bytes()[:112]
+        patches = [(seg * 16, bytes(regions[name])) for name, (_, seg) in REGIONS.items()]
+        patches.append((BACK[1] * 16, bytes(4000)))
+        done = machine.call('1B55:7090', [], bytes(ds), blank, [], near=True, patches=patches)
+        if len(done['shots']) != 1:
+            sys.exit(f'the month: {len(done["shots"])} key reads')
+        screen = bytes(machine.uc.mem_read(oracle.REGIONS['screen'][1] * 16, 4000))
+        if args.pages:
+            for view in (0, 1):
+                (args.pages / f'month-{clubs[0]}-{view}.bin').write_bytes(screen)
+        rows.append({'box': 'month', 'player': clubs[0], 'patch': patch,
+                     'screens': [hashlib.sha256(screen).hexdigest()[:16]] * 2})
     commit = subprocess.check_output(['git', '-C', str(args.arch), 'rev-parse', 'HEAD'], text=True).strip()
     head = {'schema': 'onenil/t202-boxes/1', 'archaeology': commit}
     lines = ',\n'.join(json.dumps(row, separators=(',', ':')) for row in rows)

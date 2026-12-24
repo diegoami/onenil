@@ -1,5 +1,5 @@
 //! [designed:T202] The week's boxes beside the player's panel against the original's own routines
-//! (`tools/t202_boxes_record.py`, `records/T202/boxes-r0003.json`): every cell of the screen, both pages of the panel.
+//! (`tools/t202_boxes_record.py`, `records/T202/boxes-r0004.json`): every cell of the screen, both pages of the panel.
 use onenil_campaign::{
     exe::Exe,
     guest::{GuestWorld, Region},
@@ -42,7 +42,7 @@ fn every_recorded_box_is_drawn_as_the_original_draws_it() {
     let record: serde_json::Value = serde_json::from_slice(
         &std::fs::read(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../records/T202/boxes-r0003.json"
+            "/../../records/T202/boxes-r0004.json"
         ))
         .unwrap(),
     )
@@ -81,6 +81,7 @@ fn every_recorded_box_is_drawn_as_the_original_draws_it() {
             "ten weeks" => Question::TenWeeks { player },
             "retiring" => Question::Retiring { player },
             "retired" => Question::Retired { player },
+            "month" => Question::MonthAward,
             "job" => Question::Job {
                 manager: 1,
                 club: player as u8,
