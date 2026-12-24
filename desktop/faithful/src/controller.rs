@@ -155,6 +155,8 @@ pub struct Controller {
     pub squad_items: (usize, usize),
     pub squad_screen: Option<Box<crate::squad_screen::SquadScreen>>,
     pub market_requested: bool,
+    /// [designed:T260] the request is for the scout
+    pub scout_requested: bool,
     pub market_screen: Option<Box<crate::market_screen::MarketScreen>>,
     pub load_requested: bool,
     /// [designed:T199] PLAY NEXT GAME asked in a world session; the application runs the native week.
@@ -260,6 +262,7 @@ impl Default for Controller {
             squad_items: (1, 1),
             squad_screen: None,
             market_requested: false,
+            scout_requested: false,
             market_screen: None,
             load_requested: false,
             play_week_requested: false,
@@ -1309,6 +1312,15 @@ impl Controller {
                         && self.menu == 3 =>
                 {
                     self.market_requested = true;
+                }
+                // [confirmed: F681 section 2, F623] Use scout
+                Key::Enter
+                    if self.editor.campaign.is_original_world()
+                        && self.original.is_some()
+                        && self.menu == 4 =>
+                {
+                    self.market_requested = true;
+                    self.scout_requested = true;
                 }
                 // [confirmed: F639 §3, F623] Team tactics, or `T`; without a club nothing is opened
                 Key::Enter | Key::T

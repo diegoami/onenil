@@ -746,3 +746,98 @@ fn r_leaves_the_watched_match_and_the_next_week_is_watched() {
     assert!(left.1 > 150_000, "watched again: {left:?}");
     assert_eq!(two_weeks(&dir, &[(2_000, Key::R), (2_010, Key::R)]), left);
 }
+
+/// Week 1 watched, the team screen opened at `open` (before kick-off or at half time) with `screen`'s keys: the draws,
+/// the image, the first squad player's listing byte `+0xD`, the squad's first word and the bottom row of every wait.
+fn asked_in_the_team_screen(
+    dir: &Path,
+    open: At,
+    screen: &[Key],
+) -> (usize, Vec<u8>, u8, usize, Vec<Vec<u8>>) {
+    let save = std::fs::read(dir.join("SAVE1.1-0")).unwrap();
+    let league = League::load(dir.join("ENGL-95.DAT")).unwrap();
+    let exe = Arc::new(Exe::load(dir.join("1-0.EXE")).unwrap());
+    let mut m = Machine::load(exe, league, save).unwrap();
+    m.world.set_u8(Region::State, 0xF2, 1);
+    let at = 62 * (usize::from(m.world.u8(Region::HumanClubs, 0)) - 1);
+    let first = usize::from(m.world.u16(Region::Clubs62, at));
+    let mut rng = guest_rng();
+    rng.attach_trace();
+    let left = Arc::new(Mutex::new(screen.iter().copied().collect::<VecDeque<_>>()));
+    let queue = left.clone();
+    let rows = Arc::new(Mutex::new(Vec::new()));
+    let bottom = rows.clone();
+    keys(
+        move |point| {
+            if point.poll.at == At::Screen {
+                let page = onenil_season::watch::screen().unwrap();
+                bottom.lock().unwrap().push(page[160 * 24..].to_vec());
+                queue.lock().unwrap().pop_front()
+            } else {
+                (point.poll.at == open).then_some(Key::F9)
+            }
+        },
+        || m.advance(&mut rng, &Inputs::default()),
+    )
+    .unwrap_or_else(|e| {
+        for row in rows.lock().unwrap().iter() {
+            eprintln!(
+                "row |{}|",
+                (0..80)
+                    .map(|k| match row[2 * k] {
+                        c @ 32..=126 => c as char,
+                        _ => '#',
+                    })
+                    .collect::<String>()
+            );
+        }
+        panic!("{open:?} {screen:?} {e:?}")
+    });
+    assert_eq!(left.lock().unwrap().len(), 0, "every key asked for");
+    let rows = rows.lock().unwrap().clone();
+    (
+        rng.take_trace().unwrap().len(),
+        m.world.to_save_bytes(),
+        m.world.u8(Region::Players15, 15 * first + 0xD),
+        // the players the squad's twenty words name
+        (0..20)
+            .filter(|&k| m.world.u16(Region::Clubs62, at + 2 * k) != 0)
+            .count(),
+        rows,
+    )
+}
+
+/// [confirmed: the listing `232A:06E5`-`076A` (the question on the pitch page's bottom row, `Y` or not), `D070` (`S`),
+/// `D02B` (`F`, ignored while `DS:0D18`)] `S` asks before it lists a player: `N` changes nothing and leaves the match as
+/// it was, `Y` marks him. `F` releases before kick-off and does nothing in the match.
+#[test]
+fn a_sale_and_a_release_are_asked_and_answered_in_the_team_screen() {
+    let Some(root) = originals() else {
+        eprintln!("skipped: no One-Nil96 originals");
+        return;
+    };
+    let dir = root.join("One-Nil96");
+    use Key::{Esc, Return, Space, F, N, S, Y};
+    for open in [At::PreMatch, At::Interval] {
+        let left = asked_in_the_team_screen(&dir, open, &[Space, Esc, Return]);
+        let no = asked_in_the_team_screen(&dir, open, &[Space, S, N, Esc, Return]);
+        // the wait after `S` shows the question, the next one the screen's own row again
+        assert_ne!(no.4[2], no.4[1], "{open:?}");
+        assert_eq!(no.4[3], no.4[1], "{open:?}");
+        assert_eq!((no.0, no.2), (left.0, left.2), "{open:?}");
+        assert!(no.1 == left.1, "{open:?}: a sale declined changes nothing");
+        let yes = asked_in_the_team_screen(&dir, open, &[Space, S, Y, Space, Esc, Return]);
+        assert_eq!((left.2 == 2, yes.2), (false, 2), "{open:?}");
+    }
+    // a substitute's release before kick-off takes him out of the squad's words
+    let left = asked_in_the_team_screen(&dir, At::PreMatch, &[Space, Esc, Return]);
+    let mut release = vec![Space];
+    release.extend([Key::Down; 13]);
+    release.extend([F, Y, Y, Esc, Return]);
+    let yes = asked_in_the_team_screen(&dir, At::PreMatch, &release);
+    assert_eq!(yes.3 + 1, left.3, "released");
+    // at half time `F` is ignored
+    let left = asked_in_the_team_screen(&dir, At::Interval, &[Space, Esc, Return]);
+    let ignored = asked_in_the_team_screen(&dir, At::Interval, &[Space, F, Esc, Return]);
+    assert!(ignored.0 == left.0 && ignored.1 == left.1);
+}

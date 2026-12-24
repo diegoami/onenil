@@ -97,7 +97,7 @@ fn a_human_side_opens_the_notice_only_with_offers_open() {
     m.world.set_u8(Region::Players15, 15 * 12 + 8, 0);
     assert_eq!(
         pass(&mut m.world, &mut ds),
-        Err(onenil_season::Unported("1B55:345A (view 1 or 2)"))
+        Err(onenil_season::Unported("1B55:345A (no panel view)"))
     );
 }
 
