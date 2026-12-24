@@ -80,6 +80,8 @@ pub enum Key {
     Y,
     N,
     Exhibition,
+    /// [confirmed: F672 §1] stop watching
+    R,
     /// [confirmed: F634, F639] the tactics: in a match from the team screen, and from the main menu.
     T,
     /// [confirmed: F256] the letters of the cup screens (E is [`Key::Exhibition`]).
@@ -1076,9 +1078,26 @@ impl Controller {
             // [designed: T253] a match being played takes the original's keys; End, which it does not read, asks for the
             // result. Left and Right set the window's speed too.
             if let Some(shown) = self.watched.as_mut().filter(|w| w.is_live()) {
-                if shown.shown == Shown::Play {
-                    let waits = shown.waits().is_some();
-                    use onenil_season::watch::Key as Match;
+                use onenil_season::watch::{At, Key as Match};
+                let at = shown.waits().map(|w| w.0);
+                // [confirmed: F672 §4] the result screen's keys: `Return` the team screen, `Space` the events (not drawn
+                // here), any other leaves. The window's own keys stay its own
+                if at == Some(At::Result)
+                    && !matches!(key, Key::Left | Key::Right | Key::F7 | Key::F9 | Key::F10)
+                {
+                    let pressed = match key {
+                        Key::Enter => Match::Return,
+                        Key::Space => Match::Space,
+                        _ => Match::Esc,
+                    };
+                    if pressed == Match::Esc {
+                        shown.leaving();
+                    }
+                    shown.press(pressed);
+                    return;
+                }
+                if shown.shown == Shown::Play || at.is_some_and(|at| at != At::Result) {
+                    let waits = at.is_some();
                     let pressed = match key {
                         Key::Escape => Some(Match::Esc),
                         Key::Enter => Some(Match::Return),
@@ -1089,6 +1108,8 @@ impl Controller {
                         Key::Home => Some(Match::Home),
                         Key::Space => Some(Match::Space),
                         Key::T => Some(Match::T),
+                        // [confirmed: F672 §1] read at the polls in play
+                        Key::R => Some(Match::R),
                         Key::F9 => Some(Match::F9),
                         _ => None,
                     };

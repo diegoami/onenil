@@ -26,6 +26,7 @@ fn key(name: &str) -> Key {
         "Home" => Key::Home,
         "space" => Key::Space,
         "t" => Key::T,
+        "R" => Key::R,
         other => panic!("unknown key {other}"),
     }
 }
@@ -88,9 +89,24 @@ fn start(root: &Path, weeks: usize, watch: u8) -> Vec<u8> {
     machine.world.to_save_bytes()
 }
 
+/// One folder for each window session of this run.
+static FOLDERS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
 /// The week after `weeks` weeks, with `script`'s keys in the match and `before`'s at the screen before it; `watched`
 /// when the weeks before were watched too.
 fn play(script: &str, weeks: usize, watched: bool, before: &[Key]) -> Option<String> {
+    play_with(script, weeks, watched, before, &[], &[])
+}
+
+/// As [`play`], with keys more for polls in play, and keys for the result screen and the team screen it opens.
+fn play_with(
+    script: &str,
+    weeks: usize,
+    watched: bool,
+    before: &[Key],
+    at_polls: &[(u64, &str)],
+    result: &[Key],
+) -> Option<String> {
     let root = std::env::var_os("ONENIL_ORIGINALS")
         .map(PathBuf::from)
         .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.cache"));
@@ -107,12 +123,17 @@ fn play(script: &str, weeks: usize, watched: bool, before: &[Key]) -> Option<Str
             .unwrap()
             .iter()
             .map(|e| (e["at"].clone(), e["key"].as_str().unwrap().to_owned()))
+            .chain(
+                at_polls
+                    .iter()
+                    .map(|&(n, k)| (serde_json::json!({"poll": n}), k.to_owned())),
+            )
             .collect(),
         ..Script::default()
     }));
     let folder = Folder(std::env::temp_dir().join(format!(
-        "t253s-{weeks}-{}-{}",
-        before.len(),
+        "t253s-{}-{}",
+        FOLDERS.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
         std::process::id()
     )));
     std::fs::create_dir_all(&folder.0).unwrap();
@@ -135,6 +156,8 @@ fn play(script: &str, weeks: usize, watched: bool, before: &[Key]) -> Option<Str
     app.controller.skip_team_screen = before.is_empty();
     let mut before: std::collections::VecDeque<Key> = before.iter().copied().collect();
     app.key(Key::Enter);
+    let mut result: std::collections::VecDeque<Key> = result.iter().copied().collect();
+    let mut at_result = false;
     let (mut held, mut seen) = (false, 0);
     let (mut team, mut order, mut notice) = (0u64, 0u64, 0u64);
     // the script counts half time as one wait of the team screen, whose key opens it: what its first screen is given
@@ -192,6 +215,17 @@ fn play(script: &str, weeks: usize, watched: bool, before: &[Key]) -> Option<Str
                 continue;
             }
             seen = count;
+            // [confirmed: F672 §4] the result screen and what it opens: their keys are given apart from the script's
+            if at == At::Result || at_result {
+                at_result = true;
+                let left = if at == At::Result {
+                    Key::Escape
+                } else {
+                    Key::Enter
+                };
+                app.key(result.pop_front().unwrap_or(left));
+                continue;
+            }
             let mut script = script.lock().unwrap();
             let number = |v: &Value| v.as_u64().unwrap_or(u64::MAX);
             let named = match at {
@@ -212,7 +246,7 @@ fn play(script: &str, weeks: usize, watched: bool, before: &[Key]) -> Option<Str
                     notice += 1;
                     script.take(|e| e.get("notice").is_some_and(|v| number(v) == notice))
                 }
-                At::Result => unreachable!("answered at once"),
+                At::Result => unreachable!("answered above"),
             };
             drop(script);
             // a wait with no entry is answered as a week without a script answers it; at a notice, by letting it pass
@@ -240,6 +274,7 @@ fn play(script: &str, weeks: usize, watched: bool, before: &[Key]) -> Option<Str
     }
     let script = script.lock().unwrap();
     assert!(script.left.is_empty(), "never reached: {:?}", script.left);
+    assert!(result.is_empty(), "keys never asked for: {result:?}");
     app.key(Key::F7);
     Some(format!(
         "{:x}",
@@ -311,4 +346,42 @@ fn the_declared_pick_of_week_26_given_as_keys() {
         image,
         "2ecdfe1a63ab3465f0619c59e7e1754b168512bb0c8715b37269c3d59cc5c83f"
     );
+}
+
+/// [confirmed: F672 §4; `season/tests/t677_screens.rs`, archaeology `runs/T677`] The result screen's keys from the
+/// window: the team screen opened from it and left is not neutral with a player of the eleven injured; the list of
+/// events is.
+#[test]
+fn the_result_screens_keys_from_the_window() {
+    for (keys, expected) in [
+        (&[Key::Enter, Key::Enter][..], "e5ab9f4c"),
+        (&[Key::Space, Key::Escape][..], "3ffdfd2f"),
+    ] {
+        let Some(image) = play_with("after-goal-sub-view-script.json", 7, false, &[], &[], keys)
+        else {
+            eprintln!("skipped: no originals (ONENIL_ORIGINALS or .cache)");
+            return;
+        };
+        assert_eq!(&image[..8], expected, "{keys:?}");
+    }
+}
+
+/// [confirmed: F672 §1; `records/T252/r-runs.json`] `R` given in play, with the clock running and stopped: the rest of
+/// the match without ticks ends in the original's images.
+#[test]
+fn stop_watching_from_the_window() {
+    for (poll, expected) in [(20_307, "f8929027"), (60_783, "e8f56b77")] {
+        let Some(image) = play_with(
+            "after-goal-sub-view-script.json",
+            7,
+            false,
+            &[],
+            &[(poll, "R")],
+            &[],
+        ) else {
+            eprintln!("skipped: no originals (ONENIL_ORIGINALS or .cache)");
+            return;
+        };
+        assert_eq!(&image[..8], expected, "R at {poll}");
+    }
 }
