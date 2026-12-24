@@ -242,9 +242,10 @@ def team_screen(session, week, said):
         exchange(session, out, next(k for k in range(12, 21) if k in held and not barred(k)))
     if week in PICKS:
         exchange(session, *PICKS[week])
+    listed = [(k, ''.join(chr(c) for c in session.state()['team'][2 * (80 * (row - 1) + 59):2 * (80 * (row - 1) + 74):2] if c >= 32), cell(session.state()['team'], row, 62)[1]) for k, row in ROWS.items()]
     pressed(session, 'Escape')
     s = pressed(session, 'Return')
-    assert s['screen'] != 'TeamScreen', f'week {week}: the eleven is still refused after the repair: {said}'
+    assert s['screen'] != 'TeamScreen', f'week {week}: the eleven is still refused after the repair: {said} {listed}'
     return s
 
 
