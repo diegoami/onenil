@@ -30,6 +30,8 @@ pub enum Screen {
     CupDraw,
     /// [designed:T202] A question of the week being played.
     Asked,
+    /// [designed:T253] The original's team screen before a match, as the week wrote it.
+    TeamScreen,
     Pitch,
     History,
     Bench,
@@ -161,6 +163,11 @@ pub struct Controller {
     pub watched: Option<crate::watched::Playback>,
     /// [designed:T253] The week being played has had its match on the screen.
     pub match_shown: bool,
+    /// [designed:T253] The team screen's page before a match, and the key pressed on it for the week to take.
+    pub team: Option<Vec<u8>>,
+    pub match_key: Option<onenil_season::watch::Key>,
+    /// [designed:T253] Play without the team screen before the match, the eleven put right as an unasked week does (O8).
+    pub skip_team_screen: bool,
     pub load_entries: Vec<String>,
     pub load_index: usize,
     pub game_name: String,
@@ -245,6 +252,9 @@ impl Default for Controller {
             live: None,
             watched: None,
             match_shown: false,
+            team: None,
+            match_key: None,
+            skip_team_screen: false,
             load_entries: Vec::new(),
             load_index: 0,
             game_name: "SAVE1".into(),
@@ -1000,6 +1010,24 @@ impl Controller {
         }
     }
     fn route_key(&mut self, key: Key) {
+        // [designed:T253] the week waits at the team screen: its keys are the original's
+        if self.screen == Screen::TeamScreen {
+            use onenil_season::watch::Key as Match;
+            self.match_key = self.match_key.or(match key {
+                Key::Escape => Some(Match::Esc),
+                Key::Enter => Some(Match::Return),
+                Key::Up => Some(Match::Up),
+                Key::Down => Some(Match::Down),
+                Key::Left => Some(Match::Left),
+                Key::Right => Some(Match::Right),
+                Key::Home => Some(Match::Home),
+                Key::Space => Some(Match::Space),
+                Key::T => Some(Match::T),
+                Key::F9 => Some(Match::F9),
+                _ => None,
+            });
+            return;
+        }
         // [designed:T202] the week waits for this box: its keys answer it and do nothing else
         if self.screen == Screen::Asked {
             if self.reply.is_none() {
@@ -1480,7 +1508,7 @@ impl Controller {
             // handled above
             Screen::CupDraw => {}
             // answered above
-            Screen::Asked => {}
+            Screen::Asked | Screen::TeamScreen => {}
             // [confirmed: F228 item 4, F558 item 1] the keys move the list; Esc leaves. Return would toggle the watch
             // tick in the game, which this build does not do.
             Screen::WeekFixtures => {

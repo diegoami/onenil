@@ -123,6 +123,9 @@ fn play(script: &str, weeks: usize) -> Option<String> {
     )
     .unwrap();
     app.controller.speed = 24;
+    // [designed] the scripts were run with the eleven put right and no screen before the match; week 41's eleven is
+    // refused at that screen until picked by hand
+    app.controller.skip_team_screen = true;
     app.key(Key::Enter);
     let (mut held, mut seen) = (false, 0);
     let (mut team, mut order, mut notice) = (0u64, 0u64, 0u64);
@@ -131,6 +134,10 @@ fn play(script: &str, weeks: usize) -> Option<String> {
     let end = Instant::now() + Duration::from_secs(90);
     while app.week_playing() || app.controller.screen != Screen::Main {
         app.update();
+        // [F624 §2.3] the team screen before the match: left by its first item
+        if app.controller.screen == Screen::TeamScreen {
+            app.key(Key::Enter);
+        }
         app.controller.tick();
         assert!(
             Instant::now() < end,
@@ -172,6 +179,7 @@ fn play(script: &str, weeks: usize) -> Option<String> {
             let number = |v: &Value| v.as_u64().unwrap_or(u64::MAX);
             let named = match at {
                 At::Play => script.due.take(),
+                At::PreMatch => unreachable!("answered at once"),
                 At::Screen | At::Interval => {
                     assert_eq!(page.len(), 4000, "a screen with no page");
                     opening.take().or_else(|| {

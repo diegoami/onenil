@@ -513,6 +513,10 @@ struct Fed {
     half: bool,
     /// The team screen was asked for at half time.
     open: bool,
+    /// The week's match is watched; without it only the screens before a match wait.
+    watching: bool,
+    /// The team screen before a match is shown.
+    before: bool,
     /// The keys pressed for the match and not yet taken.
     keys: VecDeque<Key>,
     /// Where the match waits for a key, with the page the player sees there.
@@ -544,6 +548,8 @@ impl Default for Feed {
                 free: false,
                 half: false,
                 open: false,
+                watching: true,
+                before: true,
                 keys: VecDeque::new(),
                 waits: None,
                 waited: 0,
@@ -558,6 +564,17 @@ impl Feed {
     fn state(&self) -> MutexGuard<'_, Fed> {
         // a thread that failed while holding it leaves what it had told
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+    /// [designed: T253] A week whose match is not watched.
+    pub fn unwatched() -> Self {
+        let feed = Self::default();
+        feed.state().watching = false;
+        feed
+    }
+    /// [designed: T253] Whether the team screen before a match is shown. Without it the eleven is put right as the week
+    /// with no key does (O8), which the recorded key scripts were run with.
+    pub fn show_before_match(&self, show: bool) {
+        self.state().before = show;
     }
     /// What the week tells.
     pub fn take(&self, moment: Moment) {
@@ -589,7 +606,12 @@ impl Feed {
                 fed.waits = None;
                 fed.keys.pop_front()
             }
+            // [confirmed: F624 §2.3] the original shows the team screen before every match of the human's; `F9` opens it
+            At::PreMatch => fed.before.then_some(Key::F9),
             At::Interval => {
+                if !fed.watching {
+                    return None;
+                }
                 while !fed.half && !fed.free {
                     fed = self.moved.wait(fed).unwrap_or_else(PoisonError::into_inner);
                 }

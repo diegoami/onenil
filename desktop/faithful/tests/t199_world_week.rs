@@ -280,6 +280,10 @@ fn next_game(app: &mut Application) {
     while app.week_playing() {
         std::thread::sleep(std::time::Duration::from_millis(1));
         app.update();
+        // [F624 §2.3] the team screen before the match: left by its first item
+        if app.controller.screen == Screen::TeamScreen {
+            app.key(Key::Enter);
+        }
     }
     // [F220] a week with transfers shows its news until a key
     if app.controller.screen == Screen::WeekNews {
@@ -427,6 +431,10 @@ fn a_week_being_played_takes_no_keys() {
     while app.week_playing() {
         std::thread::sleep(std::time::Duration::from_millis(1));
         app.update();
+        // [F624 §2.3] the team screen before the match: left by its first item
+        if app.controller.screen == Screen::TeamScreen {
+            app.key(Key::Enter);
+        }
     }
     assert_ne!(app.controller.message, "Playing the week ...");
 }

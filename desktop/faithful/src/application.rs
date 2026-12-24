@@ -236,9 +236,13 @@ impl Application {
     pub fn key(&mut self, key: Key) {
         // [designed:T199] nothing changes the game under a week being played; [designed:T202] a box of it takes its keys
         if self.week_playing() {
-            if matches!(self.controller.screen, Screen::Asked | Screen::Watched) {
+            if matches!(
+                self.controller.screen,
+                Screen::Asked | Screen::Watched | Screen::TeamScreen
+            ) {
                 self.controller.key(key);
                 self.send_reply();
+                self.send_match_key();
             }
             return;
         }
@@ -464,8 +468,16 @@ impl Application {
             answerer
         });
         // [designed:T253] a watched match is played as it is shown, when the window can show it
-        let feed = (self.controller.original.is_some() && crate::week::watch_match_on(&world))
-            .then(std::sync::Arc::<crate::watched::Feed>::default);
+        let feed = self.controller.original.is_some().then(|| {
+            std::sync::Arc::new(if crate::week::watch_match_on(&world) {
+                crate::watched::Feed::default()
+            } else {
+                crate::watched::Feed::unwatched()
+            })
+        });
+        if let Some(feed) = feed.as_ref() {
+            feed.show_before_match(!self.controller.skip_team_screen);
+        }
         self.live = feed.clone().map(|feed| (feed, world.clone()));
         self.week_job = Some(std::thread::spawn(move || {
             let before = world.clone();
@@ -520,6 +532,14 @@ impl Application {
         let Some((feed, before)) = self.live.as_ref() else {
             return;
         };
+        // the team screen before a match: nothing has been told of the match yet
+        if self.controller.watched.is_none() && feed.matches() == 0 {
+            if let Some((_, page, _)) = feed.waits() {
+                self.controller.team = Some(page);
+                self.controller.screen = Screen::TeamScreen;
+            }
+            return;
+        }
         let exe = self.controller.original.as_ref().map(|o| o.exe.clone());
         let labels = (0..feed.matches())
             .filter_map(|which| feed.start(which))
@@ -534,7 +554,7 @@ impl Application {
         match self.controller.watched.as_mut() {
             Some(shown) => shown.labels = labels,
             // the match not yet shown; once left it is not brought back
-            None if self.controller.screen == Screen::Main
+            None if matches!(self.controller.screen, Screen::Main | Screen::TeamScreen)
                 && !self.controller.match_shown
                 // the week tells as this runs: a match is taken up only with its words
                 && !labels.is_empty() =>
@@ -548,6 +568,16 @@ impl Application {
             }
             None => {}
         }
+    }
+    /// [designed:T253] The key pressed on the team screen goes to the waiting week.
+    fn send_match_key(&mut self) {
+        let Some(key) = self.controller.match_key.take() else {
+            return;
+        };
+        if let Some((feed, _)) = self.live.as_ref() {
+            feed.press(key);
+        }
+        self.controller.screen = Screen::Main;
     }
     /// [designed:T202] The week's next question, if it has one, goes on the screen; [designed:T253] after the match.
     fn take_question(&mut self) {
@@ -618,7 +648,14 @@ impl Application {
         (self.desk, self.controller.asked) = (None, None);
         // a match too short to have been seen is shown now
         self.show_match();
-        let live = self.live.take().is_some();
+        let live = self
+            .live
+            .take()
+            .is_some_and(|_| self.controller.match_shown);
+        self.controller.team = None;
+        if self.controller.screen == Screen::TeamScreen {
+            self.controller.screen = Screen::Main;
+        }
         self.controller.match_shown = false;
         if self.controller.screen == Screen::Asked {
             self.controller.screen = Screen::Main;

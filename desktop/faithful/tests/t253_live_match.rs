@@ -44,6 +44,10 @@ fn run(app: &mut Application, what: &str, mut done: impl FnMut(&Application) -> 
     let end = Instant::now() + Duration::from_secs(120);
     while !done(app) {
         app.update();
+        // [F624 §2.3] the team screen before the match: left by its first item
+        if app.controller.screen == Screen::TeamScreen {
+            app.key(Key::Enter);
+        }
         // [F625, F648] the week's questions, answered No as an unasked week answers them
         if app.controller.screen == Screen::Asked {
             app.key(Key::N);

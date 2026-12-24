@@ -158,6 +158,10 @@ fn week(app: &mut Application, answer: Option<Key>) -> Vec<Question> {
     while app.week_playing() {
         std::thread::sleep(std::time::Duration::from_millis(1));
         app.update();
+        // [F624 §2.3] the team screen before the match: left by its first item
+        if app.controller.screen == Screen::TeamScreen {
+            app.key(Key::Enter);
+        }
         if app.controller.screen == Screen::Asked {
             asked.push(
                 app.controller
