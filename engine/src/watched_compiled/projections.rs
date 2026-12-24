@@ -622,6 +622,58 @@ pub(super) fn grouped_integer(c: &mut Cpu) -> Result<(), String> {
     c.ret(true, 4)
 }
 
+// [confirmed: the listings `1B55:142B`-`153F` and `1334`-`1428`] The fixture's title: the stage's name (`DS:0F30`, 16
+// bytes a stage) and the round's (`DS:8826`, 8 bytes a week; in the cups' last weeks `1334`'s label), cut to 20 bytes,
+// a last blank dropped. Every string is read from the player's executable (rule 17).
+fn fixture_title_text(c: &mut Cpu, week: u16, stage: u16) -> Result<Vec<u8>, String> {
+    fn text(c: &mut Cpu, segment: u16, offset: u16) -> Result<Vec<u8>, String> {
+        let n = c.read(segment, offset, 8)?;
+        (1..=n)
+            .map(|i| Ok(c.read(segment, offset.wrapping_add(i), 8)? as u8))
+            .collect()
+    }
+    const CODE: u16 = super::native::CODE_BASE + 0x1B55;
+    let ds = c.r[11];
+    let mut title = text(c, ds, 0x0F30 + 16 * stage)?;
+    title.extend(text(c, CODE, 0x1429)?);
+    title.truncate(20);
+    let kind = c.read(ds, 0xA26A + week, 8)?;
+    if kind == stage {
+        title.extend(text(c, ds, 0x8826 + 8 * week)?);
+        title.truncate(20);
+    }
+    if kind == 5 && (6..=8).contains(&stage) {
+        let label = if week <= 0x16 {
+            text(c, ds, 0x8826 + 8 * week)?
+        } else {
+            let at = match (stage, week) {
+                (6, 0x39) => Some(0x1314),
+                (6, _) => Some(0x132E),
+                (_, 0x1B) => Some(0x12F8),
+                (_, 0x21) => Some(0x12FF),
+                (_, 0x27) => Some(0x1306),
+                (_, 0x2B) => Some(0x130D),
+                (7, 0x30) => Some(0x1314),
+                (_, 0x30) => Some(0x131A),
+                (_, 0x35) => Some(0x1324),
+                _ => None,
+            };
+            let mut label = match at {
+                Some(at) => text(c, CODE, at)?,
+                None => Vec::new(),
+            };
+            label.truncate(10);
+            label
+        };
+        title.extend(label);
+        title.truncate(20);
+    }
+    if title.last() == Some(&b' ') {
+        title.pop();
+    }
+    Ok(title)
+}
+
 // [confirmed:T41/fixture-title-boundary-r0001] Original142B changes only
 // scratch and title output,which D75D passes only to projected MainShown text.
 // [derived:T66;static1B55:142B..153F] Fresh week1/stage1 uses the same
@@ -635,8 +687,21 @@ pub(super) fn menu_fixture_title(c: &mut Cpu) -> Result<(), String> {
     let week = c.read(ss, sp.wrapping_add(4), 8)?;
     let stage = c.read(ss, sp.wrapping_add(6), 8)?;
     let (output, segment) = c.far(ss, sp.wrapping_add(8))?;
-    // [confirmed:T41] `142B` writes only its own scratch and the title's text: on the season machine's path, where no
-    // screen is read back, the call writes nothing
+    // [confirmed:T41] `142B` writes only its own scratch and the title's text. On the season machine's path the text is
+    // written, since its screens are read back (an unwritten one showed the stack's old bytes); a capture-bound replay
+    // only notes the call.
+    if c.inner_sites {
+        let title = fixture_title_text(c, week, stage)?;
+        c.write(segment, output, 8, title.len() as u16)?;
+        for (i, byte) in title.into_iter().enumerate() {
+            c.write(
+                segment,
+                output.wrapping_add(1 + i as u16),
+                8,
+                u16::from(byte),
+            )?;
+        }
+    }
     if !c.inner_sites
         && (c.watch_trace.is_none()
             || c.call_chain().last().copied() != Some((0x0AB9, 0xD75D))
