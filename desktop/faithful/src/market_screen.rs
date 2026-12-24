@@ -594,7 +594,8 @@ impl MarketScreen {
                 }
                 _ => {
                     if self.machine.world.u8(Region::Players8, 8 * player + 1) < 0x12 {
-                        let name = self.name(player);
+                        // [confirmed: `0AB9:C0DA-C0E4`] the surname alone
+                        let name = player_panel::surname_alone(&self.machine.world, player);
                         self.say(Mode::Notice, format!("{name} is not 18 yet : hit any key"));
                     } else {
                         self.leave_bid();
@@ -617,7 +618,8 @@ impl MarketScreen {
                             "Your chairman won't release the money : hit any key".into()
                         }
                         Some(Refusal::OwnClub) => {
-                            let name = self.name(player);
+                            // [confirmed: `0AB9:BB43-BB65`] the surname alone
+                            let name = player_panel::surname_alone(&self.machine.world, player);
                             format!("REJECTED: {name} wants to leave : hit any key")
                         }
                         None => "REJECTED : hit any key".into(),

@@ -476,7 +476,8 @@ impl SquadScreen {
         let id = self.player_at(row);
         match (done, asked) {
             (player::Contract::Youth, _) => {
-                let name = self.name(row);
+                // [confirmed: `0AB9:C0DA-C0E4`] the surname alone
+                let name = player_panel::surname_alone(&self.machine.world, id);
                 self.say(format!("{name} is not 18 yet : hit any key"));
             }
             (_, Some(offer)) => {
@@ -527,7 +528,9 @@ impl SquadScreen {
                             "Your chairman won't release the money : hit any key".into()
                         }
                         Some(Refusal::OwnClub) => {
-                            let name = self.name(contract.row);
+                            // [confirmed: `0AB9:BB43-BB65`] the surname alone
+                            let id = self.player_at(contract.row);
+                            let name = player_panel::surname_alone(&self.machine.world, id);
                             format!("REJECTED: {name} wants to leave : hit any key")
                         }
                         None => "REJECTED : hit any key".into(),
