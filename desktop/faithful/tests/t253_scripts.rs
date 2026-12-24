@@ -158,6 +158,8 @@ fn play_with(
     app.key(Key::Enter);
     let mut result: std::collections::VecDeque<Key> = result.iter().copied().collect();
     let mut at_result = false;
+    // [confirmed: F672 §1] after `R` the result screen is not entered
+    let stopped = at_polls.iter().any(|p| p.1 == "R");
     let (mut held, mut seen) = (false, 0);
     let (mut team, mut order, mut notice) = (0u64, 0u64, 0u64);
     // the script counts half time as one wait of the team screen, whose key opens it: what its first screen is given
@@ -179,6 +181,15 @@ fn play_with(
             });
         }
         app.controller.tick();
+        assert!(
+            !stopped
+                || app
+                    .controller
+                    .watched
+                    .as_ref()
+                    .is_none_or(|w| w.shown != Shown::Result),
+            "the result screen after R"
+        );
         assert!(
             Instant::now() < end,
             "the week does not end: {:?} {:?} team {team} left {:?}",
