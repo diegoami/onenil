@@ -110,7 +110,13 @@ pub fn diff(input: &str) -> Option<String> {
                     // `1B55:36B5` (checked by T181) with the facility given
                     let balance = i64::from(crate::week::managers::balance(&w, m));
                     let in_debt = balance < 0 && -balance > b as i64;
-                    player::off_market_with(&mut w, a, in_debt) == player::OffMarket::Off
+                    let off = player::off_market_with(&mut w, a, in_debt);
+                    // the contract screen it opens draws as it opens; the script leaves it at once
+                    if off == player::OffMarket::Contract {
+                        let t = crate::week::finance::diff_tables();
+                        player::contract(&mut w, &mut rng, &t, a, &mut |_| None).ok()?;
+                    }
+                    off == player::OffMarket::Off
                 }
                 5 => player::own_tactic(&mut w, a, b as u8),
                 _ => return None,
@@ -129,6 +135,27 @@ pub fn diff(input: &str) -> Option<String> {
             let list = staff::list_with(&w, kind, base);
             let bytes: Vec<u8> = list.iter().flat_map(|w| w.to_le_bytes()).collect();
             return Some(format!("8 {} {}", list.len(), fnv(&bytes)));
+        }
+        // the contract screen: the player, what is added to the wage offered, whether it is left at once, the seed
+        6 => {
+            let (id, step) = (next()? as usize, next()? as u8);
+            let leave = next()? != 0;
+            rng.set_seed(w.image_mut(), next()? as u16);
+            let t = crate::week::finance::diff_tables();
+            let done = player::contract_of(&mut w, &mut rng, &t, id, &mut |offer| {
+                (!leave).then(|| {
+                    let mut answer = offer.clone();
+                    answer.offered = offer.offered.wrapping_add(step);
+                    answer
+                })
+            })
+            .ok()?;
+            match done {
+                player::Contract::Nothing => 0,
+                player::Contract::Youth => 9,
+                player::Contract::Signed => 10,
+                player::Contract::Unsigned => 11,
+            }
         }
         _ => return None,
     };

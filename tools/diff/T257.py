@@ -2,16 +2,17 @@
 
 `0AB9:A0A4` (the release, with `1B55:3875`, `3673`, `6447`, `67BD`), `01EF:311D` and `32DE` (hire and sack, with `2D98`,
 `2DDA`, `2E1C`, `2E68`, `06E8:01DF`), `0AB9:CBF0` (the squad screen with its keys: `C3C6`, `ABD9`, `AC52`, `66EE`, `C358`,
-`B271`, with `1B55:7777`, `36B5` and `232A:0EC4`) and `0AB9:966F` (the team's tactics) and `01EF:2EFA` (the staff list's order) are rebuilt from archaeology's committed
+`B271`, with `1B55:7777`, `36B5` and `232A:0EC4`) and `0AB9:966F` (the team's tactics), `0AB9:C0A3` (the contract screen, with its keys `BD5B`, the acceptance `BEA4` and `6507`)
+and `01EF:2EFA` (the staff list's order) are rebuilt from archaeology's committed
 listings and run by Unicorn. Screens, strings and keys are stubbed; the questions `232A:0098`
 answer the flag they are given and `06E5` yes; the overdraft `364E`, the wage `483C` and the club's rank `265B` answer the
 state's values (the rules of each are checked elsewhere); the draw `232A:076D` is the generator's arithmetic. The role
 table is synthetic (`diff_tables`): no original byte is read.
 
-A payload is integers: kind (0 release, 1 staff, 2 squad visit, 3 a squad action, 4 a team tactic, 5 the staff list), the manager, his or her club, the other manager's club,
+A payload is integers: kind (0 release, 1 staff, 2 squad visit, 3 a squad action, 4 a team tactic, 5 the staff list, 6 the contract screen), the manager, his or her club, the other manager's club,
 a count of patches and that many `region offset value` (the blocks of `season/src/menu/mod.rs`'s `diff`), then the
 kind's arguments: `row facility`; `member own_rank their_rank window*5 seed`; nothing; `action a b` (0 exchange rows a and
-b; 1 reposition, b up; 2 club position; 3 sell; 4 off the market, b the facility; 5 own tactic, b the panel's row); `row`; or `kind base`, answered `8 count checksum`.
+b; 1 reposition, b up; 2 club position; 3 sell; 4 off the market, b the facility; 5 own tactic, b the panel's row); `row`; or `kind base`, answered `8 count checksum`; or `player step leave seed`.
 The answer: the outcome, a checksum of the seven blocks and the seed.
 """
 import importlib.util
@@ -29,7 +30,7 @@ BLOCKS = [(0xD7D2, 247), (0xD7BA, 31368), (0xD7BE, 58815), (0xD7C2, 10912), (0xD
 SEGMENTS = [0x4000, 0x4100, 0x5000, 0x6000, 0x7000, 0x7100, 0x7400, 0x7600]
 STATE, P8, P15, CLUBS, MANAGERS, CLUBS46, STAFF, INITIALS = range(8)
 ROLE_TABLE, WINDOWS = 0x02DC, (1, 201, 401, 601, 801)
-CODE_SEGMENTS = (0x01EF, 0x06E8, 0x0AB9, 0x1B55, 0x24BC, 0x26C9, 0x232A)
+CODE_SEGMENTS = (0x01EF, 0x06E8, 0x0AB9, 0x1998, 0x1B55, 0x24BC, 0x26C9, 0x232A)
 STUBS = {
     "ask": (0x232A, 0x0098, b"\xca\x06\x00"), "yes": (0x232A, 0x06E5, b"\xca\x04\x00"),
     "digits": (0x232A, 0x07C9, b"\xca\x04\x00"), "f0b53": (0x26C9, 0x0B53, b"\xca\x04\x00"),
@@ -43,7 +44,7 @@ STUBS = {
     "rights": (0x1B55, 0x4759, b"\xca\x02\x00"), "panel": (0x0AB9, 0x95B3, b"\xca\x02\x00"),
     "bar": (0x232A, 0x0203, b"\xca\x06\x00"), "menu": (0x232A, 0x0F8B, b"\xca\x06\x00"),
     "mouse": (0x232A, 0x0085, b"\xcb"),
-    "tactics": (0x1B55, 0x3323, b"\xca\x02\x00"), "contract": (0x0AB9, 0xC0A3, b"\xca\x06\x00"),
+    "tactics": (0x1B55, 0x3323, b"\xca\x02\x00"),
 }
 RETURN, ESCAPE = 2, 1
 
@@ -185,9 +186,33 @@ def list_state(rng):
     return [5, 1, 7, 8, *patches(entries), kind, base]
 
 
+def rank(rec33, rec36):
+    return 0xB1 - rec33 + 0x10 - rec36
+
+
+def contract_state(rng):
+    m, club = rng.choice([1, 2]), rng.randrange(1, 177)
+    other = rng.choice([c for c in range(1, 177) if c != club])
+    pid = rng.randrange(1, 3920)
+    rec33, rec36 = rng.randrange(1, 177), rng.randrange(1, 25)
+    rating, chairman = rng.randrange(256), rng.randrange(1, 40)
+    code = rng.choice([rng.randrange(4, 250), rng.randrange(150, 250), 4, 0x50 + rank(rec33, rec36) & 255])
+    entries = [(CLUBS, 62 * (club - 1) + 0x33, rec33), (CLUBS, 62 * (club - 1) + 0x36, rec36),
+               *word(CLUBS, 62 * (club - 1) + 0x30, chairman), (STAFF, 4 * chairman + 2, rating),
+               (P8, 8 * pid, rng.choice([club, club, other])), (P8, 8 * pid + 1, rng.choice([17, 18, 22, 30, 36])),
+               (P8, 8 * pid + 2, rng.choice([17, 25, 33, 40])), (P8, 8 * pid + 4, code),
+               (P8, 8 * pid + 5, rng.choice([0, 5, 8])), (P15, 15 * pid + 9, rng.randrange(4, 250)),
+               (P15, 15 * pid + 0xB, rng.randrange(256)), (P15, 15 * pid + 0xC, rng.choice([0, 5, 10, 11, 57, 58, 200])),
+               (P15, 15 * pid + 0xD, rng.randrange(4))]
+    entries += long(MANAGERS, 0x5E * (m - 1) + 0x52, rng.choice([rng.randrange(0, 60_000_000), rng.randrange(-500_000, 500_000)]))
+    entries += long(MANAGERS, 0x5E * (m - 1) + 0x3A, rng.randrange(0, 500_000))
+    return [6, m, club, other, *patches(entries), pid, rng.choice([0, 0, 1, 3, 5]), int(rng.random() < .15),
+            rng.randrange(65536)]
+
+
 def states(n, seed):
     rng = random.Random(seed)
-    makers = (release_state, staff_state, visit_state, action_state, action_state, action_state, team_state, list_state)
+    makers = (release_state, staff_state, visit_state, action_state, action_state, action_state, team_state, list_state, contract_state, contract_state)
     return [" ".join(map(str, makers[i % len(makers)](rng))) for i in range(n)]
 
 
@@ -342,6 +367,30 @@ class Machine:
             self.keys += [(ESCAPE, None), (ESCAPE, None)]
             self.call(0x0AB9, 0xCBF0, [1], far=True)
             outcome = 6
+        elif kind == 6:
+            pid, step, leave, self.seed = rest
+            for code in range(256):
+                uc.mem_write(ds + 0x9828 + 2 * code, min(19000, code + code * code // 7).to_bytes(2, "little"))
+            record = bytes(uc.mem_read(clubs * 16 + 62 * (club - 1), 62))
+            own = rank(record[0x33], record[0x36])
+            chairman = int.from_bytes(record[0x30:0x32], "little")
+            rating = uc.mem_read(SEGMENTS[STAFF] * 16 + 4 * chairman + 2, 1)[0]
+            total = rating + own
+            self.facility = (total // 2 if total >= 0 else -(-total // 2)) * 20000
+            self.ranks = (own, own)
+            offer = [(RETURN, None)] * 5
+            rounds = [[(RETURN, None), *[(5, None)] * step, *offer[1:]], offer, offer, offer, offer]
+            self.keys = [(ESCAPE, None)] if leave else [key for r in rounds for key in r]
+            age = uc.mem_read(SEGMENTS[P8] * 16 + 8 * pid + 1, 1)[0]
+            before = bytes(uc.mem_read(SEGMENTS[P15] * 16 + 15 * pid, 15))
+            self.asked = []
+            self.call(0x0AB9, 0xC0A3, [pid, 0, 0], far=True)
+            if age < 18:
+                outcome = 9
+            else:
+                accepted = uc.reg_read(self.x86.UC_X86_REG_AX) & 0xFF
+                outcome = 10 if accepted else 11
+                del before
         elif kind == 5:
             member_kind, base = rest
             uc.mem_write(ds + 0x027F, bytes([member_kind]))

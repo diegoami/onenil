@@ -189,3 +189,40 @@ fn the_market_mark_and_the_tactics() {
     assert!(!player::own_tactic(&mut w, row, 5));
     assert!(!player::team_tactic(&mut w, 9));
 }
+
+/// Opening the contract screen draws; leaving it signs nothing; taking what stands signs or is refused for every round.
+#[test]
+fn a_new_contract_draws_on_opening_and_not_under_eighteen() {
+    let mut w = world();
+    let t = diff_tables();
+    let id = 105;
+    let mut rng = onenil_season::guest_rng();
+    w.set_u8(Region::Players8, 8 * id + 1, 17);
+    let seed = rng.seed(w.image());
+    let young = player::contract(&mut w, &mut rng, &t, 5, &mut |_| unreachable!("no screen"));
+    assert_eq!(young, Ok(player::Contract::Youth));
+    assert_eq!(rng.seed(w.image()), seed);
+    w.set_u8(Region::Players8, 8 * id + 1, 25);
+    w.set_u8(Region::Players8, 8 * id + 2, 30);
+    w.set_u8(Region::Players8, 8 * id + 4, 100);
+    let before = w.clone();
+    let left = player::contract(&mut w, &mut rng, &t, 5, &mut |_| None);
+    assert_eq!(left, Ok(player::Contract::Unsigned));
+    assert_ne!(rng.seed(w.image()), seed);
+    assert_eq!(
+        w.region(Region::Players15),
+        before.region(Region::Players15)
+    );
+    // twice the wage demanded is accepted: the weeks, the code and the fee to the pending contracts
+    let mut fee = 0;
+    let signed = player::contract(&mut w, &mut rng, &t, 5, &mut |offer| {
+        let mut answer = offer.clone();
+        answer.offered = 200;
+        answer.clause = true;
+        fee = answer.fee;
+        Some(answer)
+    });
+    assert_eq!(signed, Ok(player::Contract::Signed));
+    assert_eq!(w.u8(Region::Players15, 15 * id + 9), 200);
+    assert_eq!(w.i32(Region::Managers, 0x3A), fee);
+}

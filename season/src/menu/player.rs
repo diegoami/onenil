@@ -1,8 +1,10 @@
 //! [designed: T257] The squad screen's actions on one player or two places (`0AB9:CBF0`'s keys), and the team's tactics
 //! (`0AB9:966F`). Rows are the club list's places (1 to 20) as the opened screen shows them ([`super::squad::enter`]).
 use super::{squad::player, turn};
+use crate::week::finance::WageTables;
+use crate::week::human_contracts::{self, Answer, Offer};
 use crate::week::{computer_team, managers};
-use crate::Unported;
+use crate::{GameRng, Unported};
 use onenil_campaign::guest::{GuestWorld, Region};
 
 const CLUB: usize = 62;
@@ -114,8 +116,7 @@ pub enum OffMarket {
     Refused,
     /// The mark is gone.
     Off,
-    /// No weeks of contract left: the original opens the contract screen (`0AB9:C0A3`,
-    /// [`crate::week::human_contracts`]).
+    /// No weeks of contract left: the original opens the contract screen ([`contract`]), which draws as it opens.
     Contract,
 }
 
@@ -185,4 +186,55 @@ pub fn team_tactic(world: &mut GuestWorld, item: u8) -> bool {
     let bits = world.u8(Region::Clubs62, at);
     world.set_u8(Region::Clubs62, at, bits ^ (1 << (item - 1)));
     true
+}
+
+/// What `N` on a player led to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Contract {
+    /// Nobody there.
+    Nothing,
+    /// "… is not 18 yet".
+    Youth,
+    Signed,
+    /// Left with Esc, or every round refused.
+    Unsigned,
+}
+
+/// [confirmed: F207 items 2-6, `0AB9:C0A3(pid, 0)`, its entry `C0C6-C0F2`] `N`: the new-contract screen for the player in
+/// `row`. `ask` gives the screen's fields at each offer (`None` leaves it). Opening it draws, whether or not anything is
+/// offered.
+pub fn contract(
+    world: &mut GuestWorld,
+    rng: &mut GameRng,
+    t: &WageTables,
+    row: usize,
+    ask: &mut dyn FnMut(&Offer) -> Option<Answer>,
+) -> Result<Contract, Unported> {
+    let Some((_, id)) = picked(world, row) else {
+        return Ok(Contract::Nothing);
+    };
+    contract_of(world, rng, t, id, ask)
+}
+
+/// [`contract`] by the player's number.
+pub(super) fn contract_of(
+    world: &mut GuestWorld,
+    rng: &mut GameRng,
+    t: &WageTables,
+    id: usize,
+    ask: &mut dyn FnMut(&Offer) -> Option<Answer>,
+) -> Result<Contract, Unported> {
+    let Some((m, _)) = turn(world) else {
+        return Ok(Contract::Nothing);
+    };
+    if world.u8(Region::Players8, p8(id, 1)) < 0x12 {
+        return Ok(Contract::Youth);
+    }
+    Ok(
+        if human_contracts::renegotiate(world, rng, t, m, id, 0, ask)? {
+            Contract::Signed
+        } else {
+            Contract::Unsigned
+        },
+    )
 }
