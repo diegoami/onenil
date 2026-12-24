@@ -93,6 +93,18 @@ pub mod ask {
         KeepYouth { player: u16 },
         /// `0AB9:C0A3` (F207, F624): the contract screen, asked at each confirmation.
         Contract { player: u16, offer: Offer },
+        /// `1B55:378A` (F322, F648): the squad of the manager `manager` is transfer-listed for debt. Only Esc closes it.
+        Debt { manager: u8 },
+        /// `06E8:2FB1` from `3123` (F171, F648): a human club's player will retire at the end of the year.
+        Retiring { player: u16 },
+        /// The same box for a player who has retired; his records are zeroed after it.
+        Retired { player: u16 },
+        /// `01EF:291E` (F280, F625): the manager `manager` leaves their club.
+        Dismissed { manager: u8 },
+        /// `01EF:36E5` (F649): the assistant of the human's club `from` has joined the club `to`.
+        AssistantLeaves { from: u8, to: u8 },
+        /// `1B55:7090` (F221): the manager of the month box.
+        MonthAward,
     }
 
     /// What the human answers.
@@ -108,6 +120,9 @@ pub mod ask {
         Leave,
     }
 
+    /// Escape: it closes every box that asks nothing.
+    pub const ESC: u8 = 0x1B;
+
     /// The key that answers no.
     pub const NO: u8 = b'n';
 
@@ -118,6 +133,12 @@ pub mod ask {
             match self {
                 Question::Trial { .. } => Reply::Leave,
                 Question::Contract { offer, .. } => Reply::Contract(offer.clone()),
+                Question::Debt { .. }
+                | Question::Retiring { .. }
+                | Question::Retired { .. }
+                | Question::Dismissed { .. }
+                | Question::AssistantLeaves { .. }
+                | Question::MonthAward => Reply::Key(ESC),
                 _ => Reply::Key(NO),
             }
         }
@@ -151,6 +172,11 @@ pub mod ask {
         let answerer = ASKED.with(|a| a.borrow().clone())?;
         let reply = answerer.lock().ok().map(|mut a| a(question, world));
         reply
+    }
+
+    /// A box that asks nothing: the week waits until the answerer returns, whatever it returns.
+    pub(crate) fn notice(question: Question, world: &GuestWorld) {
+        asked(&question, world);
     }
 
     /// The reply to `question`: the answerer's, or the headless week's.

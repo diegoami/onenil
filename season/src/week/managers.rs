@@ -54,8 +54,9 @@ pub fn over_the_facility(world: &GuestWorld, m: usize) -> bool {
 
 /// [confirmed: F322 items 2 and 3, `1B55:378A` with its worker `3714`] the forced sale of manager `m`: over the club's 20
 /// words and then the second list's 20 (`D7D2 + 0x28 m + 0x30`), an empty word skipped, a player above 17 with a contract
-/// left and no mark 2 gets the mark 2 (`p15[0xD]`).
-pub fn forced_sale(world: &mut GuestWorld, m: usize) {
+/// left and no mark 2 gets the mark 2 (`p15[0xD]`). Whether anyone was newly marked, which is when the notice is shown.
+pub fn forced_sale(world: &mut GuestWorld, m: usize) -> bool {
+    let mut listed = false;
     let club = usize::from(world.u8(Region::HumanClubs, m - 1));
     let squad: [u16; 20] =
         std::array::from_fn(|k| world.u16(Region::Clubs62, 62 * (club - 1) + 2 * k));
@@ -66,16 +67,18 @@ pub fn forced_sale(world: &mut GuestWorld, m: usize) {
             && world.u8(Region::Players8, 8 * id + 1) > 17
             && world.u8(Region::Players15, 15 * id + 0xC) != 0
         {
+            listed |= world.u8(Region::Players15, 15 * id + 0xD) != 2;
             world.set_u8(Region::Players15, 15 * id + 0xD, 2);
         }
     }
+    listed
 }
 
 /// Step 8: the debt test for both managers; over the limit the forced sale.
 pub fn run(world: &mut GuestWorld, _rng: &mut GameRng, _inputs: &Inputs) -> Result<(), Unported> {
     for m in 1..=2 {
-        if over_the_facility(world, m) {
-            forced_sale(world, m);
+        if over_the_facility(world, m) && forced_sale(world, m) {
+            crate::ask::notice(crate::ask::Question::Debt { manager: m as u8 }, world);
         }
     }
     Ok(())

@@ -358,14 +358,18 @@ impl<'a> Players<'a> {
                         self.release(list, slot);
                         self.drop_count(club);
                     }
+                } else if i32::from(age) == i32::from(r) + 5 {
+                    // [confirmed: F171 item 4, F648] a human club's stayer at `a = r + 5` only sees the notice
+                    let question = crate::ask::Question::Retiring { player: id };
+                    crate::ask::notice(question, self.world);
                 }
-                // a human club's stayer at `a = r + 5` only sees the notice (a screen)
             } else if !human {
                 let (club, position) = (self.p8(id, 0), self.p8(id, 6));
                 // the replacement takes the slot, then the old id's records are zeroed (3295, 329D)
                 self.refill(club, slot, position)?;
                 self.clear_player(id);
             } else {
+                crate::ask::notice(crate::ask::Question::Retired { player: id }, self.world);
                 self.release(list, slot);
                 // 32C1-32D2: the club byte is read again from the zeroed record: 0, so the decrement lands 12 bytes before the
                 // club block, which wraps to byte +0 of staff entry 315 (F176)

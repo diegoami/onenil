@@ -7,7 +7,7 @@ use onenil_season::ask::{self, Question, Reply};
 use onenil_season::machine::Machine;
 use onenil_season::season_end::players;
 use onenil_season::week::finance::WageTables;
-use onenil_season::week::{blank_world, human_contracts, menu};
+use onenil_season::week::{blank_world, human_contracts, managers, menu};
 use onenil_season::{guest_rng, GameRng, Inputs, Unported};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -189,6 +189,7 @@ fn a_season_answered_headless_is_the_season_nobody_is_asked_about() {
     let asked = asked.lock().unwrap();
     assert!(asked.iter().any(|q| matches!(q, Question::TenWeeks { .. })));
     assert!(asked.iter().any(|q| matches!(q, Question::Contract { .. })));
+    assert!(asked.contains(&Question::MonthAward));
 }
 
 /// [confirmed: F326] week 5's run-out contract (player 2596): confirmed as offered he is signed; left, he is marked to go.
@@ -434,4 +435,42 @@ fn the_seasonal_save_is_asked_in_week_58() {
         return;
     }
     panic!("no season's end in 80 weeks");
+}
+
+/// [confirmed: F171 item 4, F648] the retiring and retired boxes are stops; the retired player's box is over his records.
+#[test]
+fn the_retiring_and_retired_boxes_stop_the_season_end() {
+    for (age, want) in [
+        (30, Question::Retiring { player: 81 }),
+        (31, Question::Retired { player: 81 }),
+    ] {
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let log = seen.clone();
+        ask::with(
+            move |question, world| {
+                let age = world.u8(Region::Players8, 8 * 81 + 1);
+                log.lock().unwrap().push((question.clone(), age));
+                question.headless()
+            },
+            || players::run(&mut youth(age), &mut guest_rng(), &Inputs::default()),
+        )
+        .unwrap();
+        assert_eq!(*seen.lock().unwrap(), [(want, age + 1)]);
+    }
+}
+
+/// [confirmed: F322, F648] the debt notice stops the week when someone is newly listed, after the marking; not again.
+#[test]
+fn the_debt_notice_stops_the_week_once() {
+    let debt = |w: &mut GuestWorld| managers::run(w, &mut guest_rng(), &Inputs::default());
+    let mut world = youth(24);
+    world.set_u8(Region::Players15, 15 * 81 + 0xC, 20);
+    world.set_i32(Region::Managers, 0x52, -100_000_000);
+    let (result, asked, world) = asked_of(world, Question::headless, debt);
+    result.unwrap();
+    assert_eq!(asked, [Question::Debt { manager: 1 }]);
+    assert_eq!(world.u8(Region::Players15, 15 * 81 + 0xD), 2);
+    let (result, asked, _) = asked_of(world, Question::headless, debt);
+    result.unwrap();
+    assert!(asked.is_empty(), "{asked:?}");
 }
