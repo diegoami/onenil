@@ -228,6 +228,7 @@ pub fn renegotiate(
     let own = usize::from(world.u8(Region::Players8, p8(pid, 0))) == human_club;
     // [confirmed: F582 item 1, `0AB9:C0C6`] a player below 18 is refused before the screen draws anything
     if world.u8(Region::Players8, p8(pid, 1)) < 18 {
+        told(world, pid, None, crate::ask::Said::Under18);
         return Ok(false);
     }
     let mut offer = new_offer(world, rng, t, pid, own);
@@ -247,16 +248,53 @@ pub fn renegotiate(
         };
         match judge(world, t, m, pid, &answer, own, extra) {
             None => {
+                told(world, pid, Some(&answer), crate::ask::Said::Accepted);
+                over(world, pid, &answer, true);
                 sign(world, m, pid, &answer);
                 return Ok(true);
             }
-            // [confirmed: F207 item 4, BF06-BF0D] a refusal by the club's own gate uses the rounds all at once
-            Some(Refusal::OwnClub) => return Ok(false),
-            // [confirmed: F582 item 4] the next round starts with the terms as left
-            Some(_) => offer = answer,
+            Some(refusal) => {
+                told(
+                    world,
+                    pid,
+                    Some(&answer),
+                    crate::ask::Said::Refused(refusal),
+                );
+                // [confirmed: F582 item 4] the next round starts with the terms as left
+                offer = answer;
+                // [confirmed: F207 item 4, BF06-BF0D] a refusal by the club's own gate uses the rounds all at once
+                if refusal == Refusal::OwnClub {
+                    break;
+                }
+            }
         }
     }
+    over(world, pid, &offer, false);
     Ok(false)
+}
+
+/// [confirmed: F624 section 1] the screen's message, for a player who is at it.
+fn told(world: &GuestWorld, pid: usize, offer: Option<&Offer>, said: crate::ask::Said) {
+    crate::ask::notice(
+        crate::ask::Question::ContractTold {
+            player: pid as u16,
+            offer: offer.cloned(),
+            said,
+        },
+        world,
+    );
+}
+
+/// [confirmed: F624 section 1, `C2D9`-`C2F0`] the end screen.
+fn over(world: &GuestWorld, pid: usize, offer: &Offer, agreed: bool) {
+    crate::ask::notice(
+        crate::ask::Question::ContractOver {
+            player: pid as u16,
+            offer: offer.clone(),
+            agreed,
+        },
+        world,
+    );
 }
 
 /// The default answer: the offer as it stands.
@@ -357,6 +395,13 @@ fn leave_young(
     loop {
         match crate::ask::reply(question.clone(), world) {
             crate::ask::Reply::Wage(offered) if offered >= demanded => {
+                crate::ask::notice(
+                    crate::ask::Question::YouthSigned {
+                        player: pid as u16,
+                        wage: offered,
+                    },
+                    world,
+                );
                 world.set_u8(Region::Players15, p15(pid, 0xD), 1);
                 world.set_u8(Region::Players15, p15(pid, 9), offered);
                 return;

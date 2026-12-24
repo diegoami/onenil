@@ -9,7 +9,10 @@ use onenil_campaign::{
     exe::Exe,
     guest::{GuestWorld, Region},
 };
-use onenil_season::{ask::Question, week::human_contracts::Offer};
+use onenil_season::{
+    ask::{Question, Said},
+    week::human_contracts::{Offer, Refusal},
+};
 
 /// What a box's keys have changed: the panel's page, the contract's terms and field, a youth's wage code, and whether the
 /// wage was just refused.
@@ -80,11 +83,24 @@ fn sum(page: &mut Page, exe: &Exe, value: i32, row: usize, mut column: usize) ->
 }
 
 /// A string of the program's code, at an offset of its image.
-fn code_string(exe: &Exe, segment: usize, offset: usize) -> Option<Vec<u8>> {
+pub(crate) fn code_string(exe: &Exe, segment: usize, offset: usize) -> Option<Vec<u8>> {
     let at = 16 * segment + offset;
     let image = exe.image();
     let length = usize::from(*image.get(at)?);
     Some(image.get(at + 1..at + 1 + length)?.to_vec())
+}
+
+/// [confirmed: F624 section 1] the contract screen's words for a verdict.
+pub fn verdict(name: &str, said: Said) -> String {
+    let words = match said {
+        Said::Under18 => format!("{name} is not 18 yet"),
+        Said::Accepted => "CONTRACT ACCEPTED".into(),
+        Said::Refused(Refusal::Money) => "REJECTED: not enough money offered".into(),
+        Said::Refused(Refusal::Internationals) => "REJECTED: internationals demanded".into(),
+        Said::Refused(Refusal::Chairman) => "Your chairman won't release the money".into(),
+        Said::Refused(Refusal::OwnClub) => format!("REJECTED: {name} wants to leave"),
+    };
+    format!("{words} : hit any key")
 }
 
 /// Draw the box of `question`; `None` for a question that has no box beside the panel.
@@ -228,6 +244,59 @@ pub fn draw(exe: &Exe, world: &GuestWorld, question: &Question, held: &Held) -> 
             held.field,
             None,
         )?,
+        // [confirmed: F624 section 1] the message over the screen as it was confirmed, on its fifth field
+        Question::ContractTold {
+            player,
+            offer,
+            said,
+        } => {
+            if let Some(offer) = offer {
+                contract_screen::draw(
+                    &mut page,
+                    exe,
+                    world,
+                    usize::from(*player),
+                    held.view,
+                    offer,
+                    5,
+                    None,
+                )?;
+            }
+            // the surname alone (`0AB9:BADB`, `C094`)
+            let name: String = surname(world, *player)
+                .into_iter()
+                .map(char::from)
+                .collect();
+            message_line(&mut page, &verdict(&name, *said));
+        }
+        Question::ContractOver {
+            player,
+            offer,
+            agreed,
+        } => {
+            contract_screen::draw(
+                &mut page,
+                exe,
+                world,
+                usize::from(*player),
+                held.view,
+                offer,
+                5,
+                Some(*agreed),
+            )?;
+            page.stored(exe, 0x4EDA)?;
+        }
+        // [confirmed: F648 section 2] the wage's box, the words of its acceptance over it
+        Question::YouthSigned { player, wage } => {
+            panel(&mut page, *player)?;
+            page.stored(exe, 0x2FA4)?;
+            page.print(6, 59, &surname(world, *player), ink(exe, world, *player)?);
+            let rate = exe.ds(0x9828 + 2 * usize::from(*wage), 2)?;
+            let paid = u16::from_le_bytes([rate[0], rate[1]]).wrapping_mul(2);
+            page.print(9, 59, paid.to_string().as_bytes(), 0x0E);
+            page.stored(exe, 0x30BE)?;
+            page.stored(exe, 0x4EDA)?;
+        }
         _ => return None,
     }
     Some(page)
