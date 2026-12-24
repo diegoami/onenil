@@ -83,6 +83,7 @@ pub fn run(
                 NativeKey::Y => Some(Key::Y),
                 NativeKey::N => Some(Key::N),
                 NativeKey::T => Some(Key::T),
+                NativeKey::R => Some(Key::R),
                 NativeKey::L => Some(Key::L),
                 NativeKey::F => Some(Key::F),
                 NativeKey::U => Some(Key::U),
@@ -99,6 +100,7 @@ pub fn run(
                             | Key::Y
                             | Key::N
                             | Key::T
+                            | Key::R
                             | Key::L
                             | Key::F
                             | Key::U

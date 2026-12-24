@@ -91,6 +91,18 @@ def title(w):
     return s
 
 
+# whose each expected image is: a run of the original, or the port's own (Watch on beyond the career's rows that equal a
+# run of the original in records/T210/weeks-r0001.jsonl)
+if a.watch:
+    ran = {}
+    for line in (ROOT / 'records/T210/weeks-r0001.jsonl').read_text().splitlines():
+        row = json.loads(line)
+        if isinstance(row.get('week'), int) and str(row.get('watch')) == '1':
+            ran[row['week']] = (row.get('original') or {}).get('image_sha256')
+    SOURCE = {week: 'original' if ran.get(week) == digest else 'native' for week, digest in ORACLE.items()}
+else:
+    SOURCE = {week: 'original' for week in ORACLE}
+
 a.shots.mkdir(parents=True, exist_ok=True)
 a.record.parent.mkdir(parents=True, exist_ok=True)
 steps, keys, weeks = [], [], []
@@ -370,7 +382,7 @@ with tempfile.TemporaryDirectory(prefix='onenil-t204-') as tmp:
                     'on': json.loads((ROOT / 'records/T210/career-r0003.jsonl').read_text().splitlines()[0])['image_sha256']}
             print('week 1 image', digest[:8], '; Watch off row', rows['off'][:8], '; Watch on row', rows['on'][:8])
             assert digest != rows['off' if a.watch else 'on'], 'week 1 is the other Watch setting\'s image'
-        weeks.append(dict(week=week, screens=seen, sha256=digest, expected_sha256=want))
+        weeks.append(dict(week=week, screens=seen, sha256=digest, expected_sha256=want, expected_from=SOURCE.get(week)))
         print('week', week, digest[:8], 'expected', (want or '-')[:8], flush=True)
         if want not in (None, digest):
             differing.append(week)
@@ -397,9 +409,12 @@ with tempfile.TemporaryDirectory(prefix='onenil-t204-') as tmp:
                 steps.append(dict(name='reloaded', after_week=week))
     finally:
         session.close()
+        compared = {source: dict(rows=len(rows), equal=sum(w['sha256'] == w['expected_sha256'] for w in rows))
+                    for source in ('original', 'native')
+                    for rows in [[w for w in weeks if w['expected_from'] == source]]}
         a.record.write_text(json.dumps(dict(
-            task='T204', producer=subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
+            task='T204', compared=compared, producer=subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
             display='Xvfb, XTest keys', watch=a.watch, new_game=a.new_game, reload_at=a.reload_at,
             source_save_sha256=None if a.new_game else source_sha, differing=differing, weeks=weeks, steps=steps,
             keys=len(keys)), indent=1) + '\n')
-    print('differing', differing)
+    print('differing', differing, 'compared', compared)

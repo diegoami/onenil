@@ -184,10 +184,21 @@ fn act(c: &mut Cpu, key: Key) -> Result<(), String> {
             c.in_screen = false;
             screen?;
         }
-        Key::R => stop_watching(c)?,
+        // [confirmed: the listing `793A`: the poll upper-cases the code] `r` is `R` in play
+        Key::R | Key::SmallR => stop_watching(c)?,
         Key::F10 => return Err("F10 ends the program".into()),
         // read and ignored in play
-        Key::T | Key::Home => {}
+        Key::T
+        | Key::Home
+        | Key::C
+        | Key::F
+        | Key::H
+        | Key::N
+        | Key::S
+        | Key::U
+        | Key::Y
+        | Key::Ins
+        | Key::P => {}
     }
     Ok(())
 }
@@ -316,8 +327,12 @@ fn menu_text(c: &mut Cpu, root: u16, styled: bool) -> Result<(), String> {
     let (header, segment) = c.far(ss, sp.wrapping_add(4))?;
     let col = c.read(ss, sp.wrapping_add(8), 8)?;
     let row = c.read(ss, sp.wrapping_add(10), 8)?;
+    // [confirmed: the listing `232A:06E5`-`076A`] a question `? (Y/N)` is printed on the bottom row of the pitch's page,
+    // answered, and the row put back
+    let question =
+        header == 0xDD58 && c.keys.is_some() && c.call_chain().contains(&(0x232A, 0x0740));
     if c.watch_trace.is_none()
-        || header != 0xDD5C
+        || !(header == 0xDD5C || question)
         || segment != ds
         || col > 80
         || row == 0
@@ -325,7 +340,20 @@ fn menu_text(c: &mut Cpu, root: u16, styled: bool) -> Result<(), String> {
     {
         return Err("menu text outside proven presentation page/domain".into());
     }
-    let buffer = c.far(ds, header)?;
+    let mut buffer = c.far(ds, header)?;
+    if question {
+        // [designed: T252] it is drawn on the page the player is shown instead; the pitch's row is kept as it was, since
+        // a step reads that page (`6F98`)
+        let shown = c.far(ds, 0xDD5C)?;
+        if c.asked_rows.is_empty() {
+            let rows = [
+                (shown, super::cells::hold_row(c, shown, row)),
+                (buffer, super::cells::hold_row(c, buffer, row)),
+            ];
+            c.asked_rows.extend(rows);
+        }
+        buffer = shown;
+    }
     let text = match c.keys {
         Some(_) => Some(c.far(ss, sp.wrapping_add(12))?),
         None => None,
@@ -786,6 +814,10 @@ pub(super) fn screen_wait(c: &mut Cpu) -> Result<(), String> {
     c.pc = (0x24BC, 0x0C53);
     c.write(ds, 0xDE8A, 16, code)?;
     c.r[0] = code;
+    // the question was answered: its row goes back, on both pages
+    while let Some((buffer, row)) = c.asked_rows.pop() {
+        super::cells::restore_row(c, buffer, row);
+    }
     Ok(())
 }
 

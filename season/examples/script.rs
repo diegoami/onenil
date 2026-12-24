@@ -29,6 +29,16 @@ fn key(name: &str) -> Key {
         "R" => Key::R,
         "t" => Key::T,
         "F9" => Key::F9,
+        "c" => Key::C,
+        "f" => Key::F,
+        "h" => Key::H,
+        "n" => Key::N,
+        "s" => Key::S,
+        "u" => Key::U,
+        "y" => Key::Y,
+        "r" => Key::SmallR,
+        "Ins" => Key::Ins,
+        "p" => Key::P,
         other => panic!("unknown key {other}"),
     }
 }

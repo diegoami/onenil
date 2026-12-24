@@ -1,5 +1,6 @@
 //! [designed] Arithmetic/ABI support for compiled native Rust procedures.
 //! No opcode decoding,original executable or instruction stream exists here.
+use super::cells;
 use super::native::{Keys, Observer, Seen};
 use crate::{Draw, Engine};
 use std::cell::Cell;
@@ -59,6 +60,9 @@ pub(super) struct Cpu {
     pub in_screen: bool,
     /// [designed: T252] Whether the human opened this half of extra time's team screen; `None` before it is asked.
     pub extra_screen: Option<bool>,
+    /// [designed: T252] The rows a question or message was drawn over, and the pitch's row under a question, each put
+    /// back after the next key.
+    pub asked_rows: Vec<((u16, u16), (u16, [u8; 160]))>,
     /// The slot whose turn is running, and the officials as last told: the observer's own, read by nothing else.
     turn: Option<u8>,
     officials: Option<([[u8; 7]; 3], [u8; 7])>,
@@ -110,6 +114,7 @@ impl Cpu {
             keys: None,
             in_screen: false,
             extra_screen: None,
+            asked_rows: Vec::new(),
             turn: None,
             officials: None,
             stack: vec![0; 65540],
@@ -509,6 +514,14 @@ impl Cpu {
     pub fn reset_root_budget(&mut self) {
         self.fuel = 1_000_000;
     }
+    fn shown_message(&mut self) -> Result<(), String> {
+        let (offset, segment) = self.far(self.r[10], self.r[4])?;
+        let text = cells::pascal(self, segment, offset);
+        let shown = self.far(self.r[11], 0xDD5C)?;
+        let held = cells::message_row(self, shown, &text);
+        self.asked_rows.push((shown, held));
+        Ok(())
+    }
     fn see(&self, seen: Seen) {
         if let Some(observer) = &self.observer {
             // a poisoned observer is one that already panicked: nothing more is shown to it
@@ -654,6 +667,11 @@ impl Cpu {
                 tick: self.watch_tick,
                 clock,
             });
+        }
+        // [confirmed: the listing `24BC:0660`] the message box draws its row (`05C8`): where a player looks it is drawn
+        // on the shown page as well, and put back after its key
+        if self.keys.is_some() && self.pc == (0x24BC, 0x0660) {
+            self.shown_message()?;
         }
         if self.inner_sites && self.pc == (0x0AB9, 0x1B34) {
             self.unset_word()?;
