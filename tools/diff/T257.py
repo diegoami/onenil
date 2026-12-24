@@ -10,7 +10,7 @@ state's values (the rules of each are checked elsewhere); the draw `232A:076D` i
 table is synthetic (`diff_tables`): no original byte is read.
 
 A payload is integers: kind (0 release, 1 staff, 2 squad visit, 3 a squad action, 4 a team tactic, 5 the staff list, 6 the contract screen, 7 the youth hire: `1B55:5E79` with its screen `5A60`, then `0AB9:95D1`,
-8 the job application `0006:01D0` with `01EF:38C0`, `368A`, `23B9`, `27E1`; the squad rebuild `68EB` (T198) stubbed, 9 the watch mark `1B55:4119`), the manager, his or her club, the other manager's club,
+8 the job application `0006:01D0` with `01EF:38C0`, `368A`, `23B9`, `27E1`; the squad rebuild `68EB` (T198) stubbed, 9 the watch mark `1B55:4119`, 10 the configuration box `0006:10BF`, argument the row), the manager, his or her club, the other manager's club,
 a count of patches and that many `region offset value` (the blocks of `season/src/menu/mod.rs`'s `diff`), then the
 kind's arguments: `row facility`; `member own_rank their_rank window*5 seed`; nothing; `action a b` (0 exchange rows a and
 b; 1 reposition, b up; 2 club position; 3 sell; 4 off the market, b the facility; 5 own tactic, b the panel's row); `row`; or `kind base`, answered `8 count checksum`; or `player step leave seed`; or `line period seed` (answered with the initials' checksum too).
@@ -293,10 +293,16 @@ def watch_state(rng):
     return [9, m, club, other, *patches(entries), target]
 
 
+def settings_state(rng):
+    m, club = rng.choice([1, 2]), rng.randrange(1, 177)
+    entries = [(STATE, 0xF2 + k, rng.choice([0, 0, 1, 1, 7])) for k in range(5)]
+    return [10, m, club, 0, *patches(entries), rng.randrange(1, 7)]
+
+
 def states(n, seed):
     rng = random.Random(seed)
     makers = (release_state, staff_state, visit_state, action_state, action_state, action_state, team_state, list_state, contract_state, contract_state,
-              youth_state, youth_state, job_state, job_state, watch_state)
+              youth_state, youth_state, job_state, job_state, watch_state, settings_state)
     return [" ".join(map(str, makers[i % len(makers)](rng))) for i in range(n)]
 
 
@@ -480,6 +486,11 @@ class Machine:
             self.call(0x1B55, 0x4119, [rest[0]], far=True)
             marks = fnv(bytes(uc.mem_read(SEGMENTS[CLUBS] * 16, 10912)))
             return f"{marks}"
+        elif kind == 10:
+            # Return on the row, then Escape (the row 6's Return ends the box itself)
+            self.menu = [(rest[0], RETURN), (rest[0], ESCAPE)]
+            self.call(0x0006, 0x10BF, [], far=False)
+            return f"{fnv(bytes(uc.mem_read(SEGMENTS[STATE] * 16, 247)))}"
         elif kind == 8:
             target, self.yes, self.seed = rest
             self.ranks = None

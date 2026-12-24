@@ -4,7 +4,9 @@ use onenil_campaign::{
     exe::Exe,
     guest::{GuestWorld, Region},
 };
-use onenil_season::menu::{self, job, player, squad, squad::Release, staff, watch, youth};
+use onenil_season::menu::{
+    self, job, player, settings, squad, squad::Release, staff, watch, youth,
+};
 use onenil_season::week::{blank_world, finance::diff_tables};
 use std::sync::Arc;
 
@@ -278,4 +280,15 @@ fn the_watch_mark_toggles_both_clubs_and_not_a_humans() {
     assert_eq!((mark(&w, club), mark(&w, opponent)), (0, 0));
     w.set_u8(Region::Clubs174, entry, CLUB as u8);
     assert!(!watch::toggle(&mut w, club), "a human's game");
+}
+
+#[test]
+fn each_setting_toggles_its_byte_and_continue_none() {
+    let mut w = world();
+    let bytes = |w: &GuestWorld| w.region(Region::State)[0xF2..=0xF6].to_vec();
+    w.set_u8(Region::State, 0xF4, 7);
+    for row in 1..=6 {
+        settings::toggle(&mut w, row);
+    }
+    assert_eq!(bytes(&w), [1, 1, 0, 1, 1]);
 }

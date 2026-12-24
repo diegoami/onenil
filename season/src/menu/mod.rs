@@ -2,6 +2,7 @@
 //! their questions and their keys, are the window's.
 pub mod job;
 pub mod player;
+pub mod settings;
 pub mod squad;
 pub mod staff;
 pub mod watch;
@@ -245,6 +246,11 @@ pub fn diff(input: &str) -> Option<String> {
         9 => {
             watch::toggle(&mut w, next()? as u8);
             return Some(fnv(w.region(Region::Clubs62)).to_string());
+        }
+        // the configuration box: the row
+        10 => {
+            settings::toggle(&mut w, next()? as u8);
+            return Some(fnv(w.region(Region::State)).to_string());
         }
         _ => return None,
     };
