@@ -441,6 +441,16 @@ fn the_window_keeps_the_season_of_post_league30_after_y_and_not_after_n() {
             while app.week_playing() {
                 std::thread::sleep(std::time::Duration::from_millis(20));
                 app.update();
+                // [designed:T202] the week's questions, answered as an unasked week answers them
+                if app.controller.screen == Screen::Asked {
+                    use onenil_season::ask::Question;
+                    let question = &app.controller.asked.as_ref().unwrap().asked.question;
+                    app.key(match question {
+                        Question::Contract { .. } => Key::Enter,
+                        Question::Job { .. } => Key::N,
+                        _ => Key::Escape,
+                    });
+                }
             }
             assert!(
                 app.controller.message.starts_with("Week played"),
