@@ -20,10 +20,7 @@ use onenil_season::{
     ask::{Question, Reply},
     guest_rng,
     machine::Machine,
-    menu::{
-        player::{self, List},
-        squad, youth,
-    },
+    menu::{player, squad, youth},
     week::{
         finance::WageTables,
         human_contracts::{self, Offer, Refusal},
@@ -34,7 +31,13 @@ use onenil_season::{
 use std::sync::Arc;
 
 const PLACES: usize = 20;
-const NOT_BUILT: &str = "Not in the window yet.";
+
+/// [confirmed: F462] the list in view: the club's squad or the manager's own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum List {
+    Club,
+    Own,
+}
 
 /// What the keys are doing on the list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -175,6 +178,14 @@ impl SquadScreen {
         })
     }
 
+    /// A row of the list in view, as the season crate counts rows.
+    fn at(list: List, row: usize) -> usize {
+        match list {
+            List::Club => row,
+            List::Own => squad::OWN + row,
+        }
+    }
+
     fn name(&self, row: usize) -> String {
         let world = &self.machine.world;
         let id = self.player_at(row);
@@ -299,7 +310,8 @@ impl SquadScreen {
                 self.back();
             }
             Mode::Sell(row) => match answer(key) {
-                Some(true) => match player::sell(&mut self.machine.world, row) {
+                Some(true) => match player::sell(&mut self.machine.world, Self::at(self.list, row))
+                {
                     player::Sell::Youth => self.say("You can't sell youth players : hit any key"),
                     player::Sell::Listed => {
                         let name = self.name(row);
@@ -315,7 +327,11 @@ impl SquadScreen {
             Mode::Release(row) => match answer(key) {
                 Some(true) => {
                     let tables = self.wages()?;
-                    match squad::release_cost(&self.machine.world, &tables, row) {
+                    match squad::release_cost(
+                        &self.machine.world,
+                        &tables,
+                        Self::at(self.list, row),
+                    ) {
                         squad::Release::Costs(0) => self.release(&tables, row),
                         squad::Release::Costs(cost) => self.ask(
                             Mode::PayOff(row),
@@ -337,12 +353,9 @@ impl SquadScreen {
             },
             Mode::Picked(list, from) => match key {
                 Key::Enter => {
-                    player::exchange_lists(
-                        &mut self.machine.world,
-                        (list, from),
-                        (self.list, self.cursor),
-                    )
-                    .map_err(stopped)?;
+                    let from = from + if list == List::Own { squad::OWN } else { 0 };
+                    let to = Self::at(self.list, self.cursor);
+                    player::exchange(&mut self.machine.world, from, to).map_err(stopped)?;
                     self.back();
                 }
                 Key::Escape => self.back(),
@@ -368,26 +381,21 @@ impl SquadScreen {
                     "Where do you want to put him?",
                 );
             }
-            // [designed] the actions of one player are ported for the club's list
-            Key::Char(
-                's' | 'S' | 'f' | 'F' | 'u' | 'U' | 't' | 'T' | 'r' | 'R' | 'c' | 'C' | 'n' | 'N',
-            )
-            | Key::Space
-                if !empty && self.list == List::Own =>
-            {
-                self.say(NOT_BUILT);
-            }
             Key::Char('s' | 'S') if !empty => self.ask_sale(row),
             Key::Char('f' | 'F') if !empty => self.ask_release(row)?,
             Key::Char('u' | 'U') if !empty => self.take_off_market(row)?,
             Key::Char(letter @ ('r' | 'R')) if !empty => {
-                if !player::reposition(&mut self.machine.world, row, letter == 'r') {
+                if !player::reposition(
+                    &mut self.machine.world,
+                    Self::at(self.list, row),
+                    letter == 'r',
+                ) {
                     self.say("Goalkeepers cannot be repositioned : hit any key");
                 }
             }
             // [confirmed: the recorded visit `club-position`] back to the club's position at once
             Key::Char('c' | 'C') if !empty => {
-                player::club_position(&mut self.machine.world, row);
+                player::club_position(&mut self.machine.world, Self::at(self.list, row));
             }
             Key::Char('n' | 'N') if !empty => self.open_contract(row)?,
             Key::Char('t' | 'T') if !empty => self.own_tactics(),
@@ -441,7 +449,7 @@ impl SquadScreen {
             &mut machine.world,
             &mut guest_rng(),
             &tables,
-            row,
+            Self::at(self.list, row),
             &mut |offer| {
                 let next = given.next().cloned();
                 if next.is_none() && asked.is_none() {
@@ -565,7 +573,9 @@ impl SquadScreen {
     /// [confirmed: F680 §1] `F`: a trialist is refused before any question.
     fn ask_release(&mut self, row: usize) -> Result<(), String> {
         let tables = self.wages()?;
-        if squad::release_cost(&self.machine.world, &tables, row) == squad::Release::Trialist {
+        if squad::release_cost(&self.machine.world, &tables, Self::at(self.list, row))
+            == squad::Release::Trialist
+        {
             self.say("You can't sack trialists : hit any key");
         } else {
             let name = self.name(row);
@@ -576,7 +586,7 @@ impl SquadScreen {
 
     /// [confirmed: F680 §3] `U`: with no weeks left, the contract screen.
     fn take_off_market(&mut self, row: usize) -> Result<(), String> {
-        match player::off_market(&mut self.machine.world, row) {
+        match player::off_market(&mut self.machine.world, Self::at(self.list, row)) {
             player::OffMarket::Refused => self.say("Your chairman won't let you : hit any key"),
             player::OffMarket::Contract => self.open_contract(row)?,
             player::OffMarket::Off | player::OffMarket::Nothing => {}
@@ -633,12 +643,12 @@ impl SquadScreen {
         }
         match chosen {
             1 => {
-                if !player::reposition(&mut self.machine.world, row, upwards) {
+                if !player::reposition(&mut self.machine.world, Self::at(self.list, row), upwards) {
                     self.say("Goalkeepers cannot be repositioned : hit any key");
                 }
             }
             2 => {
-                player::club_position(&mut self.machine.world, row);
+                player::club_position(&mut self.machine.world, Self::at(self.list, row));
             }
             3 => self.ask_sale(row),
             4 => self.take_off_market(row)?,
@@ -674,7 +684,7 @@ impl SquadScreen {
     }
 
     fn release(&mut self, tables: &WageTables, row: usize) {
-        match squad::release(&mut self.machine.world, tables, row) {
+        match squad::release(&mut self.machine.world, tables, Self::at(self.list, row)) {
             squad::Release::Refused => {
                 self.say("Your chairman won't release the money : hit any key");
             }

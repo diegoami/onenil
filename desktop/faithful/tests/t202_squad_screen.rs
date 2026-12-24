@@ -5,9 +5,8 @@ use onenil_desktop::{
     application::Application,
     controller::{Key, Screen},
     original_screen,
-    squad_screen::Mode,
+    squad_screen::{List, Mode},
 };
-use onenil_season::menu::player::List;
 use sha2::{Digest, Sha256};
 
 fn digest(app: &Application) -> String {
@@ -484,5 +483,66 @@ fn the_youth_hire_fills_the_managers_list_and_the_lists_exchange() {
     app.key(Key::Escape);
     let world = app.controller.editor.campaign.world().unwrap();
     assert_eq!(world.save_bytes()[weeks], 2);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// [confirmed: archaeology T689] every squad key acts on the manager's own list by the squad's rules: a youth there is
+/// not sold, released or given a contract, takes a tactic, and a grown player there is sold and released.
+#[test]
+fn the_squads_keys_act_on_the_managers_own_list() {
+    let Some((mut app, dir)) = shipped("own") else {
+        eprintln!("skipped: no originals");
+        return;
+    };
+    app.controller.menu = 1;
+    app.key(Key::Enter);
+    for key in [Key::Char('h'), Key::Down, Key::Enter, Key::Enter] {
+        app.key(key);
+    }
+    let squad = |app: &Application| {
+        let s = app.controller.squad_screen.as_ref().unwrap();
+        (s.mode, s.player_at(1), s.message.clone())
+    };
+    let youth = squad(&app).1;
+    for (key, words) in [
+        (Key::Char('s'), "You can't sell youth players"),
+        (Key::Char('f'), "You can't sack trialists"),
+        (Key::Char('n'), "is not 18 yet"),
+    ] {
+        app.key(key);
+        assert!(squad(&app).2.contains(words), "{}", squad(&app).2);
+        app.key(Key::Space);
+    }
+    for key in [Key::Char('t'), Key::Enter, Key::Escape, Key::Space] {
+        app.key(key);
+    }
+    assert_eq!(squad(&app).0, Mode::Player);
+    for key in [Key::Escape, Key::Escape] {
+        app.key(key);
+    }
+    let world = app.controller.editor.campaign.world().unwrap();
+    let mut save = world.save_bytes().to_vec();
+    let row = Region::Players15.offset() + 15 * youth;
+    assert_ne!(save[row + 0xA] & 0x10, 0, "his own first tactic");
+    // the same player grown, contracted and with weeks left: sold, then released from the own list
+    save[Region::Players8.offset() + 8 * youth + 1] = 24;
+    save[row + 0xC] = 20;
+    save[row + 0xD] = 0;
+    std::fs::write(dir.join("SAVE1.1-0"), save).unwrap();
+    let mut app = Application::new(dir.clone(), dir.join("SAVE1.1-0"), true).unwrap();
+    app.controller.menu = 1;
+    app.key(Key::Enter);
+    for key in [Key::Right, Key::Char('s'), Key::Y, Key::Space] {
+        app.key(key);
+    }
+    let listed = |app: &Application| {
+        let s = app.controller.squad_screen.as_ref().unwrap();
+        (s.list, s.player_at(1))
+    };
+    assert_eq!(listed(&app), (List::Own, youth));
+    for key in [Key::Char('f'), Key::Y, Key::Y] {
+        app.key(key);
+    }
+    assert_eq!(listed(&app), (List::Own, 0), "{}", squad(&app).2);
     std::fs::remove_dir_all(dir).unwrap();
 }
