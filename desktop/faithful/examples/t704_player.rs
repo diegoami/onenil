@@ -3,8 +3,7 @@
 //!
 //!     cargo run --release --example t704_player -- <originals dir> <script.json> [weeks]
 //!
-//! Unfinished: it plays the draft script (c0b36ecb) through week 10. In week 11 the eleven is refused after the script's
-//! keys and the repair by keys does not clear it. It prints no draw counts (the window records none).
+//! The window records no draw counts; `T704_OUT=<dir>` keeps the game before and after each action and after each week.
 use onenil_campaign::guest::Region;
 use onenil_desktop::application::Application;
 use onenil_desktop::controller::{Key, Screen};
@@ -109,7 +108,7 @@ impl Player {
 
     /// [designed: T704] The keys that make O8's exchanges on the screen before the match, for a week whose script keys
     /// leave an eleven that cannot play: worked out on a copy of the game, for scripts that move nobody in that week.
-    fn repair_keys(&self) -> Vec<Key> {
+    fn repair_keys(&self, swap: Option<(usize, usize)>) -> Vec<Key> {
         let world = self.app.controller.editor.campaign.world().expect("a game");
         let exe = self
             .app
@@ -124,6 +123,11 @@ impl Player {
         .expect("the game")
         .with_exe(exe.exe.clone());
         let club = guest.u8(Region::HumanClubs, 0);
+        // the screen's order, then the script's own swap
+        team_repair::declared_exchange(&mut guest, club, 1, 1).expect("the order");
+        if let Some((a, b)) = swap {
+            team_repair::declared_exchange(&mut guest, club, a, b).expect("the script's swap");
+        }
         let mut keys = Vec::new();
         for _ in 0..11 {
             let words: [u16; 20] = std::array::from_fn(|k| {
@@ -131,11 +135,12 @@ impl Player {
             });
             let step = team_repair::choose(&words, &|id| !eligibility::cannot_play(&guest, id));
             let Ok(Some((out, into))) = step else { break };
-            keys.push(Key::Space);
+            keys.extend([Key::Space, Key::Home]);
             keys.extend(std::iter::repeat_n(Key::Down, out));
             keys.push(Key::Enter);
             keys.extend(std::iter::repeat_n(Key::Down, into - out));
             keys.extend([Key::Enter, Key::Escape]);
+            println!("  O8 will exchange places {} and {}", out + 1, into + 1);
             team_repair::declared_exchange(&mut guest, club, out + 1, into + 1)
                 .expect("an exchange");
         }
@@ -143,7 +148,7 @@ impl Player {
     }
 
     /// The week from the main menu. `team` holds the script's keys for the team screen, `yes` a bid box to take.
-    fn week(&mut self, team: &mut Vec<Key>, yes: &mut bool) -> bool {
+    fn week(&mut self, team: &mut Vec<Key>, swap: Option<(usize, usize)>, yes: &mut bool) -> bool {
         self.app.controller.menu = 0;
         // [designed] with no action for it the screen before the match is passed over, so the repair (O8) applies
         self.app.controller.skip_team_screen = team.is_empty();
@@ -153,7 +158,7 @@ impl Player {
         let mut repair = if team.is_empty() {
             Vec::new()
         } else {
-            self.repair_keys()
+            self.repair_keys(swap)
         };
         let mut waits = 0;
         while self.app.week_playing() || self.app.controller.screen != Screen::Main {
@@ -193,7 +198,7 @@ impl Player {
                         .as_ref()
                         .map(|d| d.asked.question.clone());
                     let k = match question {
-                        Some(Question::Offer { contract: true, .. }) if *yes => {
+                        Some(Question::Offer { .. }) if *yes => {
                             *yes = false;
                             println!("  box: bid accepted");
                             Key::Y
@@ -247,6 +252,20 @@ fn main() {
     for week in 1..=weeks {
         println!("W {week}");
         let mut team = Vec::new();
+        let mut swap = None;
+        let out = std::env::var("T704_OUT").ok();
+        let keep = |player: &Player, name: String| {
+            if let Some(dir) = &out {
+                let world = player
+                    .app
+                    .controller
+                    .editor
+                    .campaign
+                    .world()
+                    .expect("a game");
+                std::fs::write(format!("{dir}/{name}"), world.save_bytes()).expect("kept");
+            }
+        };
         for a in actions.iter().filter(|a| a["week"] == week) {
             println!(" action {} {}", a["id"], a["what"]);
             let keys = || -> Vec<Key> {
@@ -258,26 +277,37 @@ fn main() {
                     .map(key)
                     .collect()
             };
+            keep(&player, format!("a{:02}-before", a["id"]));
+            let what = a["what"].as_str().unwrap_or("");
             match a["screen"].as_str().unwrap() {
                 "main" => player.main_action(a["row"].as_u64(), &keys()),
-                "team" => team = keys(),
+                "team" => {
+                    team = keys();
+                    if let Some(rest) = what.strip_prefix("eleven: swap the places ") {
+                        let n: Vec<usize> =
+                            rest.split(" and ").map(|x| x.parse().unwrap()).collect();
+                        swap = Some((n[0], n[1]));
+                    }
+                }
                 "box" => boxes.push((week, a["until"].as_u64().unwrap())),
                 "config" => player.config(a["keys"][0].as_u64().unwrap() as usize),
                 other => panic!("unknown screen {other}"),
             }
+            keep(&player, format!("a{:02}-after", a["id"]));
         }
         let at = boxes
             .iter()
             .position(|&(from, to)| from <= week && week <= to);
         let mut yes = at.is_some();
         let given = !team.is_empty();
-        let seen = player.week(&mut team, &mut yes);
+        let seen = player.week(&mut team, swap, &mut yes);
         if let (Some(i), false) = (at, yes) {
             boxes.remove(i);
         }
         if given {
             println!("  team screen {seen}, keys left {}", team.len());
         }
+        keep(&player, format!("week-{week:02}"));
         println!("WEEK {week} image {}", player.image());
     }
     let _ = std::fs::remove_dir_all(folder);
