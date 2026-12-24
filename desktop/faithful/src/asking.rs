@@ -1,0 +1,299 @@
+//! [designed: T202] The week's questions in the window: what each box says and which of the original's keys answer it.
+//! The week waits on its own thread (`onenil_season::ask`) until the reply comes; a window that goes away leaves it the
+//! headless reply.
+//!
+//! [designed] The boxes are written as plain lines for now; the original's stored boxes and the player's panel are not
+//! drawn yet. The keys are the original's [confirmed: F625, F648, F624, F582].
+use crate::controller::Key;
+use onenil_campaign::exe::Exe;
+use onenil_campaign::guest::{GuestWorld, Region};
+use onenil_season::ask::{Question, Reply};
+use onenil_season::week::human_contracts::Offer;
+use std::sync::mpsc::{Receiver, Sender};
+
+/// A question with the words its box says.
+#[derive(Debug, Clone)]
+pub struct Asked {
+    pub question: Question,
+    pub lines: Vec<String>,
+}
+
+/// The names of a question, as the game holds them when it is asked.
+pub fn asked(question: &Question, world: &GuestWorld) -> Asked {
+    let player = |id: u16| {
+        let initial = char::from(world.u8(Region::Initials, usize::from(id)));
+        format!("{initial} {}", world.league().surname(id))
+    };
+    let club = |id: u8| world.league().club_name(id);
+    let human = |m: u8| {
+        let held = world.u8(Region::HumanClubs, usize::from(m.clamp(1, 2)) - 1);
+        club(held.max(1))
+    };
+    let lines = match question {
+        Question::SaveSeason => {
+            vec!["Do you want to save the full seasonal information? (Y/N)".into()]
+        }
+        Question::Offer {
+            player: id,
+            buyer,
+            amount,
+            contract,
+        } => {
+            let mut lines = vec![format!(
+                "{} offer {amount} for {}.",
+                club(*buyer),
+                player(*id)
+            )];
+            lines.push(if *contract {
+                "Do you agree to sell? (Y/N)".into()
+            } else {
+                "He has no contract and is leaving: a tribunal sets the fee. Press a key.".into()
+            });
+            lines
+        }
+        Question::Job { club: id, .. } => vec![
+            format!("{} want you as their manager.", club(*id)),
+            "Do you accept? (Y/N)".into(),
+        ],
+        Question::TenWeeks { player: id } => vec![
+            format!("{} has ten weeks of his contract left.", player(*id)),
+            "Do you want to offer him a new one? (Y/N)".into(),
+        ],
+        Question::Trial {
+            player: id,
+            offered,
+            ..
+        } => vec![
+            format!(
+                "The trial of {} is over: decide his basic wage.",
+                player(*id)
+            ),
+            format!("Wage code {offered}: arrows change, Return offers, Esc releases him."),
+        ],
+        Question::KeepYouth { player: id } => vec![
+            format!("{} is no longer a youth.", player(*id)),
+            "Offer him a contract, or he leaves? (Y/N)".into(),
+        ],
+        Question::Contract { player: id, offer } => contract_lines(&player(*id), offer, 1),
+        Question::Debt { manager } => vec![
+            format!("{}:", human(*manager)),
+            "Your chairman has transfer-listed your entire squad.   Press ESC".into(),
+        ],
+        Question::Retiring { player: id } => vec![format!(
+            "{} will retire at the end of this year. Press a key.",
+            player(*id)
+        )],
+        Question::Retired { player: id } => {
+            vec![format!("{} has retired. Press a key.", player(*id))]
+        }
+        Question::Dismissed { .. } => {
+            vec!["You have been dismissed. Press any key.".into()]
+        }
+        Question::AssistantLeaves { from, to } => vec![format!(
+            "{}: your assistant has joined {} : hit any key",
+            club(*from),
+            club(*to)
+        )],
+        Question::MonthAward => vec!["Manager of the month. Press any key.".into()],
+    };
+    Asked {
+        question: question.clone(),
+        lines,
+    }
+}
+
+/// [confirmed: F624 §1] the contract screen's five fields, the one in hand marked.
+fn contract_lines(player: &str, offer: &Offer, field: u8) -> Vec<String> {
+    let mark = |k: u8| if k == field { '>' } else { ' ' };
+    vec![
+        format!("Contract for {player}"),
+        format!("{} Length: {} year(s)", mark(1), offer.length),
+        format!("{} Wage code: {}", mark(2), offer.offered),
+        format!(
+            "{} Internationals allowed: {}",
+            mark(3),
+            if offer.clause { "yes" } else { "no" }
+        ),
+        format!("{} Signing fee: {}", mark(4), offer.fee),
+        format!("{} Offer contract", mark(5)),
+        "Arrows change, Return next (on the last: offers), Esc back.".into(),
+    ]
+}
+
+/// The box on the screen, with what its keys have changed so far.
+#[derive(Debug, Clone)]
+pub struct Dialog {
+    pub asked: Asked,
+    /// The contract screen's field in hand (1 to 5) and its fields as the keys leave them.
+    field: u8,
+    offer: Option<Offer>,
+    /// A youth's wage code as the arrows leave it.
+    wage: u8,
+    /// [confirmed: `DS:0CB2`] the signing fee's steps for the keys 5 to 12.
+    steps: [i16; 8],
+}
+
+/// [confirmed: F582, F648] the original's code of a key that steps a field.
+fn code(key: Key) -> Option<u8> {
+    match key {
+        Key::Up => Some(5),
+        Key::Down => Some(6),
+        Key::Left => Some(7),
+        Key::Right => Some(8),
+        Key::Home => Some(9),
+        Key::End => Some(10),
+        Key::PageUp => Some(11),
+        Key::PageDown => Some(12),
+        _ => None,
+    }
+}
+
+/// [confirmed: F582 item 3] a field from 1 to `bound`: 5 and 7 lower, 6 and 8 raise, round the ends; 9 and 11 set 1, 10
+/// and 12 the bound.
+fn stepped(value: i32, bound: i32, code: u8) -> i32 {
+    match code {
+        5 | 7 => (value - 2).rem_euclid(bound) + 1,
+        6 | 8 => value.rem_euclid(bound) + 1,
+        9 | 11 => 1,
+        _ => bound,
+    }
+}
+
+/// The wage field, where 5 raises and 6 lowers.
+fn wage_stepped(value: u8, code: u8) -> u8 {
+    let code = match code {
+        5 => 6,
+        6 => 5,
+        other => other,
+    };
+    stepped(i32::from(value), 255, code) as u8
+}
+
+impl Dialog {
+    pub fn new(asked: Asked, exe: Option<&Exe>) -> Self {
+        let steps = std::array::from_fn(|k| {
+            exe.and_then(|exe| exe.ds(0x0CB2 + 2 * (k + 5), 2))
+                .map_or(0, |b| i16::from_le_bytes([b[0], b[1]]))
+        });
+        let (offer, wage) = match &asked.question {
+            Question::Contract { offer, .. } => (Some(offer.clone()), 0),
+            Question::Trial { offered, .. } => (None, *offered),
+            _ => (None, 0),
+        };
+        Self {
+            asked,
+            field: 1,
+            offer,
+            wage,
+            steps,
+        }
+    }
+
+    /// The same question asked again (a wage below the demand, a refused contract): the box goes on from what it was left.
+    pub fn again(&mut self, asked: Asked) -> bool {
+        let same = match (&self.asked.question, &asked.question) {
+            (Question::Trial { player: a, .. }, Question::Trial { player: b, .. }) => a == b,
+            _ => false,
+        };
+        if same && self.asked.lines.len() == 2 {
+            self.asked.lines.push("Not enough : hit any key".into());
+        }
+        same
+    }
+
+    /// The box's lines as they stand.
+    pub fn lines(&self) -> Vec<String> {
+        match (&self.asked.question, &self.offer) {
+            (Question::Contract { .. }, Some(offer)) => {
+                let title = self.asked.lines[0].trim_start_matches("Contract for ");
+                contract_lines(title, offer, self.field)
+            }
+            (Question::Trial { .. }, _) => {
+                let mut lines = self.asked.lines.clone();
+                lines[1] = format!(
+                    "Wage code {}: arrows change, Return offers, Esc releases him.",
+                    self.wage
+                );
+                lines
+            }
+            _ => self.asked.lines.clone(),
+        }
+    }
+
+    /// A key: the reply when it answers the box; `None` while the box stays.
+    pub fn key(&mut self, key: Key) -> Option<Reply> {
+        let yes = Some(Reply::Key(b'y'));
+        let no = Some(Reply::Key(b'n'));
+        let escape = Some(Reply::Key(0x1B));
+        match &self.asked.question {
+            // [confirmed: F648 §1] without a contract every key sells; Insert only turns the panel
+            Question::Offer {
+                contract: false, ..
+            } => (key != Key::Insert).then_some(Reply::Key(b'\r')),
+            Question::Offer { .. }
+            | Question::TenWeeks { .. }
+            | Question::KeepYouth { .. }
+            | Question::SaveSeason => match key {
+                Key::Y => yes,
+                Key::N => no,
+                Key::Escape => escape,
+                _ => None,
+            },
+            // [confirmed: F625] only Y and N
+            Question::Job { .. } => match key {
+                Key::Y => yes,
+                Key::N => no,
+                _ => None,
+            },
+            // [confirmed: F648 §4] only Esc closes the debt notice
+            Question::Debt { .. } => (key == Key::Escape).then_some(Reply::Key(0x1B)),
+            Question::Retiring { .. }
+            | Question::Retired { .. }
+            | Question::Dismissed { .. }
+            | Question::AssistantLeaves { .. }
+            | Question::MonthAward => (key != Key::Insert).then_some(Reply::Key(0x1B)),
+            Question::Trial { .. } => match key {
+                Key::Enter => Some(Reply::Wage(self.wage)),
+                Key::Escape => Some(Reply::Leave),
+                _ => {
+                    if let Some(code) = code(key) {
+                        self.wage = wage_stepped(self.wage, code);
+                    }
+                    None
+                }
+            },
+            Question::Contract { .. } => self.contract_key(key),
+        }
+    }
+
+    /// [confirmed: F624 §1, F582 items 2-3, F207 item 3]
+    fn contract_key(&mut self, key: Key) -> Option<Reply> {
+        let offer = self.offer.as_mut()?;
+        match key {
+            Key::Enter if self.field == 5 => return Some(Reply::Contract(offer.clone())),
+            Key::Enter => self.field += 1,
+            Key::Escape if self.field == 1 => return Some(Reply::Leave),
+            Key::Escape => self.field -= 1,
+            _ => {
+                let code = code(key)?;
+                match self.field {
+                    1 => offer.length = stepped(offer.length, 4, code),
+                    2 => offer.offered = wage_stepped(offer.offered, code),
+                    3 => offer.clause = !offer.clause,
+                    4 => {
+                        let step = i32::from(self.steps[usize::from(code - 5)]);
+                        offer.fee = offer.fee.saturating_add(step).clamp(0, 1_000_000);
+                    }
+                    _ => {}
+                }
+            }
+        }
+        None
+    }
+}
+
+/// The window's end of a week that asks: the questions come in, the replies go back.
+pub struct Desk {
+    pub questions: Receiver<Asked>,
+    pub replies: Sender<Reply>,
+}

@@ -1,0 +1,221 @@
+//! T202: the week's questions in the window. The keys of each box [confirmed: F625, F648, F624]; with the player's
+//! originals, the shipped game's week 6 (the offer for player 2590, O11): answered N it is the headless week, answered Y
+//! he is sold, once.
+use onenil_campaign::guest::Region;
+use onenil_desktop::{
+    application::Application,
+    asking::{Asked, Dialog},
+    controller::{Key, Screen},
+};
+use onenil_season::ask::{Question, Reply};
+use onenil_season::week::human_contracts::Offer;
+use std::path::PathBuf;
+
+fn dialog(question: Question) -> Dialog {
+    let lines = vec![String::new(), String::new()];
+    Dialog::new(Asked { question, lines }, None)
+}
+
+#[test]
+fn each_box_takes_the_originals_keys() {
+    let yes = Some(Reply::Key(b'y'));
+    let no = Some(Reply::Key(b'n'));
+    let offer = |contract| Question::Offer {
+        player: 1,
+        buyer: 2,
+        amount: 3,
+        contract,
+    };
+    let mut sell = dialog(offer(true));
+    assert_eq!([sell.key(Key::Enter), sell.key(Key::Space)], [None, None]);
+    assert_eq!(sell.key(Key::Y), yes);
+    assert_eq!(sell.key(Key::N), no);
+    // without a contract there is no question: every key but Insert goes on
+    let mut leaving = dialog(offer(false));
+    assert_eq!(leaving.key(Key::Insert), None);
+    assert!(leaving.key(Key::N).is_some());
+    let mut job = dialog(Question::Job {
+        manager: 1,
+        club: 2,
+    });
+    assert_eq!([job.key(Key::Escape), job.key(Key::Enter)], [None, None]);
+    assert_eq!(job.key(Key::N), no);
+    let mut debt = dialog(Question::Debt { manager: 1 });
+    assert_eq!([debt.key(Key::Enter), debt.key(Key::Y)], [None, None]);
+    assert!(debt.key(Key::Escape).is_some());
+    assert!(dialog(Question::MonthAward).key(Key::Space).is_some());
+    // the wage: Up raises, Down lowers, round the ends; Return offers it, Esc releases
+    let mut trial = dialog(Question::Trial {
+        player: 1,
+        offered: 1,
+        demanded: 9,
+    });
+    assert_eq!(trial.key(Key::Down), None);
+    assert_eq!(trial.key(Key::Enter), Some(Reply::Wage(255)));
+    assert_eq!(trial.key(Key::Up), None);
+    assert_eq!(trial.key(Key::Up), None);
+    assert_eq!(trial.key(Key::Enter), Some(Reply::Wage(2)));
+    assert_eq!(trial.key(Key::Escape), Some(Reply::Leave));
+}
+
+#[test]
+fn the_contract_screens_fields_take_their_keys() {
+    let start = Offer {
+        length: 1,
+        offered: 100,
+        demanded: 101,
+        clause: false,
+        fee: 500,
+        demanded_fee: 600,
+        rounds: 3,
+    };
+    let question = Question::Contract {
+        player: 1,
+        offer: start.clone(),
+    };
+    let mut screen = dialog(question.clone());
+    // Esc on the first field leaves; further on it goes back a field
+    assert_eq!(screen.key(Key::Escape), Some(Reply::Leave));
+    let mut screen = dialog(question);
+    let keys = [
+        Key::Up, // the length, lowered from 1: round to 4
+        Key::Enter,
+        Key::Up, // the wage: raised
+        Key::Up,
+        Key::Enter,
+        Key::Down, // the clause: turned over
+        Key::Enter,
+        Key::Escape, // back to the clause
+        Key::Enter,
+        Key::Enter,
+    ];
+    for key in keys {
+        assert_eq!(screen.key(key), None, "{key:?}");
+    }
+    assert_eq!(
+        screen.key(Key::Enter),
+        Some(Reply::Contract(Offer {
+            length: 4,
+            offered: 102,
+            clause: true,
+            ..start
+        }))
+    );
+}
+
+struct Folder(PathBuf);
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// The shipped game in a folder of its own, five weeks played with Watch match off; `None` without the player's files.
+fn week_six(name: &str) -> Option<(Folder, Application)> {
+    let root = std::env::var_os("ONENIL_ORIGINALS")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.cache"))
+        .join("One-Nil96");
+    onenil_campaign::exe::Exe::find_cached()?;
+    let folder = Folder(std::env::temp_dir().join(format!("t202-{name}-{}", std::process::id())));
+    std::fs::create_dir_all(&folder.0).unwrap();
+    for file in ["SAVE1.1-0", "ENGL-95.DAT"] {
+        std::fs::copy(root.join(file), folder.0.join(file)).ok()?;
+    }
+    let mut app = Application::new_with_league(
+        folder.0.clone(),
+        folder.0.join("SAVE1.1-0"),
+        true,
+        Some(folder.0.join("ENGL-95.DAT")),
+    )
+    .unwrap();
+    for _ in 0..15 {
+        app.key(Key::Down);
+    }
+    app.key(Key::Enter); // Game configuration
+    app.key(Key::Enter); // Watch match
+    app.key(Key::Escape);
+    for _ in 0..15 {
+        app.key(Key::Up);
+    }
+    assert!(!app.controller.watch_match);
+    for _ in 0..4 {
+        assert!(week(&mut app, None).is_empty());
+    }
+    // week 5 asks about player 2596's run-out contract: Return through the screen is the headless answer
+    let asked = week(&mut app, Some(Key::Enter));
+    assert!(
+        matches!(asked[0], Question::Contract { player: 2596, .. }),
+        "{asked:?}"
+    );
+    Some((folder, app))
+}
+
+/// PLAY NEXT GAME to the menu, each question answered with `answer`; the boxes' questions.
+fn week(app: &mut Application, answer: Option<Key>) -> Vec<Question> {
+    let mut asked = Vec::new();
+    app.key(Key::Enter);
+    while app.week_playing() {
+        std::thread::sleep(std::time::Duration::from_millis(1));
+        app.update();
+        if app.controller.screen == Screen::Asked {
+            asked.push(
+                app.controller
+                    .asked
+                    .as_ref()
+                    .unwrap()
+                    .asked
+                    .question
+                    .clone(),
+            );
+            app.key(answer.unwrap_or_else(|| panic!("nothing answers {asked:?}")));
+        }
+    }
+    while app.controller.screen != Screen::Main {
+        app.key(Key::Enter);
+    }
+    assert!(
+        app.controller.message.starts_with("Week played"),
+        "{}",
+        app.controller.message
+    );
+    asked
+}
+
+fn image(app: &Application) -> Vec<u8> {
+    app.controller
+        .editor
+        .campaign
+        .world()
+        .unwrap()
+        .save_bytes()
+        .to_vec()
+}
+
+#[test]
+fn an_offer_answered_in_the_window() {
+    let Some((_a, mut headless)) = week_six("headless") else {
+        eprintln!("skipped: no originals (ONENIL_ORIGINALS or .cache)");
+        return;
+    };
+    // without the player's screens the week asks nobody
+    headless.controller.original = None;
+    assert!(week(&mut headless, None).is_empty());
+
+    let (_b, mut no) = week_six("no").unwrap();
+    let asked = week(&mut no, Some(Key::N));
+    assert!(
+        matches!(asked[..], [Question::Offer { player: 2590, .. }]),
+        "{asked:?}"
+    );
+    assert!(image(&no) == image(&headless), "N is not the headless week");
+
+    let (_c, mut yes) = week_six("yes").unwrap();
+    let asked = week(&mut yes, Some(Key::Y));
+    let [Question::Offer { buyer, .. }] = asked[..] else {
+        panic!("{asked:?}")
+    };
+    let club = Region::Players8.offset() + 8 * 2590;
+    assert_eq!(image(&yes)[club], buyer);
+    assert_ne!(image(&no)[club], buyer);
+}
