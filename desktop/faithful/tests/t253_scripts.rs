@@ -1,0 +1,248 @@
+//! T253 (Done when 1): T252's two key scripts given as keys in the window end in the original's images (archaeology F655,
+//! F656; `records/T252/original-r0001.json`). The window is the player: it presses each key at the point the script
+//! names, in the screens the match shows, and at the polls in play the match is held for.
+use onenil_campaign::exe::Exe;
+use onenil_campaign::guest::Region;
+use onenil_campaign::world::League;
+use onenil_desktop::{
+    application::Application,
+    controller::{Key, Screen},
+    watched::Shown,
+};
+use onenil_season::watch::{At, KeyPoint};
+use onenil_season::{guest_rng, machine::Machine, week::menu, Inputs};
+use serde_json::Value;
+use sha2::{Digest, Sha256};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+fn key(name: &str) -> Key {
+    match name {
+        "Esc" => Key::Escape,
+        "Return" => Key::Enter,
+        "Up" => Key::Up,
+        "Down" => Key::Down,
+        "Home" => Key::Home,
+        "space" => Key::Space,
+        "t" => Key::T,
+        other => panic!("unknown key {other}"),
+    }
+}
+
+/// The script's entries not yet given, and the points the match has passed.
+#[derive(Default)]
+struct Script {
+    left: Vec<(Value, String)>,
+    goals: u64,
+    last: u8,
+    /// The key of the point the match is held at.
+    due: Option<String>,
+}
+
+impl Script {
+    fn take(&mut self, due: impl Fn(&Value) -> bool) -> Option<String> {
+        let at = self.left.iter().position(|(point, _)| due(point))?;
+        Some(self.left.remove(at).1)
+    }
+    /// Whether the match is to be held at this poll in play.
+    fn hold(&mut self, point: &KeyPoint) -> bool {
+        let goals = point.poll.score[0] + point.poll.score[1];
+        self.goals += u64::from(goals.saturating_sub(self.last));
+        self.last = goals;
+        let (n, goals) = (point.n as u64, self.goals);
+        let minute = u64::from(90u16.saturating_sub(point.poll.remaining));
+        let number = |v: &Value| v.as_u64().unwrap_or(u64::MAX);
+        self.due = self.take(|at| {
+            at.get("poll").is_some_and(|v| number(v) <= n)
+                || at.get("after_goal").is_some_and(|v| number(v) <= goals)
+                || at.get("minute").is_some_and(|v| number(v) <= minute)
+        });
+        self.due.is_some()
+    }
+}
+
+struct Folder(PathBuf);
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// The image of the shipped game after `weeks` weeks with Watch match off, with Watch match on again, as a save.
+fn start(root: &Path, weeks: usize) -> Vec<u8> {
+    let dir = root.join("One-Nil96");
+    let mut machine = Machine::load(
+        Arc::new(Exe::load(dir.join("1-0.EXE")).unwrap()),
+        League::load(dir.join("ENGL-95.DAT")).unwrap(),
+        std::fs::read(dir.join("SAVE1.1-0")).unwrap(),
+    )
+    .unwrap();
+    machine.world.set_u8(Region::State, 0xF2, 0);
+    let mut rng = guest_rng();
+    for _ in 0..weeks {
+        machine.advance(&mut rng, &Inputs::default()).unwrap();
+        menu::return_to_menu(&mut machine.world);
+    }
+    machine.world.set_u8(Region::State, 0xF2, 1);
+    machine.world.to_save_bytes()
+}
+
+fn play(script: &str, weeks: usize) -> Option<String> {
+    let root = std::env::var_os("ONENIL_ORIGINALS")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.cache"));
+    Exe::find_cached()?;
+    std::fs::metadata(root.join("One-Nil96/SAVE1.1-0")).ok()?;
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../records/T252");
+    let entries: Value =
+        serde_json::from_slice(&std::fs::read(path.join(script)).unwrap()).unwrap();
+    let script = Arc::new(Mutex::new(Script {
+        left: entries
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|e| (e["at"].clone(), e["key"].as_str().unwrap().to_owned()))
+            .collect(),
+        ..Script::default()
+    }));
+    let folder = Folder(std::env::temp_dir().join(format!("t253s-{weeks}-{}", std::process::id())));
+    std::fs::create_dir_all(&folder.0).unwrap();
+    let save = folder.0.join("SAVE1.1-0");
+    std::fs::write(&save, start(&root, weeks)).unwrap();
+    std::fs::copy(
+        root.join("One-Nil96/ENGL-95.DAT"),
+        folder.0.join("ENGL-95.DAT"),
+    )
+    .unwrap();
+    let mut app = Application::new_with_league(
+        folder.0.clone(),
+        save.clone(),
+        true,
+        Some(folder.0.join("ENGL-95.DAT")),
+    )
+    .unwrap();
+    app.controller.speed = 24;
+    app.key(Key::Enter);
+    let (mut held, mut seen) = (false, 0);
+    let (mut team, mut order, mut notice) = (0u64, 0u64, 0u64);
+    // half time counts as a wait of the team screen whether or not it is opened; its key, when the script has one
+    let (mut at_half, mut opening): (bool, Option<String>) = (false, None);
+    let end = Instant::now() + Duration::from_secs(90);
+    while app.week_playing() || app.controller.screen != Screen::Main {
+        app.update();
+        app.controller.tick();
+        assert!(
+            Instant::now() < end,
+            "the week does not end: {:?} {:?} team {team} left {:?}",
+            app.controller.screen,
+            app.controller.watched.as_ref().map(|w| (
+                w.shown,
+                w.at,
+                w.with(|m| (m.steps.len(), m.end.is_some(), m.statistics.len())),
+                w.waits().map(|x| (x.0, x.2)),
+                w.feed().and_then(|f| f.waits()).map(|x| (x.0, x.2))
+            )),
+            script.lock().unwrap().left.len()
+        );
+        if app.controller.screen == Screen::Asked {
+            app.key(Key::Escape);
+            continue;
+        }
+        let Some(shown) = app.controller.watched.as_ref() else {
+            // the week's own screens after the match
+            if !app.week_playing() && app.controller.screen != Screen::Main {
+                app.key(Key::Enter);
+            }
+            continue;
+        };
+        if !held {
+            if let Some(feed) = shown.feed() {
+                let script = script.clone();
+                feed.hold_when(Box::new(move |point| script.lock().unwrap().hold(point)));
+                held = true;
+            }
+        }
+        if let Some((at, page, count)) = shown.waits() {
+            if count == seen {
+                continue;
+            }
+            seen = count;
+            let mut script = script.lock().unwrap();
+            let number = |v: &Value| v.as_u64().unwrap_or(u64::MAX);
+            let named = match at {
+                At::Play => script.due.take(),
+                At::Screen | At::Interval => {
+                    assert_eq!(page.len(), 4000, "a screen with no page");
+                    opening.take().or_else(|| {
+                        team += 1;
+                        script.take(|e| e["screen"] == "team" && number(&e["n"]) == team)
+                    })
+                }
+                At::Order => {
+                    order += 1;
+                    script.take(|e| e["screen"] == "order" && number(&e["n"]) == order)
+                }
+                At::Notice => {
+                    notice += 1;
+                    script.take(|e| e.get("notice").is_some_and(|v| number(v) == notice))
+                }
+            };
+            drop(script);
+            // a wait with no entry is answered as a week without a script answers it; at a notice, by letting it pass
+            let pressed = named.as_deref().map(key).unwrap_or(match at {
+                At::Notice => Key::Escape,
+                _ => Key::Enter,
+            });
+            app.key(pressed);
+        } else if shown.shown == Shown::Statistics(0) && !at_half {
+            at_half = true;
+            team += 1;
+            let number = |v: &Value| v.as_u64().unwrap_or(u64::MAX);
+            opening = script
+                .lock()
+                .unwrap()
+                .take(|e| e["screen"] == "team" && number(&e["n"]) == team);
+            app.key(if opening.is_some() {
+                Key::T
+            } else {
+                Key::Enter
+            });
+        } else if shown.shown != Shown::Play {
+            app.key(Key::Enter);
+        } else if !app.week_playing() && shown.ended() {
+            app.key(Key::Enter);
+        }
+    }
+    let script = script.lock().unwrap();
+    assert!(script.left.is_empty(), "never reached: {:?}", script.left);
+    app.key(Key::F7);
+    Some(format!(
+        "{:x}",
+        Sha256::digest(std::fs::read(&save).unwrap())
+    ))
+}
+
+#[test]
+fn a_tactic_after_a_goal_a_substitution_and_a_view_from_the_windows_keys() {
+    let Some(image) = play("after-goal-sub-view-script.json", 7) else {
+        eprintln!("skipped: no originals (ONENIL_ORIGINALS or .cache)");
+        return;
+    };
+    assert_eq!(
+        image,
+        "3ffdfd2ffb0b5273c43d82a56cd1eec4093cdb6e9861376a3d4b5d08805a3a16"
+    );
+}
+
+#[test]
+fn a_half_time_tactic_and_a_kick_order_from_the_windows_keys() {
+    let Some(image) = play("order-and-own-tactic-script.json", 40) else {
+        eprintln!("skipped: no originals (ONENIL_ORIGINALS or .cache)");
+        return;
+    };
+    assert_eq!(
+        image,
+        "a1a849c96a88ea5ae006123da4235715c3eeff2d3d13009caf9a4623f5ca8fe1"
+    );
+}

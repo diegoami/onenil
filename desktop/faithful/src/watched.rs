@@ -4,9 +4,10 @@
 use crate::match_view::{Figure, Line, Style, View};
 use crate::original_screen::Page;
 use onenil_campaign::{exe::Exe, guest::Region, world::World};
-use onenil_season::watch::{At, Key, MatchEnd, MatchStart, Moment, Seen};
+use onenil_season::watch::{At, Key, KeyPoint, MatchEnd, MatchStart, Moment, Seen};
 use onenil_season::week::generated::Entry;
 use serde_json::Value;
+use std::collections::VecDeque;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 
 /// The match as it stands after one turn or pass: what it changed on the pitch, and the board.
@@ -502,7 +503,6 @@ pub struct Feed {
     moved: Condvar,
 }
 
-#[derive(Debug)]
 struct Fed {
     recorder: Recorder,
     /// The week runs on while its match has told fewer steps than this.
@@ -511,6 +511,25 @@ struct Fed {
     free: bool,
     /// The half time's screen was passed.
     half: bool,
+    /// The team screen was asked for at half time.
+    open: bool,
+    /// The keys pressed for the match and not yet taken.
+    keys: VecDeque<Key>,
+    /// Where the match waits for a key, with the page the player sees there.
+    waits: Option<(At, Vec<u8>)>,
+    /// How many screens' waits, kick orders and notices the match has come to.
+    waited: usize,
+    /// The poll in play at which the match waits for a key, for a key that belongs to a point of the match.
+    hold: Option<Hold>,
+}
+
+/// [designed: T253] Whether the match is to wait at this poll for a key.
+pub type Hold = Box<dyn FnMut(&KeyPoint) -> bool + Send>;
+
+impl std::fmt::Debug for Fed {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Fed(..)")
+    }
 }
 
 /// The steps told ahead of what is shown, at the least.
@@ -524,6 +543,11 @@ impl Default for Feed {
                 want: AHEAD,
                 free: false,
                 half: false,
+                open: false,
+                keys: VecDeque::new(),
+                waits: None,
+                waited: 0,
+                hold: None,
             }),
             moved: Condvar::new(),
         }
@@ -539,30 +563,70 @@ impl Feed {
     pub fn take(&self, moment: Moment) {
         let mut fed = self.state();
         if matches!(moment, Moment::Start(_)) {
-            (fed.want, fed.free, fed.half) = (AHEAD, false, false);
+            (fed.want, fed.free, fed.half, fed.open) = (AHEAD, false, false, false);
         }
         fed.recorder.take(moment);
     }
-    /// A key point of the week's match: waits until the window is near enough. No key is given yet.
-    pub fn key_point(&self, at: At) -> Option<Key> {
+    /// A key point of the week's match: the match waits here until the window is near enough, or, at a screen, until a
+    /// key is pressed. The key returned is the one the original would read there.
+    pub fn key_point(&self, point: KeyPoint, page: Option<Vec<u8>>) -> Option<Key> {
+        let at = point.poll.at;
         let mut fed = self.state();
-        loop {
-            let goes = match at {
-                At::Play => {
-                    let told = fed.recorder.matches.last().map_or(0, |m| m.steps.len());
-                    told < fed.want
+        match at {
+            At::Play => {
+                let held = fed.hold.as_mut().is_some_and(|hold| hold(&point));
+                if held {
+                    fed.waits = Some((at, Vec::new()));
+                    fed.waited += 1;
                 }
-                At::Interval => fed.half,
-                _ => true,
-            };
-            if goes || fed.free {
-                return None;
+                loop {
+                    let told = fed.recorder.matches.last().map_or(0, |m| m.steps.len());
+                    if fed.free || (held && !fed.keys.is_empty()) || (!held && told < fed.want) {
+                        break;
+                    }
+                    fed = self.moved.wait(fed).unwrap_or_else(PoisonError::into_inner);
+                }
+                fed.waits = None;
+                fed.keys.pop_front()
             }
-            fed = self
-                .moved
-                .wait(fed)
-                .unwrap_or_else(PoisonError::into_inner);
+            At::Interval => {
+                while !fed.half && !fed.free {
+                    fed = self.moved.wait(fed).unwrap_or_else(PoisonError::into_inner);
+                }
+                // [confirmed: F636 §3] `F9`, which the screen's menu ignores, opens the team screen. [designed] It is opened
+                // only when asked for: opened and left unasked it has not yet the original's image (docs/season/T253.md)
+                (fed.open && !fed.free).then_some(Key::F9)
+            }
+            At::Screen | At::Order | At::Notice => {
+                fed.waits = Some((at, page.unwrap_or_default()));
+                fed.waited += 1;
+                while fed.keys.is_empty() && !fed.free {
+                    fed = self.moved.wait(fed).unwrap_or_else(PoisonError::into_inner);
+                }
+                fed.waits = None;
+                // [designed] the rest asked for: a screen is left by its first item
+                fed.keys
+                    .pop_front()
+                    .or_else(|| (at == At::Screen).then_some(Key::Return))
+            }
         }
+    }
+    /// A key pressed in the window for the match.
+    pub fn press(&self, key: Key) {
+        self.let_on(|fed| fed.keys.push_back(key));
+    }
+    /// Where the match waits, the page it shows there, and how many such waits there have been.
+    pub fn waits(&self) -> Option<(At, Vec<u8>, usize)> {
+        let fed = self.state();
+        // a key already pressed is on its way: the wait is over
+        fed.waits
+            .as_ref()
+            .filter(|_| fed.keys.is_empty())
+            .map(|(at, page)| (*at, page.clone(), fed.waited))
+    }
+    /// The polls in play at which the match is to wait.
+    pub fn hold_when(&self, hold: Hold) {
+        self.let_on(|fed| fed.hold = Some(hold));
     }
     fn let_on(&self, change: impl FnOnce(&mut Fed)) {
         change(&mut self.state());
@@ -655,6 +719,34 @@ impl Playback {
             Matches::Done(all) => all.len(),
             Matches::Live(feed) => feed.matches(),
         }
+    }
+    /// [designed: T253] The match is being played and has not ended: its keys go to the match.
+    pub fn is_live(&self) -> bool {
+        self.live_feed().is_some() && !self.over()
+    }
+    /// Where the live match waits for a key, once the window has shown it up to there.
+    pub fn waits(&self) -> Option<(At, Vec<u8>, usize)> {
+        let waits = self.live_feed()?.waits()?;
+        (self.shown == Shown::Play && self.at >= self.last()).then_some(waits)
+    }
+    /// [designed: T253] At half time's statistics: go on by way of the team screen.
+    pub fn open_at_half_time(&mut self) -> bool {
+        let half = matches!(self.shown, Shown::Statistics(n) if Some(n) != self.full_time());
+        match self.live_feed().filter(|_| half) {
+            Some(feed) => {
+                feed.let_on(|fed| fed.open = true);
+                self.leave()
+            }
+            None => false,
+        }
+    }
+    pub fn press(&self, key: Key) {
+        if let Some(feed) = self.live_feed() {
+            feed.press(key);
+        }
+    }
+    pub fn feed(&self) -> Option<Arc<Feed>> {
+        self.live_feed().cloned()
     }
     fn live_feed(&self) -> Option<&Arc<Feed>> {
         match &self.matches {
@@ -767,6 +859,12 @@ impl Playback {
     }
     /// The screen as it stands, by the player's own `1-0.EXE`.
     pub fn page(&self, exe: &Exe, speed: u8) -> Option<Page> {
+        // [designed: T253] a screen of the original's own, as it wrote it
+        if let Some((At::Screen | At::Order | At::Notice, cells, _)) = self.waits() {
+            if cells.len() == 2 * CELLS {
+                return Some(Page(cells.chunks(2).map(|c| (c[0], c[1])).collect()));
+            }
+        }
         let view = self.view(speed);
         match self.shown {
             Shown::Play => crate::match_view::draw(exe, &view),

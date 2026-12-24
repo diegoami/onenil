@@ -328,7 +328,7 @@ pub fn play_world_week_asking(
             },
             || match feed {
                 Some(feed) => watch::keys(
-                    move |point| feed.key_point(point.poll.at),
+                    move |point| feed.key_point(point, watch::screen()),
                     || machine.advance(&mut guest_rng(), &inputs),
                 ),
                 None => machine.advance(&mut guest_rng(), &inputs),

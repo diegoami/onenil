@@ -74,6 +74,8 @@ pub enum Key {
     Y,
     N,
     Exhibition,
+    /// [confirmed: F634] the team screen's tactics in a match.
+    T,
     /// [confirmed: F256] the letters of the cup screens (E is [`Key::Exhibition`]).
     L,
     F,
@@ -1017,6 +1019,45 @@ impl Controller {
         // [confirmed: F635 §4] the statistics of half time and of full time take any key, the result row any key too.
         if self.screen == Screen::Watched {
             use crate::watched::Shown;
+            // [designed: T253] a match being played takes the original's keys; End, which it does not read, asks for the
+            // result. Left and Right set the window's speed too. At half time's statistics `T` opens the team screen.
+            if key == Key::T && self.watched.as_mut().is_some_and(|w| w.open_at_half_time()) {
+                return;
+            }
+            if let Some(shown) = self.watched.as_mut().filter(|w| w.is_live()) {
+                if shown.shown == Shown::Play {
+                    let waits = shown.waits().is_some();
+                    use onenil_season::watch::Key as Match;
+                    let pressed = match key {
+                        Key::Escape => Some(Match::Esc),
+                        Key::Enter => Some(Match::Return),
+                        Key::Up => Some(Match::Up),
+                        Key::Down => Some(Match::Down),
+                        Key::Left => Some(Match::Left),
+                        Key::Right => Some(Match::Right),
+                        Key::Home => Some(Match::Home),
+                        Key::Space => Some(Match::Space),
+                        Key::T => Some(Match::T),
+                        Key::F9 => Some(Match::F9),
+                        _ => None,
+                    };
+                    match (key, pressed) {
+                        (Key::End, _) if !waits => {
+                            shown.leave();
+                        }
+                        (_, Some(pressed)) => {
+                            shown.press(pressed);
+                            if !waits && key == Key::Right {
+                                self.speed = self.speed.saturating_add(1).min(24);
+                            } else if !waits && key == Key::Left {
+                                self.speed = self.speed.saturating_sub(1).max(1);
+                            }
+                        }
+                        _ => {}
+                    }
+                    return;
+                }
+            }
             let shown = self.watched.as_ref().map(|w| w.shown);
             let key = match (shown, key) {
                 (_, Key::Left | Key::Right | Key::F7 | Key::F9 | Key::F10) => key,

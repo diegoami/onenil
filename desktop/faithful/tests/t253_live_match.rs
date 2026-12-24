@@ -49,6 +49,10 @@ fn run(app: &mut Application, what: &str, mut done: impl FnMut(&Application) -> 
             app.key(Key::N);
         }
         app.controller.tick();
+        // [F636] a screen of the match waits: left by its first item, as the menu stands
+        if app.controller.watched.as_ref().is_some_and(|w| w.waits().is_some()) {
+            app.key(Key::Enter);
+        }
         assert!(
             Instant::now() < end,
             "{what}: {:?} {:?} {:?} playing {}",
@@ -85,8 +89,8 @@ fn four_weeks_played_live_keep_the_originals_images() {
         let attendance = app.controller.watched.as_ref().unwrap().view(23).attendance;
         assert!(attendance > 0);
         if week == 2 {
-            // the result asked for at the kick-off
-            app.key(Key::Escape);
+            // [designed] the result asked for at the kick-off
+            app.key(Key::End);
         } else {
             run(&mut app, "half time", |app| {
                 matches!(shown(app), Some(Shown::Statistics(0)))
