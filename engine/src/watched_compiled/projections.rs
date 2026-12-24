@@ -3,6 +3,7 @@
 //! Sound countdown/ISR phase ownership:main amendment8fdce1d and
 //! records/T37/presentation-clock-boundary-r0001.json.
 use super::compiled::Cpu;
+use super::native::{At, Key, Poll};
 pub(super) fn commentary_display(c: &mut Cpu) -> Result<(), String> {
     c.ret(false, 6)
 }
@@ -26,6 +27,16 @@ fn sound_request(c: &mut Cpu, burst: bool) -> Result<(), String> {
 /// `18 * DS:E0DA * n` ticks, writing only its own locals: with no key, time passes and no draw or state but the clock
 /// changes. [designed] The season machine has neither key nor clock, so on its path the call returns at once.
 pub(super) fn delay_wait(c: &mut Cpu) -> Result<(), String> {
+    // [confirmed: F636 §1, F637, the listing `6AF9`-`6B0E`] the offered substitution's notice: a key that comes while it
+    // waits is left in the program's queue (`DS:DE8E`, `DE90`) for the poll that follows; [designed] the source is asked
+    // once, as the wait starts
+    if c.call_chain().last() == Some(&(0x0AB9, 0x6AFE)) {
+        if let Some(key) = poll(c, At::Notice)? {
+            let ds = c.r[11];
+            c.write(ds, 0xDE90, 16, key.code())?;
+            c.write(ds, 0xDE8E, 16, 1)?;
+        }
+    }
     c.ret(true, 2)
 }
 pub(super) fn sound_delay(c: &mut Cpu) -> Result<(), String> {
@@ -44,7 +55,10 @@ pub(super) fn neutral_watch_input(c: &mut Cpu) -> Result<(), String> {
     let speed = c.read(s, o.wrapping_add(2), 8)?;
     c.presentation
         .push(serde_json::json!({"site":"0AB9:78B7","kind":"speed_status","speed":speed}));
-    if c.read(ds, 0xD1CC, 8)? != 0
+    // [confirmed: F447, F634 §1, `7916`] the poll: a waiting key is read and acted on, else `DB68` when it is pending
+    if let Some(key) = poll(c, At::Play)? {
+        act(c, key)?;
+    } else if c.read(ds, 0xD1CC, 8)? != 0
         && c.read(ds, 0xD074, 8)? == 0
         && c.read(ds, 0xD0AE, 16)? != 0
         && c.read(ds, 0xD0B9, 8)? == 0
@@ -62,6 +76,90 @@ pub(super) fn neutral_watch_input(c: &mut Cpu) -> Result<(), String> {
             .push(serde_json::json!({"site":"0AB9:79E6","kind":"speaker_off"}));
     }
     c.ret(false, 0)
+}
+
+/// The key the human gives at this poll, if any (no source: none).
+fn poll(c: &mut Cpu, at: At) -> Result<Option<Key>, String> {
+    let Some(keys) = c.keys.clone() else {
+        return Ok(None);
+    };
+    let ds = c.r[11];
+    let poll = Poll {
+        tick: c.watch_tick,
+        remaining: c.peek(ds, 0xD0AE, 16)?,
+        score: [c.peek(ds, 0xD0C4, 8)? as u8, c.peek(ds, 0xD0C5, 8)? as u8],
+        at,
+    };
+    let mut source = keys.lock().map_err(|_| "the key source panicked")?;
+    Ok(source(poll))
+}
+
+/// [confirmed: F447 item 3, F634 §2, the listing `793F`-`79CE`] What `78B7` does with a key.
+fn act(c: &mut Cpu, key: Key) -> Result<(), String> {
+    let ds = c.r[11];
+    match key {
+        // the list of the match's events (`0B53`): a screen, nothing the match reads
+        Key::Space => c
+            .presentation
+            .push(serde_json::json!({"site":"0AB9:0B53","kind":"event_list"})),
+        // the delay's byte `[DS:D7D2]+2`, 0 to 30
+        Key::Left | Key::Right => {
+            let (o, s) = c.far(ds, 0xD7D2)?;
+            let at = o.wrapping_add(2);
+            let n = c.read(s, at, 8)?;
+            if key == Key::Left && n < 0x1E {
+                c.write(s, at, 8, n + 1)?;
+            } else if key == Key::Right && n > 0 {
+                c.write(s, at, 8, n - 1)?;
+            }
+        }
+        // the player markers' view, the byte at `[DS:D0C0]`: `048C(far, 0, 4, step)`, then `03BB`, the original's own
+        Key::Up | Key::Down => {
+            let step = c.read(ds, 0xA338 + u16::from(key == Key::Down), 8)?;
+            let (o, s) = c.far(ds, 0xD0C0)?;
+            for word in [s, o, 0, 4, i16::from(step as u8 as i8) as u16] {
+                c.push(word)?;
+            }
+            c.invoke(
+                super::action_graph::p_24bc_048c,
+                true,
+                0x24BC,
+                0x048C,
+                0x799B,
+            )?;
+            c.invoke(
+                super::action_graph::p_0ab9_03bb,
+                false,
+                0x0AB9,
+                0x03BB,
+                0x799E,
+            )?;
+        }
+        // `0256` toggles the speaker's byte `DS:A2EC`. [designed] The sound is the shell's and its routines are not ported:
+        // the byte stays, and nothing of the match or the save depends on it (F634 §2)
+        Key::F9 => c
+            .presentation
+            .push(serde_json::json!({"site":"232A:0256","kind":"speaker_toggle"})),
+        // the team screen, the original's own `D5D6(1)`
+        Key::Esc | Key::Return => {
+            c.push(1)?;
+            c.in_screen = true;
+            let screen = c.invoke(
+                super::action_graph::p_0ab9_d5d6,
+                false,
+                0x0AB9,
+                0xD5D6,
+                0x79AD,
+            );
+            c.in_screen = false;
+            screen?;
+        }
+        Key::R => return Err("leaving the watched match (R) is not ported".into()),
+        Key::F10 => return Err("F10 ends the program".into()),
+        // read and ignored in play
+        Key::T | Key::Home => {}
+    }
+    Ok(())
 }
 
 // [confirmed] Original00D6 renders the remaining-time digits through DD58/UI buffers.
@@ -87,10 +185,18 @@ pub(super) fn restore_presentation_clock(c: &mut Cpu) -> Result<(), String> {
 // At7E2F the source caller restores its saved pitch before any watched tick.
 // E45E is after the final watched walk-off. Other callers remain unsupported.
 pub(super) fn statistics_display(c: &mut Cpu) -> Result<(), String> {
-    if !matches!(
-        c.call_chain().last().copied(),
-        Some((0x0AB9, 0x7E2F | 0xE45E))
-    ) {
+    // [designed: T252] the team screen's own entry (`D89B`, `DBBF`), when the human drives that screen
+    let from_screen = c.keys.is_some()
+        && matches!(
+            c.call_chain().last().copied(),
+            Some((0x0AB9, 0xD8A0 | 0xDBC4))
+        );
+    if !from_screen
+        && !matches!(
+            c.call_chain().last().copied(),
+            Some((0x0AB9, 0x7E2F | 0xE45E))
+        )
+    {
         return Err("statistics display caller is outside the proven lifecycle boundary".into());
     }
     let mode = c.read(c.r[10], c.r[4].wrapping_add(4), 16)?;
@@ -101,7 +207,14 @@ pub(super) fn statistics_display(c: &mut Cpu) -> Result<(), String> {
     let ds = c.r[11];
     let goals = [c.read(ds, 0xD0C4, 8)?, c.read(ds, 0xD0C5, 8)?];
     let elapsed = c.read(ds, 0xD0B2, 16)?;
-    c.presentation.push(serde_json::json!({"site":"1998:045C","kind":"statistics","mode":mode,"wait":wait!=0,"live_goals":goals,"elapsed":elapsed}));
+    let mut mark = serde_json::json!({"site":"1998:045C","kind":"statistics","mode":mode,"wait":wait!=0,"live_goals":goals,"elapsed":elapsed});
+    let segment = 16 * usize::from(ds);
+    super::native::statistics(&c.e.image[segment..segment + 0x10000], &mut mark);
+    c.presentation.push(mark);
+    // the screen waits for a key (`099B`) before it returns
+    if from_screen && wait != 0 {
+        poll(c, At::Screen)?.ok_or("the statistics wait for a key")?;
+    }
     c.pc = (0x1998, 0x0812);
     c.write(ds, 0xDE88, 8, 0)?; // Original0812 clears the consumed presentation key.
     c.pc = (0x1998, 0x0818);
@@ -403,6 +516,13 @@ pub(super) fn menu_fixture_title(c: &mut Cpu) -> Result<(), String> {
 // option3 at sourceD8A2/D8A6. No keys are supplied during watched gameplay ticks.
 pub(super) fn continue_menu_key(c: &mut Cpu) -> Result<(), String> {
     let chain = c.call_chain();
+    // [designed: T252] with a key source, the team screen's waits are the human's: opened from a key point (`in_screen`),
+    // or by the stoppage (`6B2F`'s call at `6BC6`), and the notice's read of its queued key (`6B07`)
+    if c.keys.is_some()
+        && (c.in_screen || chain.contains(&(0x0AB9, 0x6BC9)) || chain.contains(&(0x0AB9, 0x6B0C)))
+    {
+        return screen_key(c);
+    }
     let halftime = chain.ends_with(&[(0x0AB9, 0xD81C), (0x232A, 0x0FA6), (0x232A, 0x09A3)]);
     let players = chain.ends_with(&[(0x0AB9, 0xCE3D), (0x232A, 0x09A3)]);
     let final_screen = chain.ends_with(&[(0x0AB9, 0xE1C4), (0x232A, 0x09A3)])
@@ -450,7 +570,15 @@ pub(super) fn continue_menu_key(c: &mut Cpu) -> Result<(), String> {
         // E1C8 uppercases it and E1EA exits the finished match screen.
         (110, None, "finish_match")
     } else if shoot_out {
-        (2, None, "shoot_out")
+        // [confirmed: the listing `847B`, F636 §5] first the message "penalty shoot out: hit any key", which any key ends
+        // and which carries nothing on, then the order screen `7EF0` (called at `84CB`): there the human's key when there
+        // is a source
+        let key = if chain.contains(&(0x0AB9, 0x84CE)) {
+            poll(c, At::Order)?.map_or(2, |key| key.code())
+        } else {
+            2
+        };
+        (key, None, "shoot_out")
     } else {
         // At0C17 entry BP belongs to099B;its saved BP is the0F8B frame.
         let menu_bp = c.read(ss, c.r[5], 16)?;
@@ -482,6 +610,35 @@ pub(super) fn continue_menu_key(c: &mut Cpu) -> Result<(), String> {
     c.xor(c.r[0], c.r[0], 16);
     c.r[0] = key;
     c.presentation.push(serde_json::json!({"site":"24BC:0C17","kind":"external_menu_key","intent":intent,"cursor_before":current,"key":key}));
+    c.ret(true, 0)
+}
+
+/// [designed: T252] The wait of the team screen opened in play (`24BC:0C17`): a key the screen pushed back comes first
+/// (`24BC:0C1A`-`0C3B`), else the human's. A screen waits: with no key the match cannot go on.
+fn screen_key(c: &mut Cpu) -> Result<(), String> {
+    let ds = c.r[11];
+    c.pc = (0x24BC, 0x0C1A);
+    let held = c.read(ds, 0xDE8E, 16)?;
+    let code = if held != 0 {
+        let code = c.read(ds, 0xDE90, 16)?;
+        for k in 0..9u16 {
+            let next = c.read(ds, 0xDE92 + 2 * k, 16)?;
+            c.write(ds, 0xDE90 + 2 * k, 16, next)?;
+        }
+        c.write(ds, 0xDE8E, 16, held - 1)?;
+        code
+    } else {
+        poll(c, At::Screen)?
+            .ok_or("the team screen waits for a key")?
+            .code()
+    };
+    c.pc = (0x24BC, 0x0C48);
+    c.write(ds, 0xDE88, 16, code)?;
+    c.pc = (0x24BC, 0x0C4D);
+    c.write(ds, 0xDE8C, 16, 0)?;
+    c.pc = (0x24BC, 0x0C53);
+    c.write(ds, 0xDE8A, 16, code)?;
+    c.r[0] = code;
     c.ret(true, 0)
 }
 

@@ -20,7 +20,8 @@
 //!
 //! [derived: archaeology `runtime/emul/match.py`, the week oracles press `n` at every `(Y/N)` question; O11 is the same key for
 //! the transfer question] The headless week answers **N** to the job offer's question (`01EF:3A21`): the byte clears. A yes is
-//! the move `01EF:38C0` (F255), not ported: it belongs to the shell. [designed: owner O12] a headless week answers N. The announcement `39F7` and the window are screens.
+//! the move `01EF:38C0` (F255; `menu::job::take_job`, T257). [designed: owner O12] a headless week answers N. The announcement
+//! `39F7` and the window are screens.
 use super::finance;
 use crate::{GameRng, Inputs, Unported};
 use onenil_campaign::guest::{GuestWorld, LeagueRegion, Region};
@@ -54,8 +55,9 @@ pub fn over_the_facility(world: &GuestWorld, m: usize) -> bool {
 
 /// [confirmed: F322 items 2 and 3, `1B55:378A` with its worker `3714`] the forced sale of manager `m`: over the club's 20
 /// words and then the second list's 20 (`D7D2 + 0x28 m + 0x30`), an empty word skipped, a player above 17 with a contract
-/// left and no mark 2 gets the mark 2 (`p15[0xD]`).
-pub fn forced_sale(world: &mut GuestWorld, m: usize) {
+/// left and no mark 2 gets the mark 2 (`p15[0xD]`). Whether anyone was newly marked, which is when the notice is shown.
+pub fn forced_sale(world: &mut GuestWorld, m: usize) -> bool {
+    let mut listed = false;
     let club = usize::from(world.u8(Region::HumanClubs, m - 1));
     let squad: [u16; 20] =
         std::array::from_fn(|k| world.u16(Region::Clubs62, 62 * (club - 1) + 2 * k));
@@ -66,16 +68,18 @@ pub fn forced_sale(world: &mut GuestWorld, m: usize) {
             && world.u8(Region::Players8, 8 * id + 1) > 17
             && world.u8(Region::Players15, 15 * id + 0xC) != 0
         {
+            listed |= world.u8(Region::Players15, 15 * id + 0xD) != 2;
             world.set_u8(Region::Players15, 15 * id + 0xD, 2);
         }
     }
+    listed
 }
 
 /// Step 8: the debt test for both managers; over the limit the forced sale.
 pub fn run(world: &mut GuestWorld, _rng: &mut GameRng, _inputs: &Inputs) -> Result<(), Unported> {
     for m in 1..=2 {
-        if over_the_facility(world, m) {
-            forced_sale(world, m);
+        if over_the_facility(world, m) && forced_sale(world, m) {
+            crate::ask::notice(crate::ask::Question::Debt { manager: m as u8 }, world);
         }
     }
     Ok(())
@@ -233,7 +237,16 @@ pub fn jobs(world: &mut GuestWorld, rng: &mut GameRng) -> Result<(), Unported> {
     let n = usize::from(world.u8(Region::State, 3)).min(2);
     for i in 1..=n {
         if world.u8(Region::State, 0x18 + i) != 0 {
-            // the question `3A21`: N in the headless week
+            // the question `3A21`: N in the headless week; a yes is the move `38C0`
+            let club = world.u8(Region::State, 0x18 + i);
+            let question = crate::ask::Question::Job {
+                manager: i as u8,
+                club,
+            };
+            // [confirmed: F625] only `Y` and `N` answer it: Escape and Return are ignored
+            if crate::ask::yes_or_no(question, false, world) {
+                crate::menu::job::take_job(world, rng, i, club)?;
+            }
             world.set_u8(Region::State, 0x18 + i, 0);
             continue;
         }

@@ -1,6 +1,6 @@
 //! [designed: season end] A human manager leaves their club, `01EF:291E` (F280 item 4), with `01EF:368A` (F255 item 7), the new
 //! club's squad rebuild `1B55:68EB` (F331) and the trim `6835` (F280 item 3). The screens of `291E` and its key are
-//! presentation; nothing is asked. Its callers: the board's dismissal in week 58 (F320) and `2AB4` for a club below the
+//! presentation; its screen is a stop (`season::ask`). Its callers: the board's dismissal in week 58 (F320) and `2AB4` for a club below the
 //! fifth level (`season_end::head`).
 use crate::season_end::players::{List, Players};
 use crate::week::{awards, computer_team};
@@ -208,6 +208,8 @@ pub fn leaving(world: &mut GuestWorld, rng: &mut GameRng, m: usize) -> Result<()
     if club == 0 {
         return Err(Unported("01EF:291E (a manager without a club)"));
     }
+    // [confirmed: F625] the screen is shown before anything changes
+    crate::ask::notice(crate::ask::Question::Dismissed { manager: m as u8 }, world);
     world.set_u8(Region::Clubs62, RECORD * (usize::from(club) - 1) + 0x3A, 0);
     quit(world, rng, m, true)?;
     world.set_u8(Region::HumanClubs, m - 1, 0);

@@ -317,7 +317,7 @@ pub fn offer(
 }
 
 /// [confirmed: F208 item 4, F209 item 6, F326, `06E8:36EA`] the offer of `buyer` for a player of a human's club. [designed: owner
-/// O11] the headless week answers **N**: the player is kept, unless he has no contract left (any key then ends the screen and
+/// O11] the headless week answers **N** ([`crate::ask`]; a played week may answer Y, which sells): the player is kept, unless he has no contract left (any key then ends the screen and
 /// the sale goes ahead) or the chairman overrules (`36B5`: the debt is beyond the overdraft facility). A sale: the seller's
 /// best-player records and the log (`6447`), the arrival at the buyer (`3576`), his word zeroed in the seller's list (else in
 /// the manager's own), the count lowered, the offer to the pending sales and into the log, and `p8[6] := p8[7]`. The squad is
@@ -338,7 +338,21 @@ pub fn sale(
     };
     let contract = world.u8(Region::Players15, p15(pid, 0xC)) > 0;
     let amount = offer(world, rng, t, pid)?;
-    if contract && !managers::over_the_facility(world, m) {
+    // [designed: T202] the question: asked of the player, N in a headless week (O11)
+    let question = crate::ask::Question::Offer {
+        player: pid as u16,
+        buyer: buyer as u8,
+        amount,
+        contract,
+    };
+    // [confirmed: F648 section 1] without a contract there is no question: whatever the key, he is sold
+    let kept = if contract {
+        !crate::ask::yes_or_no(question, true, world)
+    } else {
+        crate::ask::notice(question, world);
+        false
+    };
+    if kept && !managers::over_the_facility(world, m) {
         return Ok(false);
     }
     best_records(world, pid, seller);

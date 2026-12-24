@@ -1,0 +1,29 @@
+{
+ "what": "[confirmed] the original's runs of the key scripts, beside the native values given before them (native-r0001.json)",
+ "runs": [
+  {
+   "script": "records/T252/after-goal-sub-view-script.json",
+   "record": "runs/T661/run-r0001.json",
+   "commit": "c07b59bf",
+   "branch": "main",
+   "draws": 176495,
+   "image_sha256": "3ffdfd2ffb0b5273c43d82a56cd1eec4093cdb6e9861376a3d4b5d08805a3a16",
+   "blind": true,
+   "equal": true,
+   "what": "week 8 from the Watch-off image at the end of week 7: 0-3 (2591 min 5, 2586 min 8, 2588 min 75), tactics byte 75 to 74, a substitution (2588 on for 2591), view 1 from minute 60 to 75; all 29 entries taken",
+   "finding": "F656"
+  },
+  {
+   "script": "records/T252/order-and-own-tactic-script.json",
+   "record": "runs/T660/run-r0001.json",
+   "commit": "c07b59bf",
+   "branch": "main",
+   "draws": 236563,
+   "image_sha256": "a1a849c96a88ea5ae006123da4235715c3eeff2d3d13009caf9a4623f5ca8fe1",
+   "blind": true,
+   "equal": true,
+   "what": "week 41 from the Watch-off image at the end of week 40: a player's own tactic at half time, extra time, 1-1 (2586, 2228), penalties 2-3 with the kickers in the chosen order (2582, 2581, 2592, 2594, 2586, 2587); half time at 87,861, 7E73 167,693, 7EBE 195,438, 8434 221,203; all 20 entries taken",
+   "finding": "F655"
+  }
+ ]
+}

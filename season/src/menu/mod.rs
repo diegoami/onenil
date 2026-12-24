@@ -181,10 +181,12 @@ pub fn diff(input: &str) -> Option<String> {
             let leave = next()? != 0;
             rng.set_seed(w.image_mut(), next()? as u16);
             let t = crate::week::finance::diff_tables();
+            // the keys step the code once: a later round starts with the terms as left (F582)
+            let mut step = Some(step);
             let done = player::contract_of(&mut w, &mut rng, &t, id, &mut |offer| {
                 (!leave).then(|| {
                     let mut answer = offer.clone();
-                    answer.offered = offer.offered.wrapping_add(step);
+                    answer.offered = offer.offered.wrapping_add(step.take().unwrap_or(0));
                     answer
                 })
             })
