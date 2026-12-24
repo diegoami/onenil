@@ -113,3 +113,46 @@ pub(super) fn stored(c: &mut Cpu, buffer: (u16, u16), block: (u16, u16)) {
         row = row.wrapping_add(160);
     }
 }
+
+/// A byte of the data segment for drawing alone, `or` where the machine does not hold it.
+fn setting(c: &Cpu, at: u16, or: u8) -> u8 {
+    c.peek(c.r[11], at, 8).map_or(or, |v| v as u8)
+}
+
+/// [confirmed: the listing `24BC:05C8`-`0634`] The message's row: `string` over the whole width `[DS:E0DC]`, centred
+/// where `[DS:E0DE]` is set, in the colour `[DS:A334]`, at the row `[DS:DE82]`. Returns the row's offset in the buffer and
+/// what it held.
+pub(super) fn message_row(c: &mut Cpu, buffer: (u16, u16), string: &[u8]) -> (u16, [u8; 160]) {
+    // [designed: T252] the screen's width and rows are the program's start's, not held here: 0 is the 80 x 25 screen
+    let cell = |at: u16, full: u8| match setting(c, at, 0) {
+        0 => full,
+        n => n.min(full),
+    };
+    let width = usize::from(cell(0xE0DC, 80));
+    let row = u16::from(cell(0xDE82, 25));
+    let attribute = setting(c, 0xA334, 0x0F);
+    let length = string.len().min(width);
+    let left = if setting(c, 0xE0DE, 0) != 0 {
+        (width - length) / 2
+    } else {
+        0
+    };
+    let start = at(buffer.0, row, 1);
+    let held = std::array::from_fn(|i| byte(c, buffer.1, start.wrapping_add(i as u16)));
+    for k in 0..width {
+        let character = k
+            .checked_sub(left)
+            .and_then(|i| string[..length].get(i))
+            .map_or(b' ', |&b| b);
+        put(c, buffer.1, start.wrapping_add(2 * k as u16), character);
+        put(c, buffer.1, start.wrapping_add(2 * k as u16 + 1), attribute);
+    }
+    (start, held)
+}
+
+/// [confirmed: `24BC:0598`] The row is put back.
+pub(super) fn restore_row(c: &mut Cpu, buffer: (u16, u16), (start, held): (u16, [u8; 160])) {
+    for (i, b) in (0u16..).zip(held) {
+        put(c, buffer.1, start.wrapping_add(i), b);
+    }
+}

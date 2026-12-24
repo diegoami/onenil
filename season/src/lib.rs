@@ -434,6 +434,23 @@ pub mod watch {
         BEFORE_MATCH.with(|b| b.replace(false))
     }
 
+    /// The result screen's wait: the human's key, or none.
+    pub(crate) fn result_key(ds: &[u8]) -> Option<Key> {
+        let keys = engine_keys()?;
+        let poll = Poll {
+            tick: 0,
+            remaining: 0,
+            score: [ds[0xD0C4], ds[0xD0C5]],
+            at: At::Result,
+        };
+        // the player sees the pitch's page; the stored footer `DS:4B12` is not drawn
+        let pitch = ds.get(0x10000..0x10000 + 4000).unwrap_or(&[]);
+        SCREEN.with(|s| s.borrow_mut().replace(pitch.to_vec()).map(drop));
+        let key = keys.lock().ok().and_then(|mut f| f(poll, pitch));
+        SCREEN.with(|s| s.borrow_mut().take());
+        key
+    }
+
     /// A match starts: its polls are counted from 1.
     pub(crate) fn kick_off() {
         KEYS.with(|k| {
