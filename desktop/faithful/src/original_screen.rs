@@ -7,7 +7,7 @@ use onenil_campaign::{
 };
 use onenil_season::{
     transfers,
-    week::{eligibility::cannot_play, finance::overdraft_facility, team_screen},
+    week::{eligibility::cannot_play, finance::overdraft_facility, staff_ratings, team_screen},
     TransferNews,
 };
 
@@ -209,6 +209,17 @@ pub(crate) fn right(page: &mut Page, row: usize, end: usize, text: &[u8], attrib
 
 /// [confirmed: F218 item 4, listing `1B55:101E`] a sum from column 54 leftwards, two cells a digit in attribute 0x70, a comma
 /// in the cell right of the next digit in `DS:0F21`'s.
+/// [confirmed: `1B55:357B`; F520] a computer club's money: twice its chairman's rating, its rank and the club's byte of
+/// `DS:D936`, times 800.
+fn computer_cash(world: &GuestWorld, club: u8) -> i32 {
+    let at = 62 * (usize::from(club) - 1);
+    let chairman = usize::from(world.u16(Region::Clubs62, at + 0x30));
+    let rating = i32::from(world.u8(Region::Dcc8, 4 * chairman + 2));
+    let byte = world.u8(Region::D936, usize::from(club) - 1);
+    let rank = (staff_ratings::value(world, club) as u16).wrapping_add(u16::from(byte)) as i16;
+    (2 * rating + i32::from(rank)).wrapping_mul(800)
+}
+
 fn sum(page: &mut Page, exe: &Exe, value: i32, row: usize) -> Option<()> {
     let comma = exe.ds(0x0F21, 1)?[0];
     let mut column = 54;
@@ -355,14 +366,14 @@ pub(crate) fn club_view(page: &mut Page, exe: &Exe, world: &World, club: u8) -> 
         return Some(());
     }
     page.stored(exe, 0x2522)?;
-    let manager = usize::from(image[Region::HumanClubs.offset()] != club);
-    let at = Region::Managers.offset() + 0x5E * manager + 0x52;
-    sum(
-        page,
-        exe,
-        i32::from_le_bytes(image[at..at + 4].try_into().ok()?),
-        20,
-    )?;
+    let cash = if humans.contains(&club) {
+        let manager = usize::from(humans[0] != club);
+        let at = Region::Managers.offset() + 0x5E * manager + 0x52;
+        i32::from_le_bytes(image[at..at + 4].try_into().ok()?)
+    } else {
+        computer_cash(&guest, club)
+    };
+    sum(page, exe, cash, 20)?;
     sum(page, exe, overdraft_facility(&guest, usize::from(club)), 22)
 }
 

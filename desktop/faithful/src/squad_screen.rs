@@ -186,11 +186,9 @@ impl SquadScreen {
         }
     }
 
+    /// [confirmed: `1B55:44DC`] the messages name him by the surname alone.
     fn name(&self, row: usize) -> String {
-        let world = &self.machine.world;
-        let id = self.player_at(row);
-        let initial = char::from(world.u8(Region::Initials, id));
-        format!("{initial} {}", world.league().surname(id as u16))
+        player_panel::surname_alone(&self.machine.world, self.player_at(row))
     }
 
     fn say(&mut self, words: impl Into<String>) {
@@ -375,12 +373,7 @@ impl SquadScreen {
                 main_menu::return_to_menu(&mut self.machine.world);
                 return Ok(true);
             }
-            Key::Enter if !empty => {
-                self.ask(
-                    Mode::Picked(self.list, row),
-                    "Where do you want to put him?",
-                );
-            }
+            Key::Enter if !empty => self.ask(Mode::Picked(self.list, row), ""),
             Key::Char('s' | 'S') if !empty => self.ask_sale(row),
             Key::Char('f' | 'F') if !empty => self.ask_release(row)?,
             Key::Char('u' | 'U') if !empty => self.take_off_market(row)?,
@@ -476,6 +469,7 @@ impl SquadScreen {
         let id = self.player_at(row);
         match (done, asked) {
             (player::Contract::Youth, _) => {
+                // [confirmed: `0AB9:C0DA-C0E4`] the surname alone
                 let name = self.name(row);
                 self.say(format!("{name} is not 18 yet : hit any key"));
             }
@@ -527,6 +521,7 @@ impl SquadScreen {
                             "Your chairman won't release the money : hit any key".into()
                         }
                         Some(Refusal::OwnClub) => {
+                            // [confirmed: `0AB9:BB43-BB65`] the surname alone
                             let name = self.name(contract.row);
                             format!("REJECTED: {name} wants to leave : hit any key")
                         }
@@ -670,8 +665,9 @@ impl SquadScreen {
     /// [confirmed: F254] the cursor moves over the twenty rows; Left and Right do nothing. [designed] the ends stop.
     fn move_bar(&mut self, key: Key) {
         self.cursor = match key {
-            Key::Up => self.cursor.saturating_sub(1).max(1),
-            Key::Down => (self.cursor + 1).min(PLACES),
+            // [confirmed: the routine run, `t260_squad.rs`] the bar goes round the ends
+            Key::Up => (self.cursor + PLACES - 2) % PLACES + 1,
+            Key::Down => self.cursor % PLACES + 1,
             Key::Home | Key::PageUp => 1,
             Key::End | Key::PageDown => PLACES,
             _ => self.cursor,
@@ -747,6 +743,14 @@ impl SquadScreen {
             page.stored(&self.exe, 0x145E)?;
             page.paint(13 + self.own_row, 2, 35, 0x70);
             return Some(page);
+        }
+        if matches!(self.mode, Mode::Picked(..)) {
+            // [confirmed: `0AB9:CDA6-CDBA`] the row 25 then says `PUT HERE`
+            page.stored(&self.exe, 0x498C)?;
+        }
+        if self.list == List::Own {
+            // [confirmed: `0AB9:CE0F-CE1F`] the list's own heading, `RESERVES`
+            page.stored(&self.exe, 0x1D24)?;
         }
         if let Some(row) = self.picked_row() {
             page.paint(screen_row(row), 59, 14, 0x8F);

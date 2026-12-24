@@ -75,6 +75,7 @@ fn dump() {
         ("clubs12", world.region(Region::Clubs12)),
         ("clubs46", world.region(Region::Clubs46)),
         ("dcdc", world.region(Region::Dcdc)),
+        ("money", world.region(Region::Managers)),
         ("blockA", world.league_region(LeagueRegion::ClubBlockA)),
         ("d936", world.region(Region::D936)),
         ("d9e6", world.region(Region::D9e6)),
@@ -179,6 +180,42 @@ fn the_panel_is_the_originals_cell_for_cell() {
         "{} of {} differ, first: {:?}",
         wrong.len(),
         2 * cases.len(),
+        &wrong[..wrong.len().min(3)]
+    );
+}
+
+/// [designed:T260] The same cases over the whole screen (`records/T260/panel-r0001.json`): the columns 55 to 80 too.
+#[test]
+fn the_panel_is_the_originals_over_the_whole_screen() {
+    let Some((exe, world)) = shipped() else {
+        eprintln!("skipped: no originals");
+        return;
+    };
+    let record: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../records/T260/panel-r0001.json"
+        ))
+        .unwrap(),
+    )
+    .unwrap();
+    let mut wrong = Vec::new();
+    for case in record["cases"].as_array().unwrap() {
+        let player = case["player"].as_u64().unwrap() as usize;
+        let world = patched(&world, case);
+        for (view, key) in [(View::Details, "details"), (View::Skills, "skills")] {
+            let mut page = Page::default();
+            player_panel::draw(&mut page, &exe, &world, player, view).expect("a panel");
+            let cells: Vec<u8> = page.0.iter().flat_map(|&(code, at)| [code, at]).collect();
+            if hex(&cells) != case[key].as_str().unwrap() {
+                wrong.push(format!("{player} {key} {}", case["patch"]));
+            }
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "{} differ, first: {:?}",
+        wrong.len(),
         &wrong[..wrong.len().min(3)]
     );
 }
