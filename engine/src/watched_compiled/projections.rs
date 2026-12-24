@@ -91,7 +91,14 @@ fn poll(c: &mut Cpu, at: At) -> Result<Option<Key>, String> {
         at,
     };
     let mut source = keys.lock().map_err(|_| "the key source panicked")?;
-    Ok(source(poll))
+    // [designed: T252] what the player is looking at: the pitch's own page under the timed notice, else the page
+    // the screens are drawn on
+    let page = if at == At::Notice { 0x90000 } else { 0x91000 };
+    let cells: &[u8] = match at {
+        At::Play => &[],
+        _ => &c.e.image[page..page + 4000],
+    };
+    Ok(source(poll, cells))
 }
 
 /// [confirmed: F447 item 3, F634 §2, the listing `793F`-`79CE`] What `78B7` does with a key.
@@ -267,7 +274,10 @@ pub(super) fn menu_template(c: &mut Cpu) -> Result<(), String> {
     {
         return Err(format!("menu template outside proven presentation caller/page: template={template:04X} header={header:04X} call={call:?} chain={:?}",c.call_chain()));
     }
-    c.far(header_segment, header)?; // Requires the admitted typed presentation pointer.
+    let buffer = c.far(header_segment, header)?; // Requires the admitted typed presentation pointer.
+    if header == 0xDD5C && c.keys.is_some() {
+        super::cells::stored(c, buffer, (template, template_segment));
+    }
     c.presentation
         .push(serde_json::json!({"site":"232A:052F","kind":"menu_template","template":template}));
     c.ret(true, 8)
@@ -291,11 +301,18 @@ fn menu_text(c: &mut Cpu, root: u16, styled: bool) -> Result<(), String> {
     {
         return Err("menu text outside proven presentation page/domain".into());
     }
-    c.far(ds, header)?;
+    let buffer = c.far(ds, header)?;
+    let text = match c.keys {
+        Some(_) => Some(c.far(ss, sp.wrapping_add(12))?),
+        None => None,
+    };
     if styled {
         let style = c.read(ss, sp.wrapping_add(16), 8)?;
         c.pc = (0x232A, 0x043B);
         c.write(ds, 0xDD64, 16, style)?;
+    }
+    if let Some(text) = text {
+        super::cells::text(c, buffer, row, col, text, root == 0x0283);
     }
     c.presentation.push(serde_json::json!({"site":format!("232A:{root:04X}"),"kind":"menu_text","column":col,"row":row}));
     c.ret(true, if styled { 14 } else { 12 })
@@ -322,6 +339,14 @@ pub(super) fn menu_team_name(c: &mut Cpu) -> Result<(), String> {
     c.enter(0)?;
     c.pc = (0x232A, 0x043B);
     c.write(c.r[11], 0xDD64, 16, 9)?;
+    // only for a player: a run with no key source reads none of the names
+    let buffer = match c.keys {
+        Some(_) => Some(c.far(c.r[11], 0xDD5C)?),
+        None => None,
+    };
+    if let Some(buffer) = buffer {
+        super::cells::text(c, buffer, row, col, (0x0F10, c.r[11]), false);
+    }
     if club != 0 {
         c.push(club)?;
         c.invoke(
@@ -333,11 +358,34 @@ pub(super) fn menu_team_name(c: &mut Cpu) -> Result<(), String> {
         )?;
         c.pc = (0x1B55, 0x0F10);
         c.write(c.r[11], 0xDD64, 16, c.r[0] & 255)?;
+        if let Some(buffer) = buffer {
+            let (names, segment) = c.far(c.r[11], 0xD7B2)?;
+            let name = names.wrapping_add(club.wrapping_mul(16)).wrapping_sub(16);
+            super::cells::text(c, buffer, row, col, (name, segment), false);
+        }
     }
     c.presentation.push(serde_json::json!({"site":"1B55:0EE3","kind":"team_name","club":club,"column":col,"row":row}));
     c.r[4] = c.r[5];
     c.r[5] = c.pop()?;
     c.ret(true, 6)
+}
+/// [confirmed: the listing `1B55:44DC`] The surname of `player`: the bytes of the pool `[DS:D7A2]` between his offset
+/// and the next one's (`[DS:D7A6]`), ten at most. For drawing alone.
+fn surname(c: &Cpu, player: u16) -> Result<Vec<u8>, String> {
+    let (offsets, segment) = c.far(c.r[11], 0xD7A6)?;
+    let (pool, pool_segment) = c.far(c.r[11], 0xD7A2)?;
+    let word = |k: u16| {
+        c.peek(segment, offsets.wrapping_add(k.wrapping_mul(2)), 16)
+            .unwrap_or(0)
+    };
+    let (from, to) = (word(player), word(player + 1));
+    Ok((from..to)
+        .take(10)
+        .map(|i| {
+            c.peek(pool_segment, pool.wrapping_add(i), 8)
+                .map_or(b' ', |v| v as u8)
+        })
+        .collect())
 }
 pub(super) fn menu_player_name(c: &mut Cpu) -> Result<(), String> {
     if c.watch_trace.is_none() {
@@ -362,6 +410,32 @@ pub(super) fn menu_player_name(c: &mut Cpu) -> Result<(), String> {
         }
         c.pc = (0x1B55, 0x2078);
         let style = c.read(c.r[11], 0x8708 + role, 8)?;
+        if c.keys.is_some() {
+            c.push(player)?;
+            c.push(role)?;
+            c.invoke(
+                super::action_graph::p_1b55_724a,
+                true,
+                0x1B55,
+                0x724A,
+                0x2021,
+            )?;
+            let colour = c.r[0] & 255;
+            c.pc = (0x232A, 0x043B);
+            c.write(c.r[11], 0xDD64, 16, colour)?;
+            let buffer = c.far(c.r[11], 0xDD5C)?;
+            let (initials, segment) = c.far(c.r[11], 0xD7AA)?;
+            let initial = c
+                .peek(segment, initials.wrapping_add(player), 8)
+                .map_or(b' ', |v| v as u8);
+            super::cells::characters(c, buffer, row, col, &[initial], false);
+            let surname = surname(c, player)?;
+            super::cells::characters(c, buffer, row, col + 2, &surname, false);
+            c.write(c.r[11], 0xDD64, 16, style)?;
+            let letter = c.peek(c.r[11], 0x8716 + role, 8).map_or(b' ', |v| v as u8);
+            super::cells::characters(c, buffer, row, col + 14, &[letter], false);
+        }
+        // the last print's style is what stays
         c.pc = (0x232A, 0x043B);
         c.write(c.r[11], 0xDD64, 16, style)?;
     }
@@ -430,6 +504,22 @@ pub(super) fn menu_formation(c: &mut Cpu) -> Result<(), String> {
     let mut counts = Vec::new();
     for index in 0..4 {
         counts.push(c.read(ss, bp.wrapping_sub(4).wrapping_add(index), 8)?);
+    }
+    // only for a player: the string is printed, nothing reads it
+    let text = if c.keys.is_some() {
+        format!("{}-{}-{}", counts[1], counts[2], counts[3])
+    } else {
+        String::new()
+    };
+    for (i, b) in [text.len() as u8]
+        .into_iter()
+        .chain(text.bytes())
+        .enumerate()
+    {
+        // the hidden output is the caller's local, in the stack
+        if c.keys.is_some() {
+            c.write(ss, output.wrapping_add(i as u16), 8, u16::from(b))?;
+        }
     }
     c.presentation.push(
         serde_json::json!({"site":"1B55:10AF","kind":"formation","club":club,"counts":counts}),

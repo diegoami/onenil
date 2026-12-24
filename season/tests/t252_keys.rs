@@ -260,6 +260,8 @@ fn substitution(dir: &Path, answer: Option<Key>, swap: &[Key]) -> (usize, Vec<u1
             At::Play => (point.n == 100).then_some(Esc),
             At::Screen => screen.pop_front(),
             At::Notice => {
+                let page = onenil_season::watch::screen().unwrap();
+                assert_eq!(page_digest(&page[160 * 24..]), "84f7b390c8e5c242");
                 let mut n = count.lock().unwrap();
                 *n += 1;
                 answer.filter(|_| *n == 1)
@@ -510,4 +512,57 @@ fn the_view_is_saved_and_the_next_match_starts_in_it() {
     assert_eq!(saved.0, pressed.0);
     assert!(saved.2 == pressed.2, "the same image either way");
     assert_ne!(saved.0, 176_134);
+}
+
+/// A page's or a row's digest: the screens' texts are the original's and are not written here.
+fn page_digest(cells: &[u8]) -> String {
+    use sha2::Digest;
+    format!("{:x}", sha2::Sha256::digest(cells))[..16].to_string()
+}
+
+/// [confirmed: archaeology F225, F229 (the team box's headers and its six rows); the listing `1B55:1FF1`, `0EE3`,
+/// `10AF`] A screen's wait hands over the page the original's text routines wrote.
+#[test]
+fn a_screen_wait_hands_over_the_page_the_player_sees() {
+    let Some(root) = originals() else {
+        eprintln!("skipped: no One-Nil96 originals");
+        return;
+    };
+    let dir = root.join("One-Nil96");
+    let save = std::fs::read(dir.join("SAVE1.1-0")).unwrap();
+    let league = League::load(dir.join("ENGL-95.DAT")).unwrap();
+    let exe = Arc::new(Exe::load(dir.join("1-0.EXE")).unwrap());
+    let mut m = Machine::load(exe, league, save).unwrap();
+    m.world.set_u8(Region::State, 0xF2, 0);
+    let mut rng = guest_rng();
+    rng.attach_trace();
+    let pages = Arc::new(Mutex::new(Vec::new()));
+    let seen = pages.clone();
+    // the menu opened with a key it ignores, the squad, back, play
+    let mut script: VecDeque<Key> = [Key::F9, Key::Space, Key::Esc, Key::Return].into();
+    keys(
+        move |point| match point.poll.at {
+            At::Interval => script.pop_front(),
+            At::Screen => {
+                seen.lock()
+                    .unwrap()
+                    .push(onenil_season::watch::screen().unwrap());
+
+                script.pop_front()
+            }
+            _ => None,
+        },
+        || m.advance(&mut rng, &Inputs::default()),
+    )
+    .unwrap();
+    assert_eq!(rng.take_trace().unwrap().len(), 23_006);
+    assert_eq!(onenil_season::watch::screen(), None);
+    let pages = pages.lock().unwrap();
+    assert_eq!(pages.len(), 3);
+    let [menu, squad, back] = [&pages[0], &pages[1], &pages[2]];
+    assert_eq!(menu, back);
+    assert_eq!(
+        (page_digest(menu), page_digest(squad)),
+        ("77c58bdc68bf2202".into(), "7807b1cd579f9aea".into())
+    );
 }
