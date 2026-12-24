@@ -6,6 +6,7 @@
 use onenil_campaign::guest::{GuestWorld, Region};
 use onenil_campaign::world::League;
 use onenil_season::machine::Machine;
+use onenil_season::week::menu;
 use onenil_season::{guest_rng, Inputs};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -50,4 +51,46 @@ fn the_seasonal_file_holds_the_game_before_the_board() {
         club,
         "the file is from before the board"
     );
+}
+
+/// [confirmed: archaeology `runs/T619/season/call-02-r0001.json`] A game's own week 58 in which the board dismisses the
+/// manager. With N the week is the original's (10,733 draws, image `8a08d8fb`). With Y the seasonal file holds the game
+/// from before the dismissal; the original's run answered N, so that half rests on the listing. The start is the player's
+/// own file (`oracle/T619/`, rule 14), and the test is skipped without it.
+#[test]
+fn a_games_own_week_58_saves_the_file_before_the_dismissal() {
+    let Some(root) = originals() else {
+        eprintln!("skipped: no One-Nil96 originals");
+        return;
+    };
+    let Ok(start) = std::fs::read(root.join("oracle/T619/career-call-057.1-0")) else {
+        eprintln!("skipped: no week-57 image (oracle/T619)");
+        return;
+    };
+    let digest = |b: &[u8]| format!("{:x}", <sha2::Sha256 as sha2::Digest>::digest(b));
+    assert_eq!(&digest(&start)[..8], "fede5bad", "the start");
+    let dir = root.join("One-Nil96");
+    let league = League::load(dir.join("ENGL-95.DAT")).unwrap();
+    let exe = Arc::new(onenil_campaign::exe::Exe::load(dir.join("1-0.EXE")).unwrap());
+    for answers in [Vec::new(), vec![b'y']] {
+        let mut m = Machine::load(exe.clone(), league.clone(), start.clone()).unwrap();
+        m.world.set_u8(Region::State, 0xF2, 0);
+        let club = m.world.u8(Region::HumanClubs, 0);
+        let mut rng = guest_rng();
+        rng.attach_trace();
+        let inputs = Inputs {
+            answers: answers.clone(),
+            ..Inputs::default()
+        };
+        let report = m.advance(&mut rng, &inputs).unwrap();
+        menu::return_to_menu(&mut m.world);
+        assert_eq!(rng.take_trace().unwrap().len(), 10_733);
+        assert_eq!(&digest(&m.world.to_save_bytes())[..8], "8a08d8fb");
+        assert_eq!(m.world.u8(Region::HumanClubs, 0), 0, "dismissed");
+        assert_eq!(report.seasonal.is_some(), !answers.is_empty());
+        if let Some(file) = report.seasonal {
+            let file = GuestWorld::load(file, league.clone()).unwrap();
+            assert_eq!(file.u8(Region::HumanClubs, 0), club, "before the board");
+        }
+    }
 }
