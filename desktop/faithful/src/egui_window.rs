@@ -17,7 +17,16 @@ struct Candidate {
 impl eframe::App for Candidate {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let events = ui.input(|i| i.events.clone());
+        // [designed:T209] read before the events: the key that opens a name's prompt is not typed into it
+        let typing = self.app.controller.typing();
         for event in events {
+            if typing {
+                if let egui::Event::Text(text) = &event {
+                    for c in text.chars() {
+                        self.app.key(Key::Char(c));
+                    }
+                }
+            }
             if let egui::Event::Key {
                 key, pressed: true, ..
             } = event
@@ -36,6 +45,7 @@ impl eframe::App for Candidate {
                     egui::Key::Space => Some(Key::Space),
                     egui::Key::Insert => Some(Key::Insert),
                     egui::Key::Delete => Some(Key::Delete),
+                    egui::Key::Backspace => Some(Key::Backspace),
                     egui::Key::F7 => Some(Key::F7),
                     egui::Key::F9 => Some(Key::F9),
                     egui::Key::F10 => Some(Key::F10),
@@ -48,7 +58,22 @@ impl eframe::App for Candidate {
                     egui::Key::E => Some(Key::Exhibition),
                     _ => None,
                 };
-                if let Some(key) = key {
+                // a typed name takes its characters from the text events
+                let typed = typing
+                    && matches!(
+                        key,
+                        Some(
+                            Key::Space
+                                | Key::Y
+                                | Key::N
+                                | Key::L
+                                | Key::F
+                                | Key::U
+                                | Key::C
+                                | Key::Exhibition
+                        )
+                    );
+                if let Some(key) = key.filter(|_| !typed) {
                     self.app.key(key);
                 }
             }
