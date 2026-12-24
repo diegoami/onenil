@@ -200,6 +200,9 @@ impl WeekReceipt {
 
 /// [confirmed: F05] Watch match is byte `+0xF2` of the week-state record.
 const WATCH_AT: usize = 0xF2;
+/// [confirmed: F229] The configuration's five settings: Watch match, Sacking, Auto save game, Friendlies, Auto player
+/// select.
+const SETTINGS: std::ops::RangeInclusive<usize> = WATCH_AT..=0xF6;
 
 /// [confirmed: F05] the world's own Watch match setting.
 pub fn watch_match_on(world: &World) -> bool {
@@ -214,11 +217,29 @@ pub fn with_watch_match(world: &World, on: bool) -> Result<World, String> {
     World::new(bytes, world.league.clone())
 }
 
-/// [designed:T199] The machine of the last week, when it still stands for this world (the Watch match choice aside).
+/// [designed:T260] The configuration box's Return on row `row` (1 to 5), written into the world as the original keeps it.
+pub fn with_setting_turned(world: &World, row: usize) -> Result<World, String> {
+    let mut bytes = world.save_bytes().to_vec();
+    let at = Region::State.offset() + SETTINGS.start() + row - 1;
+    bytes[at] = u8::from(bytes[at] == 0);
+    World::new(bytes, world.league.clone())
+}
+
+/// [designed:T260] The settings the player turned since `machine` was carried, put into it.
+pub(crate) fn take_settings(machine: &mut Machine, world: &World) {
+    for at in SETTINGS {
+        let value = world.save_bytes()[Region::State.offset() + at];
+        machine.world.set_u8(Region::State, at, value);
+    }
+}
+
+/// [designed:T199] The machine of the last week, when it still stands for this world (the five settings aside).
 pub(crate) fn still_current(machine: &Machine, world: &World) -> bool {
     let (held, now) = (machine.world.to_save_bytes(), world.save_bytes());
-    let watch = Region::State.offset() + WATCH_AT;
-    held.len() == now.len() && (0..held.len()).all(|at| at == watch || held[at] == now[at])
+    let state = Region::State.offset();
+    held.len() == now.len()
+        && (0..held.len())
+            .all(|at| held[at] == now[at] || SETTINGS.contains(&at.wrapping_sub(state)))
 }
 
 /// The week's world and machine, its transfer news and its shown matches.
@@ -304,6 +325,7 @@ pub fn play_world_week_asking(
             )?
         }
     };
+    take_settings(&mut machine, world);
     machine
         .world
         .set_u8(Region::State, WATCH_AT, u8::from(watching));

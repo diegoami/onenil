@@ -242,6 +242,10 @@ pub struct Controller {
     pub watch_match: bool,
     /// [designed:T200, rule 17] The player's own executable, for the screens drawn from it.
     pub original: Option<Original>,
+    /// [designed:T260] The club whose watch mark Return on the fixtures turns, until the application has done it.
+    pub watch_mark: Option<u8>,
+    /// [designed:T260] The browser asked for is the Fixture list, not Other teams.
+    pub fixture_list: bool,
     /// [designed:T200] The weekly fixtures' cursor line and first entry, both from 1.
     pub fixtures_at: (usize, usize),
     /// [designed:T200] The division the league results show, 1 to 5.
@@ -343,6 +347,8 @@ impl Default for Controller {
             original: None,
             news: Vec::new(),
             results_league: 1,
+            watch_mark: None,
+            fixture_list: false,
             fixtures_at: (1, 1),
             club_view: 1,
             configuration_menu: 0,
@@ -540,6 +546,37 @@ impl Controller {
         self.statistics = crate::statistics::Statistics::for_campaign(&self.editor.campaign);
         self.screen = Screen::Statistics;
     }
+    /// [designed:T260] A loaded world with the player's executable has the original's configuration box.
+    pub fn original_configuration(&self) -> bool {
+        self.original.is_some() && self.editor.campaign.world().is_some()
+    }
+    /// [confirmed: F229, F682] The box's keys over its six rows, round the ends: Return turns the row's setting over and
+    /// on Continue leaves. `configuration_menu` is the row from 0 and stays between visits (`DS:0020`).
+    fn configuration_key(&mut self, key: Key) {
+        match key {
+            Key::Down | Key::Right => self.configuration_menu = (self.configuration_menu + 1) % 6,
+            Key::Up | Key::Left => self.configuration_menu = (self.configuration_menu + 5) % 6,
+            Key::Home | Key::PageUp => self.configuration_menu = 0,
+            Key::End | Key::PageDown => self.configuration_menu = 5,
+            Key::Enter if self.configuration_menu == 5 => self.screen = Screen::Main,
+            Key::Enter => {
+                let Some(world) = self.editor.campaign.world() else {
+                    return;
+                };
+                match crate::week::with_setting_turned(world, self.configuration_menu + 1)
+                    .and_then(onenil_campaign::Campaign::from_world)
+                {
+                    Ok(campaign) => self.editor.campaign = campaign,
+                    Err(e) => self.message = e,
+                }
+                if let Some(world) = self.editor.campaign.world() {
+                    self.watch_match = crate::week::watch_match_on(world);
+                }
+            }
+            Key::Escape => self.screen = Screen::Main,
+            _ => {}
+        }
+    }
     fn unsupported(&mut self) {
         self.message = "This action is outside the desktop feasibility slice.".into();
     }
@@ -576,6 +613,16 @@ impl Controller {
         self.screen = Screen::Preparing;
     }
     /// The number of matches the weekly fixtures of the week after the one the game stands at list.
+    /// [designed:T260] Return on the fixtures: the application turns the watch mark of the row's club.
+    fn turn_watch_mark(&mut self) {
+        let (Some(world), Some(original)) = (self.editor.campaign.world(), self.original.as_ref())
+        else {
+            return;
+        };
+        let week = world.week().wrapping_add(1);
+        self.watch_mark =
+            crate::original_screen::fixture_club(&original.exe, world, week, self.fixtures_at.0);
+    }
     fn next_week_fixtures(&self) -> Option<usize> {
         let world = self.editor.campaign.world()?;
         let original = self.original.as_ref()?;
@@ -1392,7 +1439,7 @@ impl Controller {
                 }
                 Key::Enter
                     if self.editor.campaign.is_original_world()
-                        && ![1, 6, 7, 8, 11, 15, 16].contains(&self.menu) =>
+                        && ![1, 6, 7, 8, 10, 11, 15, 16].contains(&self.menu) =>
                 {
                     self.message = "This seeded/captured route is unavailable for the loaded original world in T165."
                         .into();
@@ -1442,6 +1489,11 @@ impl Controller {
                 // fourth played fixture (the League Cup Round 1 - F133) the
                 // slot shows the witnessed prerequisite message; after it the
                 // populated screen opens.
+                // [designed:T260] the Fixture list is the clubs' browser with a club's weeks
+                Key::Enter if self.menu == 10 && self.editor.campaign.is_original_world() => {
+                    self.fixture_list = true;
+                    self.teams_requested = true;
+                }
                 Key::Enter if self.menu == 11 => self.open_statistics(),
                 // [confirmed:T50 W036/W037] The transfer market's witnessed
                 // viewport; only the recorded player's terms are known (T128).
@@ -1452,7 +1504,10 @@ impl Controller {
                 // [confirmed:T49 W031] Game configuration opens the settings
                 // panel; only the Watch match switch changes in this build.
                 Key::Enter if self.menu == 15 => {
-                    self.configuration_menu = 0;
+                    // [designed:T260] the original's box keeps its row between visits
+                    if !self.original_configuration() {
+                        self.configuration_menu = 0;
+                    }
                     self.screen = Screen::Configuration;
                 }
                 // [confirmed:T102] The played league shows the round's results
@@ -1657,7 +1712,7 @@ impl Controller {
                         return;
                     }
                     Key::Enter => {
-                        self.message = "Choosing a match to watch is not in the window yet.".into();
+                        self.turn_watch_mark();
                         return;
                     }
                     Key::Up => Step::Up,
@@ -1687,6 +1742,7 @@ impl Controller {
                 }
                 _ => {}
             },
+            Screen::Configuration if self.original_configuration() => self.configuration_key(key),
             Screen::Configuration => match key {
                 Key::Up => self.configuration_menu = self.configuration_menu.saturating_sub(1),
                 Key::Down => self.configuration_menu = (self.configuration_menu + 1).min(5),
