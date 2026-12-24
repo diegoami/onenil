@@ -1,4 +1,4 @@
-//! [confirmed: archaeology F673, `runs/T678/bench-r0001.json` at `616c9223`] The substitution allowance at half time:
+//! [confirmed: archaeology F673, `runs/T678/bench-r0001.json` at `4c90fade`] The substitution allowance at half time:
 //! the original's 33 cases, each a set of picks on the team screen with Watch match off. The values were given to
 //! archaeology before its record was read. Skipped without originals.
 use onenil_campaign::exe::Exe;

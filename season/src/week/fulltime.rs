@@ -59,6 +59,8 @@ pub fn half_time(world: &mut GuestWorld, ds: &mut [u8], rng: &mut GameRng) -> Re
     }
     ds[0xD0BA] = 1;
     line_up_screen(ds);
+    // `7E12`: the pitch is kept aside while the statistics and the team screen are shown
+    onenil_engine::watched_compiled::native::save_pitch(ds);
     if ds[0xD074] == 0 {
         // `7E2A`: the statistics, before the team screen
         crate::watch::statistics(ds);
