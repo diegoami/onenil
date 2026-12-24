@@ -302,8 +302,8 @@ fn the_table_pages_go_round_in_a_loaded_original_game() {
     assert_eq!(app.controller.screen, Screen::Main);
 }
 
-/// [confirmed: F643] with the player's executable loaded, the menu's Cashflow opens the statement and any key leaves; with
-/// stadium work in progress it says why it does not open.
+/// [confirmed: F643] with the player's executable loaded, the menu's Cashflow opens the statement and any key leaves;
+/// Insert keeps the screen for its row, and every visit counts a week of stadium work off.
 #[test]
 fn cash_flow_opens_from_the_menu_and_any_key_leaves() {
     let fixture = Fixture::new();
@@ -322,15 +322,15 @@ fn cash_flow_opens_from_the_menu_and_any_key_leaves() {
     }
     app.key(Key::Enter);
     app.key(Key::Insert);
-    assert!(
-        app.controller.message.contains("seats"),
-        "{}",
-        app.controller.message
-    );
+    assert_eq!(app.controller.screen, Screen::WeekStatement);
+    assert!(app.controller.cashflow.as_ref().unwrap().row.is_some());
+    app.key(Key::Escape);
+    assert_eq!(app.controller.screen, Screen::Main);
     // five weeks of work in the first manager's record (word +2)
     let (save, _) = fixture.files();
     let mut bytes = std::fs::read(&save).unwrap();
-    bytes[onenil_campaign::guest::Region::Managers.offset() + 2] = 5;
+    let work = onenil_campaign::guest::Region::Managers.offset() + 2;
+    bytes[work] = 5;
     std::fs::write(&save, bytes).unwrap();
     let mut app = loaded(&fixture);
     app.controller.original = Some(onenil_desktop::controller::Original {
@@ -338,13 +338,13 @@ fn cash_flow_opens_from_the_menu_and_any_key_leaves() {
         colours: [0; 16],
     });
     app.controller.menu = 16;
-    app.key(Key::Enter);
-    assert_eq!(app.controller.screen, Screen::Main);
-    assert!(
-        app.controller.message.contains("stadium"),
-        "{}",
-        app.controller.message
-    );
+    for _ in 0..2 {
+        app.key(Key::Enter);
+        app.key(Key::Enter);
+        assert_eq!(app.controller.screen, Screen::Main);
+    }
+    let world = app.controller.editor.campaign.world().unwrap();
+    assert_eq!(world.save_bytes()[work], 3);
 }
 
 /// [confirmed: F644 §3] with the player's executable loaded, Cup results opens on page 1 and the keys walk the pages that
