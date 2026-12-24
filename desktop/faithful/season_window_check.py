@@ -32,6 +32,8 @@ p.add_argument('--reload-at', type=int, help='save, close and load again after t
 p.add_argument('--new-game', action='store_true', help='start from the opening question instead of the shipped save')
 a = p.parse_args()
 assert not a.record.exists(), 'a record is never overwritten'
+# a record named for one Watch setting is not made under the other
+assert f'-{"off" if a.watch else "on"}' not in a.record.stem, f'{a.record.name} names the other Watch setting than asked (--watch {a.watch})'
 assert not subprocess.check_output(['git', 'status', '--porcelain', '--', 'desktop/faithful', 'season', 'campaign', 'engine'], cwd=ROOT), 'commit the producer first'
 
 # the expected image of each week
@@ -362,6 +364,12 @@ with tempfile.TemporaryDirectory(prefix='onenil-t204-') as tmp:
 
     def note(week, digest, seen):
         want = ORACLE.get(week)
+        if week == 1 and not a.new_game:
+            # the first image set beside both settings' rows: the other setting's means the run is not what was asked
+            rows = {'off': json.loads((ROOT / 'records/T182/weeks-r0001.json').read_text())['weeks'][0]['oracle_image_sha256'],
+                    'on': json.loads((ROOT / 'records/T210/career-r0003.jsonl').read_text().splitlines()[0])['image_sha256']}
+            print('week 1 image', digest[:8], '; Watch off row', rows['off'][:8], '; Watch on row', rows['on'][:8])
+            assert digest != rows['off' if a.watch else 'on'], 'week 1 is the other Watch setting\'s image'
         weeks.append(dict(week=week, screens=seen, sha256=digest, expected_sha256=want))
         print('week', week, digest[:8], 'expected', (want or '-')[:8], flush=True)
         if want not in (None, digest):
