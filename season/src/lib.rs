@@ -184,9 +184,18 @@ pub mod ask {
         asked(&question, world).unwrap_or_else(|| question.headless())
     }
 
-    /// Whether `reply` says yes to a "(Y/N)" question.
-    pub(crate) fn yes(reply: &Reply) -> bool {
-        matches!(reply, Reply::Key(b'y' | b'Y'))
+    /// A "(Y/N)" question: `Y` and `N` answer it, Escape too where `escape` (not at the job offer, F625); any other key
+    /// is ignored and the question stays (F625, F648), so it is asked again. A reply that is no key is no.
+    pub(crate) fn yes_or_no(question: Question, escape: bool, world: &GuestWorld) -> bool {
+        loop {
+            match reply(question.clone(), world) {
+                Reply::Key(b'n' | b'N') => return false,
+                Reply::Key(ESC) if escape => return false,
+                Reply::Key(b'y' | b'Y') => return true,
+                Reply::Key(_) => {}
+                _ => return false,
+            }
+        }
     }
 }
 

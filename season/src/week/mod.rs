@@ -209,8 +209,8 @@ fn season_turn(
     let mut said = inputs.clone();
     if said.answers.is_empty() {
         let question = crate::ask::Question::SaveSeason;
-        if let crate::ask::Reply::Key(key) = crate::ask::reply(question, world) {
-            said.answers.push(key);
+        if crate::ask::yes_or_no(question, true, world) {
+            said.answers.push(b'y');
         }
     }
     // the file's name is the caller's (`seasonal_name`, from the game's own file name)

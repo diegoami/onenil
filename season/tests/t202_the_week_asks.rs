@@ -474,3 +474,66 @@ fn the_debt_notice_stops_the_week_once() {
     result.unwrap();
     assert!(asked.is_empty(), "{asked:?}");
 }
+
+/// [confirmed: F625, F648, F582] the keys a question ignores leave it asked (Return at "(Y/N)", Escape too at the job
+/// offer); a player below 18 is refused the contract screen before it draws; the screen keeps the terms as left.
+#[test]
+fn ignored_keys_the_young_and_the_next_round() {
+    let season_end = |w: &mut GuestWorld| players::run(w, &mut guest_rng(), &Inputs::default());
+    let mut keys = vec![b'n', b'\r'];
+    let (result, asked, _) = asked_of(
+        youth(24),
+        move |q| match q {
+            Question::KeepYouth { .. } => Reply::Key(keys.pop().unwrap()),
+            q => q.headless(),
+        },
+        season_end,
+    );
+    result.unwrap();
+    assert_eq!(asked, vec![Question::KeepYouth { player: 81 }; 2]);
+    let mut world = youth(17);
+    world.set_u8(Region::Players15, 15 * 81 + 0xC, 11);
+    let seed = world.u16(Region::Seed, 0);
+    let (result, asked, world) = asked_of(
+        world,
+        |_| Reply::Key(b'y'),
+        |w| {
+            let tables = WageTables::from_world(w).unwrap();
+            let mut list = Vec::new();
+            let mut ask = human_contracts::accept_default;
+            human_contracts::squad_pass(w, &mut guest_rng(), &tables, 1, &[81], &mut ask, &mut list)
+        },
+    );
+    result.unwrap();
+    assert_eq!(asked, [Question::TenWeeks { player: 81 }]);
+    assert_eq!(world.u16(Region::Seed, 0), seed);
+    // the first round refused: the second starts with the terms left
+    let mut world = youth(24);
+    world.set_u8(Region::Players15, 15 * 81 + 0xC, 1);
+    let mut first = true;
+    let (result, asked, _) = asked_of(
+        world,
+        move |q| match q {
+            Question::Contract { offer, .. } if std::mem::take(&mut first) => {
+                let mut low = offer.clone();
+                (low.offered, low.fee, low.demanded) = (1, 0, 200);
+                Reply::Contract(low)
+            }
+            Question::Contract { .. } => Reply::Leave,
+            q => q.headless(),
+        },
+        |w| {
+            let tables = WageTables::from_world(w).unwrap();
+            let mut list = Vec::new();
+            let mut ask = human_contracts::accept_default;
+            human_contracts::squad_pass(w, &mut guest_rng(), &tables, 1, &[81], &mut ask, &mut list)
+        },
+    );
+    result.unwrap();
+    let [Question::Contract { offer: one, .. }, Question::Contract { offer: two, .. }] = &asked[..]
+    else {
+        panic!("{asked:?}")
+    };
+    assert!(one.offered != 1);
+    assert_eq!((two.offered, two.fee), (1, 0));
+}

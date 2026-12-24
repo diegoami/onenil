@@ -351,7 +351,7 @@ impl<'a> Players<'a> {
                     // presses N, the oracle's key: `67BD` releases him and the club's count falls by one. A yes opens the
                     // contract screen (F648)
                     let question = crate::ask::Question::KeepYouth { player: id };
-                    if crate::ask::yes(&crate::ask::reply(question, self.world)) {
+                    if crate::ask::yes_or_no(question, true, self.world) {
                         self.offer_contract(id)?;
                     } else {
                         let club = self.p8(id, 0);

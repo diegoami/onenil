@@ -338,16 +338,20 @@ pub fn sale(
     let contract = world.u8(Region::Players15, p15(pid, 0xC)) > 0;
     let amount = offer(world, rng, t, pid)?;
     // [designed: T202] the question: asked of the player, N in a headless week (O11)
-    let reply = crate::ask::reply(
-        crate::ask::Question::Offer {
-            player: pid as u16,
-            buyer: buyer as u8,
-            amount,
-            contract,
-        },
-        world,
-    );
-    if contract && !crate::ask::yes(&reply) && !managers::over_the_facility(world, m) {
+    let question = crate::ask::Question::Offer {
+        player: pid as u16,
+        buyer: buyer as u8,
+        amount,
+        contract,
+    };
+    // [confirmed: F648 section 1] without a contract there is no question: whatever the key, he is sold
+    let kept = if contract {
+        !crate::ask::yes_or_no(question, true, world)
+    } else {
+        crate::ask::notice(question, world);
+        false
+    };
+    if kept && !managers::over_the_facility(world, m) {
         return Ok(false);
     }
     best_records(world, pid, seller);

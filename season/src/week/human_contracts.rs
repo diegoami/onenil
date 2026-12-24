@@ -216,7 +216,11 @@ pub fn renegotiate(
     }
     let human_club = usize::from(world.u8(Region::HumanClubs, m - 1));
     let own = usize::from(world.u8(Region::Players8, p8(pid, 0))) == human_club;
-    let offer = new_offer(world, rng, t, pid, own);
+    // [confirmed: F582 item 1, `0AB9:C0C6`] a player below 18 is refused before the screen draws anything
+    if world.u8(Region::Players8, p8(pid, 1)) < 18 {
+        return Ok(false);
+    }
+    let mut offer = new_offer(world, rng, t, pid, own);
     for _ in 0..offer.rounds {
         // [designed: T202] the player at the screen when the week is played; else the caller's answer
         let question = crate::ask::Question::Contract {
@@ -238,7 +242,8 @@ pub fn renegotiate(
             }
             // [confirmed: F207 item 4, BF06-BF0D] a refusal by the club's own gate uses the rounds all at once
             Some(Refusal::OwnClub) => return Ok(false),
-            Some(_) => {}
+            // [confirmed: F582 item 4] the next round starts with the terms as left
+            Some(_) => offer = answer,
         }
     }
     Ok(false)
@@ -404,7 +409,7 @@ fn pass_words(
             // [confirmed: F326 item 4] at ten weeks left the notice `3082`, and on yes the contract screen (headless N)
             if counter - 1 == 10 {
                 let question = crate::ask::Question::TenWeeks { player: pid as u16 };
-                if crate::ask::yes(&crate::ask::reply(question, world)) {
+                if crate::ask::yes_or_no(question, true, world) {
                     renegotiate(world, rng, t, m, pid, 0, ask)?;
                 }
             }
