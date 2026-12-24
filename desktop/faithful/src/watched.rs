@@ -714,6 +714,8 @@ pub struct Playback {
     /// The result was asked for while the match was still being played.
     skipping: bool,
     leaving: bool,
+    /// `R` was given in this match: it ends without its result screen.
+    stopped: bool,
 }
 
 /// What of a watched match is on the screen.
@@ -745,6 +747,7 @@ impl Playback {
             passed: 0,
             skipping: false,
             leaving: false,
+            stopped: false,
         }
     }
     /// `read` on the match on the screen.
@@ -775,10 +778,22 @@ impl Playback {
         (matches!(self.shown, Shown::Play | Shown::Result) && self.at >= self.last())
             .then_some(waits)
     }
-    pub fn press(&self, key: Key) {
+    pub fn press(&mut self, key: Key) {
+        // [confirmed: F672 §1] read at a poll in play only
+        self.stopped |= matches!(key, Key::R | Key::SmallR)
+            && self.shown == Shown::Play
+            && self.waits().is_none_or(|w| w.0 == At::Play);
         if let Some(feed) = self.live_feed() {
             feed.press(key);
         }
+    }
+    /// The match played out: its result, or after `R` the statistics, the result screen not being entered.
+    fn finish(&mut self) {
+        self.at = self.last();
+        self.shown = match self.full_time().filter(|_| self.stopped) {
+            Some(number) => Shown::Statistics(number),
+            None => Shown::Result,
+        };
     }
     pub fn feed(&self) -> Option<Arc<Feed>> {
         self.live_feed().cloned()
@@ -840,7 +855,7 @@ impl Playback {
         if self.skipping {
             if self.over() {
                 self.skipping = false;
-                (self.at, self.shown) = (self.last(), Shown::Result);
+                self.finish();
             }
             return;
         }
@@ -852,7 +867,7 @@ impl Playback {
             _ => {
                 self.at = to;
                 if self.ended() {
-                    self.shown = Shown::Result;
+                    self.finish();
                 }
             }
         }
@@ -867,7 +882,7 @@ impl Playback {
         match self.shown {
             Shown::Play => {
                 if self.over() {
-                    (self.at, self.shown) = (self.last(), Shown::Result);
+                    self.finish();
                 } else if let Some(feed) = self.live_feed() {
                     feed.let_on(|fed| fed.free = true);
                     self.skipping = true;
@@ -896,6 +911,7 @@ impl Playback {
             return false;
         }
         (self.which, self.at, self.passed) = (self.which + 1, 0, 0);
+        self.stopped = false;
         self.shown = Shown::Play;
         true
     }
