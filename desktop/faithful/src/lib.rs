@@ -3,10 +3,12 @@
 pub mod application;
 pub mod asking;
 pub mod campaign_match;
+pub mod cashflow;
 pub mod controller;
 pub mod cups;
 pub mod editor;
 pub mod match_view;
+pub mod new_game;
 pub mod original_screen;
 pub mod other_teams;
 pub mod statistics;

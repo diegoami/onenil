@@ -1574,12 +1574,28 @@ impl Renderer {
         if c.screen != Screen::WeekStatement {
             return false;
         }
-        let (Some(world), Some(exe)) = (c.editor.campaign.world(), c.original.as_ref()) else {
+        let (Some(shown), Some(exe)) = (c.cashflow.as_ref(), c.original.as_ref()) else {
             return false;
         };
-        let Some(page) = crate::original_screen::statement(&exe.exe, world) else {
+        // the numbers stay as they stood when the screen was opened
+        let world = &shown.before;
+        let Some(mut page) = crate::original_screen::statement(&exe.exe, world) else {
             return false;
         };
+        if let Some(row) = shown.row {
+            let initial = world
+                .save_bytes()
+                .get(
+                    onenil_campaign::guest::Region::Initials.offset()
+                        + usize::from(world.manager_name_id()),
+                )
+                .copied()
+                .unwrap_or(b' ');
+            let name: Vec<u8> = world.manager_name().chars().map(|c| c as u8).collect();
+            if crate::cashflow::draw(&mut page, &exe.exe, row, (initial, &name)).is_none() {
+                return false;
+            }
+        }
         self.page(&page, &exe.colours);
         true
     }
@@ -1635,6 +1651,16 @@ impl Renderer {
         true
     }
     pub fn draw(&mut self, c: &Controller) {
+        // [designed:T209] the new game's screens are pages of their own (`new_game.rs`)
+        if c.screen == Screen::NewGame {
+            let colours = c.original.as_ref().map(|o| o.colours);
+            if let (Some(page), Some(colours)) =
+                (c.new_game.as_ref().and_then(|g| g.page()), colours)
+            {
+                self.page(&page, &colours);
+                return;
+            }
+        }
         // [designed:T203] the season's screens are pages of their own (`history.rs`)
         if c.screen == Screen::Season {
             match c.season_page() {
@@ -1691,7 +1717,7 @@ impl Renderer {
             Screen::OtherTeams => self.other_teams_screen(&c.other_teams),
             Screen::Statistics => self.statistics_screen(&c.statistics, c.statistics_locked),
             // drawn above
-            Screen::Season => {}
+            Screen::Season | Screen::NewGame => {}
             // [confirmed:T53 W044/W045] The recorded history screens, drawn
             // verbatim from the pinned fixture.
             Screen::TeamHistory => self.team_history_screen(&c.team_history),

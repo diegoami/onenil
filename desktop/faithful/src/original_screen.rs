@@ -166,7 +166,7 @@ pub(crate) fn code_text(exe: &Exe, offset: usize) -> Option<Vec<u8>> {
 }
 
 /// [confirmed: F224 item 4, `1B55:0F95`] a sum with a comma before every third digit.
-fn grouped(value: i32) -> String {
+pub(crate) fn grouped(value: i32) -> String {
     let digits = value.unsigned_abs().to_string();
     let mut out = String::new();
     for (i, c) in digits.chars().enumerate() {
@@ -295,7 +295,7 @@ fn left_panel(page: &mut Page, exe: &Exe, world: &World, turn: usize, club: u8) 
 }
 
 /// [confirmed: F227, F532, `1B55:2EFA`] the middle box, view 1: the club and its cash and overdraft.
-fn club_view(page: &mut Page, exe: &Exe, world: &World, club: u8) -> Option<()> {
+pub(crate) fn club_view(page: &mut Page, exe: &Exe, world: &World, club: u8) -> Option<()> {
     let image = world.save_bytes();
     let record = club_record(image, club);
     let index = usize::from(club) - 1;
@@ -371,7 +371,7 @@ fn staff_word(exe: &Exe, world: &World, id: u16) -> Option<Vec<u8>> {
 }
 
 /// [confirmed: F226, `1B55:1F46`] view 2: the club's five staff.
-fn staff_view(page: &mut Page, exe: &Exe, world: &World, club: u8) -> Option<()> {
+pub(crate) fn staff_view(page: &mut Page, exe: &Exe, world: &World, club: u8) -> Option<()> {
     let image = world.save_bytes();
     page.stored(exe, 0x39AA)?;
     // the colour the club's name leaves is the one the rest is printed in
@@ -407,7 +407,7 @@ fn staff_view(page: &mut Page, exe: &Exe, world: &World, club: u8) -> Option<()>
 }
 
 /// [confirmed: F225, `1B55:3323`] view 3: the first eleven's formation, averages, ratings, value and the eight tactics.
-fn team_view(page: &mut Page, exe: &Exe, world: &World, club: u8) -> Option<()> {
+pub(crate) fn team_view(page: &mut Page, exe: &Exe, world: &World, club: u8) -> Option<()> {
     let image = world.save_bytes();
     let guest = GuestWorld::load(image.to_vec(), world.league.clone())
         .ok()?
