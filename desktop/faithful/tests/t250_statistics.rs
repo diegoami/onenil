@@ -39,6 +39,7 @@ fn start(exe: &Exe) -> MatchStart {
             side(1, "NOWHERE CITY", "RIVAL", 20, 3),
             side(2, "MADE UP TOWN", "PLAYER", 0, 14),
         ],
+        attendance: 0,
     }
 }
 
@@ -129,6 +130,7 @@ fn half_time_and_full_time_stop_for_a_key() {
     };
     let start = MatchStart {
         sides: [side(1), side(2)],
+        attendance: 0,
     };
     let mut first = Match::of(start.clone(), (0..4).map(|_| step()).collect());
     first.statistics = [2, 4]

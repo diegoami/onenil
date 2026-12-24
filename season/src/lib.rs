@@ -250,6 +250,8 @@ pub mod watch {
     #[derive(Debug, Clone, PartialEq, Eq)]
     pub struct MatchStart {
         pub sides: [MatchSide; 2],
+        /// [confirmed: F205] the attendance (`DS:D6E8`), as the board shows it from the kick-off.
+        pub attendance: i32,
     }
 
     /// An entry of a side's goal list (`DS:D128`, `D0E3`, F325).
@@ -466,6 +468,7 @@ pub mod watch {
         };
         let start = MatchStart {
             sides: [side(0), side(1)],
+            attendance: i32::from_le_bytes([ds[0xD6E8], ds[0xD6E9], ds[0xD6EA], ds[0xD6EB]]),
         };
         WATCH.with(|w| {
             if let Some(w) = w.borrow_mut().as_mut() {

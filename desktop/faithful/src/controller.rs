@@ -150,6 +150,8 @@ pub struct Controller {
     pub live: Option<Box<onenil_campaign::Campaign>>,
     /// [designed:T250] The watched matches of the week just played.
     pub watched: Option<crate::watched::Playback>,
+    /// [designed:T253] The week being played has had its match on the screen.
+    pub match_shown: bool,
     pub load_entries: Vec<String>,
     pub load_index: usize,
     pub game_name: String,
@@ -232,6 +234,7 @@ impl Default for Controller {
             past_requested: None,
             live: None,
             watched: None,
+            match_shown: false,
             load_entries: Vec::new(),
             load_index: 0,
             game_name: "SAVE1".into(),
