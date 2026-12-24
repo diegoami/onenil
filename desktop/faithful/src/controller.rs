@@ -30,6 +30,8 @@ pub enum Screen {
     CupDraw,
     /// [designed:T202] A question of the week being played.
     Asked,
+    /// [designed:T253] The original's team screen before a match, as the week wrote it.
+    TeamScreen,
     Pitch,
     History,
     Bench,
@@ -76,7 +78,7 @@ pub enum Key {
     Y,
     N,
     Exhibition,
-    /// [confirmed: F639] the tactics
+    /// [confirmed: F634, F639] the tactics: in a match from the team screen, and from the main menu.
     T,
     /// [confirmed: F256] the letters of the cup screens (E is [`Key::Exhibition`]).
     L,
@@ -169,6 +171,13 @@ pub struct Controller {
     pub live: Option<Box<onenil_campaign::Campaign>>,
     /// [designed:T250] The watched matches of the week just played.
     pub watched: Option<crate::watched::Playback>,
+    /// [designed:T253] The week being played has had its match on the screen.
+    pub match_shown: bool,
+    /// [designed:T253] The team screen's page before a match, and the key pressed on it for the week to take.
+    pub team: Option<Vec<u8>>,
+    pub match_key: Option<onenil_season::watch::Key>,
+    /// [designed:T253] Play without the team screen before the match, the eleven put right as an unasked week does (O8).
+    pub skip_team_screen: bool,
     pub load_entries: Vec<String>,
     pub load_index: usize,
     pub game_name: String,
@@ -257,6 +266,10 @@ impl Default for Controller {
             past_requested: None,
             live: None,
             watched: None,
+            match_shown: false,
+            team: None,
+            match_key: None,
+            skip_team_screen: false,
             load_entries: Vec::new(),
             load_index: 0,
             game_name: "SAVE1".into(),
@@ -1017,6 +1030,24 @@ impl Controller {
         }
     }
     fn route_key(&mut self, key: Key) {
+        // [designed:T253] the week waits at the team screen: its keys are the original's
+        if self.screen == Screen::TeamScreen {
+            use onenil_season::watch::Key as Match;
+            self.match_key = self.match_key.or(match key {
+                Key::Escape => Some(Match::Esc),
+                Key::Enter => Some(Match::Return),
+                Key::Up => Some(Match::Up),
+                Key::Down => Some(Match::Down),
+                Key::Left => Some(Match::Left),
+                Key::Right => Some(Match::Right),
+                Key::Home => Some(Match::Home),
+                Key::Space => Some(Match::Space),
+                Key::T => Some(Match::T),
+                Key::F9 => Some(Match::F9),
+                _ => None,
+            });
+            return;
+        }
         // [designed:T202] the week waits for this box: its keys answer it and do nothing else
         if self.screen == Screen::Asked {
             if self.reply.is_none() {
@@ -1036,6 +1067,42 @@ impl Controller {
         // [confirmed: F635 §4] the statistics of half time and of full time take any key, the result row any key too.
         if self.screen == Screen::Watched {
             use crate::watched::Shown;
+            // [designed: T253] a match being played takes the original's keys; End, which it does not read, asks for the
+            // result. Left and Right set the window's speed too.
+            if let Some(shown) = self.watched.as_mut().filter(|w| w.is_live()) {
+                if shown.shown == Shown::Play {
+                    let waits = shown.waits().is_some();
+                    use onenil_season::watch::Key as Match;
+                    let pressed = match key {
+                        Key::Escape => Some(Match::Esc),
+                        Key::Enter => Some(Match::Return),
+                        Key::Up => Some(Match::Up),
+                        Key::Down => Some(Match::Down),
+                        Key::Left => Some(Match::Left),
+                        Key::Right => Some(Match::Right),
+                        Key::Home => Some(Match::Home),
+                        Key::Space => Some(Match::Space),
+                        Key::T => Some(Match::T),
+                        Key::F9 => Some(Match::F9),
+                        _ => None,
+                    };
+                    match (key, pressed) {
+                        (Key::End, _) if !waits => {
+                            shown.leave();
+                        }
+                        (_, Some(pressed)) => {
+                            shown.press(pressed);
+                            if !waits && key == Key::Right {
+                                self.speed = self.speed.saturating_add(1).min(24);
+                            } else if !waits && key == Key::Left {
+                                self.speed = self.speed.saturating_sub(1).max(1);
+                            }
+                        }
+                        _ => {}
+                    }
+                    return;
+                }
+            }
             let shown = self.watched.as_ref().map(|w| w.shown);
             let key = match (shown, key) {
                 (_, Key::Left | Key::Right | Key::F7 | Key::F9 | Key::F10) => key,
@@ -1476,7 +1543,7 @@ impl Controller {
             // handled above
             Screen::CupDraw => {}
             // answered above
-            Screen::Asked => {}
+            Screen::Asked | Screen::TeamScreen => {}
             // [confirmed: F228 item 4, F558 item 1] the keys move the list; Esc leaves. Return would toggle the watch
             // tick in the game, which this build does not do.
             Screen::WeekFixtures => {

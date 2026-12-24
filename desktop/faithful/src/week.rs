@@ -1,7 +1,7 @@
 //! [designed:T80] The authenticated friendly-week receipt (research T81/T82),
 //! pinned by digest: the one observed week's cash movement, transfer rows and
 //! following fixture. No value here generalises beyond that week.
-use crate::watched::{Match, Recorder};
+use crate::watched::{Feed, Match, Recorder};
 use onenil_campaign::{
     exe::Exe,
     guest::{GuestWorld, Region},
@@ -267,7 +267,7 @@ pub fn play_world_week_answering(
     answers: Vec<u8>,
     game: &str,
 ) -> Result<Played, String> {
-    play_world_week_asking(world, exe, carried, answers, game, None)
+    play_world_week_asking(world, exe, carried, answers, game, None, None)
 }
 
 /// [designed: T202] What answers the week's questions while it is played; it may block, and the week waits.
@@ -282,6 +282,8 @@ pub fn play_world_week_asking(
     answers: Vec<u8>,
     game: &str,
     answerer: Option<Answerer>,
+    // [designed: T253] with a feed the match is told to it as it is played and waits for it; nothing is kept here
+    feed: Option<Arc<Feed>>,
 ) -> Result<Played, String> {
     let (first, second) = world.humans();
     if first != 0 && second != 0 {
@@ -313,14 +315,24 @@ pub fn play_world_week_asking(
     // the generator's state is the seed word of the image, so each week takes it up where the last one left it
     let recorder = Arc::new(Mutex::new(Recorder::default()));
     let log = recorder.clone();
+    let live = feed.clone();
     let played = || {
         watch::watch(
-            move |moment| {
-                if let Ok(mut recorder) = log.lock() {
-                    recorder.take(moment);
+            move |moment| match &live {
+                Some(feed) => feed.take(moment),
+                None => {
+                    if let Ok(mut recorder) = log.lock() {
+                        recorder.take(moment);
+                    }
                 }
             },
-            || machine.advance(&mut guest_rng(), &inputs),
+            || match feed {
+                Some(feed) => watch::keys(
+                    move |point| feed.key_point(point, watch::screen()),
+                    || machine.advance(&mut guest_rng(), &inputs),
+                ),
+                None => machine.advance(&mut guest_rng(), &inputs),
+            },
         )
     };
     let advanced = match answerer {
