@@ -91,7 +91,7 @@ pub fn hire(
     let abroad = country != world.u8(Region::HeaderByte, 0);
     let mut p = Players::new(world, rng)?;
     // [confirmed: F491 item 2, `5B3C`] the trialists' block
-    let mut id = 0xDC0u16.wrapping_add(p.draw(0x190, "1B55:5B43"));
+    let mut id = 0xDC0u16.wrapping_add(p.draw(0x190, "1B55:5B48"));
     let mut tried = 0;
     while p.p8(id, 0) != 0 {
         id += 1;
@@ -107,7 +107,7 @@ pub fn hire(
     }
     let mut position = line;
     if line != 0 {
-        let limit = (p.draw(5, "1B55:5EBA").wrapping_add(9)) as u8 as i8;
+        let limit = (p.draw(5, "1B55:5EBE").wrapping_add(9)) as u8 as i8;
         let found = t
             .footed
             .iter()
@@ -121,7 +121,7 @@ pub fn hire(
                     "1B55:5E79 (no position to draw: the original never returns)",
                 ));
             }
-            let d = p.draw(0xD, "1B55:5EE6");
+            let d = p.draw(0xD, "1B55:5EEB");
             p.set_p8(id, 7, d as u8);
             let weight = t.weights[14 * usize::from(line) + usize::from(d)] as i8;
             if weight < limit {
@@ -161,12 +161,12 @@ pub fn hire(
     p.set_p8(id, 0, club);
     p.set_p8(id, 7, position);
     p.set_p8(id, 6, line);
-    let v = p.draw(16, "1B55:6072") as u8;
+    let v = p.draw(16, "1B55:6056") as u8;
     p.set_p8(id, 5, v);
     let age = if position == 0 {
         0x11
     } else {
-        (p.draw(3, "1B55:608A") as u8).wrapping_add(0xE)
+        (p.draw(3, "1B55:6072") as u8).wrapping_add(0xE)
     };
     p.set_p8(id, 1, age);
     p.potential(id);
@@ -174,13 +174,13 @@ pub fn hire(
     let level = p.world.u8(Region::Clubs62, club_base + 0x37);
     let rank = p.world.u8(Region::Clubs62, club_base + 0x33);
     let size = t.odds[usize::from(level.min(7))];
-    let rating = if p.draw(u16::from(size), "24BC:0D2A") == 1 {
-        p.draw(0xB0, "1B55:60D3")
+    let rating = if p.draw(u16::from(size), "1B55:60A7") == 1 {
+        p.draw(0xB0, "1B55:60B3")
     } else {
         let chairman = usize::from(p.world.u16(Region::Clubs62, club_base + 0x2E));
         let best = p.world.u8(Region::Dcc8, 4 * chairman + 2);
-        let first = p.draw(u16::from(best), "1B55:60F0");
-        let second = p.draw(0xB1u16.wrapping_sub(u16::from(rank)), "1B55:6106");
+        let first = p.draw(u16::from(best), "1B55:60DB");
+        let second = p.draw(0xB1u16.wrapping_sub(u16::from(rank)), "1B55:60F9");
         first.wrapping_add(second)
     };
     let half = (rating.wrapping_add(0x4F) as i16) / 2;
