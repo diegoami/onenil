@@ -407,3 +407,40 @@ fn the_shoot_outs_kickers_follow_the_chosen_order() {
     assert_eq!(chosen[..3], [listed[1], listed[0], listed[2]]);
     assert_ne!(other, draws);
 }
+
+/// [confirmed: archaeology F670 (the view is saved); `0AB9:78B7` `7979`-`799B`] The markers' view is the save's byte
+/// `[DS:DCC0] + 0x17`: Down writes it, and a match that starts with it set plays as one where it was pressed early.
+#[test]
+fn the_view_is_saved_and_the_next_match_starts_in_it() {
+    let Some(root) = originals() else {
+        eprintln!("skipped: no One-Nil96 originals");
+        return;
+    };
+    let dir = root.join("One-Nil96");
+    let week = |view: u8, press: Option<usize>| {
+        let save = std::fs::read(dir.join("SAVE1.1-0")).unwrap();
+        let league = League::load(dir.join("ENGL-95.DAT")).unwrap();
+        let exe = Arc::new(Exe::load(dir.join("1-0.EXE")).unwrap());
+        let mut m = Machine::load(exe, league, save).unwrap();
+        m.world.set_u8(Region::State, 0xF2, 1); // Watch match on
+        m.world.set_u8(Region::Clubs46, 0x17, view);
+        let mut rng = guest_rng();
+        rng.attach_trace();
+        keys(
+            move |point| (Some(point.n) == press).then_some(Key::Down),
+            || m.advance(&mut rng, &Inputs::default()),
+        )
+        .unwrap();
+        (
+            rng.take_trace().unwrap().len(),
+            m.world.u8(Region::Clubs46, 0x17),
+            m.world.to_save_bytes(),
+        )
+    };
+    let pressed = week(0, Some(100));
+    let saved = week(1, None);
+    assert_eq!((pressed.1, saved.1), (1, 1));
+    assert_eq!(saved.0, pressed.0);
+    assert!(saved.2 == pressed.2, "the same image either way");
+    assert_ne!(saved.0, 176_134);
+}
