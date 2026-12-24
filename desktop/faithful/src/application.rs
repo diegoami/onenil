@@ -271,6 +271,18 @@ impl Application {
         Some((machine, exe))
     }
 
+    /// [confirmed: F252] the watch mark of `club` and its opponent of the next game week, in the carried machine.
+    fn turn_watch_mark(&mut self, club: u8) {
+        match self.managed() {
+            Some((Ok(mut machine), _)) => {
+                onenil_season::menu::watch::toggle(&mut machine.world, club);
+                self.give_back(machine);
+            }
+            Some((Err(e), _)) => self.controller.message = e,
+            None => {}
+        }
+    }
+
     /// [confirmed: F681 section 1] the market over that machine; without a club nothing happens.
     fn open_market(&mut self) {
         let Some((machine, exe)) = self.managed() else {
@@ -323,8 +335,12 @@ impl Application {
         let view = self.controller.club_view;
         match machine {
             Ok(machine) => {
-                let teams =
-                    crate::teams_screen::TeamsScreen::open(machine, exe, view, cursor, panel);
+                let open = if std::mem::take(&mut self.controller.fixture_list) {
+                    crate::teams_screen::TeamsScreen::open_fixtures
+                } else {
+                    crate::teams_screen::TeamsScreen::open
+                };
+                let teams = open(machine, exe, view, cursor, panel);
                 self.controller.teams_screen = Some(Box::new(teams));
                 self.controller.screen = Screen::Teams;
                 self.controller.message.clear();
@@ -452,6 +468,9 @@ impl Application {
         }
         if std::mem::take(&mut self.controller.staff_requested) {
             self.open_staff();
+        }
+        if let Some(club) = self.controller.watch_mark.take() {
+            self.turn_watch_mark(club);
         }
         if std::mem::take(&mut self.controller.teams_requested) {
             self.open_teams();

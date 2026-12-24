@@ -207,6 +207,10 @@ pub struct Controller {
     pub watch_match: bool,
     /// [designed:T200, rule 17] The player's own executable, for the screens drawn from it.
     pub original: Option<Original>,
+    /// [designed:T260] The club whose watch mark Return on the fixtures turns, until the application has done it.
+    pub watch_mark: Option<u8>,
+    /// [designed:T260] The browser asked for is the Fixture list, not Other teams.
+    pub fixture_list: bool,
     /// [designed:T200] The weekly fixtures' cursor line and first entry, both from 1.
     pub fixtures_at: (usize, usize),
     /// [designed:T200] The division the league results show, 1 to 5.
@@ -308,6 +312,8 @@ impl Default for Controller {
             original: None,
             news: Vec::new(),
             results_league: 1,
+            watch_mark: None,
+            fixture_list: false,
             fixtures_at: (1, 1),
             club_view: 1,
             configuration_menu: 0,
@@ -572,6 +578,16 @@ impl Controller {
         self.screen = Screen::Preparing;
     }
     /// The number of matches the weekly fixtures of the week after the one the game stands at list.
+    /// [designed:T260] Return on the fixtures: the application turns the watch mark of the row's club.
+    fn turn_watch_mark(&mut self) {
+        let (Some(world), Some(original)) = (self.editor.campaign.world(), self.original.as_ref())
+        else {
+            return;
+        };
+        let week = world.week().wrapping_add(1);
+        self.watch_mark =
+            crate::original_screen::fixture_club(&original.exe, world, week, self.fixtures_at.0);
+    }
     fn next_week_fixtures(&self) -> Option<usize> {
         let world = self.editor.campaign.world()?;
         let original = self.original.as_ref()?;
@@ -1413,7 +1429,7 @@ impl Controller {
                 }
                 Key::Enter
                     if self.editor.campaign.is_original_world()
-                        && ![1, 6, 7, 8, 11, 15, 16].contains(&self.menu) =>
+                        && ![1, 6, 7, 8, 10, 11, 15, 16].contains(&self.menu) =>
                 {
                     self.message = "This seeded/captured route is unavailable for the loaded original world in T165."
                         .into();
@@ -1463,6 +1479,11 @@ impl Controller {
                 // fourth played fixture (the League Cup Round 1 - F133) the
                 // slot shows the witnessed prerequisite message; after it the
                 // populated screen opens.
+                // [designed:T260] the Fixture list is the clubs' browser with a club's weeks
+                Key::Enter if self.menu == 10 && self.editor.campaign.is_original_world() => {
+                    self.fixture_list = true;
+                    self.teams_requested = true;
+                }
                 Key::Enter if self.menu == 11 => self.open_statistics(),
                 // [confirmed:T50 W036/W037] The transfer market's witnessed
                 // viewport; only the recorded player's terms are known (T128).
@@ -1681,7 +1702,7 @@ impl Controller {
                         return;
                     }
                     Key::Enter => {
-                        self.message = "Choosing a match to watch is not in the window yet.".into();
+                        self.turn_watch_mark();
                         return;
                     }
                     Key::Up => Step::Up,

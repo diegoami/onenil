@@ -494,6 +494,11 @@ pub(crate) fn team_view(page: &mut Page, exe: &Exe, world: &World, club: u8) -> 
 /// in the table's order with an opponent and a home or neutral venue, each tie once, then five blocks of eight (from the
 /// places `DS:1328` on) sorted by the home club's name. (A week of another class is listed unsorted; the league results are
 /// only shown for league weeks.)
+/// [designed:T260] The club under the fixtures' cursor line `entry` (from 1): the home club of that row (F228).
+pub fn fixture_club(exe: &Exe, world: &World, week: u8, entry: usize) -> Option<u8> {
+    week_list(exe, world, week)?.get(entry.checked_sub(1)?).copied()
+}
+
 fn week_list(exe: &Exe, world: &World, week: u8) -> Option<Vec<u8>> {
     let image = world.save_bytes();
     let calendar = &image[Region::Clubs174.range()];

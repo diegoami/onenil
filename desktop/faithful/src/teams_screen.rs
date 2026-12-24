@@ -1,5 +1,6 @@
 //! [designed:T260] The other teams' browser as drawn (`0006:07A1(5)`; F244, F255, F682), the job application, the squad
-//! behind Space (`01EF:0F98`; F254, F683) and the bid from it.
+//! behind Space (`01EF:0F98`; F254, F683) and the bid from it. The Fixture list is the same browser with a club's weeks on
+//! the right (`0006:07A1(2)`; F231-F244, F252, F676).
 use crate::{
     controller::Key,
     market_screen::{MarketScreen, Mode as Bidding},
@@ -12,7 +13,12 @@ use onenil_campaign::{
     guest::{GuestWorld, LeagueRegion, Region},
     world::World,
 };
-use onenil_season::{guest_rng, machine::Machine, menu::job, Unported};
+use onenil_season::{
+    guest_rng,
+    machine::Machine,
+    menu::{job, watch},
+    Unported,
+};
 use std::sync::Arc;
 
 const CLUBS: usize = 176;
@@ -45,6 +51,8 @@ pub struct TeamsScreen {
     /// The squad's bar (`DS:037E`) and the player panel's page (`DS:9A2A`).
     pub cursor: usize,
     pub panel: View,
+    /// The Fixture list's first week in view (`DS:00E2`); `None` for Other teams.
+    pub weeks: Option<usize>,
     pub mode: Mode,
     pub message: String,
     pub revision: u32,
@@ -113,6 +121,7 @@ impl TeamsScreen {
             view,
             cursor,
             panel,
+            weeks: None,
             mode: Mode::Browse,
             message: String::new(),
             revision: 0,
@@ -122,6 +131,20 @@ impl TeamsScreen {
             screen.top = place / 16 * 16 + 1;
             screen.row = place % 16 + 1;
         }
+        screen
+    }
+
+    /// [confirmed: `0006:075D`] the Fixture list opens on the sixteen weeks that hold the game's week.
+    pub fn open_fixtures(
+        machine: Machine,
+        exe: Arc<Exe>,
+        view: u8,
+        cursor: usize,
+        panel: View,
+    ) -> Self {
+        let week = usize::from(machine.world.u8(Region::State, 0));
+        let mut screen = Self::open(machine, exe, view, cursor, panel);
+        screen.weeks = Some(week.min(0x30) / 16 * 16 + 1);
         screen
     }
 
@@ -140,9 +163,10 @@ impl TeamsScreen {
         self.top + self.row - 1
     }
 
-    /// The last page's first place (`DS:0003`).
+    /// The last page's first place (`DS:0003`; the Fixture list's `DS:0002`).
     fn last(&self) -> usize {
-        self.exe.ds(0x0003, 1).map_or(161, |b| usize::from(b[0]))
+        let at = if self.weeks.is_some() { 0x0002 } else { 0x0003 };
+        self.exe.ds(at, 1).map_or(161, |b| usize::from(b[0]))
     }
 
     /// Whether the job can be asked for: not for a club of a human manager, nor below the fifth division's places.
@@ -193,6 +217,19 @@ impl TeamsScreen {
 
     fn browse_key(&mut self, key: Key) -> Result<bool, String> {
         let last = self.last();
+        if let Some(first) = self.weeks {
+            match key {
+                Key::PageUp => {
+                    self.weeks = Some(if first > 1 { first - 16 } else { first });
+                    return Ok(false);
+                }
+                Key::PageDown => {
+                    self.weeks = Some(if first < 0x31 { first + 16 } else { first });
+                    return Ok(false);
+                }
+                _ => {}
+            }
+        }
         match key {
             Key::Escape => return Ok(true),
             Key::PageUp => self.row = 1,
@@ -203,8 +240,15 @@ impl TeamsScreen {
             Key::Right => self.top = if self.top == last { 1 } else { self.top + 16 },
             Key::Home => self.top = 1,
             Key::End => self.top = last,
-            Key::Insert => self.view = original_screen::next_view(self.view),
+            Key::Insert if self.weeks.is_none() => {
+                self.view = original_screen::next_view(self.view)
+            }
             Key::Space => self.mode = Mode::Squad,
+            // [confirmed: F252] Return marks the club's match of the next game week to be watched
+            Key::Enter if self.weeks.is_some() => {
+                let club = self.club();
+                watch::toggle(&mut self.machine.world, club);
+            }
             Key::Enter if self.offers() => {
                 let club = self.club();
                 let name = self.name_of(club);
@@ -312,6 +356,11 @@ impl TeamsScreen {
             club_name(page, exe, &world, club, k + 5, 3)?;
         }
         let club = self.club();
+        if let Some(first) = self.weeks {
+            self.season(page, &world, club, first)?;
+            page.paint(self.row + 4, 2, 17, 0x70);
+            return Some(());
+        }
         page.stored(exe, 0x132E)?;
         page.stored(exe, 0x6346)?;
         match self.view {
@@ -330,6 +379,77 @@ impl TeamsScreen {
             page.stored(exe, 0x63A8)?;
         }
         page.paint(self.row + 4, 2, 17, 0x70);
+        Some(())
+    }
+
+    /// [confirmed: `0006:02CA`; F676 section 2] sixteen weeks of `club`'s season: the tick, the date or the attendance, the
+    /// opponent, the venue, the label and the score.
+    fn season(&self, page: &mut Page, world: &World, club: u8, first: usize) -> Option<()> {
+        let exe = &*self.exe;
+        let image = world.save_bytes();
+        for stored in [0x4F5E, 0x1AD6, 0x6322] {
+            page.stored(exe, stored)?;
+        }
+        if first < 0x2F {
+            page.paint(21, 25, 4, 0x0E);
+        }
+        if first > 1 {
+            page.paint(21, 30, 4, 0x0E);
+        }
+        let next = usize::from(self.machine.world.u8(Region::State, 0)) + 1;
+        let attendances = &image[Region::Dcdc.range()];
+        for (line, week) in (first..=(first + 15).min(0x3A)).enumerate() {
+            let row = 4 + line;
+            let at = 174 * (usize::from(club) - 1) + 3 * (week - 1);
+            let entry = image[Region::Clubs174.range()].get(at..at + 3)?;
+            let marked = self
+                .machine
+                .world
+                .u8(Region::Clubs62, 62 * (usize::from(club) - 1) + 0x3A);
+            if week == next && marked != 0 {
+                page.print(row, 23, &[0xFB], 0x0F);
+            }
+            let league = exe.ds(0xA26A + week, 1)?[0] == 0;
+            let mut ink = exe.ds(0x0DA2 + usize::from(league), 1)?[0];
+            // [confirmed: `0006:03BD-0478`] both records of the week are printed in turn, the second over the first
+            let mut attended = false;
+            for k in 0..2 {
+                let at = 232 * k + 4 * (week - 1);
+                let record = attendances.get(at..at + 4)?;
+                if record[3] == club {
+                    let attendance = i32::from(record[0]) * 1000
+                        + i32::from(u16::from_le_bytes([record[1], record[2]]));
+                    let digits = original_screen::grouped(attendance);
+                    original_screen::right(page, row, 30, digits.as_bytes(), ink);
+                    attended = true;
+                }
+            }
+            if !attended {
+                if week == next {
+                    ink |= 0x80;
+                }
+                let month = usize::from(exe.ds(0x10C7 + week, 1)?[0]);
+                let month = original_screen::text(exe, 0x1098 + 4 * month)?;
+                page.print(row, 25, &month, ink);
+                let day = exe.ds(0x1101 + week, 1)?[0];
+                if day != 0 {
+                    page.print(row, 29, day.to_string().as_bytes(), ink);
+                }
+            }
+            let label = original_screen::competition(exe, entry[0], week as u8)?;
+            page.print(row, 56, &label, ink);
+            if entry[1] != 0 {
+                club_name(page, exe, world, entry[1], row, 32)?;
+                // [confirmed: `232A:039D`] the venue takes the attribute last printed with, the name's
+                let venue_ink = page.at(row, 32).1;
+                let venue = original_screen::text(exe, 0xA244 + 8 * usize::from(entry[2] & 0xF))?;
+                page.print(row, 48, &venue, venue_ink);
+            }
+            if entry[2] >> 4 > 1 {
+                let goals = original_screen::score(world, club, week as u8);
+                original_screen::goals_at(page, exe, row, 76, goals)?;
+            }
+        }
         Some(())
     }
 }
