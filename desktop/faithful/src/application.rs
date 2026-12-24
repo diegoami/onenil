@@ -734,12 +734,16 @@ impl Application {
                 })
                 .collect();
             let shown = crate::watched::Playback::new(matches, labels);
-            // [confirmed: F475] a cup week's screens, over the game as the week handler saw it
+            // [confirmed: F475] the week handler's screens, over the game as it saw it
             let draws = cup.and_then(|cup| {
                 let then =
                     onenil_campaign::world::World::new(cup.save, world.league.clone()).ok()?;
                 let group_week = cup.class == 5 && cup.week > 0x16 && cup.week < 0x39;
-                let screens = crate::cups::week_screens(cup.week, cup.class, group_week);
+                let screens = if cup.class == 0 {
+                    crate::cups::league_screens(cup.week, &then)
+                } else {
+                    crate::cups::week_screens(cup.week, cup.class, group_week)
+                };
                 Some((then, screens))
             });
             Ok((

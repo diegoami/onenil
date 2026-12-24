@@ -60,8 +60,8 @@ pub struct WeekReport {
     pub cup_draw: Option<CupScreens>,
 }
 
-/// [confirmed: F475 item 4] the week's cup screens: the week played, its class (`DS:A26A`: 3 the League Cup, 4 the FA Cup,
-/// 5 the European cups) and the game as `4ACD` saw it.
+/// [confirmed: F475 item 4] the week handler's screens: the week played, its class (`DS:A26A`: 0 a league week, 3 the
+/// League Cup, 4 the FA Cup, 5 the European cups) and the game as `4ACD` saw it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CupScreens {
     pub week: u8,

@@ -16,10 +16,10 @@ fn originals() -> Option<PathBuf> {
         .filter(|p| p.join("One-Nil96/1-0.EXE").is_file())
 }
 
-/// [confirmed: F475 item 4, F422] the shipped game's first cup week is the League Cup's week 8: it alone of weeks 1 to 8
-/// has screens, and they see the game before the next round is drawn.
+/// [confirmed: F475 item 4, F422] of the shipped game's weeks 1 to 8, the friendlies' 1 to 4 have no screens, the league
+/// weeks 5 to 7 have theirs and week 8 the League Cup's; each sees the game before the next round is drawn.
 #[test]
-fn the_first_cup_week_has_screens() {
+fn the_weeks_screens_are_recorded() {
     let Some(root) = originals() else {
         eprintln!("skipped: no One-Nil96 originals");
         return;
@@ -34,13 +34,18 @@ fn the_first_cup_week_has_screens() {
     for week in 1..=8u8 {
         let report = machine.advance(&mut rng, &Inputs::default()).unwrap();
         menu::return_to_menu(&mut machine.world);
-        match report.cup_draw {
-            Some(cup) => {
-                assert_eq!((week, cup.week, cup.class), (8, 8, 3));
-                let then = World::new(cup.save, league.clone()).unwrap();
-                assert_eq!(then.week(), 8);
-            }
-            None => assert!(week < 8, "week {week} has screens"),
-        }
+        // [confirmed: F475 item 4] weeks 1 to 7 are league weeks (class 0), week 8 the League Cup's
+        let Some(cup) = report.cup_draw else {
+            assert!(week < 5, "week {week} has screens");
+            continue;
+        };
+        assert_eq!(
+            (cup.week, cup.class),
+            (week, if week < 8 { 0 } else { 3 }),
+            "week {week}"
+        );
+        assert!(week > 4, "week {week} is a friendly's");
+        let then = World::new(cup.save, league.clone()).unwrap();
+        assert_eq!(then.week(), week);
     }
 }
