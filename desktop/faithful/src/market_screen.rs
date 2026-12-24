@@ -326,6 +326,31 @@ impl MarketScreen {
         Ok(false)
     }
 
+    /// [confirmed: F683] the bid for one player, from a squad's list; in `Mode::List` when it is over.
+    pub fn bid_on(
+        machine: Machine,
+        exe: Arc<Exe>,
+        player: u16,
+        view: View,
+    ) -> Result<Self, String> {
+        let mut screen = Self {
+            machine,
+            exe,
+            players: vec![player],
+            kind: DOMESTIC,
+            place: Place::default(),
+            view,
+            mode: Mode::List,
+            message: String::new(),
+            cell: scout_screen::DONE,
+            bidding: None,
+            contract: None,
+            revision: 0,
+        };
+        screen.open_bid()?;
+        Ok(screen)
+    }
+
     /// The player under the bar, 0 for none.
     pub fn under(&self) -> usize {
         usize::from(
@@ -640,11 +665,37 @@ impl MarketScreen {
         Ok(())
     }
 
-    /// The bid's screen or its message on a blank page, without the list behind it.
+    /// The bid's screen, its contract and its message over whatever the page holds.
     pub fn bid_alone(&self, page: &mut Page) -> Option<()> {
+        self.overlay(page)?;
+        self.message_line(page);
+        Some(())
+    }
+
+    fn overlay(&self, page: &mut Page) -> Option<()> {
         let world = &self.machine.world;
-        if let Some(bidding) = &self.bidding {
-            bid_page(
+        let Some(bidding) = &self.bidding else {
+            return Some(());
+        };
+        match &self.contract {
+            Some(contract) => {
+                let (offer, field) = contract.dialog.contract()?;
+                let end = match self.mode {
+                    Mode::End { agreed } => Some(agreed),
+                    _ => None,
+                };
+                contract_screen::draw(
+                    page,
+                    &self.exe,
+                    world,
+                    bidding.player,
+                    self.view,
+                    offer,
+                    field,
+                    end,
+                )
+            }
+            None => bid_page(
                 page,
                 &self.exe,
                 world,
@@ -652,10 +703,8 @@ impl MarketScreen {
                 self.view,
                 bidding.offer,
                 bidding.refused,
-            )?;
+            ),
         }
-        self.message_line(page);
-        Some(())
     }
 
     fn message_line(&self, page: &mut Page) {
@@ -681,36 +730,7 @@ impl MarketScreen {
             self.place,
             self.view,
         )?;
-        if let Some(bidding) = &self.bidding {
-            match &self.contract {
-                Some(contract) => {
-                    let (offer, field) = contract.dialog.contract()?;
-                    let end = match self.mode {
-                        Mode::End { agreed } => Some(agreed),
-                        _ => None,
-                    };
-                    contract_screen::draw(
-                        &mut page,
-                        &self.exe,
-                        world,
-                        bidding.player,
-                        self.view,
-                        offer,
-                        field,
-                        end,
-                    )?;
-                }
-                None => bid_page(
-                    &mut page,
-                    &self.exe,
-                    world,
-                    bidding.player,
-                    self.view,
-                    bidding.offer,
-                    bidding.refused,
-                )?,
-            }
-        }
+        self.overlay(&mut page)?;
         self.message_line(&mut page);
         Some(page)
     }

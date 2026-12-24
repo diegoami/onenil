@@ -40,6 +40,8 @@ fn key(name: &str) -> Key {
         "PageUp" | "PgUp" => Key::PageUp,
         "PageDown" | "PgDn" => Key::PageDown,
         "Insert" => Key::Insert,
+        "y" => Key::Char('y'),
+        "n" => Key::Char('n'),
         other => panic!("{other}"),
     }
 }
