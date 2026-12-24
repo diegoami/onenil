@@ -7,9 +7,10 @@
 //! so the browser shows a game built with a club not yet chosen, and the answers build it again with the same clocks.
 use crate::controller::Key;
 use crate::original_screen::{self as screen, Page};
+use crate::{player_panel::View, teams_screen};
 use onenil_campaign::{
     exe::Exe,
-    guest::Region,
+    guest::{GuestWorld, Region},
     world::{League, World},
 };
 use onenil_season::{guest_rng, new_game, week::menu};
@@ -347,6 +348,8 @@ pub enum Stage {
         two: bool,
     },
     Club(Browser),
+    /// The squad of the club under the bar, to look at (`0AB9:AD43`, F683).
+    Squad(Browser),
     ManagerName {
         browser: Browser,
         club: u8,
@@ -385,6 +388,8 @@ pub struct NewGame {
     manager_default: String,
     pub made: Option<Made>,
     pub message: String,
+    /// The squad's bar (`DS:037E`) and the panel's page (`DS:9A2A`), kept from one opening to the next.
+    squad_bar: (usize, View),
 }
 
 impl NewGame {
@@ -392,6 +397,7 @@ impl NewGame {
     pub fn new(exe: Arc<Exe>, folder: &Path, name: &str, clocks: ((u8, u8), (u8, u8))) -> Self {
         Self {
             exe,
+            squad_bar: (1, View::Details),
             files: league_files(folder),
             clocks,
             stage: Stage::GameName(Editor::new(name, GAME_NAME)),
@@ -503,9 +509,19 @@ impl NewGame {
                         _ => Stage::Club(browser),
                     }
                 }
+                Key::Space => Stage::Squad(browser),
                 _ => {
                     browser.key(key);
                     Stage::Club(browser)
+                }
+            },
+            // [confirmed: F683] Return and Escape go back to the browser
+            Stage::Squad(browser) => match key {
+                Key::Escape | Key::Enter => Stage::Club(browser),
+                _ => {
+                    let (cursor, panel) = &mut self.squad_bar;
+                    teams_screen::bar_key(cursor, panel, key);
+                    Stage::Squad(browser)
                 }
             },
             Stage::ManagerName {
@@ -626,6 +642,7 @@ impl NewGame {
                 page.paint(21, if *two { 41 } else { 33 }, 7, 0x70);
             }
             Stage::Club(browser) => self.browser_page(&mut page, *browser)?,
+            Stage::Squad(browser) => self.squad_page(&mut page, *browser)?,
             Stage::ManagerName {
                 browser, editor, ..
             } => {
@@ -659,6 +676,18 @@ impl NewGame {
             Stage::Made | Stage::Ended(_) => return None,
         }
         Some(page)
+    }
+
+    fn squad_page(&self, page: &mut Page, browser: Browser) -> Option<()> {
+        let world = self.preview.as_ref()?;
+        let guest = GuestWorld::load(world.save_bytes().to_vec(), world.league.clone())
+            .ok()?
+            .with_exe(self.exe.clone());
+        let at = 62 * (usize::from(self.club_at(browser.place())).checked_sub(1)?);
+        let players: Vec<usize> = (0..20)
+            .map(|k| usize::from(guest.u16(Region::Clubs62, at + 2 * k)))
+            .collect();
+        teams_screen::squad_view(page, &self.exe, &guest, &players, self.squad_bar, false)
     }
 
     /// [confirmed: F646] the browser: sixteen clubs, the box about the club under the bar, its eleven and substitutes.

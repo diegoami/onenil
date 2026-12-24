@@ -25,6 +25,39 @@ const CLUBS: usize = 176;
 /// The job is offered for the clubs of the first eighty places.
 const APPLY: usize = 0x50;
 
+/// [confirmed: F683] the squad's bar goes over all twenty rows, round the ends, and `Insert` turns the panel.
+pub(crate) fn bar_key(cursor: &mut usize, panel: &mut View, key: Key) {
+    match key {
+        Key::Up => *cursor = (*cursor + 18) % 20 + 1,
+        Key::Down => *cursor = *cursor % 20 + 1,
+        Key::Home | Key::PageUp => *cursor = 1,
+        Key::End | Key::PageDown => *cursor = 20,
+        Key::Insert => *panel = panel.other(),
+        _ => {}
+    }
+}
+
+/// [confirmed: `0AB9:AC87`, F254 item 3] a club's squad: the list, the panel, the legend and the bar.
+pub fn squad_view(
+    page: &mut Page,
+    exe: &Exe,
+    world: &GuestWorld,
+    players: &[usize],
+    (cursor, panel): (usize, View),
+    buys: bool,
+) -> Option<()> {
+    list_column(page, exe, world, players)?;
+    page.stored(exe, 0x22AC)?;
+    let under = *players.get(cursor.checked_sub(1)?)?;
+    player_panel::draw(page, exe, world, under, panel)?;
+    page.stored(exe, 0x6322)?;
+    if buys {
+        page.stored(exe, 0x250A)?;
+    }
+    page.paint(screen_row(cursor), 59, 14, 0x70);
+    Some(())
+}
+
 #[derive(Clone)]
 pub enum Mode {
     Browse,
@@ -276,15 +309,10 @@ impl TeamsScreen {
         self.machine.world.u16(Region::Clubs62, at)
     }
 
-    /// [confirmed: F683] the bar goes over all twenty rows; Return bids for another club's player.
+    /// [confirmed: F683] Return bids for another club's player.
     fn squad_key(&mut self, key: Key) {
         match key {
             Key::Escape => self.mode = Mode::Browse,
-            Key::Up => self.cursor = (self.cursor + 18) % 20 + 1,
-            Key::Down => self.cursor = self.cursor % 20 + 1,
-            Key::Home | Key::PageUp => self.cursor = 1,
-            Key::End | Key::PageDown => self.cursor = 20,
-            Key::Insert => self.panel = self.panel.other(),
             Key::Enter if self.buys() => {
                 let player = self.player(self.cursor);
                 if player != 0 {
@@ -304,7 +332,7 @@ impl TeamsScreen {
                     }
                 }
             }
-            _ => {}
+            _ => bar_key(&mut self.cursor, &mut self.panel, key),
         }
     }
 
@@ -322,20 +350,10 @@ impl TeamsScreen {
         Some(page)
     }
 
-    /// [confirmed: `0AB9:AC87`, F254 item 3] the list, the panel, the legend and the bar.
     fn squad(&self, page: &mut Page) -> Option<()> {
-        let world = &self.machine.world;
         let players: Vec<usize> = (1..=20).map(|row| usize::from(self.player(row))).collect();
-        list_column(page, &self.exe, world, &players)?;
-        page.stored(&self.exe, 0x22AC)?;
-        let under = players[self.cursor - 1];
-        player_panel::draw(page, &self.exe, world, under, self.panel)?;
-        page.stored(&self.exe, 0x6322)?;
-        if self.buys() {
-            page.stored(&self.exe, 0x250A)?;
-        }
-        page.paint(screen_row(self.cursor), 59, 14, 0x70);
-        Some(())
+        let at = (self.cursor, self.panel);
+        squad_view(page, &self.exe, &self.machine.world, &players, at, self.buys())
     }
 
     /// [confirmed: `01EF:49EE`, `1B55:345A`, `0AB9:9FD0`] the division's sixteen clubs, the middle panel and the squad of
