@@ -23,7 +23,7 @@
 {"week": 23, "watch": 1, "draws": 188118, "image_sha256": "8280bc3d0f24c840f1997a54b6dc26b6fb77203153dbd51e5264576cdc7c02e1"}
 {"week": 24, "watch": 1, "draws": 191163, "image_sha256": "e99cb50e498fc7b4a46c6ea2ebe16abb9a53e5390dbf3e47d1659660643ddba0"}
 {"week": 25, "watch": 1, "draws": 188587, "image_sha256": "710d22f86b85da8529668547ff8d5bbcc36629b73f11ab93ebc358c2712b387f"}
-{"week": 26, "watch": 1, "draws": 206101, "image_sha256": "721d4f03b72e4bde0e089c94858b7e2d98d6f770e52eb2da4a5d8d798487fdbc"}
+{"week": 26, "watch": 1, "draws": 206101, "image_sha256": "721d4f03b72e4bde0e089c94858b7e2d98d6f770e52eb2da4a5d8d798487fdbc", "declared_pick": null, "pick_note": "r0003 declared one here (130: places 5 and 18); O8 leaves no refused line-up in this career, so none is made, and none in weeks 28 and 35"}
 {"week": 27, "watch": 1, "draws": 2965, "image_sha256": "4e7a26bc4fe05c876e537f9b26eb438457516c7c34cfcb541576ac117eaf0353"}
 {"week": 28, "watch": 1, "draws": 188182, "image_sha256": "ef7250decd2e93eae621e43234496fddc97709840954bb4dccd4eb034ef9d764"}
 {"week": 29, "watch": 1, "draws": 265314, "image_sha256": "8f934803010daed31245dbacae722f9364fb769b329f96df9304f906fa599673"}
