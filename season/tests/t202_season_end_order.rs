@@ -56,7 +56,7 @@ fn the_seasonal_file_holds_the_game_before_the_board() {
 
 /// [confirmed: archaeology `runs/T619/season/call-02-r0001.json`] A game's own week 58 in which the board dismisses the
 /// manager. With N the week is the original's (10,733 draws, image `8a08d8fb`). With Y the seasonal file holds the game
-/// from before the dismissal. A second run of the original answered Y: the question at draw 126, the same week, and a
+/// from before the dismissal. [confirmed: archaeology's run, T692 / F687] A second run of the original answered Y: the question at draw 126, the same week, and a
 /// seasonal file of 194,426 bytes equal to the engine's, whose digest was committed before it was read. The start is the
 /// player's own file (`oracle/T619/`, rule 14), and the test is skipped without it.
 #[test]
