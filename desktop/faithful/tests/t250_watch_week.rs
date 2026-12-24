@@ -8,7 +8,7 @@ use onenil_campaign::{
 use onenil_desktop::{
     controller::{Controller, Key, Screen},
     match_view::{draw, Style},
-    watched::{competition, Match, Playback, Step},
+    watched::{competition, Match, Playback, Shown, Step},
     week::{play_world_week_watching, with_watch_match},
 };
 use onenil_season::watch::{MatchSide, MatchStart};
@@ -61,6 +61,28 @@ fn four_watched_weeks_keep_the_originals_images_and_their_matches() {
         for at in [0, last / 2, last] {
             draw(&view_exe, &shown.view(at, b"league", 100, 23)).unwrap();
         }
+        // half time's statistics within the match, full time's after its last pass, both drawn
+        let [half, full] = &shown.statistics[..] else {
+            panic!("week {}: {:?}", week + 1, shown.statistics);
+        };
+        assert!(half.after > 0 && half.after <= last, "{}", half.after);
+        assert_eq!(full.after, last + 1);
+        assert_eq!(full.goals, end.score);
+        assert_eq!(full.scorers[0].len() + full.scorers[1].len(), goals);
+        let mut played = Playback::new(Arc::new(vec![shown.clone()]), Vec::new()).unwrap();
+        for screen in [Shown::Statistics(0), Shown::Result, Shown::Statistics(1)] {
+            if screen == Shown::Statistics(1) {
+                assert!(played.leave());
+            } else {
+                played.forward(shown.steps.len());
+            }
+            assert_eq!(played.shown, screen);
+            played.page(&view_exe, 23).unwrap();
+            if screen == Shown::Statistics(0) {
+                assert!(played.leave());
+            }
+        }
+        assert!(!played.leave());
         world = next;
         carried = Some(machine);
     }

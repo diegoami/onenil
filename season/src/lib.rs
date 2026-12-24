@@ -228,6 +228,10 @@ pub mod watch {
         pub id: u16,
         pub initial: char,
         pub surname: String,
+        /// The position byte (`p8[6]`), whose colour (`DS:8708`) a scorer's line takes.
+        pub position: u8,
+        /// [confirmed: F624, `1B55:724A`] 6 without fitness, 5 or 4 by the marks of `p15[0xB]`, else 0: the position's.
+        pub marked: u8,
     }
 
     /// Side 0 is the listed club's opponent (`DS:D6E4`), side 1 the listed club (`DS:D6E6`).
@@ -437,6 +441,17 @@ pub mod watch {
                         id,
                         initial: char::from(world.u8(Region::Initials, usize::from(id))),
                         surname: world.league().surname(id),
+                        position: world.u8(Region::Players8, 8 * usize::from(id) + 6),
+                        marked: {
+                            let row = 15 * usize::from(id);
+                            let marks = world.u8(Region::Players15, row + 0xB);
+                            match world.u8(Region::Players15, row + 8) {
+                                0 => 6,
+                                _ if marks & 0xA0 != 0 => 5,
+                                _ if marks & 2 != 0 => 4,
+                                _ => 0,
+                            }
+                        },
                     })
                 })
                 .collect();
