@@ -132,6 +132,15 @@ fn the_prompts_lead_from_the_opening_question_to_a_new_games_main_screen() {
         "{}",
         app.controller.message
     );
+    // [designed:T260] Space looks at the squad of the club under the bar; Return and Escape go back (F683)
+    for back in [Key::Enter, Key::Escape] {
+        app.key(Key::Space);
+        assert!(matches!(stage(&app), Stage::Squad(_)));
+        assert!(app.controller.new_game.as_ref().unwrap().page().is_some());
+        app.key(Key::Down);
+        app.key(back);
+        assert!(matches!(stage(&app), Stage::Club(_)));
+    }
     drawn(&app);
     for _ in 0..4 {
         app.key(Key::Right);
