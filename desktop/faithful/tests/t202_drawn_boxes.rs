@@ -1,16 +1,20 @@
 //! [designed:T202] The week's boxes beside the player's panel against the original's own routines
-//! (`tools/t202_boxes_record.py`, `records/T202/boxes-r0004.json`): every cell of the screen, both pages of the panel.
+//! (`tools/t202_boxes_record.py`, `records/T202/boxes-r0008.json`): every cell of the screen, both pages of the panel.
 use onenil_campaign::{
     exe::Exe,
     guest::{GuestWorld, Region},
     world::World,
 };
 use onenil_desktop::{
+    asking,
     original_screen::Page,
     player_panel::View,
     week_boxes::{self, Held},
 };
-use onenil_season::ask::Question;
+use onenil_season::{
+    ask::{Question, Said},
+    week::human_contracts::{Offer, Refusal},
+};
 use sha2::{Digest, Sha256};
 use std::sync::Arc;
 
@@ -33,6 +37,27 @@ fn digest(page: &Page) -> String {
         .collect()
 }
 
+/// The contract's terms as the record read them off the original's screen: the wage there is an amount, whose code is
+/// the one the player's `DS:9828` gives it to.
+fn terms(exe: &Exe, case: &serde_json::Value) -> Offer {
+    let wage = case["offered"].as_i64().unwrap();
+    let code = (0..=255u8)
+        .find(|&code| {
+            let rate = exe.ds(0x9828 + 2 * usize::from(code), 2).unwrap();
+            i64::from(u16::from_le_bytes([rate[0], rate[1]]).wrapping_mul(2)) == wage
+        })
+        .unwrap();
+    Offer {
+        length: case["length"].as_i64().unwrap() as i32,
+        offered: code,
+        demanded: 0,
+        clause: case["clause"].as_bool().unwrap(),
+        fee: case["fee"].as_i64().unwrap() as i32,
+        demanded_fee: 0,
+        rounds: 0,
+    }
+}
+
 #[test]
 fn every_recorded_box_is_drawn_as_the_original_draws_it() {
     let Some((exe, world)) = shipped() else {
@@ -42,7 +67,7 @@ fn every_recorded_box_is_drawn_as_the_original_draws_it() {
     let record: serde_json::Value = serde_json::from_slice(
         &std::fs::read(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../records/T202/boxes-r0004.json"
+            "/../../records/T202/boxes-r0008.json"
         ))
         .unwrap(),
     )
@@ -82,6 +107,34 @@ fn every_recorded_box_is_drawn_as_the_original_draws_it() {
             "retiring" => Question::Retiring { player },
             "retired" => Question::Retired { player },
             "month" => Question::MonthAward,
+            "signed" => Question::YouthSigned {
+                player,
+                wage: case["wage"].as_u64().unwrap() as u8,
+            },
+            "under 18" => Question::ContractTold {
+                player,
+                offer: None,
+                said: Said::Under18,
+            },
+            "accepted" | "refused" | "chairman" => Question::ContractTold {
+                player,
+                offer: Some(terms(&exe, case)),
+                said: match kind {
+                    "accepted" => Said::Accepted,
+                    "refused" => Said::Refused(Refusal::Money),
+                    _ => Said::Refused(Refusal::Chairman),
+                },
+            },
+            "accepted end" | "refused end" => Question::ContractOver {
+                player,
+                offer: terms(&exe, case),
+                agreed: kind == "accepted end",
+            },
+            "save" => Question::SaveSeason,
+            field if field.starts_with("field ") => Question::Contract {
+                player,
+                offer: terms(&exe, case),
+            },
             "job" => Question::Job {
                 manager: 1,
                 club: player as u8,
@@ -92,18 +145,31 @@ fn every_recorded_box_is_drawn_as_the_original_draws_it() {
             Question::Trial { offered, .. } => offered,
             _ => 0,
         };
+        // a case recorded with one page holds it twice
+        let screens = case["screens"].as_array().unwrap();
+        let recorded = if screens[0] == screens[1] { 1 } else { 2 };
         for (view, expected) in [View::Details, View::Skills]
             .into_iter()
-            .zip(case["screens"].as_array().unwrap())
+            .zip(screens)
+            .take(recorded)
         {
             let held = Held {
                 view,
-                offer: None,
-                field: 1,
+                field: kind
+                    .strip_prefix("field ")
+                    .map_or(1, |k| k.parse().unwrap()),
+                offer: match &question {
+                    Question::Contract { offer, .. } => Some(offer),
+                    _ => None,
+                },
                 wage,
                 refused: false,
             };
-            let page = week_boxes::draw(&exe, &world, &question, &held).unwrap();
+            let page = match question {
+                Question::SaveSeason => asking::page(&exe, &question, &world),
+                _ => week_boxes::draw(&exe, &world, &question, &held),
+            }
+            .unwrap();
             if digest(&page) != expected.as_str().unwrap() {
                 differ.push(format!("{kind} {player} {view:?}"));
             }

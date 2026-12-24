@@ -45,6 +45,11 @@ def main():
         base[at:at + 4] = bytes((0, 0, seg & 255, seg >> 8))
     dump = {name: (args.dump / name).read_bytes() for name in REGIONS}
     base[HUMANS:HUMANS + 2] = (args.dump / 'humans').read_bytes()
+    base[PAGE] = 0  # the panel on the details, as a screen before this one leaves it
+    # [confirmed: F625] what the start sets for the row 25's messages (`24BC:1A25`, `1A31`)
+    for at, value in ((0xE0DC, 80), (0xDE82, 0x781), (0xF872, 25)):
+        base[at:at + 2] = struct.pack('<H', value)
+    base[0xDE1E:0xDE22] = struct.pack('<HH', 0, oracle.REGIONS['screen'][1])
     blank = {name: bytes(oracle.SIZE) for name in oracle.REGIONS}
     club = dump['clubs62']
     held = base[HUMANS]
@@ -163,6 +168,99 @@ def main():
                 (args.pages / f'month-{clubs[0]}-{view}.bin').write_bytes(screen)
         rows.append({'box': 'month', 'player': clubs[0], 'patch': patch,
                      'screens': [hashlib.sha256(screen).hexdigest()[:16]] * 2})
+    def stand(routine, words, regions, keys, near=False, frame=()):
+        """The screen as it stands when the key after `keys` is asked for."""
+        patches = [(seg * 16, bytes(regions[name])) for name, (_, seg) in REGIONS.items()]
+        patches.append((BACK[1] * 16, bytes(4000)))
+        done = machine.call(routine, words, bytes(base), blank, keys, near=near, frame=frame, patches=patches)
+        if len(done['shots']) != len(keys) + 1:
+            sys.exit(f'{routine} with {keys}: {len(done["shots"])} key reads')
+        return bytes(machine.uc.mem_read(oracle.REGIONS['screen'][1] * 16, 4000))
+
+    def number(screen, row):
+        """The digits printed from column 59 of a row."""
+        text = ''.join(chr(screen[160 * (row - 1) + 2 * c]) for c in range(58, 80))
+        return int(text.split()[0]) if text.split() and text.split()[0].isdigit() else 0
+
+    def terms(screen):
+        """The contract's fields as the screen shows them: the length and yes or no are the cells lit in 70h."""
+        def lit(row):
+            return ''.join(chr(screen[160 * (row - 1) + 2 * c]) for c in range(56, 80) if screen[160 * (row - 1) + 2 * c + 1] == 0x70)
+        return {'length': int(lit(7)[0]), 'offered': number(screen, 10), 'clause': lit(13).startswith('y'),
+                'fee': number(screen, 16)}
+
+    def add(box, player, patch, screen, **more):
+        if args.pages:
+            for view in (0, 1):
+                (args.pages / f'{box.replace(" ", "-")}-{player}-{view}.bin').write_bytes(screen)
+        rows.append({'box': box, 'player': player, 'patch': patch, **more,
+                     'screens': [hashlib.sha256(screen).hexdigest()[:16]] * 2})
+
+    # `3B6B` with the wage at its highest (End), then Return: signed (F648 section 2)
+    END, HOME, RETURN = 10, 9, 2
+    for player in (squad[0], squad[4], squad[9]):
+        regions = {name: bytearray(data) for name, data in dump.items()}
+        patch = [['players8', 8 * player + 1, 17], ['players15', 15 * player + 0x0C, 0]]
+        for name, at, value in patch:
+            regions[name][at] = value
+        screen = stand('06E8:3B6B', [player], regions, [END, RETURN])
+        # what the signing changed of the player before the words were drawn
+        for name, width in (('players8', 8), ('players15', 15)):
+            now = bytes(machine.uc.mem_read(REGIONS[name][1] * 16 + width * player, width))
+            patch = patch + [[name, width * player + k, now[k]] for k in range(width) if now[k] != regions[name][width * player + k]]
+        add('signed', player, patch, screen, wage=255)
+    # `0AB9:C0A3(player, 0)` (F624 section 1): the fifth field confirmed, its message, and the end screen
+    for player in (squad[0], squad[4], squad[9]):
+        regions = {name: bytearray(data) for name, data in dump.items()}
+        patch = [['players8', 8 * player + 1, 25]]
+        for name, at, value in patch:
+            regions[name][at] = value
+        words = [player, 0, 0]
+
+        def said(keys):
+            screen = stand('0AB9:C0A3', words, regions, keys)
+            return screen, screen[160 * 24:160 * 25:2].decode('cp437').strip()
+
+        def verdict(box, keys):
+            screen, row = said(keys)
+            add(box, player, patch, screen, **terms(screen))
+            return row
+
+        def ending(box, keys):
+            # a key takes the message away; with rounds left the screen is confirmed again (five times Return)
+            for _ in range(5):
+                screen, row = said(keys + [RETURN])
+                if row == 'press any key':
+                    return add(box, player, patch, screen, **terms(screen))
+                keys = keys + [RETURN] + [RETURN] * 5
+            sys.exit(f'player {player}: no end screen')
+
+        # the screen as it opens and with each further field in hand
+        for field in (1, 2, 3, 4, 5):
+            screen, _ = said([RETURN] * (field - 1))
+            add(f'field {field}', player, patch, screen, **terms(screen))
+
+        # the wage at 1: refused as too little; at 255: the chairman
+        low = [RETURN, HOME, RETURN, RETURN, RETURN, RETURN]
+        row = verdict('refused', low)
+        assert row.startswith('REJECTED'), row
+        ending('refused end', low)
+        row = verdict('chairman', [RETURN, END, RETURN, RETURN, RETURN, RETURN])
+        # the wage raised step by step until it is taken
+        for up in range(0, 60, 3):
+            keys = [RETURN] + [5] * up + [RETURN] * 4
+            if said(keys)[1].startswith('CONTRACT'):
+                verdict('accepted', keys)
+                ending('accepted end', keys)
+                break
+        else:
+            sys.exit(f'player {player}: no offer is accepted')
+        regions = {name: bytearray(data) for name, data in dump.items()}
+        patch = [['players8', 8 * player + 1, 17]]
+        regions['players8'][8 * player + 1] = 17
+        add('under 18', player, patch, stand('0AB9:C0A3', [player, 0, 0], regions, []))
+    # the week 58 question (`232A:06E5` with the string at `01EF:4CB6`, F645 section 1): the row 25 alone
+    add('save', 0, [], stand('232A:06E5', [0x01EF, 0x4CB6], dump, []))
     commit = subprocess.check_output(['git', '-C', str(args.arch), 'rev-parse', 'HEAD'], text=True).strip()
     head = {'schema': 'onenil/t202-boxes/1', 'archaeology': commit}
     lines = ',\n'.join(json.dumps(row, separators=(',', ':')) for row in rows)

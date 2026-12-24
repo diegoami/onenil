@@ -69,7 +69,10 @@ fn dump() {
         ("staffnames", world.region(Region::Names11)),
         ("dcd0", world.region(Region::Dcd0)),
         ("dcd4", world.region(Region::Dcd4)),
-        ("divisions", world.league_region(LeagueRegion::DivisionNames)),
+        (
+            "divisions",
+            world.league_region(LeagueRegion::DivisionNames),
+        ),
         ("clubs58", world.region(Region::Clubs58)),
         ("clubs174", world.region(Region::Clubs174)),
         ("clubs12", world.region(Region::Clubs12)),
@@ -90,7 +93,10 @@ fn dump() {
         ("names", world.league_region(LeagueRegion::NamePool)),
         ("offsets", world.league_region(LeagueRegion::NameOffsets)),
         ("clubnames", world.league_region(LeagueRegion::ClubNames)),
-        ("divisions", world.league_region(LeagueRegion::DivisionNames)),
+        (
+            "divisions",
+            world.league_region(LeagueRegion::DivisionNames),
+        ),
     ] {
         std::fs::write(dir.join(name), bytes).unwrap();
     }
