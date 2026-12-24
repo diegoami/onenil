@@ -4,6 +4,7 @@ pub mod job;
 pub mod player;
 pub mod squad;
 pub mod staff;
+pub mod watch;
 pub mod youth;
 
 use onenil_campaign::guest::{GuestWorld, LeagueRegion, Region};
@@ -84,6 +85,7 @@ pub fn diff(input: &str) -> Option<String> {
         Region::Dcc8,
         Region::Initials,
         Region::D936,
+        Region::Clubs174,
     ];
     for _ in 0..next()? {
         let (region, at, value) = (next()? as usize, next()? as usize, next()? as u8);
@@ -227,6 +229,7 @@ pub fn diff(input: &str) -> Option<String> {
             };
             let sums: Vec<String> = regions
                 .iter()
+                .take(9)
                 .map(|&r| fnv(w.region(r)).to_string())
                 .collect();
             let clubs = w.region(Region::HumanClubs);
@@ -237,6 +240,11 @@ pub fn diff(input: &str) -> Option<String> {
                 clubs[0],
                 clubs[1]
             ));
+        }
+        // the watch mark: the club; the answer is the clubs' checksum
+        9 => {
+            watch::toggle(&mut w, next()? as u8);
+            return Some(fnv(w.region(Region::Clubs62)).to_string());
         }
         _ => return None,
     };

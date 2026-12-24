@@ -4,7 +4,7 @@ use onenil_campaign::{
     exe::Exe,
     guest::{GuestWorld, Region},
 };
-use onenil_season::menu::{self, job, player, squad, squad::Release, staff, youth};
+use onenil_season::menu::{self, job, player, squad, squad::Release, staff, watch, youth};
 use onenil_season::week::{blank_world, finance::diff_tables};
 use std::sync::Arc;
 
@@ -263,4 +263,19 @@ fn an_application_is_refused_or_needs_an_answer() {
         Ok(job::Application::Declined)
     );
     assert_eq!(w.u8(Region::HumanClubs, 0), CLUB as u8);
+}
+
+#[test]
+fn the_watch_mark_toggles_both_clubs_and_not_a_humans() {
+    let mut w = world();
+    let (club, opponent) = (20u8, 30u8);
+    let entry = 174 * (usize::from(club) - 1) + 1;
+    w.set_u8(Region::Clubs174, entry, opponent);
+    let mark = |w: &GuestWorld, c: u8| w.u8(Region::Clubs62, 62 * (usize::from(c) - 1) + 0x3A);
+    assert!(watch::toggle(&mut w, club));
+    assert_eq!((mark(&w, club), mark(&w, opponent)), (1, 1));
+    assert!(watch::toggle(&mut w, club));
+    assert_eq!((mark(&w, club), mark(&w, opponent)), (0, 0));
+    w.set_u8(Region::Clubs174, entry, CLUB as u8);
+    assert!(!watch::toggle(&mut w, club), "a human's game");
 }

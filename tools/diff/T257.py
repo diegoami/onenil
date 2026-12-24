@@ -10,7 +10,7 @@ state's values (the rules of each are checked elsewhere); the draw `232A:076D` i
 table is synthetic (`diff_tables`): no original byte is read.
 
 A payload is integers: kind (0 release, 1 staff, 2 squad visit, 3 a squad action, 4 a team tactic, 5 the staff list, 6 the contract screen, 7 the youth hire: `1B55:5E79` with its screen `5A60`, then `0AB9:95D1`,
-8 the job application `0006:01D0` with `01EF:38C0`, `368A`, `23B9`, `27E1`; the squad rebuild `68EB` (T198) stubbed), the manager, his or her club, the other manager's club,
+8 the job application `0006:01D0` with `01EF:38C0`, `368A`, `23B9`, `27E1`; the squad rebuild `68EB` (T198) stubbed, 9 the watch mark `1B55:4119`), the manager, his or her club, the other manager's club,
 a count of patches and that many `region offset value` (the blocks of `season/src/menu/mod.rs`'s `diff`), then the
 kind's arguments: `row facility`; `member own_rank their_rank window*5 seed`; nothing; `action a b` (0 exchange rows a and
 b; 1 reposition, b up; 2 club position; 3 sell; 4 off the market, b the facility; 5 own tactic, b the panel's row); `row`; or `kind base`, answered `8 count checksum`; or `player step leave seed`; or `line period seed` (answered with the initials' checksum too).
@@ -278,10 +278,25 @@ def job_state(rng):
     return [8, m, old, other, *patches(entries), target, int(rng.random() < .8), rng.randrange(65536)]
 
 
+def watch_state(rng):
+    m, club = rng.choice([1, 2]), rng.randrange(1, 177)
+    other = rng.choice([c for c in range(1, 177) if c != club])
+    week = rng.choice([0, 3, 20, 56, 57])
+    target = rng.choice([club, other] + [rng.randrange(1, 177)] * 8)
+    opponent = rng.choice([0, club, other, target] + [rng.randrange(1, 177)] * 8)
+    entries = [(STATE, 0, week)]
+    # the calendar is the tenth block (`DS:D7CA`): the entry's byte +1 is the opponent
+    entries += [(9, 174 * (target - 1) + 3 * week + 1, opponent)]
+    for c in (target, opponent):
+        if c:
+            entries.append((CLUBS, 62 * (c - 1) + 0x3A, rng.choice([0, 1, 7])))
+    return [9, m, club, other, *patches(entries), target]
+
+
 def states(n, seed):
     rng = random.Random(seed)
     makers = (release_state, staff_state, visit_state, action_state, action_state, action_state, team_state, list_state, contract_state, contract_state,
-              youth_state, youth_state, job_state, job_state)
+              youth_state, youth_state, job_state, job_state, watch_state)
     return [" ".join(map(str, makers[i % len(makers)](rng))) for i in range(n)]
 
 
@@ -401,13 +416,16 @@ class Machine:
         for cell, segment in ((0xDD58, 0x8000), (0xDD5C, 0x8200)):
             uc.mem_write(segment * 16, bytes(0x2000))
             uc.mem_write(ds + cell, (0).to_bytes(2, "little") + segment.to_bytes(2, "little"))
+        uc.mem_write(0x84000, bytes(30624))
+        uc.mem_write(ds + 0xD7CA, (0).to_bytes(2, "little") + (0x8400).to_bytes(2, "little"))
         for (cell, size), segment in zip(BLOCKS, SEGMENTS):
             uc.mem_write(segment * 16, bytes(size))
             uc.mem_write(ds + cell, (0).to_bytes(2, "little") + segment.to_bytes(2, "little"))
         for i in range(0, len(entries), 3):
             region, at, value = entries[i:i + 3]
             # the ninth block, `DS:D936`, stands in the data segment itself
-            uc.mem_write(ds + 0xD936 + at if region == 8 else SEGMENTS[region] * 16 + at, bytes([value]))
+            where = ds + 0xD936 + at if region == 8 else 0x84000 + at if region == 9 else SEGMENTS[region] * 16 + at
+            uc.mem_write(where, bytes([value]))
         state = SEGMENTS[STATE] * 16
         uc.mem_write(state + 3, bytes([2, m]))
         uc.mem_write(ds + 0xDCB9 + m, bytes([club]))
@@ -458,6 +476,10 @@ class Machine:
             self.keys += [(ESCAPE, None), (ESCAPE, None)]
             self.call(0x0AB9, 0xCBF0, [1], far=True)
             outcome = 6
+        elif kind == 9:
+            self.call(0x1B55, 0x4119, [rest[0]], far=True)
+            marks = fnv(bytes(uc.mem_read(SEGMENTS[CLUBS] * 16, 10912)))
+            return f"{marks}"
         elif kind == 8:
             target, self.yes, self.seed = rest
             self.ranks = None
