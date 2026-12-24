@@ -64,8 +64,8 @@ pub fn half_time(world: &mut GuestWorld, ds: &mut [u8], rng: &mut GameRng) -> Re
         crate::watch::statistics(ds);
     }
     if ds[0xD1CB] != 0 {
-        // `D5D6(0)`, on O10's path, unless the human of a watched match opens it
-        if ds[0xD074] == 0 && crate::watch::opens_at_half_time(ds) {
+        // `D5D6(0)`, on O10's path, unless the human opens it, whether or not the match is watched
+        if crate::watch::opens_at_half_time(ds) {
             generated::run(world, ds, rng, Entry::TeamScreen)?;
         } else {
             team_screen(world, ds)?;
