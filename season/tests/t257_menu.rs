@@ -4,7 +4,7 @@ use onenil_campaign::{
     exe::Exe,
     guest::{GuestWorld, Region},
 };
-use onenil_season::menu::{self, player, squad, squad::Release, staff};
+use onenil_season::menu::{self, player, squad, squad::Release, staff, youth};
 use onenil_season::week::{blank_world, finance::diff_tables};
 use std::sync::Arc;
 
@@ -225,4 +225,19 @@ fn a_new_contract_draws_on_opening_and_not_under_eighteen() {
     assert_eq!(signed, Ok(player::Contract::Signed));
     assert_eq!(w.u8(Region::Players15, 15 * id + 9), 200);
     assert_eq!(w.i32(Region::Managers, 0x3A), fee);
+}
+
+#[test]
+fn a_full_squad_and_a_crowd_of_trialists_stop_a_youth_hire() {
+    let mut w = world();
+    assert_eq!(youth::refused(&w), None);
+    for k in 1..=11usize {
+        w.set_u8(Region::Players15, 15 * (100 + k) + 0xD, 3);
+    }
+    assert_eq!(youth::refused(&w), Some(youth::Youth::TooMany));
+    for k in 0..20usize {
+        word(&mut w, 2 * k, 101);
+        w.set_u16(Region::State, 0x28 + 0x30 + 2 * k, 101);
+    }
+    assert_eq!(youth::refused(&w), Some(youth::Youth::FullSquad));
 }

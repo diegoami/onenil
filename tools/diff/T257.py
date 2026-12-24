@@ -9,10 +9,10 @@ answer the flag they are given and `06E5` yes; the overdraft `364E`, the wage `4
 state's values (the rules of each are checked elsewhere); the draw `232A:076D` is the generator's arithmetic. The role
 table is synthetic (`diff_tables`): no original byte is read.
 
-A payload is integers: kind (0 release, 1 staff, 2 squad visit, 3 a squad action, 4 a team tactic, 5 the staff list, 6 the contract screen), the manager, his or her club, the other manager's club,
+A payload is integers: kind (0 release, 1 staff, 2 squad visit, 3 a squad action, 4 a team tactic, 5 the staff list, 6 the contract screen, 7 the youth hire: `1B55:5E79` with its screen `5A60`, then `0AB9:95D1`), the manager, his or her club, the other manager's club,
 a count of patches and that many `region offset value` (the blocks of `season/src/menu/mod.rs`'s `diff`), then the
 kind's arguments: `row facility`; `member own_rank their_rank window*5 seed`; nothing; `action a b` (0 exchange rows a and
-b; 1 reposition, b up; 2 club position; 3 sell; 4 off the market, b the facility; 5 own tactic, b the panel's row); `row`; or `kind base`, answered `8 count checksum`; or `player step leave seed`.
+b; 1 reposition, b up; 2 club position; 3 sell; 4 off the market, b the facility; 5 own tactic, b the panel's row); `row`; or `kind base`, answered `8 count checksum`; or `player step leave seed`; or `line period seed` (answered with the initials' checksum too).
 The answer: the outcome, a checksum of the seven blocks and the seed.
 """
 import importlib.util
@@ -34,7 +34,7 @@ CODE_SEGMENTS = (0x01EF, 0x06E8, 0x0AB9, 0x1998, 0x1B55, 0x24BC, 0x26C9, 0x232A)
 STUBS = {
     "ask": (0x232A, 0x0098, b"\xca\x06\x00"), "yes": (0x232A, 0x06E5, b"\xca\x04\x00"),
     "digits": (0x232A, 0x07C9, b"\xca\x04\x00"), "f0b53": (0x26C9, 0x0B53, b"\xca\x04\x00"),
-    "f0bd2": (0x26C9, 0x0BD2, b"\xca\x04\x00"), "f0c6f": (0x26C9, 0x0C6F, b"\xca\x02\x00"),
+    "f0bd2": (0x26C9, 0x0BD2, b"\xca\x04\x00"),
     "name": (0x1B55, 0x44DC, b"\xca\x02\x00"), "wage": (0x1B55, 0x483C, b"\xca\x02\x00"),
     "overdraft": (0x1B55, 0x364E, b"\xca\x02\x00"), "rank": (0x1B55, 0x265B, b"\xca\x02\x00"),
     "draw": (0x232A, 0x076D, b"\xca\x02\x00"), "wait": (0x24BC, 0x0702, b"\xca\x04\x00"),
@@ -43,7 +43,7 @@ STUBS = {
     "getkey": (0x232A, 0x099B, b"\xcb"), "list": (0x0AB9, 0xAC87, b"\xca\x06\x00"),
     "rights": (0x1B55, 0x4759, b"\xca\x02\x00"), "panel": (0x0AB9, 0x95B3, b"\xca\x02\x00"),
     "bar": (0x232A, 0x0203, b"\xca\x06\x00"), "menu": (0x232A, 0x0F8B, b"\xca\x06\x00"),
-    "mouse": (0x232A, 0x0085, b"\xcb"),
+    "mouse": (0x232A, 0x0085, b"\xcb"), "odds": (0x24BC, 0x0D1C, b"\xca\x02\x00"),
     "tactics": (0x1B55, 0x3323, b"\xca\x02\x00"),
 }
 RETURN, ESCAPE = 2, 1
@@ -210,9 +210,39 @@ def contract_state(rng):
             rng.randrange(65536)]
 
 
+# the port's made-up tables (season/src/menu/mod.rs, DIFF_SPANS)
+SPANS = [(0x0D9A, 1, 1, 1, 4), (0x0D9B, 4, 3, 13, 1), (0x0DA6, 196, 5, 17, 3), (0x130A, 8, 3, 5, 1),
+         (0x12BA, 3, 1, 3, 0), (0x129E, 42, 1, 2, 0), (0x12CE, 2, 3, 40, 20), (0x12E3, 21, 11, 200, 0),
+         (0x1312, 7, 5, 30, 10), (0x12E2, 1, 1, 1, 21)]
+
+
+def youth_state(rng):
+    m, club = rng.choice([1, 2]), rng.randrange(1, 177)
+    other = rng.choice([c for c in range(1, 177) if c != club])
+    ids = rng.sample(range(1, 3500), 40)
+    fill = rng.choice([.3, .7, 1.0, 1.0])
+    club_full, own_full = rng.random() < .1, rng.random() < .3
+    entries = []
+    for k in range(20):
+        first = ids[k] if club_full or rng.random() < fill * .8 else 0
+        second = ids[20 + k] if own_full or rng.random() < fill * .5 else 0
+        entries += word(CLUBS, 62 * (club - 1) + 2 * k, first) + word(STATE, 0x28 * m + 0x30 + 2 * k, second)
+    trial = rng.choice([0, .3, .9])
+    for i in ids:
+        entries.append((P15, 15 * i + 0xD, 3 if rng.random() < trial else 0))
+    for i in rng.sample(range(0xDC1, 0xF51), rng.choice([0, 5, 60])):
+        entries.append((P8, 8 * i, 9))
+    chairman = rng.randrange(1, 40)
+    entries += word(CLUBS, 62 * (club - 1) + 0x2E, chairman) + [(STAFF, 4 * chairman + 2, rng.randrange(1, 256))]
+    entries += [(CLUBS, 62 * (club - 1) + 0x32, rng.randrange(21)), (CLUBS, 62 * (club - 1) + 0x33, rng.randrange(1, 177)),
+                (CLUBS, 62 * (club - 1) + 0x37, rng.randrange(8))]
+    return [7, m, club, other, *patches(entries), rng.randrange(14), rng.randrange(1, 5), rng.randrange(65536)]
+
+
 def states(n, seed):
     rng = random.Random(seed)
-    makers = (release_state, staff_state, visit_state, action_state, action_state, action_state, team_state, list_state, contract_state, contract_state)
+    makers = (release_state, staff_state, visit_state, action_state, action_state, action_state, team_state, list_state, contract_state, contract_state,
+              youth_state, youth_state)
     return [" ".join(map(str, makers[i % len(makers)](rng))) for i in range(n)]
 
 
@@ -279,6 +309,10 @@ class Machine:
         elif name == "draw":
             self.seed = (self.seed * 0x7ABD + 0x1B0F) & 0xFFFF
             self._answer(((self.seed * self._argument(0)) >> 16) + 1)
+        elif name == "odds":
+            # `random(n) = 1`
+            self.seed = (self.seed * 0x7ABD + 0x1B0F) & 0xFFFF
+            self._answer(int(((self.seed * self._argument(0)) >> 16) + 1 == 1))
         elif name == "rights":
             self._answer(0)
         elif name == "getkey":
@@ -367,6 +401,28 @@ class Machine:
             self.keys += [(ESCAPE, None), (ESCAPE, None)]
             self.call(0x0AB9, 0xCBF0, [1], far=True)
             outcome = 6
+        elif kind == 7:
+            line, period, self.seed = rest
+            for at, length, step, modulus, plus in SPANS:
+                uc.mem_write(ds + at, bytes(((i * step + i // 7) % modulus + plus) & 255 for i in range(length)))
+            # the club's country and the game's are both 0: a club of the game's own country
+            uc.mem_write(ds + 0xD7B6, (0).to_bytes(2, "little") + (0x7800).to_bytes(2, "little"))
+            uc.mem_write(0x78000, bytes(256))
+            uc.mem_write(ds + 0x12E0, bytes([line + 1]))
+            uc.mem_write(ds + 0xD684, b"\0\0")
+            self.keys = [(RETURN, None)]
+            self.call(0x1B55, 0x5E79, [m, club], far=True)
+            if int.from_bytes(uc.mem_read(ds + 0xD684, 2), "little"):
+                # the trial period's screen (`CBF0` calls it when a player was made)
+                self.menu = [(period, RETURN)]
+                self.call(0x0AB9, 0x95D1, [], far=False)
+                outcome = 23
+            elif not self.asked:
+                outcome = 21
+            else:
+                outcome = 22 if self.asked[0] else 20
+            sums = [fnv(bytes(uc.mem_read(segment * 16, size))) for (_, size), segment in zip(BLOCKS, SEGMENTS)]
+            return " ".join(map(str, [outcome, *sums, self.seed]))
         elif kind == 6:
             pid, step, leave, self.seed = rest
             for code in range(256):

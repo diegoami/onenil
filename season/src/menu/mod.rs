@@ -3,6 +3,7 @@
 pub mod player;
 pub mod squad;
 pub mod staff;
+pub mod youth;
 
 use onenil_campaign::guest::{GuestWorld, Region};
 
@@ -17,6 +18,21 @@ pub fn turn(world: &GuestWorld) -> Option<(usize, u8)> {
     (club != 0).then_some((m, club))
 }
 
+/// The differential's made-up tables: offset, length, and `(i * step + i / 7) % modulus + plus`.
+const DIFF_SPANS: [(usize, usize, usize, usize, usize); 10] = [
+    // the name classes, a count first (21 in the original)
+    (0x12E2, 1, 1, 1, 21),
+    (0x0D9A, 1, 1, 1, 4),
+    (0x0D9B, 4, 3, 13, 1),
+    (0x0DA6, 196, 5, 17, 3),
+    (0x130A, 8, 3, 5, 1),
+    (0x12BA, 3, 1, 3, 0),
+    (0x129E, 42, 1, 2, 0),
+    (0x12CE, 2, 3, 40, 20),
+    (0x12E3, 21, 11, 200, 0),
+    (0x1312, 7, 5, 30, 10),
+];
+
 fn fnv(bytes: &[u8]) -> u32 {
     bytes.iter().fold(0x811C_9DC5u32, |h, &b| {
         (h ^ u32::from(b)).wrapping_mul(0x0100_0193)
@@ -28,8 +44,19 @@ fn fnv(bytes: &[u8]) -> u32 {
 pub fn diff(input: &str) -> Option<String> {
     let mut it = input.split_whitespace().map(|t| t.parse::<i64>().ok());
     let mut next = || it.next().flatten();
-    // the squad sort reads no table, but its squad loader wants an executable's data segment
-    let exe = std::sync::Arc::new(onenil_campaign::exe::Exe::synthetic(&[]));
+    // the squad sort reads no table, but its squad loader wants an executable's data segment; the youth hire reads these,
+    // made up here and in `tools/diff/T257.py` alike
+    let spans: Vec<(usize, Vec<u8>)> = DIFF_SPANS
+        .iter()
+        .map(|&(at, len, step, modulus, plus)| {
+            let bytes = (0..len)
+                .map(|i| ((i * step + i / 7) % modulus + plus) as u8)
+                .collect();
+            (at, bytes)
+        })
+        .collect();
+    let spans: Vec<(usize, &[u8])> = spans.iter().map(|(at, b)| (*at, b.as_slice())).collect();
+    let exe = std::sync::Arc::new(onenil_campaign::exe::Exe::synthetic(&spans));
     let mut w = crate::week::blank_world().with_exe(exe);
     let mut rng = crate::guest_rng();
     let kind = next()?;
@@ -156,6 +183,25 @@ pub fn diff(input: &str) -> Option<String> {
                 player::Contract::Signed => 10,
                 player::Contract::Unsigned => 11,
             }
+        }
+        // the youth hire: the screen's line, the trial period, the seed
+        7 => {
+            let (line, period) = (next()? as u8, next()? as u8);
+            rng.set_seed(w.image_mut(), next()? as u16);
+            w.set_u8(Region::HeaderByte, 0, 0);
+            let t = youth::Tables::from_world(&w)?;
+            let outcome = match youth::hire(&mut w, &mut rng, &t, line, period).ok()? {
+                youth::Youth::Nothing => 20,
+                youth::Youth::FullSquad => 21,
+                youth::Youth::TooMany => 22,
+                youth::Youth::Hired(_) => 23,
+            };
+            let sums: Vec<String> = regions
+                .iter()
+                .map(|&r| fnv(w.region(r)).to_string())
+                .collect();
+            let seed = rng.seed(w.image());
+            return Some(format!("{outcome} {} {seed}", sums.join(" ")));
         }
         _ => return None,
     };

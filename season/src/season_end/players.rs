@@ -230,6 +230,35 @@ impl<'a> Players<'a> {
         );
     }
 
+    /// `1B55:535B(id)` (F187 item 5): the age `p8[2]` from which he declines, never more than 6 below his age.
+    pub(crate) fn potential(&mut self, id: u16) {
+        let age = self.p8(id, 1);
+        let kp = usize::from(self.p8(id, 7) == 0);
+        let ra = self.draw(3, "1B55:5378") as u8;
+        let rb = self.draw(3, "1B55:5380") as u8;
+        let mut r = self.tables.rating_base[kp]
+            .wrapping_add(rb)
+            .wrapping_sub(ra);
+        while i32::from(r) + 6 < i32::from(age) {
+            r = r.wrapping_add(1);
+        }
+        self.set_p8(id, 2, r);
+    }
+
+    /// `1B55:5C2F(id)`: the fitness bytes of a new player.
+    pub(crate) fn fitness(&mut self, id: u16) {
+        let v = self.draw(32, "1B55:5C4A") as u8;
+        self.set_p15(id, 6, v);
+        let v = (self.draw(16, "1B55:5C58") + 8) as u8;
+        self.set_p15(id, 7, v);
+        self.set_p15(id, 8, v);
+    }
+
+    /// `1B55:5E5C`: a name class drawn.
+    pub(crate) fn name_class(&mut self, site: &'static str) -> u8 {
+        self.tables.name_class[self.draw(21, site) as usize - 1]
+    }
+
     /// `1B55:5B7E(club)` (F188 item 1): the first free id of the club's three id blocks, else a random one.
     fn free_id(&mut self, club: u8) -> Result<u16, Unported> {
         for j in 0x3B..=0x3D {
@@ -257,7 +286,7 @@ impl<'a> Players<'a> {
     /// `1B55:6170(club, slot, position)` (F188): a new player in the club's slot; returns his id.
     pub fn refill(&mut self, club: u8, slot: usize, position: u8) -> Result<u16, Unported> {
         let id = self.free_id(club)?;
-        let class = self.tables.name_class[self.draw(21, "1B55:5E6B") as usize - 1];
+        let class = self.name_class("1B55:5E6B");
         self.world.set_u8(Region::Initials, usize::from(id), class);
         self.clear_player(id);
         self.set_word(List::Club(club), slot, id);
@@ -271,25 +300,11 @@ impl<'a> Players<'a> {
         let kp = usize::from(self.p8(id, 7) == 0);
         let age = self.tables.age_base[kp].wrapping_add(b).wrapping_sub(a);
         self.set_p8(id, 1, age);
-        // 535B
-        let ra = self.draw(3, "1B55:5378") as u8;
-        let rb = self.draw(3, "1B55:5380") as u8;
-        let mut r = self.tables.rating_base[kp]
-            .wrapping_add(rb)
-            .wrapping_sub(ra);
-        while i32::from(r) + 6 < i32::from(age) {
-            r = r.wrapping_add(1);
-        }
-        self.set_p8(id, 2, r);
+        self.potential(id);
         let rank = self.club_byte(club, 0x33);
         self.set_p8(id, 3, 0xB0u8.wrapping_sub(rank).wrapping_add(0x50));
         self.age_penalty(id);
-        // 5C2F
-        let v = self.draw(32, "1B55:5C4A") as u8;
-        self.set_p15(id, 6, v);
-        let v = (self.draw(16, "1B55:5C58") + 8) as u8;
-        self.set_p15(id, 7, v);
-        self.set_p15(id, 8, v);
+        self.fitness(id);
         self.contract(id);
         self.role_bits(id);
         Ok(id)
