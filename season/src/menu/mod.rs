@@ -1,7 +1,11 @@
 //! [designed: T257] What the main menu's screens do to the world, as calls (`docs/season/T257.md`). The screens themselves,
 //! their questions and their keys, are the window's.
+pub mod bid;
 pub mod job;
+pub mod market;
 pub mod player;
+pub mod scout;
+pub mod settings;
 pub mod squad;
 pub mod staff;
 pub mod watch;
@@ -21,7 +25,9 @@ pub fn turn(world: &GuestWorld) -> Option<(usize, u8)> {
 }
 
 /// The differential's made-up tables: offset, length, and `(i * step + i / 7) % modulus + plus`.
-const DIFF_SPANS: [(usize, usize, usize, usize, usize); 11] = [
+const DIFF_SPANS: [(usize, usize, usize, usize, usize); 12] = [
+    // the smallest squad a club of a level sells from
+    (0xA262, 16, 3, 20, 0),
     // the board's expectation by level
     (0x101C, 8, 3, 7, 1),
     // the name classes, a count first (21 in the original)
@@ -60,6 +66,26 @@ pub fn diff(input: &str) -> Option<String> {
         })
         .collect();
     let mut spans: Vec<(usize, &[u8])> = spans.iter().map(|(at, b)| (*at, b.as_slice())).collect();
+    // the scout's tables, made up here and in `tools/diff/T257.py` alike: the age bands, the price rows (their last long
+    // shares its bytes with the other manager's numbers) and the pair's steps
+    spans.push((0x1E4, &[18, 21, 24, 27, 30, 33, 255, 0]));
+    let prices: Vec<u8> = [
+        0i32,
+        1_000,
+        10_000,
+        50_000,
+        200_000,
+        1_000_000,
+        5_000_000,
+        10_000_000,
+        100_000_000,
+        0x1005_0102,
+    ]
+    .iter()
+    .flat_map(|v| v.to_le_bytes())
+    .collect();
+    spans.push((0x1EC, &prices));
+    spans.push((0xA338, &[2, 0xFE]));
     // the staff pool's windows (`DS:0272`), for the job's replacement draw
     let windows: Vec<u8> = [1u16, 201, 401, 601, 801]
         .iter()
@@ -247,6 +273,97 @@ pub fn diff(input: &str) -> Option<String> {
         9 => {
             watch::toggle(&mut w, next()? as u8);
             return Some(fnv(w.region(Region::Clubs62)).to_string());
+        }
+        // the configuration box: the row
+        10 => {
+            settings::toggle(&mut w, next()? as u8);
+            return Some(fnv(w.region(Region::State)).to_string());
+        }
+        // the bid: the player, the keys that move the bid, the seed; then the gates, the price's draws and Return
+        11 => {
+            let pid = next()? as usize;
+            let keys = (0..next()?)
+                .map(|_| next().map(|k| k as usize))
+                .collect::<Option<Vec<_>>>()?;
+            rng.set_seed(w.image_mut(), next()? as u16);
+            if let Some(gate) = bid::gate(&w, pid).ok()? {
+                return Some(format!("{} {}", 40 + gate as u8, rng.seed(w.image())));
+            }
+            let t = crate::transfers::diff_tables();
+            let wt = crate::week::finance::diff_tables();
+            let words = (0..257u32)
+                .map(|i| (i + i * i / 7).min(19_000) as u16)
+                .collect();
+            let t = crate::transfers::Tables { words, ..t };
+            let screen = bid::open(&mut w, &mut rng, &t, pid)?;
+            let offered = keys
+                .iter()
+                .fold(screen.bid, |b, &k| crate::transfers::step_bid(&t, b, k));
+            let seed = rng.seed(w.image());
+            let nt = crate::week::new_players::Tables {
+                term: [0; 5],
+                age_base: [0; 2],
+                rating_base: [0; 2],
+                zero_age_base: [0; 2],
+                position_divisor: [0; 14],
+                names: [0; 22],
+                quota: [0; 8],
+                rows: vec![],
+                slot_column: [0; 21],
+            };
+            // the contract screen is left at once: only whether it opened is compared
+            let outcome = bid::confirm(
+                &mut w,
+                &mut rng,
+                &wt,
+                &nt,
+                pid,
+                screen,
+                offered,
+                &mut |_| None,
+            )
+            .ok()?;
+            return Some(match outcome {
+                bid::Bid::Overruled => format!("1 {seed}"),
+                bid::Bid::Refused => format!("2 {seed}"),
+                _ => format!("3 {offered} {seed}"),
+            });
+        }
+        // the scout's walk: the table order (`DS:D7D5`), the countries, then the list
+        12 => {
+            for place in 0..176 {
+                w.set_u8(Region::TableOrder, place, next()? as u8);
+            }
+            w.set_u8(Region::HeaderByte, 0, next()? as u8);
+            for _ in 0..next()? {
+                let id = next()? as usize;
+                w.set_nationality(id, next()? as u8);
+            }
+            let t = crate::transfers::diff_tables();
+            let words = (0..257u32)
+                .map(|i| (i + i * i / 7).min(19_000) as u16)
+                .collect();
+            let t = crate::transfers::Tables { words, ..t };
+            let list = scout::search(&w, &t).ok()?.unwrap_or_default();
+            let bytes: Vec<u8> = list.iter().flat_map(|id| id.to_le_bytes()).collect();
+            return Some(format!("{} {}", list.len(), fnv(&bytes)));
+        }
+        // the conditions screen: Return on the cell
+        13 => {
+            let cell = next()? as usize;
+            if scout::open(&mut w) {
+                scout::toggle(&mut w, cell).ok()?;
+            }
+            return Some(fnv(w.region(Region::State)).to_string());
+        }
+        // the market's list of one half: the table order, then the list
+        14 => {
+            for place in 0..176 {
+                w.set_u8(Region::TableOrder, place, next()? as u8);
+            }
+            let list = market::list(&w, next()? as u8);
+            let bytes: Vec<u8> = list.iter().flat_map(|id| id.to_le_bytes()).collect();
+            return Some(format!("{} {}", list.len(), fnv(&bytes)));
         }
         _ => return None,
     };

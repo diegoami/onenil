@@ -4,10 +4,13 @@ use crate::{
     live_worker::{Decision, LiveJob, Poll as LivePoll},
     worker::{Job, Poll},
 };
+use onenil_campaign::exe::Exe;
 use std::{
     path::PathBuf,
     time::{Duration, Instant},
 };
+/// The program's start and the moment a new game is asked for, each as hour and minute.
+pub type Clocks = ((u8, u8), (u8, u8));
 pub struct Application {
     pub controller: Controller,
     pub root: PathBuf,
@@ -137,6 +140,96 @@ impl Application {
     pub fn week_playing(&self) -> bool {
         self.week_job.is_some()
     }
+    /// [designed:T209] The prompts over the player's own files: the executable the rebuild reads, the league files beside
+    /// it, and the clock of the moment for the two seeds (F399).
+    fn begin_new_game(&mut self) {
+        let Some(path) = Exe::find_cached() else {
+            self.controller.message = "A new game needs your 1-0.EXE and its league files.".into();
+            return;
+        };
+        let seconds = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs());
+        // [designed] the clock is read in UTC: it only seeds the generator
+        let clock = (((seconds / 3600) % 24) as u8, ((seconds / 60) % 60) as u8);
+        let folder = path.parent().map(PathBuf::from).unwrap_or_default();
+        self.start_new_game(&path, &folder, (clock, clock));
+    }
+
+    /// [designed:T209] [`Application::begin_new_game`] with the files and the clocks given.
+    pub fn start_new_game(
+        &mut self,
+        exe: &std::path::Path,
+        folder: &std::path::Path,
+        clocks: Clocks,
+    ) {
+        let loaded = Exe::load(exe).and_then(|loaded| {
+            let palette =
+                std::fs::read(exe.with_file_name("1-0.PAL")).map_err(|e| e.to_string())?;
+            let colours =
+                crate::original_screen::palette(&palette).ok_or("1-0.PAL is cut short")?;
+            Ok((std::sync::Arc::new(loaded), colours))
+        });
+        let (exe, colours) = match loaded {
+            Ok(loaded) => loaded,
+            Err(e) => {
+                self.controller.message = format!("A new game could not start: {e}");
+                return;
+            }
+        };
+        self.cancel_workers();
+        self.controller.original = Some(crate::controller::Original {
+            exe: exe.clone(),
+            colours,
+        });
+        let name = game_name(&self.save_path);
+        self.controller.new_game = Some(Box::new(crate::new_game::NewGame::new(
+            exe, folder, &name, clocks,
+        )));
+        self.controller.screen = Screen::NewGame;
+        self.controller.message.clear();
+    }
+
+    /// [designed:T209] A built game becomes the session's: its file is `<name>.1-0` beside the configured save.
+    fn take_new_game(&mut self) {
+        let Some(made) = self
+            .controller
+            .new_game
+            .as_mut()
+            .and_then(|game| game.made.take())
+        else {
+            return;
+        };
+        self.controller.new_game = None;
+        let path = self.save_path.with_file_name(format!("{}.1-0", made.name));
+        let replaces = path.exists();
+        match onenil_campaign::Campaign::from_world(made.world) {
+            Ok(campaign) => {
+                self.controller.editor = crate::editor::Editor::default();
+                self.controller.editor.campaign = campaign;
+                self.carried = None;
+                self.save_path = path;
+                self.controller.game_name = made.name.clone();
+                Self::take_watch_match(&mut self.controller);
+                self.controller.job_id += 1;
+                self.controller.screen = Screen::Main;
+                self.controller.clear_match();
+                self.controller.message = if replaces {
+                    format!(
+                        "New game. {0}.1-0 exists: the next save replaces it.",
+                        made.name
+                    )
+                } else {
+                    format!("New game. F7 saves it to {0}.1-0.", made.name)
+                };
+            }
+            Err(e) => {
+                self.controller.screen = Screen::Startup;
+                self.controller.message = format!("The new game was refused: {e}");
+            }
+        }
+    }
+
     pub fn key(&mut self, key: Key) {
         // [designed:T199] nothing changes the game under a week being played; [designed:T202] a box of it takes its keys
         if self.week_playing() {
@@ -157,12 +250,10 @@ impl Application {
         }
         if self.controller.startup_new_requested {
             self.controller.startup_new_requested = false;
-            // [confirmed: W002] N continues to new-game setup in the original; this
-            // rebuild has no such route, so it says so instead of inventing one.
-            self.controller.message =
-                "New-game setup (W002-W004) is not implemented in this rebuild; Y loads the supplied campaign."
-                    .into();
+            // [confirmed: W002, F236] N goes on to the new game's prompts
+            self.begin_new_game();
         }
+        self.take_new_game();
         if let Some(cursor) = self.controller.past_requested.take() {
             self.open_past(cursor);
         }
@@ -722,7 +813,7 @@ impl Application {
     pub fn snapshot(&self) -> serde_json::Value {
         let c = &self.controller;
         let playback = c.match_view();
-        serde_json::json!({"squad_open":c.squad.is_some(),"squad_highlight":c.squad.as_ref().map(|s|s.highlight),"squad_picked":c.squad.as_ref().and_then(|s|s.picked),"interval_roster":c.interval_playback.as_ref().map(|p|p.timeline.snapshot.roster.clone()),"remaining_subs":c.interval_playback.as_ref().map(|p|p.timeline.snapshot.remaining_subs),"history_top":c.history_top,"visible_history":if c.screen == Screen::History {Some(c.visible_history())} else {None},"pitch_markers":playback.map(|p| p.view().players.iter().zip(p.markers()).map(|(player,m)|serde_json::json!({"scene":player.scene,"player":player.player,"selector":m[0],"attribute":m[1],"position":player.position,"label":crate::timeline::numbered_marker(m[0]).to_string()})).collect::<Vec<_>>()),"match_clubs":playback.map(|p|p.club_names),"recent_actions":playback.map(|p|p.events.iter().rev().take(8).rev().map(|e|serde_json::json!({"text":e.text,"native":e.native})).collect::<Vec<_>>()),"instruction":c.instruction,"option_available":(0..8).map(|i|c.option_available(i)).collect::<Vec<_>>(),"save_path":self.save_path,"game_name":c.game_name,"load_entries":c.load_entries,"load_index":c.load_index,"club_view":c.club_view,"menus":[c.menu,c.preparation_menu,c.option],"speed":c.speed,"close_requested":c.close_requested,"screen":format!("{:?}",c.screen),"league_division":c.league_division,"notice":c.notice,"panel":format!("{:?}",c.editor.panel),"selected":format!("{:?}",c.editor.selected),"card":c.editor.card(),"carried":c.editor.carried_player(),"first":c.editor.campaign.club.first_team,"reserve":c.editor.campaign.club.reserves,"campaign":c.editor.campaign,"exhibition":c.exhibition,"job":c.job_id,"worker_pid":self.job.as_ref().map(|j|j.pid()).or_else(||self.live_job.as_ref().map(|j|j.pid())),"live_worker":self.live_job.is_some(),"match_stage":if c.interval_playback.is_some(){Some("incomplete")}else if c.playback.is_some(){Some("complete")}else{None},"resuming":c.is_resuming(),"loaded_frames":playback.map(|p|p.loaded_frames),"phase":playback.map(|p|format!("{:?}",p.phase)),"frames":playback.map(|p|p.cursor),"events":playback.map(|p|p.events.len()),"clock":playback.map(|p|p.view().clock),"score":playback.map(|p|p.view().score),"quick":c.quick.as_ref().map(|b|serde_json::json!({"stage":b.stage,"clubs":b.clubs,"score":b.score,"lines":b.lines,"scorers":b.scorers,"attendance":b.attendance})),"watched":c.watched.as_ref().map(|w|{let step=&w.matches[w.which].steps[w.at];serde_json::json!({"match":w.which,"shown":format!("{:?}",w.shown),"shootout":w.matches[w.which].shootout,"matches":w.matches.len(),"at":w.at,"steps":w.matches[w.which].steps.len(),"clock":step.clock,"score":step.score,"lines":step.said})}),"watch_match":c.watch_match,"league_played":crate::played_league::for_campaign(&c.editor.campaign),"players":playback.map(|p|p.view().players.len()),"message":c.message})
+        serde_json::json!({"new_game":c.new_game.as_ref().map(|g|format!("{:?} {}",g.stage,g.message)),"squad_open":c.squad.is_some(),"squad_highlight":c.squad.as_ref().map(|s|s.highlight),"squad_picked":c.squad.as_ref().and_then(|s|s.picked),"interval_roster":c.interval_playback.as_ref().map(|p|p.timeline.snapshot.roster.clone()),"remaining_subs":c.interval_playback.as_ref().map(|p|p.timeline.snapshot.remaining_subs),"history_top":c.history_top,"visible_history":if c.screen == Screen::History {Some(c.visible_history())} else {None},"pitch_markers":playback.map(|p| p.view().players.iter().zip(p.markers()).map(|(player,m)|serde_json::json!({"scene":player.scene,"player":player.player,"selector":m[0],"attribute":m[1],"position":player.position,"label":crate::timeline::numbered_marker(m[0]).to_string()})).collect::<Vec<_>>()),"match_clubs":playback.map(|p|p.club_names),"recent_actions":playback.map(|p|p.events.iter().rev().take(8).rev().map(|e|serde_json::json!({"text":e.text,"native":e.native})).collect::<Vec<_>>()),"instruction":c.instruction,"option_available":(0..8).map(|i|c.option_available(i)).collect::<Vec<_>>(),"save_path":self.save_path,"game_name":c.game_name,"load_entries":c.load_entries,"load_index":c.load_index,"club_view":c.club_view,"menus":[c.menu,c.preparation_menu,c.option],"speed":c.speed,"close_requested":c.close_requested,"screen":format!("{:?}",c.screen),"league_division":c.league_division,"notice":c.notice,"panel":format!("{:?}",c.editor.panel),"selected":format!("{:?}",c.editor.selected),"card":c.editor.card(),"carried":c.editor.carried_player(),"first":c.editor.campaign.club.first_team,"reserve":c.editor.campaign.club.reserves,"campaign":c.editor.campaign,"exhibition":c.exhibition,"job":c.job_id,"worker_pid":self.job.as_ref().map(|j|j.pid()).or_else(||self.live_job.as_ref().map(|j|j.pid())),"live_worker":self.live_job.is_some(),"match_stage":if c.interval_playback.is_some(){Some("incomplete")}else if c.playback.is_some(){Some("complete")}else{None},"resuming":c.is_resuming(),"loaded_frames":playback.map(|p|p.loaded_frames),"phase":playback.map(|p|format!("{:?}",p.phase)),"frames":playback.map(|p|p.cursor),"events":playback.map(|p|p.events.len()),"clock":playback.map(|p|p.view().clock),"score":playback.map(|p|p.view().score),"quick":c.quick.as_ref().map(|b|serde_json::json!({"stage":b.stage,"clubs":b.clubs,"score":b.score,"lines":b.lines,"scorers":b.scorers,"attendance":b.attendance})),"watched":c.watched.as_ref().map(|w|{let step=&w.matches[w.which].steps[w.at];serde_json::json!({"match":w.which,"shown":format!("{:?}",w.shown),"shootout":w.matches[w.which].shootout,"matches":w.matches.len(),"at":w.at,"steps":w.matches[w.which].steps.len(),"clock":step.clock,"score":step.score,"lines":step.said})}),"watch_match":c.watch_match,"league_played":crate::played_league::for_campaign(&c.editor.campaign),"players":playback.map(|p|p.view().players.len()),"message":c.message})
     }
 }
 
