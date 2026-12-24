@@ -44,6 +44,8 @@ pub enum Screen {
     /// [designed:T203] The season's end: the week-58 question and the list of past seasons (`history.rs`).
     Season,
     Watched,
+    /// [designed:T209] A new game's prompts (`new_game.rs`).
+    NewGame,
     Quit,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -61,6 +63,9 @@ pub enum Key {
     Space,
     Insert,
     Delete,
+    /// [designed:T209] A character typed into a name.
+    Char(char),
+    Backspace,
     F7,
     F9,
     F10,
@@ -120,6 +125,8 @@ pub struct Controller {
     pub save_requested: bool,
     pub startup_load_requested: bool,
     pub startup_new_requested: bool,
+    /// [designed:T209] The new game being set up, while its prompts are on the screen.
+    pub new_game: Option<Box<crate::new_game::NewGame>>,
     pub load_requested: bool,
     /// [designed:T199] PLAY NEXT GAME asked in a world session; the application runs the native week.
     pub play_week_requested: bool,
@@ -205,6 +212,7 @@ impl Default for Controller {
             save_requested: false,
             startup_load_requested: false,
             startup_new_requested: false,
+            new_game: None,
             load_requested: false,
             play_week_requested: false,
             cup_page: 1,
@@ -962,10 +970,16 @@ impl Controller {
             return;
         }
         self.message.clear();
+        // [designed:T209] the new game's prompts have keys of their own
+        if self.screen == Screen::NewGame {
+            self.new_game_key(key);
+            return;
+        }
         match self.screen {
             // [confirmed: W001] Y loads the saved game; [confirmed: W002] N continues
             // to new-game setup, which this rebuild does not implement. The
             // original's invalid-key behaviour is unvisited, so other keys are ignored.
+            Screen::NewGame => {}
             Screen::Startup => match key {
                 Key::Y => self.startup_load_requested = true,
                 Key::N => self.startup_new_requested = true,
@@ -1747,6 +1761,28 @@ impl Controller {
                 Key::N | Key::Escape => self.screen = Screen::Main,
                 _ => (),
             },
+        }
+    }
+}
+
+impl Controller {
+    /// [designed:T209] Whether the keys are typed into a name, so the window sends characters and not letters' keys.
+    pub fn typing(&self) -> bool {
+        self.screen == Screen::NewGame && self.new_game.as_ref().is_some_and(|game| game.typing())
+    }
+
+    fn new_game_key(&mut self, key: Key) {
+        let Some(game) = self.new_game.as_mut() else {
+            self.screen = Screen::Startup;
+            return;
+        };
+        game.key(key);
+        self.message.clone_from(&game.message);
+        if let crate::new_game::Stage::Ended(reason) = game.stage {
+            // [confirmed: F235, F319] the original's program ends here
+            eprintln!("{reason}");
+            self.message = reason.into();
+            self.close_requested = true;
         }
     }
 }

@@ -1637,6 +1637,16 @@ impl Renderer {
         true
     }
     pub fn draw(&mut self, c: &Controller) {
+        // [designed:T209] the new game's screens are pages of their own (`new_game.rs`)
+        if c.screen == Screen::NewGame {
+            let colours = c.original.as_ref().map(|o| o.colours);
+            if let (Some(page), Some(colours)) =
+                (c.new_game.as_ref().and_then(|g| g.page()), colours)
+            {
+                self.page(&page, &colours);
+                return;
+            }
+        }
         // [designed:T203] the season's screens are pages of their own (`history.rs`)
         if c.screen == Screen::Season {
             match c.season_page() {
@@ -1684,7 +1694,7 @@ impl Renderer {
             Screen::OtherTeams => self.other_teams_screen(&c.other_teams),
             Screen::Statistics => self.statistics_screen(&c.statistics, c.statistics_locked),
             // drawn above
-            Screen::Season => {}
+            Screen::Season | Screen::NewGame => {}
             // [confirmed:T53 W044/W045] The recorded history screens, drawn
             // verbatim from the pinned fixture.
             Screen::TeamHistory => self.team_history_screen(&c.team_history),
