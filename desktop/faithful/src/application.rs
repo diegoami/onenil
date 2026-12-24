@@ -852,7 +852,13 @@ impl Application {
                     week.unwrap_or(0)
                 )
             }
-            Err(refusal) => refusal,
+            // [designed: T253] a week that stops in its match leaves no match on the screen: nothing of it is kept
+            Err(refusal) => {
+                if self.controller.watched.take().is_some() {
+                    self.controller.screen = Screen::Main;
+                }
+                refusal
+            }
         };
     }
     pub fn update(&mut self) {

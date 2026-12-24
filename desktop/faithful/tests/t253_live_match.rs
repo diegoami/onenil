@@ -6,6 +6,7 @@ use onenil_desktop::{
     controller::{Key, Screen},
     watched::Shown,
 };
+use onenil_season::watch::At;
 use sha2::{Digest, Sha256};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -54,7 +55,12 @@ fn run(app: &mut Application, what: &str, mut done: impl FnMut(&Application) -> 
         }
         app.controller.tick();
         // [F636] a screen of the match waits: left by its first item, as the menu stands
-        if app.controller.watched.as_ref().is_some_and(|w| w.waits().is_some()) {
+        if app
+            .controller
+            .watched
+            .as_ref()
+            .is_some_and(|w| w.waits().is_some_and(|x| x.0 != At::Result))
+        {
             app.key(Key::Enter);
         }
         assert!(
@@ -107,8 +113,22 @@ fn four_weeks_played_live_keep_the_originals_images() {
         run(&mut app, "full time", |app| {
             shown(app) == Some(Shown::Result)
         });
-        app.key(Key::Enter);
-        assert_eq!(shown(&app), Some(Shown::Statistics(1)));
+        // [confirmed: F672 §4] at the result screen Return opens the team screen: any other key leaves it
+        run(&mut app, "the result screen", |app| {
+            app.controller
+                .watched
+                .as_ref()
+                .is_some_and(|w| w.waits().is_some())
+                || app
+                    .controller
+                    .watched
+                    .as_ref()
+                    .is_some_and(|w| !w.is_live())
+        });
+        app.key(Key::Escape);
+        run(&mut app, "the statistics", |app| {
+            shown(app) == Some(Shown::Statistics(1))
+        });
         app.key(Key::Enter);
         run(&mut app, "the week", |app| !app.week_playing());
         while app.controller.screen != Screen::Main {
