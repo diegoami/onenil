@@ -144,6 +144,13 @@ pub fn draw(exe: &Exe, world: &GuestWorld, question: &Question, held: &Held) -> 
             page.stored(exe, 0x222E)?;
             named(&mut page, exe, world, *player, (7, 59))?;
         }
+        // [confirmed: the listing `01EF:00E4`-`00FC`, `06E8:3082`] the same box with the ten weeks' words
+        Question::TenWeeks { player } => {
+            panel(&mut page, *player)?;
+            page.stored(exe, 0x44E4)?;
+            page.stored(exe, 0x222E)?;
+            named(&mut page, exe, world, *player, (7, 59))?;
+        }
         Question::Retiring { player } | Question::Retired { player } => {
             panel(&mut page, *player)?;
             let retired = matches!(question, Question::Retired { .. });

@@ -339,6 +339,7 @@ impl Dialog {
             Question::Offer { .. }
                 | Question::Trial { .. }
                 | Question::KeepYouth { .. }
+                | Question::TenWeeks { .. }
                 | Question::Retiring { .. }
                 | Question::Retired { .. }
                 | Question::Contract { .. }
@@ -361,7 +362,10 @@ impl Dialog {
                 Key::Escape => escape,
                 _ => {
                     // [confirmed: F648 section 3] an ignored key draws the youth's box again on the panel's first page
-                    if matches!(self.asked.question, Question::KeepYouth { .. }) {
+                    if matches!(
+                        self.asked.question,
+                        Question::KeepYouth { .. } | Question::TenWeeks { .. }
+                    ) {
                         self.view = View::default();
                     }
                     None

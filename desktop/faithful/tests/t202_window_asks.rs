@@ -247,6 +247,7 @@ fn insert_turns_the_panel_and_the_box_stays() {
         offer(true),
         offer(false),
         Question::KeepYouth { player: 1 },
+        Question::TenWeeks { player: 1 },
         Question::Retiring { player: 1 },
         Question::Retired { player: 1 },
     ] {

@@ -54,7 +54,8 @@ def main():
     rows = []
     for player in (squad[0], squad[4], squad[9]):
         age = dump['players8'][8 * player + 1]
-        cases = [('offer', {}), ('offer, free', {}), ('youth', {}), ('keep', {}), ('retiring', {}), ('retired', {})]
+        cases = [('offer', {}), ('offer, free', {}), ('youth', {}), ('keep', {}), ('ten weeks', {}), ('retiring', {}),
+                 ('retired', {})]
         for box, _ in cases:
             regions = {name: bytearray(data) for name, data in dump.items()}
             patch = []
@@ -66,6 +67,10 @@ def main():
             if box.startswith('offer'):
                 change('players15', 15 * player + 0x0C, 0 if box == 'offer, free' else 20)
                 routine, words, frame, near = '06E8:36EA', [player, oracle.CALLER_FRAME], [(6, buyer)], True
+            elif box == 'ten weeks':
+                # `01EF:00E4`-`00FC`: the two stored screens of the notice, then the player
+                routine = '06E8:3082'
+                words = [oracle.DS_SEG, 0x44E4, oracle.DS_SEG, 0x222E, player]
             elif box == 'youth':
                 change('players8', 8 * player + 1, 17)
                 change('players15', 15 * player + 0x0C, 0)
