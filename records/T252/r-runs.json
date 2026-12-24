@@ -1,0 +1,102 @@
+{
+ "note": "Native values. 'not_blind': F672's table was seen before they were written. 'blind': given before the original ran them.",
+ "not_blind": [
+  {
+   "week": 8,
+   "script": "after-goal-sub-view-script.json + R at poll 20307",
+   "draws": 48067,
+   "image_sha256": "f89290272d4a743ca94b3f2c68018c485620b1e24339b6163f44ad0807ce2eb2"
+  },
+  {
+   "week": 8,
+   "script": "after-goal-sub-view-script.json + R at poll 60783",
+   "draws": 132014,
+   "image_sha256": "e8f56b7756428d7c845bf7d57b6c35dfbd840a5890641d03c94cf6046e41465f"
+  }
+ ],
+ "blind": {
+  "start": "shipped SAVE1.1-0",
+  "start_sha256": "6ef61bcf78af17a78cbbdc50b68839be169552464b4f2ee9eec5ea9b3740bc36",
+  "watch": 1,
+  "runs": [
+   {
+    "name": "control",
+    "r_at_polls": [],
+    "weeks": [
+     [
+      176134,
+      "f3aa2e4f076891fca47ca686664502a0f69ed79bdd67de0910bf0ed932225e29",
+      [
+       4,
+       1
+      ]
+     ],
+     [
+      187221,
+      "c0c3a6a336e4cc8c53f947fff6f4058a0fd3e37b3977fa9a1fc5863f154c4e7e",
+      [
+       1,
+       1
+      ]
+     ]
+    ]
+   },
+   {
+    "name": "a",
+    "r_at_polls": [
+     3000
+    ],
+    "weeks": [
+     [
+      27147,
+      "1f23fa5cbbecf6adffb74ff0a5d1260f4feaf995b7d353854b1cd0674187aaa6",
+      [
+       2,
+       2
+      ]
+     ],
+     [
+      180882,
+      "1747d0baf0ecd27167bdde4bc7e8e1d3d536380e5101ce3fac5f05d8f23cdb65",
+      [
+       1,
+       1
+      ]
+     ]
+    ]
+   },
+   {
+    "name": "b",
+    "r_at_polls": [
+     3000,
+     3500
+    ],
+    "same_as": "a"
+   },
+   {
+    "name": "c",
+    "r_at_polls": [
+     42000
+    ],
+    "weeks": [
+     [
+      97731,
+      "216fb576e59fdddc4f99894d9460e98259a5c3e64ccec991c1b7b17b08282398",
+      [
+       3,
+       1
+      ]
+     ],
+     [
+      182563,
+      "bd90b41fbc3989c71c11a447348f1532d4b2a98cf7791b794bdf356873fea5b4",
+      [
+       0,
+       3
+      ]
+     ]
+    ]
+   }
+  ]
+ }
+}

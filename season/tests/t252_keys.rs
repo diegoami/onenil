@@ -96,11 +96,9 @@ fn keys_that_change_nothing_change_nothing_and_unread_screens_stop_by_name() {
     assert_eq!((quiet.speed, quiet.view), (0, 0));
     assert_eq!(quiet.draws, none.draws);
     assert_eq!(quiet.ds, none.ds);
-    for key in [Key::R, Key::F10] {
-        let run = half(&[(1, key)]);
-        assert_eq!(run.result, Err(Unported("0AB9:7C3F")), "{key:?}");
-        assert_eq!(run.points.len(), 1, "{key:?}");
-    }
+    let run = half(&[(1, Key::F10)]);
+    assert_eq!(run.result, Err(Unported("0AB9:7C3F")));
+    assert_eq!(run.points.len(), 1);
 }
 
 fn originals() -> Option<PathBuf> {
@@ -704,4 +702,47 @@ fn a_refused_line_up_waits_for_the_human_before_kick_off() {
     let place = |p: usize| m.world.u16(Region::Clubs62, at + 2 * (p - 1));
     assert!(!picked.2[..11].contains(&place(10)), "{:?}", picked.2);
     assert!(picked.2[..11].contains(&place(16)), "{:?}", picked.2);
+}
+
+/// Week 1 watched with `script`'s keys, then the week after: each week's draws, `D074` and `D075` not being saved.
+fn two_weeks(dir: &Path, script: &'static [(usize, Key)]) -> (usize, usize) {
+    let save = std::fs::read(dir.join("SAVE1.1-0")).unwrap();
+    let league = League::load(dir.join("ENGL-95.DAT")).unwrap();
+    let exe = Arc::new(Exe::load(dir.join("1-0.EXE")).unwrap());
+    let mut m = Machine::load(exe, league, save).unwrap();
+    m.world.set_u8(Region::State, 0xF2, 1);
+    let mut rng = guest_rng();
+    rng.attach_trace();
+    let mut week = |keys_of_it: &'static [(usize, Key)]| {
+        let before = rng.draw_count();
+        keys(
+            move |point| {
+                keys_of_it
+                    .iter()
+                    .find(|k| point.poll.at == At::Play && k.0 == point.n)
+                    .map(|k| k.1)
+            },
+            || m.advance(&mut rng, &Inputs::default()),
+        )
+        .unwrap();
+        (rng.draw_count() - before) as usize
+    };
+    (week(script), week(&[]))
+}
+
+/// [confirmed: the listing `0AB9:DB68`; archaeology F672 §1 (the rest of the match is unwatched and draws far less;
+/// the next week is watched as before)] `R` stops watching; a second `R` changes nothing.
+#[test]
+fn r_leaves_the_watched_match_and_the_next_week_is_watched() {
+    let Some(root) = originals() else {
+        eprintln!("skipped: no One-Nil96 originals");
+        return;
+    };
+    let dir = root.join("One-Nil96");
+    let none = two_weeks(&dir, &[]);
+    let left = two_weeks(&dir, &[(2_000, Key::R)]);
+    assert_eq!(none.0, 176_134);
+    assert!(left.0 < 100_000, "{left:?}");
+    assert!(left.1 > 150_000, "watched again: {left:?}");
+    assert_eq!(two_weeks(&dir, &[(2_000, Key::R), (2_010, Key::R)]), left);
 }

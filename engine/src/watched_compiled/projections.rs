@@ -58,20 +58,14 @@ pub(super) fn neutral_watch_input(c: &mut Cpu) -> Result<(), String> {
     // [confirmed: F447, F634 §1, `7916`] the poll: a waiting key is read and acted on, else `DB68` when it is pending
     if let Some(key) = poll(c, At::Play)? {
         act(c, key)?;
-    } else if c.read(ds, 0xD1CC, 8)? != 0
-        && c.read(ds, 0xD074, 8)? == 0
-        && c.read(ds, 0xD0AE, 16)? != 0
-        && c.read(ds, 0xD0B9, 8)? == 0
-    {
-        if c.read(ds, 0xD0B8, 8)? == 0 {
-            c.write(ds, 0xD1CC, 8, 1)?;
-        } else {
-            c.write(ds, 0xD074, 8, 1)?;
-            c.write(ds, 0xD075, 8, 1)?;
-            c.write(ds, 0xD1CC, 8, 0)?;
-        }
+    } else if c.read(ds, 0xD1CC, 8)? != 0 {
+        stop_watching(c)?;
     }
     if c.read(ds, 0xD074, 8)? != 0 {
+        // [designed: T252] unwatched after `R` there is no tick to start the step limit again: each turn's poll does
+        if c.inner_sites {
+            c.reset_root_budget();
+        }
         c.presentation
             .push(serde_json::json!({"site":"0AB9:79E6","kind":"speaker_off"}));
     }
@@ -99,6 +93,35 @@ fn poll(c: &mut Cpu, at: At) -> Result<Option<Key>, String> {
         _ => &c.e.image[page..page + 4000],
     };
     Ok(source(poll, cells))
+}
+
+/// [confirmed: the listing `0AB9:DB68`-`DBC5`; F638 §5] `DB68`, the key `R` and each later poll while `DS:D1CC` is set:
+/// nothing once the match is unwatched, at time 0 or with `D0B9` set. With the clock stopped (`D0B8` 0) it says
+/// `HANG ON` once and sets `D1CC`; with it running `D074` = `D075` = 1, `D1CC` = 0 and the statistics are drawn.
+fn stop_watching(c: &mut Cpu) -> Result<(), String> {
+    let ds = c.r[11];
+    if c.read(ds, 0xD074, 8)? != 0 || c.read(ds, 0xD0AE, 16)? == 0 || c.read(ds, 0xD0B9, 8)? != 0 {
+        return Ok(());
+    }
+    if c.read(ds, 0xD0B8, 8)? == 0 {
+        return c.write(ds, 0xD1CC, 8, 1);
+    }
+    c.write(ds, 0xD074, 8, 1)?;
+    c.write(ds, 0xD075, 8, 1)?;
+    c.write(ds, 0xD1CC, 8, 0)?;
+    // `1998:045C(1, 0)`: shown only, so only where somebody looks
+    if c.keys.is_some() {
+        c.push(0)?;
+        c.push(1)?;
+        c.invoke(
+            super::action_graph::p_1998_045c,
+            true,
+            0x1998,
+            0x045C,
+            0xDBC4,
+        )?;
+    }
+    Ok(())
 }
 
 /// [confirmed: F447 item 3, F634 §2, the listing `793F`-`79CE`] What `78B7` does with a key.
@@ -161,7 +184,7 @@ fn act(c: &mut Cpu, key: Key) -> Result<(), String> {
             c.in_screen = false;
             screen?;
         }
-        Key::R => return Err("leaving the watched match (R) is not ported".into()),
+        Key::R => stop_watching(c)?,
         Key::F10 => return Err("F10 ends the program".into()),
         // read and ignored in play
         Key::T | Key::Home => {}
@@ -192,11 +215,12 @@ pub(super) fn restore_presentation_clock(c: &mut Cpu) -> Result<(), String> {
 // At7E2F the source caller restores its saved pitch before any watched tick.
 // E45E is after the final watched walk-off. Other callers remain unsupported.
 pub(super) fn statistics_display(c: &mut Cpu) -> Result<(), String> {
-    // [designed: T252] the team screen's own entry (`D89B`, `DBBF`), when the human drives that screen
+    // [designed: T252] the team screen's own entry (`D89B`), `DB68`'s (`DBBF`, the key `R`) and the unwatched match's
+    // (`DFFB`), when the human's keys drive the match
     let from_screen = c.keys.is_some()
         && matches!(
             c.call_chain().last().copied(),
-            Some((0x0AB9, 0xD8A0 | 0xDBC4))
+            Some((0x0AB9, 0xD8A0 | 0xDBC4 | 0xE000))
         );
     if !from_screen
         && !matches!(

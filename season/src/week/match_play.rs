@@ -117,10 +117,16 @@ pub fn end_and_play(
     fulltime::second_half(world, ds, rng, club, week, needs_decider)
 }
 
+/// Whether the match runs from the generated code: it is watched, or it started so (`R` sets `D074` in a watched match,
+/// and the driver goes on polling with it set).
+pub fn whole(world: &GuestWorld, ds: &[u8]) -> bool {
+    ds[0xD074] == 0 || world.u8(Region::State, 0xF2) != 0
+}
+
 /// `0AB9:7C3F` (F364): the match driver, to the half's end. The watched form (`DS:D074` clear, Watch match on) runs
 /// from the engine's generated code (`generated`); the short form is the ports here.
 pub fn drive(world: &mut GuestWorld, ds: &mut [u8], rng: &mut GameRng) -> Result<(), Unported> {
-    if ds[0xD074] == 0 {
+    if whole(world, ds) {
         return generated::run(world, ds, rng, Entry::Half);
     }
     ds[0xD0BA] = 0;
