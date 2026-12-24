@@ -5,7 +5,7 @@ use onenil_campaign::{
     guest::{GuestWorld, Region},
 };
 use onenil_season::menu::{
-    self, bid, job, player, settings, squad, squad::Release, staff, watch, youth,
+    self, bid, job, player, scout, settings, squad, squad::Release, staff, watch, youth,
 };
 use onenil_season::week::{blank_world, finance::diff_tables};
 use std::sync::Arc;
@@ -318,4 +318,25 @@ fn a_bid_is_gated_by_the_full_squad_the_chairman_and_a_small_club() {
         w.set_u16(Region::State, 0x28 + 0x30 + 2 * (s - 1), 120 + s as u16);
     }
     assert_eq!(bid::gate(&w, pid), Ok(Some(bid::Gate::Full)));
+}
+
+#[test]
+fn the_scout_needs_a_scout_and_a_first_flag_left_off_sets_another() {
+    // made-up pair steps (`DS:A338`): odd cells step -2, even cells +2
+    let mut w = world().with_exe(Arc::new(Exe::synthetic(&[(0xA338, &[0xFE, 2])])));
+    assert!(!scout::open(&mut w), "no scout");
+    w.set_u16(Region::Clubs62, at(0x2E), 5);
+    assert!(scout::open(&mut w));
+    let k = |w: &GuestWorld, cell: usize| w.u8(Region::State, 0x83 + 37 + cell - 1);
+    scout::toggle(&mut w, 30).unwrap();
+    assert_eq!((k(&w, 30), k(&w, 32)), (1, 0), "the first flag on: no rule");
+    scout::toggle(&mut w, 30).unwrap();
+    assert_eq!(
+        (k(&w, 30), k(&w, 32)),
+        (0, 1),
+        "off: the stepped cell is set"
+    );
+    scout::toggle(&mut w, 1).unwrap();
+    scout::toggle(&mut w, 1).unwrap();
+    assert_eq!(k(&w, 1), 0, "other flags have no rule");
 }

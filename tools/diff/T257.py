@@ -10,7 +10,7 @@ state's values (the rules of each are checked elsewhere); the draw `232A:076D` i
 table is synthetic (`diff_tables`): no original byte is read.
 
 A payload is integers: kind (0 release, 1 staff, 2 squad visit, 3 a squad action, 4 a team tactic, 5 the staff list, 6 the contract screen, 7 the youth hire: `1B55:5E79` with its screen `5A60`, then `0AB9:95D1`,
-8 the job application `0006:01D0` with `01EF:38C0`, `368A`, `23B9`, `27E1`; the squad rebuild `68EB` (T198) stubbed, 9 the watch mark `1B55:4119`, 10 the configuration box `0006:10BF`, argument the row, 11 the bid `01EF:0D49` with `0B1F` and `07CC`, the contract screen `C0A3` stubbed; `player count keys seed`), the manager, his or her club, the other manager's club,
+8 the job application `0006:01D0` with `01EF:38C0`, `368A`, `23B9`, `27E1`; the squad rebuild `68EB` (T198) stubbed, 9 the watch mark `1B55:4119`, 10 the configuration box `0006:10BF`, argument the row, 11 the bid `01EF:0D49` with `0B1F` and `07CC`, the contract screen `C0A3` stubbed; `player count keys seed`, 12 the scout's walk `01EF:13BD`; `table-order*176 country count (player country)*count`, answered `count checksum`; 13 the conditions screen `01EF:1569`, argument the cell), the manager, his or her club, the other manager's club,
 a count of patches and that many `region offset value` (the blocks of `season/src/menu/mod.rs`'s `diff`), then the
 kind's arguments: `row facility`; `member own_rank their_rank window*5 seed`; nothing; `action a b` (0 exchange rows a and
 b; 1 reposition, b up; 2 club position; 3 sell; 4 off the market, b the facility; 5 own tactic, b the panel's row); `row`; or `kind base`, answered `8 count checksum`; or `player step leave seed`; or `line period seed` (answered with the initials' checksum too).
@@ -328,10 +328,51 @@ def bid_state(rng):
     return [11, m, club, other, *patches(entries), pid, len(keys), *keys, rng.randrange(65536)]
 
 
+PRICES = (0, 1_000, 10_000, 50_000, 200_000, 1_000_000, 5_000_000, 10_000_000, 100_000_000, 0x10050102)
+
+
+def scout_state(rng):
+    m, club = rng.choice([1, 2]), rng.randrange(1, 177)
+    other = rng.choice([0] + [c for c in range(1, 177) if c != club] * 1)
+    clubs = rng.sample([c for c in range(1, 177) if c not in (club, other)], 4)
+    ids = rng.sample(range(1, 3920), 100)
+    entries = word(CLUBS, 62 * (club - 1) + 0x2E, rng.choice([0] + [5] * 8))
+    listed = ids[:80]
+    for n, c in enumerate(clubs):
+        entries.append((CLUBS, 62 * (c - 1) + 0x37, rng.randrange(16)))
+        for k in range(20):
+            entries += word(CLUBS, 62 * (c - 1) + 2 * k, rng.choice([0, listed[20 * n + k]] + [listed[20 * n + k]] * 5))
+    for k in range(20):
+        # the other manager's own list
+        entries += word(STATE, 0x28 * (3 - m) + 0x30 + 2 * k, rng.choice([0, ids[80 + k]]))
+    for i in ids:
+        entries += [(P8, 8 * i, rng.choice(clubs + [club])), (P8, 8 * i + 1, rng.randrange(14, 40)),
+                    (P8, 8 * i + 2, rng.randrange(17, 34)), (P8, 8 * i + 3, rng.randrange(256)),
+                    (P8, 8 * i + 4, rng.randrange(4, 256)), (P8, 8 * i + 5, rng.randrange(20)),
+                    (P8, 8 * i + 7, rng.randrange(14)), (P15, 15 * i + 6, rng.choice([0, 16, 17, 200])),
+                    (P15, 15 * i + 7, rng.choice([0, 8, 9, 100, 200])), (P15, 15 * i + 8, rng.choice([0, 1, 1]))]
+        entries += word(P15, 15 * i + 2, rng.randrange(600))
+    often = rng.choice([.6, .85, 1])
+    entries += [(STATE, 0x83 + 37 * m + k, int(rng.random() < often)) for k in range(37)]
+    order = [club] * 176
+    for c, at in zip(clubs, rng.sample(range(176), 4)):
+        order[at] = c
+    game = 9
+    abroad = [x for i in ids for x in (i, rng.choice([9, 9, 3]))]
+    return [12, m, club, other, *patches(entries), *order, game, len(ids), *abroad]
+
+
+def flag_state(rng):
+    m, club = rng.choice([1, 2]), rng.randrange(1, 177)
+    entries = word(CLUBS, 62 * (club - 1) + 0x2E, rng.choice([0, 5, 5, 5]))
+    entries += [(STATE, 0x83 + 37 * m + k, rng.choice([0, 1])) for k in range(37)]
+    return [13, m, club, 0, *patches(entries), rng.choice([c for c in range(1, 38) if c != 29])]
+
+
 def states(n, seed):
     rng = random.Random(seed)
     makers = (release_state, staff_state, visit_state, action_state, action_state, action_state, team_state, list_state, contract_state, contract_state,
-              youth_state, youth_state, job_state, job_state, watch_state, settings_state, bid_state, bid_state)
+              youth_state, youth_state, job_state, job_state, watch_state, settings_state, bid_state, bid_state, scout_state, flag_state)
     return [" ".join(map(str, makers[i % len(makers)](rng))) for i in range(n)]
 
 
@@ -551,6 +592,35 @@ class Machine:
                 return f"3 {self.signed} {self.seed}"
             # refused by the chairman (`3875` asks) or by the club
             return f"{1 if len(self.asked) > 2 and self.asked[2] else 2} {self.seed}"
+        elif kind in (12, 13):
+            uc.mem_write(ds + 0x1E4, bytes([18, 21, 24, 27, 30, 33, 255, 0]))
+            uc.mem_write(ds + 0x1EC, b"".join(v.to_bytes(4, "little") for v in PRICES))
+            uc.mem_write(ds + 0xA338, bytes([2, 0xFE]))
+            if kind == 13:
+                cell = rest[0]
+                # key 7 steps the cursor by one (`DS:014B`, made up) from the DONE cell to the cell
+                uc.mem_write(ds + 0x14B, bytes(c % 37 + 1 for c in range(38)))
+                self.keys = [(7, None)] * ((cell - 29) % 37) + [(RETURN, None), (ESCAPE, None)]
+                self.call(0x01EF, 0x1569, [], far=True)
+                return f"{fnv(bytes(uc.mem_read(SEGMENTS[STATE] * 16, 247)))}"
+            order, (game, n), abroad = rest[:176], rest[176:178], rest[178:]
+            uc.mem_write(ds + 0xD7D6, bytes(order))
+            uc.mem_write(ds + 0xDCD8, bytes([game]))
+            uc.mem_write(ds + 0xD7AE, (0).to_bytes(2, "little") + (0x7D00).to_bytes(2, "little"))
+            uc.mem_write(0x7D000, bytes(3921))
+            for i in range(0, 2 * n, 2):
+                uc.mem_write(0x7D000 + abroad[i], bytes([abroad[i + 1]]))
+            uc.mem_write(ds + 0x1274, bytes(((level * 5) % 11 - 5) & 255 for level in range(16)))
+            uc.mem_write(ds + 0x1284, bytes([27, 30]))
+            for code in range(257):
+                uc.mem_write(ds + 0x9828 + 2 * code, min(19000, code + code * code // 7).to_bytes(2, "little"))
+            # the walk's frame is its caller's: the own club at `[bp - 4]`
+            uc.mem_write(self.ss * 16 + 0x2000 - 4, club.to_bytes(2, "little"))
+            uc.mem_write(ds + 0xD686, b"\0\0")
+            if int.from_bytes(uc.mem_read(clubs * 16 + 62 * (club - 1) + 0x2E, 2), "little"):
+                self.call(0x01EF, 0x13BD, [0x2000], far=False)
+            count = int.from_bytes(uc.mem_read(ds + 0xD686, 2), "little")
+            return f"{count} {fnv(bytes(uc.mem_read(ds + 0xD1DC, 2 * count)))}"
         elif kind == 8:
             target, self.yes, self.seed = rest
             self.ranks = None

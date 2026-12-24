@@ -3,6 +3,7 @@
 pub mod bid;
 pub mod job;
 pub mod player;
+pub mod scout;
 pub mod settings;
 pub mod squad;
 pub mod staff;
@@ -64,6 +65,26 @@ pub fn diff(input: &str) -> Option<String> {
         })
         .collect();
     let mut spans: Vec<(usize, &[u8])> = spans.iter().map(|(at, b)| (*at, b.as_slice())).collect();
+    // the scout's tables, made up here and in `tools/diff/T257.py` alike: the age bands, the price rows (their last long
+    // shares its bytes with the other manager's numbers) and the pair's steps
+    spans.push((0x1E4, &[18, 21, 24, 27, 30, 33, 255, 0]));
+    let prices: Vec<u8> = [
+        0i32,
+        1_000,
+        10_000,
+        50_000,
+        200_000,
+        1_000_000,
+        5_000_000,
+        10_000_000,
+        100_000_000,
+        0x1005_0102,
+    ]
+    .iter()
+    .flat_map(|v| v.to_le_bytes())
+    .collect();
+    spans.push((0x1EC, &prices));
+    spans.push((0xA338, &[2, 0xFE]));
     // the staff pool's windows (`DS:0272`), for the job's replacement draw
     let windows: Vec<u8> = [1u16, 201, 401, 601, 801]
         .iter()
@@ -304,6 +325,33 @@ pub fn diff(input: &str) -> Option<String> {
                 bid::Bid::Refused => format!("2 {seed}"),
                 _ => format!("3 {offered} {seed}"),
             });
+        }
+        // the scout's walk: the table order (`DS:D7D5`), the countries, then the list
+        12 => {
+            for place in 0..176 {
+                w.set_u8(Region::TableOrder, place, next()? as u8);
+            }
+            w.set_u8(Region::HeaderByte, 0, next()? as u8);
+            for _ in 0..next()? {
+                let id = next()? as usize;
+                w.set_nationality(id, next()? as u8);
+            }
+            let t = crate::transfers::diff_tables();
+            let words = (0..257u32)
+                .map(|i| (i + i * i / 7).min(19_000) as u16)
+                .collect();
+            let t = crate::transfers::Tables { words, ..t };
+            let list = scout::search(&w, &t).ok()?.unwrap_or_default();
+            let bytes: Vec<u8> = list.iter().flat_map(|id| id.to_le_bytes()).collect();
+            return Some(format!("{} {}", list.len(), fnv(&bytes)));
+        }
+        // the conditions screen: Return on the cell
+        13 => {
+            let cell = next()? as usize;
+            if scout::open(&mut w) {
+                scout::toggle(&mut w, cell).ok()?;
+            }
+            return Some(fnv(w.region(Region::State)).to_string());
         }
         _ => return None,
     };
