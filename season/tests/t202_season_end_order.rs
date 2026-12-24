@@ -1,8 +1,9 @@
 //! [confirmed: the listing `01EF:4E75`-`4EAD`] In week 58 the seasonal file is asked for and saved before the board's look
 //! at the managers (`29CE`), so it holds the game as it stood then.
 //!
-//! The start is declared, not a game's own: the shipped save with its week set to 57 and the manager's expectation set so
-//! that the board dismisses him. No run of the original covers it.
+//! The first start is declared, not a game's own: the shipped save with its week set to 57 and the manager's expectation
+//! set so that the board dismisses the manager; no run of the original covers it. The second is a game's own week 58, and
+//! the original has run it both ways.
 use onenil_campaign::guest::{GuestWorld, Region};
 use onenil_campaign::world::League;
 use onenil_season::machine::Machine;
@@ -55,8 +56,9 @@ fn the_seasonal_file_holds_the_game_before_the_board() {
 
 /// [confirmed: archaeology `runs/T619/season/call-02-r0001.json`] A game's own week 58 in which the board dismisses the
 /// manager. With N the week is the original's (10,733 draws, image `8a08d8fb`). With Y the seasonal file holds the game
-/// from before the dismissal; the original's run answered N, so that half rests on the listing. The start is the player's
-/// own file (`oracle/T619/`, rule 14), and the test is skipped without it.
+/// from before the dismissal. A second run of the original answered Y: the question at draw 126, the same week, and a
+/// seasonal file of 194,426 bytes equal to the engine's, whose digest was committed before it was read. The start is the
+/// player's own file (`oracle/T619/`, rule 14), and the test is skipped without it.
 #[test]
 fn a_games_own_week_58_saves_the_file_before_the_dismissal() {
     let Some(root) = originals() else {
@@ -89,6 +91,11 @@ fn a_games_own_week_58_saves_the_file_before_the_dismissal() {
         assert_eq!(m.world.u8(Region::HumanClubs, 0), 0, "dismissed");
         assert_eq!(report.seasonal.is_some(), !answers.is_empty());
         if let Some(file) = report.seasonal {
+            assert_eq!(file.len(), 194_426);
+            assert_eq!(
+                digest(&file),
+                "7a72fc1575a3ff42d5b0533cc3ee1c514304687d363d182cac44f8f2d4307c58"
+            );
             let file = GuestWorld::load(file, league.clone()).unwrap();
             assert_eq!(file.u8(Region::HumanClubs, 0), club, "before the board");
         }
