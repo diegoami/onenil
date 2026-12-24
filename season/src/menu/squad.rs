@@ -45,12 +45,27 @@ pub enum Release {
     Released(i32),
 }
 
-pub(super) fn player(world: &GuestWorld, club: u8, row: usize) -> usize {
-    if !(1..=WORDS).contains(&row) {
-        return 0;
+/// [confirmed: F462 items 1 and 3; archaeology T689] the squad screen shows the club's squad or the manager's own twenty
+/// words, and every key acts on either by the same rules: the row `OWN + k` is the own list's row `k`.
+pub const OWN: usize = 100;
+
+/// Where the word of a row stands.
+pub(super) fn slot(world: &GuestWorld, club: u8, row: usize) -> Option<(Region, usize)> {
+    match row {
+        1..=WORDS => Some((
+            Region::Clubs62,
+            CLUB * (usize::from(club) - 1) + 2 * (row - 1),
+        )),
+        _ if (OWN + 1..=OWN + WORDS).contains(&row) => {
+            let (m, _) = turn(world)?;
+            Some((Region::State, 0x28 * m + 0x30 + 2 * (row - OWN - 1)))
+        }
+        _ => None,
     }
-    let at = CLUB * (usize::from(club) - 1) + 2 * (row - 1);
-    usize::from(world.u16(Region::Clubs62, at))
+}
+
+pub(super) fn player(world: &GuestWorld, club: u8, row: usize) -> usize {
+    slot(world, club, row).map_or(0, |(region, at)| usize::from(world.u16(region, at)))
 }
 
 /// [confirmed: F377 items 1-2, F207 item 7] what releasing the player in `row` (1 to 20) of the club's squad would cost.
@@ -114,7 +129,10 @@ pub(super) fn release_with(
         world.set_u8(Region::Players15, 15 * id + k, 0);
     }
     let base = CLUB * (usize::from(club) - 1);
-    world.set_u16(Region::Clubs62, base + 2 * (row - 1), 0);
+    let Some((region, at)) = slot(world, club, row) else {
+        return Release::Nobody;
+    };
+    world.set_u16(region, at, 0);
     let count = world.u8(Region::Clubs62, base + COUNT).wrapping_sub(1);
     world.set_u8(Region::Clubs62, base + COUNT, count);
     Release::Released(cost)

@@ -11,6 +11,7 @@ pub mod editor;
 pub mod match_view;
 pub mod new_game;
 pub mod original_screen;
+pub mod market_screen;
 pub mod player_panel;
 pub mod player_screen;
 pub mod other_teams;
