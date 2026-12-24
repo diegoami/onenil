@@ -1048,10 +1048,7 @@ impl Controller {
         if self.screen == Screen::Watched {
             use crate::watched::Shown;
             // [designed: T253] a match being played takes the original's keys; End, which it does not read, asks for the
-            // result. Left and Right set the window's speed too. At half time's statistics `T` opens the team screen.
-            if key == Key::T && self.watched.as_mut().is_some_and(|w| w.open_at_half_time()) {
-                return;
-            }
+            // result. Left and Right set the window's speed too.
             if let Some(shown) = self.watched.as_mut().filter(|w| w.is_live()) {
                 if shown.shown == Shown::Play {
                     let waits = shown.waits().is_some();

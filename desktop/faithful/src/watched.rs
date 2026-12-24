@@ -511,8 +511,6 @@ struct Fed {
     free: bool,
     /// The half time's screen was passed.
     half: bool,
-    /// The team screen was asked for at half time.
-    open: bool,
     /// The week's match is watched; without it only the screens before a match wait.
     watching: bool,
     /// The team screen before a match is shown.
@@ -547,7 +545,6 @@ impl Default for Feed {
                 want: AHEAD,
                 free: false,
                 half: false,
-                open: false,
                 watching: true,
                 before: true,
                 keys: VecDeque::new(),
@@ -580,7 +577,7 @@ impl Feed {
     pub fn take(&self, moment: Moment) {
         let mut fed = self.state();
         if matches!(moment, Moment::Start(_)) {
-            (fed.want, fed.free, fed.half, fed.open) = (AHEAD, false, false, false);
+            (fed.want, fed.free, fed.half) = (AHEAD, false, false);
         }
         fed.recorder.take(moment);
     }
@@ -615,9 +612,8 @@ impl Feed {
                 while !fed.half && !fed.free {
                     fed = self.moved.wait(fed).unwrap_or_else(PoisonError::into_inner);
                 }
-                // [confirmed: F636 §3] `F9`, which the screen's menu ignores, opens the team screen. [designed] It is opened
-                // only when asked for: opened and left unasked it has not yet the original's image (docs/season/T253.md)
-                (fed.open && !fed.free).then_some(Key::F9)
+                // [confirmed: F636 §3] the original shows the team screen at half time; `F9`, which its menu ignores, opens it
+                (!fed.free).then_some(Key::F9)
             }
             At::Screen | At::Order | At::Notice => {
                 fed.waits = Some((at, page.unwrap_or_default()));
@@ -750,17 +746,6 @@ impl Playback {
     pub fn waits(&self) -> Option<(At, Vec<u8>, usize)> {
         let waits = self.live_feed()?.waits()?;
         (self.shown == Shown::Play && self.at >= self.last()).then_some(waits)
-    }
-    /// [designed: T253] At half time's statistics: go on by way of the team screen.
-    pub fn open_at_half_time(&mut self) -> bool {
-        let half = matches!(self.shown, Shown::Statistics(n) if Some(n) != self.full_time());
-        match self.live_feed().filter(|_| half) {
-            Some(feed) => {
-                feed.let_on(|fed| fed.open = true);
-                self.leave()
-            }
-            None => false,
-        }
     }
     pub fn press(&self, key: Key) {
         if let Some(feed) = self.live_feed() {

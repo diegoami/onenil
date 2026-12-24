@@ -129,8 +129,8 @@ fn play(script: &str, weeks: usize) -> Option<String> {
     app.key(Key::Enter);
     let (mut held, mut seen) = (false, 0);
     let (mut team, mut order, mut notice) = (0u64, 0u64, 0u64);
-    // half time counts as a wait of the team screen whether or not it is opened; its key, when the script has one
-    let (mut at_half, mut opening): (bool, Option<String>) = (false, None);
+    // the script counts half time as one wait of the team screen, whose key opens it: what its first screen is given
+    let (mut at_half, mut opening): (bool, Option<Option<String>>) = (false, None);
     let end = Instant::now() + Duration::from_secs(90);
     while app.week_playing() || app.controller.screen != Screen::Main {
         app.update();
@@ -182,7 +182,7 @@ fn play(script: &str, weeks: usize) -> Option<String> {
                 At::PreMatch => unreachable!("answered at once"),
                 At::Screen | At::Interval => {
                     assert_eq!(page.len(), 4000, "a screen with no page");
-                    opening.take().or_else(|| {
+                    opening.take().unwrap_or_else(|| {
                         team += 1;
                         script.take(|e| e["screen"] == "team" && number(&e["n"]) == team)
                     })
@@ -207,15 +207,13 @@ fn play(script: &str, weeks: usize) -> Option<String> {
             at_half = true;
             team += 1;
             let number = |v: &Value| v.as_u64().unwrap_or(u64::MAX);
-            opening = script
-                .lock()
-                .unwrap()
-                .take(|e| e["screen"] == "team" && number(&e["n"]) == team);
-            app.key(if opening.is_some() {
-                Key::T
-            } else {
-                Key::Enter
-            });
+            opening = Some(
+                script
+                    .lock()
+                    .unwrap()
+                    .take(|e| e["screen"] == "team" && number(&e["n"]) == team),
+            );
+            app.key(Key::Enter);
         } else if shown.shown != Shown::Play {
             app.key(Key::Enter);
         } else if !app.week_playing() && shown.ended() {
