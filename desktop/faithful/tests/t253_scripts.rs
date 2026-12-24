@@ -155,7 +155,8 @@ fn play_with(
     let mut result: std::collections::VecDeque<Key> = result.iter().copied().collect();
     let mut at_result = false;
     // [confirmed: F672 §1] after `R` the result screen is not entered
-    let stopped = more.iter().any(|p| p.1 == "R");
+    // (a shoot-out after it is watched again, F694: its result screen is entered)
+    let stopped = more.iter().any(|p| p.1 == "R") && weeks != 40;
     let (mut held, mut seen) = (false, 0);
     let (mut team, mut order, mut notice) = (0u64, 0u64, 0u64);
     // the script counts half time as one wait of the team screen, whose key opens it: what its first screen is given
@@ -448,4 +449,22 @@ fn a_sale_asked_at_the_screen_before_the_match_is_answered_from_the_window() {
     ])
     .unwrap();
     assert_ne!(listed, left, "a sale accepted lists the player");
+}
+
+/// [confirmed: archaeology T694; F672 §1] `R` in extra time: the rest is not watched, but the shoot-out is again, and the
+/// human's kick order is asked for before it: the window shows it and takes the script's keys.
+#[test]
+fn a_shoot_out_after_r_in_extra_time_is_watched_in_the_window() {
+    let Some(image) = play_with(
+        "order-and-own-tactic-script.json",
+        40,
+        false,
+        &[],
+        &[(serde_json::json!({ "poll": 87_306 }), "R")],
+        &[],
+    ) else {
+        eprintln!("skipped: no originals (ONENIL_ORIGINALS or .cache)");
+        return;
+    };
+    assert_eq!(&image[..8], "4074a863");
 }
