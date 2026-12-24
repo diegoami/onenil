@@ -69,8 +69,8 @@ pub fn refused(world: &GuestWorld) -> Option<Youth> {
 
 /// [confirmed: F491; `0AB9:95D1`] `H`, the screen's line `line` (0 to 13) chosen and then the trial period (1 to 4, written
 /// to the player's contract byte `+0xC`): a new player on trial in the first free place of the manager's own list, else the
-/// club's. A club abroad is not ported: the original writes the player's nationality into the
-/// league's data, which the port holds read-only.
+/// club's. [confirmed: F668] at a club abroad the youth takes the club's country in memory only
+/// ([`GuestWorld::set_nationality`]): a load brings the league file's byte back, and with it another price for him.
 pub fn hire(
     world: &mut GuestWorld,
     rng: &mut GameRng,
@@ -88,11 +88,7 @@ pub fn hire(
         return Ok(Youth::Nothing);
     }
     let country = world.league_region(LeagueRegion::ClubBlockA)[usize::from(club) - 1];
-    if country != world.u8(Region::HeaderByte, 0) {
-        return Err(Unported(
-            "1B55:5E79 (a club abroad writes the league's nationality)",
-        ));
-    }
+    let abroad = country != world.u8(Region::HeaderByte, 0);
     let mut p = Players::new(world, rng)?;
     // [confirmed: F491 item 2, `5B3C`] the trialists' block
     let mut id = 0xDC0u16.wrapping_add(p.draw(0x190, "1B55:5B43"));
@@ -141,6 +137,10 @@ pub fn hire(
             }
             break d as u8;
         };
+    }
+    if abroad {
+        // [confirmed: F668, `1B55:1B8E`] in memory only: it is no block of the save
+        p.world.set_nationality(usize::from(id), country);
     }
     let class = p.name_class("1B55:5E6B");
     p.world.set_u8(Region::Initials, usize::from(id), class);

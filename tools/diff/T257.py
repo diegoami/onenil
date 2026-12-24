@@ -237,7 +237,9 @@ def youth_state(rng):
     entries += word(CLUBS, 62 * (club - 1) + 0x2E, chairman) + [(STAFF, 4 * chairman + 2, rng.randrange(1, 256))]
     entries += [(CLUBS, 62 * (club - 1) + 0x32, rng.randrange(21)), (CLUBS, 62 * (club - 1) + 0x33, rng.randrange(1, 177)),
                 (CLUBS, 62 * (club - 1) + 0x37, rng.randrange(8))]
-    return [7, m, club, other, *patches(entries), rng.randrange(14), rng.randrange(1, 5), rng.randrange(65536)]
+    # the game's country: 0 is the clubs' own here (every club's byte is 0), 9 makes the club one abroad
+    return [7, m, club, other, *patches(entries), rng.choice([0, 0, 9]), rng.randrange(14), rng.randrange(1, 5),
+            rng.randrange(65536)]
 
 
 def job_state(rng):
@@ -474,10 +476,13 @@ class Machine:
             clubs_now = [uc.mem_read(ds + 0xDCBA + k, 1)[0] for k in range(2)]
             return " ".join(map(str, [outcome, *sums, *clubs_now, self.seed]))
         elif kind == 7:
-            line, period, self.seed = rest
+            game, line, period, self.seed = rest
+            uc.mem_write(ds + 0xDCD8, bytes([game]))
+            uc.mem_write(ds + 0xD7AE, (0).to_bytes(2, "little") + (0x7D00).to_bytes(2, "little"))
+            uc.mem_write(0x7D000, bytes(3921))
             for at, length, step, modulus, plus in SPANS:
                 uc.mem_write(ds + at, bytes(((i * step + i // 7) % modulus + plus) & 255 for i in range(length)))
-            # the club's country and the game's are both 0: a club of the game's own country
+            # every club's country is 0
             uc.mem_write(ds + 0xD7B6, (0).to_bytes(2, "little") + (0x7800).to_bytes(2, "little"))
             uc.mem_write(0x78000, bytes(256))
             uc.mem_write(ds + 0x12E0, bytes([line + 1]))
@@ -494,7 +499,7 @@ class Machine:
             else:
                 outcome = 22 if self.asked[0] else 20
             sums = [fnv(bytes(uc.mem_read(segment * 16, size))) for (_, size), segment in zip(BLOCKS, SEGMENTS)]
-            return " ".join(map(str, [outcome, *sums, self.seed]))
+            return " ".join(map(str, [outcome, *sums, self.seed, fnv(bytes(uc.mem_read(0x7D000, 3921)))]))
         elif kind == 6:
             pid, step, leave, self.seed = rest
             for code in range(256):

@@ -6,7 +6,7 @@ pub mod squad;
 pub mod staff;
 pub mod youth;
 
-use onenil_campaign::guest::{GuestWorld, Region};
+use onenil_campaign::guest::{GuestWorld, LeagueRegion, Region};
 
 /// The manager whose turn it is (`game[4]`, 1 or 2) and his or her club; `None` without a club, when the original's rows
 /// that need one do nothing (F623).
@@ -194,11 +194,12 @@ pub fn diff(input: &str) -> Option<String> {
                 player::Contract::Unsigned => 11,
             }
         }
-        // the youth hire: the screen's line, the trial period, the seed
+        // the youth hire: the game's country, the screen's line, the trial period, the seed
         7 => {
+            let game = next()? as u8;
             let (line, period) = (next()? as u8, next()? as u8);
             rng.set_seed(w.image_mut(), next()? as u16);
-            w.set_u8(Region::HeaderByte, 0, 0);
+            w.set_u8(Region::HeaderByte, 0, game);
             let t = youth::Tables::from_world(&w)?;
             let outcome = match youth::hire(&mut w, &mut rng, &t, line, period).ok()? {
                 youth::Youth::Nothing => 20,
@@ -212,7 +213,8 @@ pub fn diff(input: &str) -> Option<String> {
                 .map(|&r| fnv(w.region(r)).to_string())
                 .collect();
             let seed = rng.seed(w.image());
-            return Some(format!("{outcome} {} {seed}", sums.join(" ")));
+            let nationality = fnv(w.league_region(LeagueRegion::PlayerBlockB));
+            return Some(format!("{outcome} {} {seed} {nationality}", sums.join(" ")));
         }
         // the job application: the club, the answer, the seed
         8 => {

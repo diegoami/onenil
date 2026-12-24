@@ -110,6 +110,11 @@ impl League {
         &self.data
     }
 
+    /// One byte of the file's image in memory; the file itself is never written.
+    pub(crate) fn set_byte(&mut self, at: usize, value: u8) {
+        self.data[at] = value;
+    }
+
     pub fn sha256(&self) -> String {
         sha256(&self.data)
     }
