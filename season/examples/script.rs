@@ -76,6 +76,8 @@ impl Run {
                 let k = self.team_waits;
                 self.take(|at| at["screen"] == "team" && number(&at["n"]) == k)
             }
+            // the scripts' matches start as a week without a script starts them
+            At::PreMatch => None,
             At::Order => {
                 self.order_waits += 1;
                 let k = self.order_waits;

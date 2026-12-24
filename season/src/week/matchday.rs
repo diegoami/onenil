@@ -232,7 +232,18 @@ pub fn play_week(
     for i in 0..list.len() {
         let f = fixture(i, world);
         if unplayed(world, f.club, week) && flagged(world, f.club, f.opponent) {
-            repair_human_teams(world, &f)?;
+            // [confirmed: the listing `E2FE`-`E300`: the team screen before kick-off] a human who opens it picks the
+            // team there; else the headless week's repair (O8)
+            let humans = [
+                world.u8(Region::HumanClubs, 0),
+                world.u8(Region::HumanClubs, 1),
+            ];
+            let human = [f.club, f.opponent]
+                .iter()
+                .any(|&c| c != 0 && humans.contains(&c));
+            if !(human && crate::watch::asks_before_match()) {
+                repair_human_teams(world, &f)?;
+            }
             gate = hooks.prepare(world, &f, true)?;
             hooks.shown_match(world, rng, &f)?;
             hooks.result(world, rng, &f)?;

@@ -172,7 +172,7 @@ fn screened(dir: &Path, open: usize, screen: &[Key]) -> Screened {
             if point.poll.at == At::Screen {
                 queue.lock().unwrap().pop_front()
             } else {
-                (point.n == open).then_some(Key::Esc)
+                (point.poll.at == At::Play && point.n == open).then_some(Key::Esc)
             }
         },
         || m.advance(&mut rng, &Inputs::default()),
@@ -266,7 +266,7 @@ fn substitution(dir: &Path, answer: Option<Key>, swap: &[Key]) -> (usize, Vec<u1
                 *n += 1;
                 answer.filter(|_| *n == 1)
             }
-            At::Order | At::Interval => None,
+            At::Order | At::Interval | At::PreMatch => None,
         },
         || m.advance(&mut rng, &Inputs::default()),
     )
@@ -565,4 +565,108 @@ fn a_screen_wait_hands_over_the_page_the_player_sees() {
         (page_digest(menu), page_digest(squad)),
         ("77c58bdc68bf2202".into(), "7807b1cd579f9aea".into())
     );
+}
+
+/// Week 1 with `before` asked before kick-off and `screen`'s keys at its waits: the result, the draws, the image and the
+/// club's squad words. `unfit` declares the player at that place injured before the week.
+fn before_the_match(
+    dir: &Path,
+    watched: u8,
+    unfit: Option<usize>,
+    before: Option<Key>,
+    screen: &[Key],
+) -> (usize, Vec<u8>, Vec<u16>, usize) {
+    let save = std::fs::read(dir.join("SAVE1.1-0")).unwrap();
+    let league = League::load(dir.join("ENGL-95.DAT")).unwrap();
+    let exe = Arc::new(Exe::load(dir.join("1-0.EXE")).unwrap());
+    let mut m = Machine::load(exe, league, save).unwrap();
+    m.world.set_u8(Region::State, 0xF2, watched);
+    let at = 62 * (usize::from(m.world.u8(Region::HumanClubs, 0)) - 1);
+    if let Some(place) = unfit {
+        let id = usize::from(m.world.u16(Region::Clubs62, at + 2 * (place - 1)));
+        m.world.set_u8(Region::Players15, 15 * id + 8, 0);
+    }
+    let mut rng = guest_rng();
+    rng.attach_trace();
+    let left = Arc::new(Mutex::new(screen.iter().copied().collect::<VecDeque<_>>()));
+    let queue = left.clone();
+    keys(
+        move |point| match point.poll.at {
+            At::PreMatch => before,
+            At::Screen => queue.lock().unwrap().pop_front(),
+            _ => None,
+        },
+        || m.advance(&mut rng, &Inputs::default()),
+    )
+    .unwrap();
+    let squad = (0..20)
+        .map(|k| m.world.u16(Region::Clubs62, at + 2 * k))
+        .collect();
+    let unused = left.lock().unwrap().len();
+    (
+        rng.take_trace().unwrap().len(),
+        m.world.to_save_bytes(),
+        squad,
+        unused,
+    )
+}
+
+/// [confirmed: the listing `E2FE`-`E300` (`D5D6(1)` before kick-off), `D29E`] Opened and left by `PLAY GAME`, the week is
+/// the week without it, watched or not.
+#[test]
+fn the_team_screen_before_kick_off_left_alone_changes_nothing() {
+    let Some(root) = originals() else {
+        eprintln!("skipped: no One-Nil96 originals");
+        return;
+    };
+    let dir = root.join("One-Nil96");
+    for (watched, draws) in [(0, 23_006), (1, 176_134)] {
+        let none = before_the_match(&dir, watched, None, None, &[]);
+        assert_eq!(none.0, draws);
+        let opened = before_the_match(&dir, watched, None, Some(Key::F9), &[Key::Return]);
+        let differ: Vec<usize> = (0..none.1.len())
+            .filter(|&i| none.1[i] != opened.1[i])
+            .collect();
+        eprintln!(
+            "watched {watched}: draws {} {}, {} bytes differ {:?}",
+            none.0,
+            opened.0,
+            differ.len(),
+            &differ[..differ.len().min(40)]
+        );
+        assert_eq!(opened.3, 0, "the screen was asked");
+        assert!(
+            (opened.0, &opened.1) == (none.0, &none.1),
+            "watched {watched}"
+        );
+    }
+}
+
+/// [confirmed: the listing `D29E`: an ineligible player in the eleven is refused] A human who opens the screen is not
+/// repaired for: `PLAY GAME` is refused until they take the injured player out.
+#[test]
+fn a_refused_line_up_waits_for_the_human_before_kick_off() {
+    let Some(root) = originals() else {
+        eprintln!("skipped: no One-Nil96 originals");
+        return;
+    };
+    let dir = root.join("One-Nil96");
+    use Key::{Down, Esc, Return, Space, F9};
+    // the screen sorts the eleven, so the injured man of place 10 stands in place 11. PLAY GAME is refused and the
+    // screen stands; then Space, ten Downs to place 11, Return, five to place 16, Return, out and PLAY GAME
+    let mut screen = vec![Return, Space];
+    screen.extend([Down; 10]);
+    screen.extend([Return]);
+    screen.extend([Down; 5]);
+    screen.extend([Return, Esc, Return]);
+    let picked = before_the_match(&dir, 0, Some(10), Some(F9), &screen);
+    assert_eq!(picked.3, 0, "every key asked for");
+    let shipped = std::fs::read(dir.join("SAVE1.1-0")).unwrap();
+    let league = League::load(dir.join("ENGL-95.DAT")).unwrap();
+    let exe = Arc::new(Exe::load(dir.join("1-0.EXE")).unwrap());
+    let m = Machine::load(exe, league, shipped).unwrap();
+    let at = 62 * (usize::from(m.world.u8(Region::HumanClubs, 0)) - 1);
+    let place = |p: usize| m.world.u16(Region::Clubs62, at + 2 * (p - 1));
+    assert!(!picked.2[..11].contains(&place(10)), "{:?}", picked.2);
+    assert!(picked.2[..11].contains(&place(16)), "{:?}", picked.2);
 }
