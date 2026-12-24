@@ -98,7 +98,7 @@ pub fn second_half(
     // [confirmed: F327 item 3] a drawn leg: extra time, then the shoot-out
     if ds[0x0D2A] != 0 && decider(world, club, week)? {
         // with `D074` set the halves are the short form's driver, the ports; the watched form runs from the generated code
-        if ds[0xD074] == 0 {
+        if crate::week::match_play::whole(world, ds) {
             generated::run(world, ds, rng, Entry::ExtraFirst)?;
             generated::run(world, ds, rng, Entry::ExtraSecond)?;
         } else {

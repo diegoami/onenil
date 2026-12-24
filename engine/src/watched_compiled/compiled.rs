@@ -576,7 +576,9 @@ impl Cpu {
             self.see_marks();
         }
         if self.watch_trace.is_some() {
-            if matches!(self.pc, (0x0AB9, 0x7C67) | (0x0AB9, 0x7A02))
+            // the capture-bound replay only: the season machine's match goes on unwatched after `R`
+            if !self.inner_sites
+                && matches!(self.pc, (0x0AB9, 0x7C67) | (0x0AB9, 0x7A02))
                 && self.read(self.r[11], 0xD074, 8)? != 0
             {
                 return Err("watched match requested unsupported quick fallback".into());
