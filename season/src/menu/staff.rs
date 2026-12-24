@@ -18,7 +18,8 @@ pub enum Staff {
 
 /// [confirmed: F471 item 3, `01EF:2EFA`] the browser's list of one kind of staff (`DS:027F`: 1 assistants, 2 physios,
 /// 3 scouts): the clubs' own, the club ranked first (byte `+0x33`) first, then the free entries of the kind's group in
-/// order. It is built again after every hire and sack. `None` without the player's `1-0.EXE`.
+/// order. [confirmed: F523 item 4] the screen builds it when it opens and when the role changes, **not** after a hire or a
+/// sack: the rows keep their members, so the window keeps its copy. `None` without the player's `1-0.EXE`.
 pub fn list(world: &GuestWorld, kind: usize) -> Option<Vec<u16>> {
     let windows = awards::Tables::from_world(world)?.windows;
     Some(list_with(world, kind, windows.get(kind)?.wrapping_sub(1)))
