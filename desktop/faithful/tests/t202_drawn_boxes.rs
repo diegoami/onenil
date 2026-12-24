@@ -1,0 +1,106 @@
+//! [designed:T202] The week's boxes beside the player's panel against the original's own routines
+//! (`tools/t202_boxes_record.py`, `records/T202/boxes-r0001.json`): every cell of the screen, both pages of the panel.
+use onenil_campaign::{
+    exe::Exe,
+    guest::{GuestWorld, Region},
+    world::World,
+};
+use onenil_desktop::{
+    original_screen::Page,
+    player_panel::View,
+    week_boxes::{self, Held},
+};
+use onenil_season::ask::Question;
+use sha2::{Digest, Sha256};
+use std::sync::Arc;
+
+fn shipped() -> Option<(Arc<Exe>, GuestWorld)> {
+    let path = Exe::find_cached()?;
+    let folder = path.parent()?;
+    let world = World::load(folder.join("SAVE1.1-0"), folder.join("ENGL-95.DAT")).ok()?;
+    let exe = Arc::new(Exe::load(&path).ok()?);
+    let guest = GuestWorld::load(world.save_bytes().to_vec(), world.league.clone())
+        .ok()?
+        .with_exe(exe.clone());
+    Some((exe, guest))
+}
+
+fn digest(page: &Page) -> String {
+    let cells: Vec<u8> = page.0.iter().flat_map(|c| [c.0, c.1]).collect();
+    Sha256::digest(cells)[..8]
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+#[test]
+fn every_recorded_box_is_drawn_as_the_original_draws_it() {
+    let Some((exe, world)) = shipped() else {
+        eprintln!("skipped: no originals (.cache)");
+        return;
+    };
+    let record: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../records/T202/boxes-r0001.json"
+        ))
+        .unwrap(),
+    )
+    .unwrap();
+    let mut differ = Vec::new();
+    for case in record["cases"].as_array().unwrap() {
+        let mut world = world.clone();
+        for patch in case["patch"].as_array().unwrap() {
+            let region = match patch[0].as_str().unwrap() {
+                "players8" => Region::Players8,
+                "players15" => Region::Players15,
+                other => panic!("{other}"),
+            };
+            world.set_u8(
+                region,
+                patch[1].as_u64().unwrap() as usize,
+                patch[2].as_u64().unwrap() as u8,
+            );
+        }
+        let player = case["player"].as_u64().unwrap() as u16;
+        let kind = case["box"].as_str().unwrap();
+        let question = match kind {
+            "offer" | "offer, free" => Question::Offer {
+                player,
+                buyer: case["buyer"].as_u64().unwrap() as u8,
+                amount: case["amount"].as_i64().unwrap() as i32,
+                contract: kind == "offer",
+            },
+            "youth" => Question::Trial {
+                player,
+                offered: world.u8(Region::Players8, 8 * usize::from(player) + 4),
+                demanded: 0,
+            },
+            "keep" => Question::KeepYouth { player },
+            "retiring" => Question::Retiring { player },
+            "retired" => Question::Retired { player },
+            other => panic!("{other}"),
+        };
+        let wage = match question {
+            Question::Trial { offered, .. } => offered,
+            _ => 0,
+        };
+        for (view, expected) in [View::Details, View::Skills]
+            .into_iter()
+            .zip(case["screens"].as_array().unwrap())
+        {
+            let held = Held {
+                view,
+                offer: None,
+                field: 1,
+                wage,
+                refused: false,
+            };
+            let page = week_boxes::draw(&exe, &world, &question, &held).unwrap();
+            if digest(&page) != expected.as_str().unwrap() {
+                differ.push(format!("{kind} {player} {view:?}"));
+            }
+        }
+    }
+    assert!(differ.is_empty(), "{}: {differ:?}", differ.len());
+}

@@ -2,15 +2,18 @@
 //! The week waits on its own thread (`onenil_season::ask`) until the reply comes; a window that goes away leaves it the
 //! headless reply.
 //!
-//! [designed] The boxes are written as plain lines for now; the original's stored boxes and the player's panel are not
-//! drawn yet. The keys are the original's [confirmed: F625, F648, F624, F582].
+//! With the player's files the boxes are drawn as the original draws them, where that is read; without them, and for the
+//! others, they are plain lines. The keys are the original's [confirmed: F625, F648, F624, F582].
 use crate::controller::Key;
 use crate::original_screen::Page;
+use crate::player_panel::View;
+use crate::week_boxes;
 use onenil_campaign::exe::Exe;
 use onenil_campaign::guest::{GuestWorld, Region};
 use onenil_season::ask::{Question, Reply};
 use onenil_season::week::human_contracts::Offer;
 use std::sync::mpsc::{Receiver, Sender};
+use std::sync::Arc;
 
 /// A question with the words its box says.
 #[derive(Debug, Clone)]
@@ -19,6 +22,8 @@ pub struct Asked {
     pub lines: Vec<String>,
     /// The box as the original draws it, for those drawn so far.
     pub page: Option<Page>,
+    /// The player's files and the game as asked: the boxes beside the panel are drawn from them, anew after each key.
+    pub source: Option<(Arc<Exe>, Arc<GuestWorld>)>,
 }
 
 /// The names of a question, as the game holds them when it is asked.
@@ -106,6 +111,7 @@ pub fn asked(question: &Question, world: &GuestWorld) -> Asked {
         question: question.clone(),
         lines,
         page: None,
+        source: None,
     }
 }
 
@@ -158,7 +164,12 @@ pub fn page(exe: &Exe, question: &Question, world: &GuestWorld) -> Option<Page> 
                 .collect();
             let mut page = Page::default();
             let initial = world.u8(Region::Initials, id);
-            crate::cashflow::draw(&mut page, exe, crate::cashflow::Row::Finished, (initial, &name))?;
+            crate::cashflow::draw(
+                &mut page,
+                exe,
+                crate::cashflow::Row::Finished,
+                (initial, &name),
+            )?;
             Some(page)
         }
         _ => None,
@@ -192,6 +203,10 @@ pub struct Dialog {
     offer: Option<Offer>,
     /// A youth's wage code as the arrows leave it.
     wage: u8,
+    /// Which page the player's panel shows.
+    view: View,
+    /// The wage was refused: its message waits for a key.
+    refused: bool,
     /// [confirmed: `DS:0CB2`] the signing fee's steps for the keys 5 to 12.
     steps: [i16; 8],
 }
@@ -248,6 +263,8 @@ impl Dialog {
             field: 1,
             offer,
             wage,
+            view: View::default(),
+            refused: false,
             steps,
         }
     }
@@ -258,10 +275,28 @@ impl Dialog {
             (Question::Trial { player: a, .. }, Question::Trial { player: b, .. }) => a == b,
             _ => false,
         };
-        if same && self.asked.lines.len() == 2 {
-            self.asked.lines.push("Not enough : hit any key".into());
+        if same {
+            self.refused = true;
+            if self.asked.lines.len() == 2 {
+                self.asked.lines.push("Not enough : hit any key".into());
+            }
         }
         same
+    }
+
+    /// The box as the original draws it, as the keys have left it.
+    pub fn page(&self) -> Option<Page> {
+        let drawn = self.asked.source.as_ref().and_then(|(exe, world)| {
+            let held = week_boxes::Held {
+                view: self.view,
+                offer: self.offer.as_ref(),
+                field: self.field,
+                wage: self.wage,
+                refused: self.refused,
+            };
+            week_boxes::draw(exe, world, &self.asked.question, &held)
+        });
+        drawn.or_else(|| self.asked.page.clone())
     }
 
     /// The contract screen's offer as the keys leave it, and the field in hand (1 to 5).
@@ -293,11 +328,30 @@ impl Dialog {
         let yes = Some(Reply::Key(b'y'));
         let no = Some(Reply::Key(b'n'));
         let escape = Some(Reply::Key(0x1B));
+        // [confirmed: F648 section 2] "hit any key": the key only takes the message away
+        if std::mem::take(&mut self.refused) {
+            self.asked.lines.truncate(2);
+            return None;
+        }
+        // [confirmed: F648, F624] `INS` turns the panel of a box that stands beside it; the box stays
+        let beside = matches!(
+            self.asked.question,
+            Question::Offer { .. }
+                | Question::Trial { .. }
+                | Question::KeepYouth { .. }
+                | Question::Retiring { .. }
+                | Question::Retired { .. }
+                | Question::Contract { .. }
+        );
+        if beside && key == Key::Insert {
+            self.view = self.view.other();
+            return None;
+        }
         match &self.asked.question {
             // [confirmed: F648 §1] without a contract every key sells; Insert only turns the panel
             Question::Offer {
                 contract: false, ..
-            } => (key != Key::Insert).then_some(Reply::Key(b'\r')),
+            } => Some(Reply::Key(b'\r')),
             Question::Offer { .. }
             | Question::TenWeeks { .. }
             | Question::KeepYouth { .. }
@@ -305,7 +359,13 @@ impl Dialog {
                 Key::Y => yes,
                 Key::N => no,
                 Key::Escape => escape,
-                _ => None,
+                _ => {
+                    // [confirmed: F648 section 3] an ignored key draws the youth's box again on the panel's first page
+                    if matches!(self.asked.question, Question::KeepYouth { .. }) {
+                        self.view = View::default();
+                    }
+                    None
+                }
             },
             // [confirmed: F625] only Y and N
             Question::Job { .. } => match key {
