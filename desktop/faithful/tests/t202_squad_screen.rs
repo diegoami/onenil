@@ -91,11 +91,13 @@ fn looking_at_the_squad_writes_what_the_original_writes() {
     std::fs::remove_dir_all(dir).unwrap();
 }
 
-/// The recorded visits' keys (the original's codes): 32 space, 6 down, 2 Return, 1 Escape, letters as typed.
+/// The recorded visits' keys (the original's codes): 32 space, 5 up, 6 down, 9 Home, 2 Return, 1 Escape, letters as typed.
 fn key(code: u8) -> Key {
     match code {
         32 => Key::Space,
+        5 => Key::Up,
         6 => Key::Down,
+        9 => Key::Home,
         2 => Key::Enter,
         1 => Key::Escape,
         other => Key::Char(char::from(other)),
@@ -161,6 +163,84 @@ fn the_recorded_visits_give_the_originals_images() {
         let got = digest(&app);
         if got != want || app.controller.screen != Screen::Main {
             wrong.push(format!("{name}: {got} {:?}", app.controller.screen));
+        }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// `runs/T657/contract-r0001.json` and `runs/T662/terms-r0001.json`: the new-contract screen's recorded visits.
+#[test]
+fn the_contract_screens_visits_give_the_originals_images() {
+    let at = |rest: &[u8]| keys(14, &[&[b'N'], rest].concat());
+    let repeat = |code: u8, n: usize| std::iter::repeat_n(code, n);
+    let low = |down: usize| -> Vec<u8> {
+        [
+            vec![5, 5, 5, 2],
+            repeat(6, down).collect(),
+            vec![2, 2, 2, 2, 32],
+        ]
+        .concat()
+    };
+    let visits: Vec<(&str, Vec<u8>, &str)> = vec![
+        ("contract-look", at(&[1, 1]), "bfd97e494de02df3"),
+        (
+            "contract-15",
+            at(&[2, 2, 2, 2, 2, 32, 1, 1]),
+            "60b71349b363dff1",
+        ),
+        (
+            "contract-more",
+            at(&[
+                vec![2],
+                repeat(5, 10).collect(),
+                vec![2, 2],
+                repeat(9, 5).collect(),
+                vec![2, 2, 32, 1, 1],
+            ]
+            .concat()),
+            "a410eab81edb6c6a",
+        ),
+        (
+            "contract-low-once",
+            at(&[low(30), vec![1, 1]].concat()),
+            "bfd97e494de02df3",
+        ),
+        (
+            "contract-low-ends",
+            at(&[low(30), vec![2, 2, 2, 2, 2, 32, 2, 2, 2, 2, 2, 32, 2, 1]].concat()),
+            "bfd97e494de02df3",
+        ),
+        (
+            "contract-no-internationals",
+            at(&[2, 2, 5, 2, 2, 2, 32, 1, 1]),
+            "bfd97e494de02df3",
+        ),
+    ];
+    let mut wrong = Vec::new();
+    for (name, keys, want) in visits {
+        let Some((mut app, dir)) = shipped(name) else {
+            eprintln!("skipped: no originals");
+            return;
+        };
+        for code in keys {
+            app.key(key(code));
+            if app.controller.screen == Screen::Squad {
+                assert!(app
+                    .controller
+                    .squad_screen
+                    .as_ref()
+                    .unwrap()
+                    .page()
+                    .is_some());
+            }
+        }
+        let got = digest(&app);
+        if got != want || app.controller.screen != Screen::Main {
+            wrong.push(format!(
+                "{name}: {got} {:?} {}",
+                app.controller.screen, app.controller.message
+            ));
         }
         std::fs::remove_dir_all(dir).unwrap();
     }
