@@ -28,6 +28,7 @@ pub mod software;
 pub mod timeline;
 pub mod watched;
 pub mod week;
+pub mod week_boxes;
 pub mod worker;
 pub mod youth_screen;
 

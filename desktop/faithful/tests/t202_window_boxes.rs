@@ -99,6 +99,12 @@ fn week(app: &mut Application, keys: impl Fn(&Question) -> Option<Vec<Key>>) -> 
                     _ => Key::Escape,
                 }]
             });
+            // every box but week 58's question is drawn from the player's files
+            assert!(
+                app.controller.asked.as_ref().unwrap().page().is_some()
+                    || question == Question::SaveSeason,
+                "{question:?}"
+            );
             asked.push(question);
             for key in answer {
                 app.key(key);

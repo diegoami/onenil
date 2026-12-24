@@ -1745,8 +1745,8 @@ impl Renderer {
             Screen::Asked => {
                 self.rect(0, 0, 80, 25, GROUND);
                 if let Some(dialog) = c.asked.as_ref() {
-                    match (dialog.asked.page.as_ref(), c.original.as_ref()) {
-                        (Some(page), Some(original)) => self.page(page, &original.colours),
+                    match (dialog.page(), c.original.as_ref()) {
+                        (Some(page), Some(original)) => self.page(&page, &original.colours),
                         _ => {
                             for (row, line) in dialog.lines().iter().enumerate() {
                                 self.text(4, 8 + row, line, TEXT, GROUND, 74);

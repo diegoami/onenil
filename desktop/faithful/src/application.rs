@@ -655,6 +655,9 @@ impl Application {
                 asked.page = exe
                     .as_ref()
                     .and_then(|exe| crate::asking::page(exe, question, world));
+                asked.source = exe
+                    .clone()
+                    .map(|exe| (exe, std::sync::Arc::new(world.clone())));
                 match question_tx.send(asked) {
                     Ok(()) => reply_rx.recv().unwrap_or_else(|_| question.headless()),
                     Err(_) => question.headless(),
