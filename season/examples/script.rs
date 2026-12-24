@@ -41,8 +41,11 @@ struct Run {
     goals: usize,
     last_goals: u8,
     team_waits: u64,
+    /// The halves' starts asked so far: after the first, the screens are extra time's.
+    intervals: u64,
     order_waits: u64,
     notices: u64,
+    results: u64,
 }
 
 impl Run {
@@ -72,12 +75,18 @@ impl Run {
             }
             At::Screen | At::Interval => {
                 // the interval's opening key is its screen's first wait: count it once
+                self.intervals += u64::from(p.poll.at == At::Interval);
                 self.team_waits += 1;
                 let k = self.team_waits;
                 self.take(|at| at["screen"] == "team" && number(&at["n"]) == k)
             }
             // the scripts' matches start as a week without a script starts them
             At::PreMatch => None,
+            At::Result => {
+                self.results += 1;
+                let k = self.results;
+                self.take(|at| at.get("result").is_some_and(|v| number(v) == k))
+            }
             At::Order => {
                 self.order_waits += 1;
                 let k = self.order_waits;
@@ -95,8 +104,9 @@ impl Run {
                 key, p.n, p.poll.tick, p.poll.remaining, p.poll.at
             ));
         }
-        // the team screen waits for a key: with no entry it is left as before the match
-        key.or_else(|| (p.poll.at == At::Screen).then_some(Key::Return))
+        // the team screen waits for a key: with no entry it is left as before the match; extra time's screens walk to
+        // PLAY GAME by themselves
+        key.or_else(|| (p.poll.at == At::Screen && self.intervals < 2).then_some(Key::Return))
     }
 }
 

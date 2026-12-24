@@ -637,6 +637,35 @@ pub(super) fn continue_menu_key(c: &mut Cpu) -> Result<(), String> {
     {
         return screen_key(c);
     }
+    // [confirmed: the listing `7EA4`, `7ECF`: each half of extra time opens `D5D6(1)`] the human's too, asked as at half
+    // time; a wait they leave unanswered walks to `PLAY GAME` as without a source (O10)
+    if c.keys.is_some() && (chain.contains(&(0x0AB9, 0x7EA7)) || chain.contains(&(0x0AB9, 0x7ED2)))
+    {
+        let ds = c.r[11];
+        if c.extra_screen.is_none() {
+            let key = poll(c, At::Interval)?;
+            c.extra_screen = Some(key.is_some());
+            // the key that opened it is the screen's first: left in the program's queue for the wait below
+            if let Some(key) = key {
+                c.write(ds, 0xDE90, 16, key.code())?;
+                c.write(ds, 0xDE8E, 16, 1)?;
+            }
+        }
+        if c.extra_screen == Some(true) {
+            if c.read(ds, 0xDE8E, 16)? != 0 {
+                return screen_key(c);
+            }
+            match poll(c, At::Screen)? {
+                Some(key) => {
+                    c.write(ds, 0xDE90, 16, key.code())?;
+                    c.write(ds, 0xDE8E, 16, 1)?;
+                    c.reset_root_budget();
+                    return screen_key(c);
+                }
+                None => c.extra_screen = Some(false),
+            }
+        }
+    }
     let halftime = chain.ends_with(&[(0x0AB9, 0xD81C), (0x232A, 0x0FA6), (0x232A, 0x09A3)]);
     let players = chain.ends_with(&[(0x0AB9, 0xCE3D), (0x232A, 0x09A3)]);
     let final_screen = chain.ends_with(&[(0x0AB9, 0xE1C4), (0x232A, 0x09A3)])

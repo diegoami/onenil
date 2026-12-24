@@ -57,6 +57,8 @@ pub(super) struct Cpu {
     pub keys: Option<Keys>,
     /// [designed: T252] The team screen was opened from a key point and reads its keys from `keys`.
     pub in_screen: bool,
+    /// [designed: T252] Whether the human opened this half of extra time's team screen; `None` before it is asked.
+    pub extra_screen: Option<bool>,
     /// The slot whose turn is running, and the officials as last told: the observer's own, read by nothing else.
     turn: Option<u8>,
     officials: Option<([[u8; 7]; 3], [u8; 7])>,
@@ -107,6 +109,7 @@ impl Cpu {
             observer: None,
             keys: None,
             in_screen: false,
+            extra_screen: None,
             turn: None,
             officials: None,
             stack: vec![0; 65540],
