@@ -261,7 +261,10 @@ def team_screen(session, week, said):
         exchange(session, *PICKS[week])
     pressed(session, 'Escape')
     s = pressed(session, 'Return')
-    assert s['screen'] != 'TeamScreen', f'week {week}: the eleven is still refused after the repair: {said}'
+    # the screen may stand again for what follows (extra time, another match): only the refusal is a failure
+    if s['screen'] == 'TeamScreen':
+        line = ''.join(chr(c) for c in s['team'][2 * 80 * 24::2] if 32 <= c < 127).strip()
+        assert 'hit any key' not in line, f'week {week}: the eleven is still refused after the repair: {line}'
     return s
 
 
