@@ -191,7 +191,8 @@ def pressed(session, name):
     """A key at the team screen or a wait of the match: until the next wait, or the screen is left."""
     before = session.state().get('wait')
     session.key(name)
-    return session.wait(lambda s: s['screen'] != 'TeamScreen' or s.get('wait') != before, 'the next wait')
+    # no wait is told while the key is on its way: only a new one is the answer
+    return session.wait(lambda s: s['screen'] != 'TeamScreen' or s.get('wait') not in (None, before), 'the next wait')
 
 
 def cell(page, row, column):
