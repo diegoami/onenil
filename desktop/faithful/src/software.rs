@@ -5,9 +5,13 @@ use std::{
     path::PathBuf,
     sync::{Arc, Mutex},
 };
-struct Input(Arc<Mutex<Vec<NativeKey>>>);
+struct Input(Arc<Mutex<Vec<NativeKey>>>, Arc<Mutex<String>>);
 impl InputCallback for Input {
-    fn add_char(&mut self, _: u32) {}
+    fn add_char(&mut self, c: u32) {
+        if let Some(c) = char::from_u32(c) {
+            self.1.lock().unwrap().push(c);
+        }
+    }
     fn set_key_state(&mut self, key: NativeKey, pressed: bool) {
         if pressed {
             self.0.lock().unwrap().push(key);
@@ -42,12 +46,21 @@ pub fn run(
     .map_err(|e| e.to_string())?;
     window.set_target_fps(60);
     let input = Arc::new(Mutex::new(Vec::new()));
-    window.set_input_callback(Box::new(Input(input.clone())));
+    let typed_chars = Arc::new(Mutex::new(String::new()));
+    window.set_input_callback(Box::new(Input(input.clone(), typed_chars.clone())));
     let mut last_observation = Vec::new();
     let mut last_visual = Vec::new();
     let mut scaled = Vec::new();
     let mut last_size = (0, 0);
     while window.is_open() && !app.controller.close_requested {
+        // [designed:T209] read before the keys: the key that opens a name's prompt is not typed into it
+        let typing = app.controller.typing();
+        let chars = std::mem::take(&mut *typed_chars.lock().unwrap());
+        if typing {
+            for c in chars.chars().filter(|c| !c.is_control()) {
+                app.key(Key::Char(c));
+            }
+        }
         for key in std::mem::take(&mut *input.lock().unwrap()) {
             let mapped = match key {
                 NativeKey::Up => Some(Key::Up),
@@ -63,6 +76,7 @@ pub fn run(
                 NativeKey::Space => Some(Key::Space),
                 NativeKey::Insert => Some(Key::Insert),
                 NativeKey::Delete => Some(Key::Delete),
+                NativeKey::Backspace => Some(Key::Backspace),
                 NativeKey::F7 => Some(Key::F7),
                 NativeKey::F9 => Some(Key::F9),
                 NativeKey::F10 => Some(Key::F10),
@@ -75,7 +89,22 @@ pub fn run(
                 NativeKey::E => Some(Key::Exhibition),
                 _ => None,
             };
-            if let Some(key) = mapped {
+            // a typed name takes its characters from `add_char`
+            let typed = typing
+                && matches!(
+                    mapped,
+                    Some(
+                        Key::Space
+                            | Key::Y
+                            | Key::N
+                            | Key::L
+                            | Key::F
+                            | Key::U
+                            | Key::C
+                            | Key::Exhibition
+                    )
+                );
+            if let Some(key) = mapped.filter(|_| !typed) {
                 app.key(key);
             }
         }
