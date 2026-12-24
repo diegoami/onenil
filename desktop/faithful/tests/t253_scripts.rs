@@ -69,8 +69,8 @@ impl Drop for Folder {
     }
 }
 
-/// The image of the shipped game after `weeks` weeks with Watch match off, with Watch match on again, as a save.
-fn start(root: &Path, weeks: usize) -> Vec<u8> {
+/// The image of the shipped game after `weeks` weeks with Watch match as given, then with it on, as a save.
+fn start(root: &Path, weeks: usize, watch: u8) -> Vec<u8> {
     let dir = root.join("One-Nil96");
     let mut machine = Machine::load(
         Arc::new(Exe::load(dir.join("1-0.EXE")).unwrap()),
@@ -78,7 +78,7 @@ fn start(root: &Path, weeks: usize) -> Vec<u8> {
         std::fs::read(dir.join("SAVE1.1-0")).unwrap(),
     )
     .unwrap();
-    machine.world.set_u8(Region::State, 0xF2, 0);
+    machine.world.set_u8(Region::State, 0xF2, watch);
     let mut rng = guest_rng();
     for _ in 0..weeks {
         machine.advance(&mut rng, &Inputs::default()).unwrap();
@@ -88,15 +88,19 @@ fn start(root: &Path, weeks: usize) -> Vec<u8> {
     machine.world.to_save_bytes()
 }
 
-fn play(script: &str, weeks: usize, before: &[Key]) -> Option<String> {
+/// The week after `weeks` weeks, with `script`'s keys in the match and `before`'s at the screen before it; `watched`
+/// when the weeks before were watched too.
+fn play(script: &str, weeks: usize, watched: bool, before: &[Key]) -> Option<String> {
     let root = std::env::var_os("ONENIL_ORIGINALS")
         .map(PathBuf::from)
         .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.cache"));
     Exe::find_cached()?;
     std::fs::metadata(root.join("One-Nil96/SAVE1.1-0")).ok()?;
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../records/T252");
-    let entries: Value =
-        serde_json::from_slice(&std::fs::read(path.join(script)).unwrap()).unwrap();
+    let entries: Value = match script {
+        "" => Value::Array(Vec::new()),
+        name => serde_json::from_slice(&std::fs::read(path.join(name)).unwrap()).unwrap(),
+    };
     let script = Arc::new(Mutex::new(Script {
         left: entries
             .as_array()
@@ -113,7 +117,7 @@ fn play(script: &str, weeks: usize, before: &[Key]) -> Option<String> {
     )));
     std::fs::create_dir_all(&folder.0).unwrap();
     let save = folder.0.join("SAVE1.1-0");
-    std::fs::write(&save, start(&root, weeks)).unwrap();
+    std::fs::write(&save, start(&root, weeks, u8::from(watched))).unwrap();
     std::fs::copy(
         root.join("One-Nil96/ENGL-95.DAT"),
         folder.0.join("ENGL-95.DAT"),
@@ -235,7 +239,7 @@ fn play(script: &str, weeks: usize, before: &[Key]) -> Option<String> {
 
 #[test]
 fn a_tactic_after_a_goal_a_substitution_and_a_view_from_the_windows_keys() {
-    let Some(image) = play("after-goal-sub-view-script.json", 7, &[]) else {
+    let Some(image) = play("after-goal-sub-view-script.json", 7, false, &[]) else {
         eprintln!("skipped: no originals (ONENIL_ORIGINALS or .cache)");
         return;
     };
@@ -247,7 +251,7 @@ fn a_tactic_after_a_goal_a_substitution_and_a_view_from_the_windows_keys() {
 
 #[test]
 fn a_half_time_tactic_and_a_kick_order_from_the_windows_keys() {
-    let Some(image) = play("order-and-own-tactic-script.json", 40, &[]) else {
+    let Some(image) = play("order-and-own-tactic-script.json", 40, false, &[]) else {
         eprintln!("skipped: no originals (ONENIL_ORIGINALS or .cache)");
         return;
     };
@@ -266,12 +270,35 @@ fn a_refused_eleven_put_right_at_the_screen_before_the_match() {
     let mut keys = vec![Key::Enter, Key::Space];
     keys.extend([Key::Down; 10]);
     keys.extend([Key::Enter, Key::Down, Key::Enter, Key::Escape]);
-    let Some(image) = play("order-and-own-tactic-script.json", 40, &keys) else {
+    let Some(image) = play("order-and-own-tactic-script.json", 40, false, &keys) else {
         eprintln!("skipped: no originals (ONENIL_ORIGINALS or .cache)");
         return;
     };
     assert_eq!(
         image,
         "a1a849c96a88ea5ae006123da4235715c3eeff2d3d13009caf9a4623f5ca8fe1"
+    );
+}
+
+/// [designed: owner O15; `records/T210/career-r0003.jsonl`] Week 26 of the watched career, where the eleven O8 leaves has
+/// no goalkeeper: the screen before the match is given the repair and then the declared pick as keys.
+#[test]
+fn the_declared_pick_of_week_26_given_as_keys() {
+    // Players; Flowers, at the eleventh row, for the first on the bench
+    let mut keys = vec![Key::Space];
+    keys.extend([Key::Down; 10]);
+    keys.extend([Key::Enter, Key::Down, Key::Enter]);
+    // the pick: Berg, at the fifth row, for Mimms, at the eighteenth; back, then PLAY GAME
+    keys.extend([Key::Up; 7]);
+    keys.push(Key::Enter);
+    keys.extend([Key::Down; 13]);
+    keys.extend([Key::Enter, Key::Escape]);
+    let Some(image) = play("", 25, true, &keys) else {
+        eprintln!("skipped: no originals (ONENIL_ORIGINALS or .cache)");
+        return;
+    };
+    assert_eq!(
+        image,
+        "2ecdfe1a63ab3465f0619c59e7e1754b168512bb0c8715b37269c3d59cc5c83f"
     );
 }
