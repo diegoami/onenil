@@ -4,7 +4,7 @@
 listings (its T629 harness, nothing stubbed), on the regions of the player's own save and league file, which
 `desktop/faithful/tests/t202_panel.rs` dumps (`ONENIL_T202_DUMP=<dir>`). The record holds each case's patches and the
 digest of the cells of the columns 1 to 54, rows 1 to 24 (code and attribute), and of the whole screen of one player
-(`0AB9:C4CD`) with the bar on a declared item: no original byte.
+(`0AB9:C4CD`) with the bar on a declared item, and of the youth hire's two boxes: no original byte.
 
     python3 tools/t202_panel_record.py --arch <archaeology checkout> --dump <dir> records/T202/panel-r0001.json
 """
@@ -100,10 +100,33 @@ def main():
         digests.append(hashlib.sha256(screen[:4000]).hexdigest()[:16])
         rows.append({'player': player, 'patch': patch, 'details': digests[0], 'skills': digests[1],
                      'item': item, 'screen': digests[2]})
+    # the youth hire's boxes: the positions (`1B55:5A60`, its check of the squad off) at each cursor, and the trial's
+    # length (`0AB9:95D1`, near) beside the panel of a player at each of its four
+    DOWN = 6
+    boxes = []
+    ds = bytearray(base)
+    ds[0x12E0] = 1
+    patches = [(seg * 16, bytes(regions_of[name])) for name, (_, seg) in REGIONS.items() for regions_of in [dump]]
+    patches += [(BACK[1] * 16, bytes(4000)), (0x5D00 * 16, bytes(4000))]
+    done = machine.run('1B55:5A60', [0], bytes(ds), blank, [DOWN] * 13, patches=patches)
+    for item, shot in enumerate(done['shots'][:14], 1):
+        boxes.append({'box': 'positions', 'item': item, 'screen': hashlib.sha256(shot['screen'][:4000]).hexdigest()[:16]})
+    player = rows[1]['player']
+    ds = bytearray(base)
+    ds[0x0BE8], ds[0x9A2A] = 1, 0
+    ds[0xD684:0xD686] = player.to_bytes(2, 'little')
+    done = machine.run('0AB9:95D1', [], bytes(ds), blank, [DOWN] * 3, patches=patches, near=True)
+    for item, shot in enumerate(done['shots'][:4], 1):
+        boxes.append({'box': 'length', 'item': item, 'player': player,
+                      'screen': hashlib.sha256(shot['screen'][:4000]).hexdigest()[:16]})
+    if len(boxes) != 18:
+        sys.exit(f'{len(boxes)} boxes captured, not 18')
     commit = subprocess.check_output(['git', '-C', str(args.arch), 'rev-parse', 'HEAD'], text=True).strip()
     head = {'schema': 'onenil/t202-panel/1', 'archaeology': commit, 'seed': 202}
     lines = ',\n'.join(json.dumps(row, separators=(',', ':')) for row in rows)
-    args.record.write_text(json.dumps(head, separators=(',', ':'))[:-1] + ',"cases":[\n' + lines + '\n]}\n')
+    drawn = ',\n'.join(json.dumps(box, separators=(',', ':')) for box in boxes)
+    args.record.write_text(json.dumps(head, separators=(',', ':'))[:-1] + ',"cases":[\n' + lines
+                           + '\n],"boxes":[\n' + drawn + '\n]}\n')
     print(f'{len(rows)} cases')
 
 

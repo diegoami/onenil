@@ -7,6 +7,7 @@ use onenil_desktop::{
     original_screen,
     squad_screen::Mode,
 };
+use onenil_season::menu::player::List;
 use sha2::{Digest, Sha256};
 
 fn digest(app: &Application) -> String {
@@ -426,5 +427,62 @@ fn the_player_screen_runs_its_items_on_the_world() {
         (0x10, before | 0x01),
         "{before:02x} {after:02x}"
     );
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// [confirmed: F680 section 4, F462, F491] `H` shows the manager's own list, asks the position and the trial's length
+/// (which Escape does not leave), and the youth stands in that list; left and right turn the lists, and a pick in one can
+/// be put in the other.
+#[test]
+fn the_youth_hire_fills_the_managers_list_and_the_lists_exchange() {
+    let Some((mut app, dir)) = shipped("youth") else {
+        eprintln!("skipped: no originals");
+        return;
+    };
+    app.controller.menu = 1;
+    app.key(Key::Enter);
+    let squad = |app: &Application| {
+        let s = app.controller.squad_screen.as_ref().unwrap();
+        (s.mode, s.list, s.player_at(1), s.message.clone())
+    };
+    for key in [Key::Char('h'), Key::Down, Key::Enter] {
+        app.key(key);
+        assert!(app
+            .controller
+            .squad_screen
+            .as_ref()
+            .unwrap()
+            .page()
+            .is_some());
+    }
+    assert_eq!(squad(&app).0, Mode::Trial);
+    for key in [Key::Escape, Key::Down] {
+        app.key(key);
+    }
+    assert_eq!(squad(&app).0, Mode::Trial);
+    app.key(Key::Enter);
+    let (mode, list, youth, _) = squad(&app);
+    assert_eq!((mode, list), (Mode::List, List::Own));
+    assert_ne!(youth, 0);
+    let weeks = Region::Players15.offset() + 15 * youth + 0xC;
+    // pick him, turn to the club's list, put him in its last place
+    for key in [Key::Enter, Key::Right, Key::End, Key::Enter] {
+        app.key(key);
+    }
+    let page = app
+        .controller
+        .squad_screen
+        .as_ref()
+        .unwrap()
+        .page()
+        .unwrap();
+    assert_eq!(page.at(23, 59).1, 0x70);
+    assert_eq!(
+        app.controller.squad_screen.as_ref().unwrap().player_at(20),
+        youth
+    );
+    app.key(Key::Escape);
+    let world = app.controller.editor.campaign.world().unwrap();
+    assert_eq!(world.save_bytes()[weeks], 2);
     std::fs::remove_dir_all(dir).unwrap();
 }

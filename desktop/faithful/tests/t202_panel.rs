@@ -8,7 +8,7 @@ use onenil_campaign::{
 use onenil_desktop::{
     original_screen::{character, Page},
     player_panel::{self, View},
-    player_screen,
+    player_screen, youth_screen,
 };
 use sha2::{Digest, Sha256};
 use std::sync::Arc;
@@ -136,6 +136,22 @@ fn the_panel_is_the_originals_cell_for_cell() {
                 }
             }
             wrong.push(format!("{player} screen {item} {}", case["patch"]));
+        }
+    }
+    for case in record["boxes"].as_array().unwrap() {
+        let item = case["item"].as_u64().unwrap() as usize;
+        let mut page = Page::default();
+        match case["box"].as_str().unwrap() {
+            "positions" => youth_screen::positions(&mut page, &exe, item),
+            _ => {
+                let player = case["player"].as_u64().unwrap() as usize;
+                youth_screen::length(&mut page, &exe, &world, player, View::Details, item)
+            }
+        }
+        .expect("a box");
+        let cells: Vec<u8> = page.0.iter().flat_map(|&(code, at)| [code, at]).collect();
+        if hex(&cells) != case["screen"].as_str().unwrap() {
+            wrong.push(format!("{} {item}", case["box"]));
         }
     }
     assert!(

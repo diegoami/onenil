@@ -288,18 +288,19 @@ impl Application {
         let Some(squad) = self.controller.squad_screen.take() else {
             return;
         };
-        let Some(world) = self.controller.editor.campaign.world() else {
+        if self.controller.editor.campaign.world().is_none() {
             return;
-        };
+        }
         if squad.mode == crate::squad_screen::Mode::Tactics {
             // [confirmed: F639 §4] the row is kept and the middle view is the team
             self.controller.tactics_row = squad.cursor;
             self.controller.club_view = 3;
         }
         self.controller.squad_items = (squad.item, squad.own_row);
+        // the machine's league: a youth hired abroad took his country there, in memory only (F668)
         let played = onenil_campaign::world::World::new(
             squad.machine.world.to_save_bytes(),
-            world.league.clone(),
+            squad.machine.world.league().clone(),
         )
         .and_then(onenil_campaign::Campaign::from_world);
         match played {

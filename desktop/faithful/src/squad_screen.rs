@@ -9,7 +9,7 @@ use crate::original_screen::Page;
 use crate::{
     contract_screen, original_screen,
     player_panel::{self, View},
-    player_screen,
+    player_screen, youth_screen,
 };
 use onenil_campaign::{
     exe::Exe,
@@ -20,7 +20,10 @@ use onenil_season::{
     ask::{Question, Reply},
     guest_rng,
     machine::Machine,
-    menu::{player, squad},
+    menu::{
+        player::{self, List},
+        squad, youth,
+    },
     week::{
         finance::WageTables,
         human_contracts::{self, Offer, Refusal},
@@ -49,7 +52,7 @@ pub enum Mode {
     },
     List,
     /// Return on a player: the next Return says where to put him.
-    Picked(usize),
+    Picked(List, usize),
     /// `S` asked.
     Sell(usize),
     /// `F` asked, then the pay-off asked.
@@ -57,6 +60,9 @@ pub enum Mode {
     PayOff(usize),
     /// A notice waits for any key.
     Notice,
+    /// [confirmed: F680 §4] `H`: the position of the youth player, then the trial's length.
+    Position,
+    Trial,
     /// [confirmed: F339] the screen of the player under the list's bar.
     Player,
     /// [confirmed: F333 item 2] his four tactics, from the list's `T` or the player screen's fifth item.
@@ -89,6 +95,11 @@ pub struct SquadScreen {
     pub view: View,
     /// The player screen stands under the question or screen in hand.
     on_player: bool,
+    /// [confirmed: F462] the list in view: the club's squad or the manager's own (`Left` and `Right`).
+    pub list: List,
+    /// The youth hire's position (1 to 14, `DS:12E0`) and length (1 to 4, `DS:0BE8`).
+    pub youth_line: usize,
+    pub weeks: usize,
     /// The player screen's item (`DS:0CD4`) and the tactic in hand (`DS:0C74`), kept between openings.
     pub item: usize,
     pub own_row: usize,
@@ -111,6 +122,9 @@ impl SquadScreen {
             contract: None,
             view: View::default(),
             on_player: false,
+            list: List::Club,
+            youth_line: 1,
+            weeks: 1,
             item: 1,
             own_row: 1,
             behind: (0, String::new()),
@@ -129,6 +143,9 @@ impl SquadScreen {
             contract: None,
             view: View::default(),
             on_player: false,
+            list: List::Club,
+            youth_line: 1,
+            weeks: 1,
             item: 1,
             own_row: 1,
             behind: (menu, game.to_owned()),
@@ -148,11 +165,14 @@ impl SquadScreen {
         if club == 0 || !(1..=PLACES).contains(&row) {
             return 0;
         }
-        usize::from(
-            self.machine
-                .world
-                .u16(Region::Clubs62, 62 * (club - 1) + 2 * (row - 1)),
-        )
+        let world = &self.machine.world;
+        usize::from(match self.list {
+            List::Club => world.u16(Region::Clubs62, 62 * (club - 1) + 2 * (row - 1)),
+            List::Own => {
+                let turn = usize::from(world.u8(Region::State, 4));
+                world.u16(Region::State, 0x28 * turn + 0x30 + 2 * (row - 1))
+            }
+        })
     }
 
     fn name(&self, row: usize) -> String {
@@ -181,6 +201,14 @@ impl SquadScreen {
         self.message.clear();
     }
 
+    /// The picked row, when it is in the list in view.
+    fn picked_row(&self) -> Option<usize> {
+        match self.mode {
+            Mode::Picked(list, row) if list == self.list => Some(row),
+            _ => None,
+        }
+    }
+
     /// One key; `true` when the screen is left, the game then standing at its menu.
     pub fn key(&mut self, key: Key) -> Result<bool, String> {
         self.revision += 1;
@@ -188,7 +216,7 @@ impl SquadScreen {
         if key == Key::Insert
             && matches!(
                 self.mode,
-                Mode::List | Mode::Picked(_) | Mode::Contract | Mode::Player
+                Mode::List | Mode::Picked(..) | Mode::Contract | Mode::Player
             )
         {
             self.view = self.view.other();
@@ -209,6 +237,40 @@ impl SquadScreen {
             },
             Mode::Notice => self.back(),
             Mode::Player => self.player_key(key)?,
+            // [confirmed: F680, keys] both boxes wrap; Escape leaves the positions, and does nothing to the length
+            Mode::Position => match key {
+                Key::Up | Key::Left => self.youth_line = (self.youth_line + 12) % 14 + 1,
+                Key::Down | Key::Right => self.youth_line = self.youth_line % 14 + 1,
+                Key::Home | Key::PageUp => self.youth_line = 1,
+                Key::End | Key::PageDown => self.youth_line = 14,
+                Key::Enter => {
+                    self.view = View::Details;
+                    self.mode = Mode::Trial;
+                }
+                Key::Escape => self.back(),
+                _ => {}
+            },
+            Mode::Trial => match key {
+                Key::Up | Key::Left => self.weeks = (self.weeks + 2) % 4 + 1,
+                Key::Down | Key::Right => self.weeks = self.weeks % 4 + 1,
+                Key::Home | Key::PageUp => self.weeks = 1,
+                Key::End | Key::PageDown => self.weeks = 4,
+                Key::Insert => self.view = self.view.other(),
+                Key::Enter => {
+                    let tables = youth::Tables::from_world(&self.machine.world)
+                        .ok_or("The youth player's tables are missing.")?;
+                    youth::hire(
+                        &mut self.machine.world,
+                        &mut guest_rng(),
+                        &tables,
+                        self.youth_line as u8 - 1,
+                        self.weeks as u8,
+                    )
+                    .map_err(stopped)?;
+                    self.back();
+                }
+                _ => {}
+            },
             // [confirmed: F333 item 2] four rows outside a match; Return takes the tactic round
             Mode::OwnTactics => match key {
                 Key::Up | Key::Left => self.own_row = (self.own_row + 2) % 4 + 1,
@@ -273,10 +335,14 @@ impl SquadScreen {
                 Some(false) => self.back(),
                 None => {}
             },
-            Mode::Picked(from) => match key {
+            Mode::Picked(list, from) => match key {
                 Key::Enter => {
-                    player::exchange(&mut self.machine.world, from, self.cursor)
-                        .map_err(stopped)?;
+                    player::exchange_lists(
+                        &mut self.machine.world,
+                        (list, from),
+                        (self.list, self.cursor),
+                    )
+                    .map_err(stopped)?;
                     self.back();
                 }
                 Key::Escape => self.back(),
@@ -296,7 +362,21 @@ impl SquadScreen {
                 main_menu::return_to_menu(&mut self.machine.world);
                 return Ok(true);
             }
-            Key::Enter if !empty => self.ask(Mode::Picked(row), "Where do you want to put him?"),
+            Key::Enter if !empty => {
+                self.ask(
+                    Mode::Picked(self.list, row),
+                    "Where do you want to put him?",
+                );
+            }
+            // [designed] the actions of one player are ported for the club's list
+            Key::Char(
+                's' | 'S' | 'f' | 'F' | 'u' | 'U' | 't' | 'T' | 'r' | 'R' | 'c' | 'C' | 'n' | 'N',
+            )
+            | Key::Space
+                if !empty && self.list == List::Own =>
+            {
+                self.say(NOT_BUILT);
+            }
             Key::Char('s' | 'S') if !empty => self.ask_sale(row),
             Key::Char('f' | 'F') if !empty => self.ask_release(row)?,
             Key::Char('u' | 'U') if !empty => self.take_off_market(row)?,
@@ -317,8 +397,29 @@ impl SquadScreen {
                 self.mode = Mode::Player;
                 self.message.clear();
             }
-            // the youth player
-            Key::Char('h' | 'H') => self.say(NOT_BUILT),
+            // [confirmed: F462 item 3] the manager's own list comes into view whatever follows
+            Key::Char('h' | 'H') => {
+                self.list = List::Own;
+                match youth::refused(&self.machine.world) {
+                    Some(youth::Youth::FullSquad) => {
+                        self.say("You have a full squad : hit any key");
+                    }
+                    Some(youth::Youth::TooMany) => {
+                        self.say("Your chairman thinks you have enough trialists : hit any key");
+                    }
+                    Some(_) => {}
+                    None => {
+                        self.mode = Mode::Position;
+                        self.message.clear();
+                    }
+                }
+            }
+            Key::Left | Key::Right => {
+                self.list = match self.list {
+                    List::Club => List::Own,
+                    List::Own => List::Club,
+                };
+            }
             _ => self.move_bar(key),
         }
         Ok(false)
@@ -581,18 +682,55 @@ impl SquadScreen {
         }
     }
 
+    /// [confirmed: F680 §4] the new player is made before the length is chosen: his panel is that of the hire the game is
+    /// about to make, the same draws from the same seed, with no weeks yet.
+    fn trial_box(&self, page: &mut Page) -> Option<()> {
+        let mut world = self.machine.world.clone();
+        let tables = youth::Tables::from_world(&world)?;
+        let done = youth::hire(
+            &mut world,
+            &mut guest_rng(),
+            &tables,
+            self.youth_line as u8 - 1,
+            1,
+        );
+        let youth::Youth::Hired(id) = done.ok()? else {
+            return None;
+        };
+        let id = usize::from(id);
+        world.set_u8(Region::Players15, 15 * id + 0xC, 0);
+        youth_screen::length(page, &self.exe, &world, id, self.view, self.weeks)
+    }
+
     /// The screen: the list's frame and rows from the executable; `None` when it does not hold them.
     pub fn page(&self) -> Option<Page> {
         if self.mode == Mode::Tactics {
             return self.tactics_page();
         }
         let mut page = Page::default();
-        list_column(&mut page, &self.exe, &self.machine.world, self.club())?;
+        let shown: Vec<usize> = (1..=PLACES).map(|row| self.player_at(row)).collect();
+        list_column(&mut page, &self.exe, &self.machine.world, &shown)?;
         page.stored(&self.exe, 0x22AC)?;
         // [confirmed: F254] the panel of the player under the bar
         let under = self.player_at(self.cursor);
         player_panel::draw(&mut page, &self.exe, &self.machine.world, under, self.view)?;
         page.stored(&self.exe, 0x4924)?;
+        // [confirmed: F462 item 3] `←→-reserves` over the club's list, `←→-first team` over the manager's
+        page.stored(
+            &self.exe,
+            match self.list {
+                List::Club => 0x1D0E,
+                List::Own => 0x1648,
+            },
+        )?;
+        if self.mode == Mode::Position {
+            youth_screen::positions(&mut page, &self.exe, self.youth_line)?;
+            return Some(page);
+        }
+        if self.mode == Mode::Trial {
+            self.trial_box(&mut page)?;
+            return Some(page);
+        }
         if self.mode == Mode::OwnTactics {
             player_panel::draw(&mut page, &self.exe, &self.machine.world, under, self.view)?;
             page.stored(&self.exe, 0x176C)?;
@@ -600,7 +738,7 @@ impl SquadScreen {
             page.paint(13 + self.own_row, 2, 35, 0x70);
             return Some(page);
         }
-        if let Mode::Picked(row) = self.mode {
+        if let Some(row) = self.picked_row() {
             page.paint(screen_row(row), 59, 14, 0x8F);
         }
         page.paint(screen_row(self.cursor), 59, 14, 0x70);
@@ -666,14 +804,14 @@ pub(crate) fn screen_row(k: usize) -> usize {
 
 /// [confirmed: F624 §2.1, `1B55:1FF1`, `724A`] the list in the columns 58 to 74: the stored frame, each player's initial
 /// and surname in the colour of his state or position, and his position's letter.
-pub(crate) fn list_column(page: &mut Page, exe: &Exe, world: &GuestWorld, club: u8) -> Option<()> {
+pub(crate) fn list_column(
+    page: &mut Page,
+    exe: &Exe,
+    world: &GuestWorld,
+    players: &[usize],
+) -> Option<()> {
     page.stored(exe, 0x3D72)?;
-    if club == 0 {
-        return Some(());
-    }
-    for k in 1..=PLACES {
-        let id =
-            usize::from(world.u16(Region::Clubs62, 62 * (usize::from(club) - 1) + 2 * (k - 1)));
+    for (k, &id) in (1..).zip(players) {
         if id == 0 {
             continue;
         }

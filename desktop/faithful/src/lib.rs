@@ -25,6 +25,7 @@ pub mod timeline;
 pub mod watched;
 pub mod week;
 pub mod worker;
+pub mod youth_screen;
 
 #[cfg(feature = "egui")]
 pub mod egui_window;
