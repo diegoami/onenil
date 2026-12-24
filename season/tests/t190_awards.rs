@@ -1,9 +1,11 @@
 //! T190: the manager of the month and the staff exchange (F221, F222). Synthetic worlds and tables: no original byte.
 use onenil_campaign::guest::{GuestWorld, Region};
+use onenil_season::ask::{self, Question};
 use onenil_season::guest_rng;
 use onenil_season::week::awards::{diff_tables, month_award, run, staff_exchange, MONTH_WEEKS};
 use onenil_season::week::blank_world;
 use onenil_season::{Inputs, Unported};
+use std::sync::{Arc, Mutex};
 
 fn rec(club: usize, at: usize) -> usize {
     62 * (club - 1) + at
@@ -222,4 +224,59 @@ fn the_step_by_weeks() {
         Ok(()),
         "week 48: the award only"
     );
+}
+
+/// The questions `run` asks, each with the assistant word of club `of` when it was asked.
+fn stops(w: &mut GuestWorld, of: usize, run: impl FnOnce(&mut GuestWorld)) -> Vec<(Question, u16)> {
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let log = asked.clone();
+    ask::with(
+        move |question, world| {
+            let word = world.u16(Region::Clubs62, rec(of, 0x2A));
+            log.lock().unwrap().push((question.clone(), word));
+            question.headless()
+        },
+        || run(w),
+    );
+    let asked = asked.lock().unwrap().clone();
+    asked
+}
+
+/// [confirmed: F649] a human's club that loses its assistant is told before the staff move; a computer's is not.
+/// [confirmed: F221] the manager of the month box is a stop.
+#[test]
+fn the_award_weeks_boxes_stop_the_week() {
+    let mut w = month_world();
+    let asked = stops(&mut w, 101, month_award);
+    assert_eq!(asked.len(), 1);
+    assert_eq!(asked[0].0, Question::MonthAward);
+    // a seed and a human club B of league 1's assistant attempt
+    let mut told = 0;
+    for seed in 1..=200 {
+        for human in 129..=136 {
+            let mut w = exchange_world();
+            w.set_u8(Region::Dcc8, 4 * (201 + human) + 2, 99);
+            w.set_u8(Region::HumanClubs, 0, human as u8);
+            let asked = stops(&mut w, human, |w| exchange(w, seed));
+            let Some((question, word)) = asked.first() else {
+                continue;
+            };
+            let Question::AssistantLeaves { from, .. } = question else {
+                panic!("{question:?}")
+            };
+            assert_eq!(
+                (usize::from(*from), usize::from(*word)),
+                (human, 201 + human)
+            );
+            assert_ne!(
+                usize::from(w.u16(Region::Clubs62, rec(human, 0x2A))),
+                201 + human
+            );
+            told += 1;
+        }
+        if told > 0 {
+            return;
+        }
+    }
+    panic!("no human assistant left in 200 seeds");
 }

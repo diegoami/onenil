@@ -114,6 +114,7 @@ pub fn month_award(world: &mut GuestWorld) {
     for club in 1..=0xB0usize {
         world.set_u8(Region::Clubs62, rec(club, 0x35), 0);
     }
+    crate::ask::notice(crate::ask::Question::MonthAward, world);
 }
 
 fn excluded(world: &GuestWorld) -> [usize; 2] {
@@ -193,6 +194,14 @@ pub(crate) fn order(world: &mut GuestWorld, club: usize) {
 /// [confirmed: F222 item 3, `01EF:36E5`] the event: A's staff member of the kind goes to the pool, B's comes to A; a computer B
 /// hires a pool entry (a human B is only told: data for the shell); then the order of A's two and, for a computer B, of B's.
 fn event(world: &mut GuestWorld, rng: &mut GameRng, t: &Tables, a: usize, b: usize, kind: usize) {
+    // [confirmed: F649] a human's club is told before the staff move
+    if is_human(world, b) {
+        let question = crate::ask::Question::AssistantLeaves {
+            from: b as u8,
+            to: a as u8,
+        };
+        crate::ask::notice(question, world);
+    }
     let (wa, wb) = (word(world, a, kind), word(world, b, kind));
     sack(world, wa, a);
     sack(world, wb, b);

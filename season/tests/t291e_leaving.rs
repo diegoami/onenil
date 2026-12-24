@@ -1,10 +1,11 @@
 //! A human manager leaves their club (`01EF:291E`, F280, F255, F331), on a synthetic world and synthetic tables.
 use onenil_campaign::exe::Exe;
 use onenil_campaign::guest::{GuestWorld, Region};
+use onenil_season::ask::{self, Question};
 use onenil_season::guest_rng;
 use onenil_season::week::blank_world;
 use onenil_season::week::leave::leaving;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 /// Level 0: squad size 18, the role row 1 ... 13 (keeper first), the extra slots' offsets 2; the pool of staff kind 0 from
 /// entry 1; the players' tables (ages, rating bases, terms).
@@ -71,4 +72,25 @@ fn the_manager_leaves_and_the_club_is_rebuilt() {
     let held = usize::from(w.u16(Region::Clubs62, 0x28));
     assert!(held != 5 && held != 0, "{held}");
     assert_eq!(w.u8(Region::Dcc8, 4 * held), 1);
+}
+
+/// [confirmed: F625] the leaving screen is a stop, shown before anything changes.
+#[test]
+fn the_leaving_screen_stops_the_week_first() {
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let log = asked.clone();
+    let mut w = world();
+    ask::with(
+        move |question, world| {
+            let club = world.u8(Region::HumanClubs, 0);
+            log.lock().unwrap().push((question.clone(), club));
+            question.headless()
+        },
+        || leaving(&mut w, &mut guest_rng(), 1),
+    )
+    .unwrap();
+    assert_eq!(
+        *asked.lock().unwrap(),
+        [(Question::Dismissed { manager: 1 }, 1)]
+    );
 }

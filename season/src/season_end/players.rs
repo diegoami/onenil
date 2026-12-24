@@ -296,6 +296,31 @@ impl<'a> Players<'a> {
     }
 
     /// The club's squad count (byte `+0x32`) falls by one (30F0-30FA).
+    /// [confirmed: F171 item 4, F648] the contract screen after a yes at `30CB`; given up, the byte `+0xD` becomes 2.
+    fn offer_contract(&mut self, id: u16) -> Result<(), Unported> {
+        use crate::week::{finance::WageTables, human_contracts};
+        let tables = WageTables::from_world(self.world)
+            .ok_or(Unported("DS:9828 (the wage table: no 1-0.EXE attached)"))?;
+        let m = if self.p8(id, 0) == self.world.u8(Region::HumanClubs, 0) {
+            1
+        } else {
+            2
+        };
+        let signed = human_contracts::renegotiate(
+            self.world,
+            self.rng,
+            &tables,
+            m,
+            usize::from(id),
+            0,
+            &mut human_contracts::accept_default,
+        )?;
+        if !signed {
+            self.set_p15(id, 0xD, 2);
+        }
+        Ok(())
+    }
+
     fn drop_count(&mut self, club: u8) {
         let at = CLUB_RECORD * usize::from(club.wrapping_sub(1)) + 0x32;
         self.world.add_u8(Region::Clubs62, at, 0xFF);
@@ -323,18 +348,28 @@ impl<'a> Players<'a> {
                     self.set_p15(id, 9, v);
                 } else if i32::from(age) != i32::from(r) + 5 && age > 17 && self.p15(id, 0xD) == 1 {
                     // [confirmed: F171 item 4, F387 item 1] `30CB` asks "offer him a contract (Y/N)"; the headless week
-                    // presses N, the oracle's key: `67BD` releases him and the club's count falls by one
-                    let club = self.p8(id, 0);
-                    self.release(list, slot);
-                    self.drop_count(club);
+                    // presses N, the oracle's key: `67BD` releases him and the club's count falls by one. A yes opens the
+                    // contract screen (F648)
+                    let question = crate::ask::Question::KeepYouth { player: id };
+                    if crate::ask::yes_or_no(question, true, self.world) {
+                        self.offer_contract(id)?;
+                    } else {
+                        let club = self.p8(id, 0);
+                        self.release(list, slot);
+                        self.drop_count(club);
+                    }
+                } else if i32::from(age) == i32::from(r) + 5 {
+                    // [confirmed: F171 item 4, F648] a human club's stayer at `a = r + 5` only sees the notice
+                    let question = crate::ask::Question::Retiring { player: id };
+                    crate::ask::notice(question, self.world);
                 }
-                // a human club's stayer at `a = r + 5` only sees the notice (a screen)
             } else if !human {
                 let (club, position) = (self.p8(id, 0), self.p8(id, 6));
                 // the replacement takes the slot, then the old id's records are zeroed (3295, 329D)
                 self.refill(club, slot, position)?;
                 self.clear_player(id);
             } else {
+                crate::ask::notice(crate::ask::Question::Retired { player: id }, self.world);
                 self.release(list, slot);
                 // 32C1-32D2: the club byte is read again from the zeroed record: 0, so the decrement lands 12 bytes before the
                 // club block, which wraps to byte +0 of staff entry 315 (F176)
