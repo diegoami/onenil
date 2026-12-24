@@ -4,7 +4,9 @@ use onenil_campaign::{
     exe::Exe,
     guest::{GuestWorld, Region},
 };
-use onenil_season::menu::{self, job, player, squad, squad::Release, staff, watch, youth};
+use onenil_season::menu::{
+    self, bid, job, player, scout, settings, squad, squad::Release, staff, watch, youth,
+};
 use onenil_season::week::{blank_world, finance::diff_tables};
 use std::sync::Arc;
 
@@ -278,4 +280,63 @@ fn the_watch_mark_toggles_both_clubs_and_not_a_humans() {
     assert_eq!((mark(&w, club), mark(&w, opponent)), (0, 0));
     w.set_u8(Region::Clubs174, entry, CLUB as u8);
     assert!(!watch::toggle(&mut w, club), "a human's game");
+}
+
+#[test]
+fn each_setting_toggles_its_byte_and_continue_none() {
+    let mut w = world();
+    let bytes = |w: &GuestWorld| w.region(Region::State)[0xF2..=0xF6].to_vec();
+    w.set_u8(Region::State, 0xF4, 7);
+    for row in 1..=6 {
+        settings::toggle(&mut w, row);
+    }
+    assert_eq!(bytes(&w), [1, 1, 0, 1, 1]);
+}
+
+#[test]
+fn a_bid_is_gated_by_the_full_squad_the_chairman_and_a_small_club() {
+    let mut w = world().with_exe(Arc::new(Exe::synthetic(&[(0xA262, &[19])])));
+    let pid = 500;
+    w.set_u8(Region::Players8, 8 * pid, 30);
+    w.set_u8(Region::Clubs62, 62 * 29 + 0x32, 18);
+    assert_eq!(bid::gate(&w, pid), Ok(Some(bid::Gate::Unwilling)));
+    w.set_u8(Region::Clubs62, 62 * 29 + 0x32, 19);
+    assert_eq!(bid::gate(&w, pid), Ok(None));
+    for k in 16..=20usize {
+        word(&mut w, 2 * (k - 1), (100 + k) as u16);
+    }
+    for s in 1..=2usize {
+        w.set_u16(Region::State, 0x28 + 0x30 + 2 * (s - 1), 120 + s as u16);
+    }
+    for id in 101..=122usize {
+        w.set_u8(Region::Players8, 8 * id + 1, 20);
+        w.set_u8(Region::Players15, 15 * id + 0xC, 1);
+    }
+    // the chairman's rating 0: 22 players are enough
+    assert_eq!(bid::gate(&w, pid), Ok(Some(bid::Gate::Chairman)));
+    for s in 3..=20usize {
+        w.set_u16(Region::State, 0x28 + 0x30 + 2 * (s - 1), 120 + s as u16);
+    }
+    assert_eq!(bid::gate(&w, pid), Ok(Some(bid::Gate::Full)));
+}
+
+#[test]
+fn the_scout_needs_a_scout_and_a_first_flag_left_off_sets_another() {
+    // made-up pair steps (`DS:A338`): odd cells step -2, even cells +2
+    let mut w = world().with_exe(Arc::new(Exe::synthetic(&[(0xA338, &[0xFE, 2])])));
+    assert!(!scout::open(&mut w), "no scout");
+    w.set_u16(Region::Clubs62, at(0x2E), 5);
+    assert!(scout::open(&mut w));
+    let k = |w: &GuestWorld, cell: usize| w.u8(Region::State, 0x83 + 37 + cell - 1);
+    scout::toggle(&mut w, 30).unwrap();
+    assert_eq!((k(&w, 30), k(&w, 32)), (1, 0), "the first flag on: no rule");
+    scout::toggle(&mut w, 30).unwrap();
+    assert_eq!(
+        (k(&w, 30), k(&w, 32)),
+        (0, 1),
+        "off: the stepped cell is set"
+    );
+    scout::toggle(&mut w, 1).unwrap();
+    scout::toggle(&mut w, 1).unwrap();
+    assert_eq!(k(&w, 1), 0, "other flags have no rule");
 }
