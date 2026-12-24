@@ -210,10 +210,25 @@ pub fn leaving(world: &mut GuestWorld, rng: &mut GameRng, m: usize) -> Result<()
     }
     // [confirmed: F625] the screen is shown before anything changes
     crate::ask::notice(crate::ask::Question::Dismissed { manager: m as u8 }, world);
+    world.set_u8(Region::Clubs62, RECORD * (usize::from(club) - 1) + 0x3A, 0);
+    quit(world, rng, m, true)?;
+    world.set_u8(Region::HumanClubs, m - 1, 0);
+    awards::order(world, usize::from(club));
+    Ok(())
+}
+
+/// [confirmed: F255 item 7, `01EF:368A(m)`] the club lets manager `m` go: its squad is rebuilt (`68EB`; `rebuild` off only
+/// in a differential that stubs it), the manager is sacked and a free entry of the pool hired (one draw).
+pub(crate) fn quit(
+    world: &mut GuestWorld,
+    rng: &mut GameRng,
+    m: usize,
+    rebuild: bool,
+) -> Result<(), Unported> {
+    let club = world.u8(Region::HumanClubs, m - 1);
     let manager = usize::from(world.u16(Region::State, 3 + 2 * m));
     let rec = RECORD * (usize::from(club) - 1);
-    world.set_u8(Region::Clubs62, rec + 0x3A, 0);
-    {
+    if rebuild {
         let mut players = Players::new(world, rng)?;
         Squad {
             players: &mut players,
@@ -228,8 +243,6 @@ pub fn leaving(world: &mut GuestWorld, rng: &mut GameRng, m: usize) -> Result<()
     awards::sack(world, manager, usize::from(club));
     let entry = awards::pool(world, rng, &tables, 0);
     awards::hire(world, entry, usize::from(club));
-    world.set_u8(Region::HumanClubs, m - 1, 0);
-    awards::order(world, usize::from(club));
     Ok(())
 }
 

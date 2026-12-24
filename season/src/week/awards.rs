@@ -62,7 +62,7 @@ fn slot(world: &GuestWorld, i: usize) -> usize {
 }
 
 /// The club's staff word of a kind: `+0x28` the manager, `+0x2A` the assistant (F183).
-fn word(world: &GuestWorld, club: usize, kind: usize) -> usize {
+pub(crate) fn word(world: &GuestWorld, club: usize, kind: usize) -> usize {
     usize::from(world.u16(Region::Clubs62, rec(club, 0x28 + 2 * kind)))
 }
 
