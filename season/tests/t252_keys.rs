@@ -343,6 +343,73 @@ fn half_time_opens_the_team_screen_only_at_the_humans_key() {
     assert_ne!(tactic.0, none.0);
 }
 
+/// Week 1 with Watch match off, the team screen opened at half time with `screen`'s keys: the draws and the club's
+/// first eleven and bench places.
+fn watch_off_half_time(dir: &Path, screen: &[Key]) -> (usize, Vec<u16>) {
+    let save = std::fs::read(dir.join("SAVE1.1-0")).unwrap();
+    let league = League::load(dir.join("ENGL-95.DAT")).unwrap();
+    let exe = Arc::new(Exe::load(dir.join("1-0.EXE")).unwrap());
+    let mut m = Machine::load(exe, league, save).unwrap();
+    m.world.set_u8(Region::State, 0xF2, 0);
+    let mut rng = guest_rng();
+    rng.attach_trace();
+    let left = Arc::new(Mutex::new(screen.iter().copied().collect::<VecDeque<_>>()));
+    let queue = left.clone();
+    keys(
+        move |point| match point.poll.at {
+            At::Interval | At::Screen => queue.lock().unwrap().pop_front(),
+            _ => None,
+        },
+        || m.advance(&mut rng, &Inputs::default()),
+    )
+    .unwrap();
+    let at = 62 * (usize::from(m.world.u8(Region::HumanClubs, 0)) - 1);
+    let squad = (0..20)
+        .map(|k| m.world.u16(Region::Clubs62, at + 2 * k))
+        .collect();
+    assert_eq!(left.lock().unwrap().len(), 0, "every key was asked for");
+    (rng.take_trace().unwrap().len(), squad)
+}
+
+/// [derived: the interval's call of `D5D6(0)` at `0AB9:7E4C` is under `DS:D1CB`, whatever Watch match says] With Watch
+/// match off the human still opens the team screen at half time and changes the side.
+#[test]
+fn with_watch_off_half_time_still_takes_the_humans_picks() {
+    let Some(root) = originals() else {
+        eprintln!("skipped: no One-Nil96 originals");
+        return;
+    };
+    let dir = root.join("One-Nil96");
+    use Key::{Down, Esc, Return, Space};
+    let (draws, squad) = watch_off_half_time(&dir, &[]);
+    assert_eq!(draws, 23_006);
+    // Space, nine Downs to place 10, Return, two to place 12, Return, out and play
+    let mut swap = vec![Space];
+    swap.extend([Down; 9]);
+    swap.extend([Return, Down, Down, Return, Esc, Return]);
+    let (other, after) = watch_off_half_time(&dir, &swap);
+    assert_ne!(after, squad);
+    assert!(after[..11].contains(&squad[11]), "the substitute came on");
+    assert_ne!(other, draws);
+}
+
+/// [designed: T252] A screen waits for the human as long as they like: the run's step limit starts again at each key.
+#[test]
+fn the_team_screen_waits_through_any_number_of_keys() {
+    let Some(root) = originals() else {
+        eprintln!("skipped: no One-Nil96 originals");
+        return;
+    };
+    let dir = root.join("One-Nil96");
+    use Key::{Down, Esc, Return, Space};
+    // the squad opened, two thousand moves of the cursor, then out and play
+    let mut browse = vec![Space];
+    browse.extend([Down; 2_000]);
+    browse.extend([Esc, Return]);
+    let (draws, _) = watch_off_half_time(&dir, &browse);
+    assert_eq!(draws, 23_006);
+}
+
 /// [confirmed: archaeology F636 §5, `runs/T638/run-A-r0001.json`] The kick order: with no key the next of the list
 /// (the original's 250,273 draws); `Down, Return, Up, Return` takes the second, then the first.
 #[test]

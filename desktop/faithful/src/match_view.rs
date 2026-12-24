@@ -2,7 +2,9 @@
 //! `19DE`, then the names, the competition, the score, the attendance, the clock's seven-segment digits, the three lines of
 //! commentary, row 25's speed and the pitch. A pure function of what the screen shows; the keys and the flow are not here.
 use crate::original_screen::{right, Page};
+use crate::watched::Statistics;
 use onenil_campaign::exe::Exe;
+use onenil_season::watch::{MatchPlayer, MatchStart};
 
 /// A line of commentary: the template's number (68 of them at `DS:0382`), the two players' names and the event's side.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -148,6 +150,134 @@ fn cell(figure: &Figure) -> Option<(usize, usize)> {
     let column = 40 + i32::from(figure.column);
     ((1..=25).contains(&row) && (1..=80).contains(&column))
         .then_some((row as usize, column as usize))
+}
+
+/// [confirmed: F635 §4, `E008`] the match over: the view with the result row, which names the keys.
+pub fn result(exe: &Exe, view: &View) -> Option<Page> {
+    let mut page = draw(exe, view)?;
+    page.stored(exe, 0x4B12)?;
+    Some(page)
+}
+
+/// [confirmed: `runs/T640/table-r0001.json`; `DS:DD64` := 4] the attribute of a goal's minute and of `P` and `og`.
+const MINUTE: u8 = 4;
+
+/// [confirmed: F383, F635 §4, the listing `1998:045C`-`080x`] the statistics screen of half time or full time over the
+/// view. Not drawn: the second leg's line (`039A`), whose first-leg score the telling does not carry.
+pub fn statistics(
+    exe: &Exe,
+    view: &View,
+    table: &Statistics,
+    half: Option<[u8; 2]>,
+    start: &MatchStart,
+) -> Option<Page> {
+    let mut page = draw(exe, view)?;
+    // the prompt ("press any key"), then the screen
+    page.stored(exe, 0x4EDA)?;
+    page.stored(exe, 0x35AC)?;
+    right(
+        &mut page,
+        2,
+        19,
+        table.goals[1].to_string().as_bytes(),
+        0x70,
+    );
+    right(
+        &mut page,
+        4,
+        19,
+        table.goals[0].to_string().as_bytes(),
+        0x70,
+    );
+    if table.skipped {
+        page.stored(exe, 0x6188)?;
+    } else {
+        // [confirmed: `0338`] the score at half time, side 1's first
+        if let Some([first, second]) = half {
+            page.stored(exe, 0x1B10)?;
+            right(&mut page, 6, 14, second.to_string().as_bytes(), 7);
+            page.print(6, 16, first.to_string().as_bytes(), 7);
+        }
+        if table.man_of_match != 0 {
+            page.stored(exe, 0x1B30)?;
+            if let Some((_, player)) = found(start, table.man_of_match) {
+                let colour = match player.marked {
+                    0 => exe.ds(0x8708 + usize::from(player.position), 1)?[0],
+                    marked => marked,
+                };
+                page.print(22, 43, &[player.initial as u8], colour);
+                page.print(22, 45, &bytes(&player.surname), colour);
+            }
+        }
+        for side in 0..2usize {
+            let column = usize::from(exe.ds(0x0D64 + side, 1)?[0]);
+            for row in 0..9usize {
+                let colour = exe.ds(0x0D66 + row, 1)?[0];
+                let number = table.numbers[side][row].to_string();
+                right(&mut page, row + 9, column, number.as_bytes(), colour);
+            }
+        }
+        // [confirmed: `03DB`] each bar of 24 cells split by two counts, side 1's part first
+        for (row, [first, second]) in [(19, table.possession), (20, table.territory)] {
+            let sum = first.wrapping_add(second);
+            if sum != 0 {
+                let cells = usize::from(second.wrapping_mul(24) / sum).min(24);
+                page.paint(row, 35, cells, view.colours[1]);
+                page.paint(row, 35 + cells, 24 - cells, view.colours[0]);
+            }
+        }
+    }
+    for side in 0..2usize {
+        let name = bytes(&start.sides[side].name);
+        let column = usize::from(exe.ds(0x0D60 + side, 1)?[0]);
+        page.print(7, column, &name, view.colours[side]);
+        let base = usize::from(exe.ds(0x0D62 + side, 1)?[0]);
+        for (line, &(id, minute)) in table.scorers[side].iter().enumerate() {
+            let row = line + 12;
+            let Some((_, player)) = found(start, id) else {
+                continue;
+            };
+            let colour = exe.ds(0x8708 + usize::from(player.position), 1)?[0];
+            let mut text = vec![player.initial as u8, b' '];
+            text.extend(bytes(&player.surname));
+            page.print(row, base, &text, colour);
+            // a minute above 80h is a penalty when the scorer is the side's own, else an own goal
+            let minute = if minute > 0x80 {
+                if found(start, id).is_some_and(|(of, _)| of == side) {
+                    page.print(row, base + 14, b"P", MINUTE);
+                } else {
+                    page.print(row, base + 13, b"og", MINUTE);
+                }
+                minute - 0x80
+            } else {
+                minute
+            };
+            right(
+                &mut page,
+                row,
+                base + 18,
+                minute.to_string().as_bytes(),
+                MINUTE,
+            );
+        }
+    }
+    Some(page)
+}
+
+fn bytes(text: &str) -> Vec<u8> {
+    text.chars().map(|c| c as u8).collect()
+}
+
+/// The side and the player of an id among the two squads.
+fn found(start: &MatchStart, id: u16) -> Option<(usize, &MatchPlayer)> {
+    (0..2).find_map(|side| {
+        start.sides[side]
+            .squad
+            .iter()
+            .flatten()
+            .find(|player| player.id == id)
+            .map(|player| (side, player))
+    })
 }
 
 /// The view as it stands. `None` when the executable does not hold the stored screens or tables.

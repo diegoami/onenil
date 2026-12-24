@@ -229,6 +229,10 @@ pub mod watch {
         pub id: u16,
         pub initial: char,
         pub surname: String,
+        /// The position byte (`p8[6]`), whose colour (`DS:8708`) a scorer's line takes.
+        pub position: u8,
+        /// [confirmed: F624, `1B55:724A`] 6 without fitness, 5 or 4 by the marks of `p15[0xB]`, else 0: the position's.
+        pub marked: u8,
     }
 
     /// Side 0 is the listed club's opponent (`DS:D6E4`), side 1 the listed club (`DS:D6E6`).
@@ -339,6 +343,34 @@ pub mod watch {
         run()
     }
 
+    /// What [`around_team_screen`] tells: `false` as the screen opens and `true` as it returns, with the game's blocks and
+    /// the data segment.
+    type Around = Box<dyn FnMut(bool, &mut GuestWorld, &[u8])>;
+
+    thread_local! {
+        static AROUND: RefCell<Option<Around>> = const { RefCell::new(None) };
+    }
+
+    /// [designed: T252] Run `run` showing `told` the game just before and just after each half-time team screen the human
+    /// opens (`0AB9:7E4C` and `7E4F`), for comparing what the screen changed with the original's.
+    pub fn around_team_screen<R>(
+        told: impl FnMut(bool, &mut GuestWorld, &[u8]) + 'static,
+        run: impl FnOnce() -> R,
+    ) -> R {
+        AROUND.with(|a| *a.borrow_mut() = Some(Box::new(told)));
+        let result = run();
+        AROUND.with(|a| *a.borrow_mut() = None);
+        result
+    }
+
+    pub(crate) fn team_screen_seen(returned: bool, world: &mut GuestWorld, ds: &[u8]) {
+        AROUND.with(|a| {
+            if let Some(told) = a.borrow_mut().as_mut() {
+                told(returned, world, ds);
+            }
+        });
+    }
+
     /// Whether the human opens the team screen at this half time: the source is asked with [`At::Interval`], and the key
     /// it gives is the screen's first.
     pub(crate) fn opens_at_half_time(ds: &[u8]) -> bool {
@@ -438,6 +470,17 @@ pub mod watch {
                         id,
                         initial: char::from(world.u8(Region::Initials, usize::from(id))),
                         surname: world.league().surname(id),
+                        position: world.u8(Region::Players8, 8 * usize::from(id) + 6),
+                        marked: {
+                            let row = 15 * usize::from(id);
+                            let marks = world.u8(Region::Players15, row + 0xB);
+                            match world.u8(Region::Players15, row + 8) {
+                                0 => 6,
+                                _ if marks & 0xA0 != 0 => 5,
+                                _ if marks & 2 != 0 => 4,
+                                _ => 0,
+                            }
+                        },
                     })
                 })
                 .collect();
