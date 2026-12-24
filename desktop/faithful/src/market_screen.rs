@@ -366,10 +366,9 @@ impl MarketScreen {
         self.bidding.as_ref().map(|b| b.offer)
     }
 
+    /// [confirmed: `1B55:44DC`] the messages name him by the surname alone.
     fn name(&self, id: usize) -> String {
-        let world = &self.machine.world;
-        let initial = char::from(world.u8(Region::Initials, id));
-        format!("{initial} {}", world.league().surname(id as u16))
+        player_panel::surname_alone(&self.machine.world, id)
     }
 
     fn say(&mut self, mode: Mode, words: impl Into<String>) {
@@ -594,6 +593,7 @@ impl MarketScreen {
                 }
                 _ => {
                     if self.machine.world.u8(Region::Players8, 8 * player + 1) < 0x12 {
+                        // [confirmed: `0AB9:C0DA-C0E4`] the surname alone
                         let name = self.name(player);
                         self.say(Mode::Notice, format!("{name} is not 18 yet : hit any key"));
                     } else {
@@ -617,6 +617,7 @@ impl MarketScreen {
                             "Your chairman won't release the money : hit any key".into()
                         }
                         Some(Refusal::OwnClub) => {
+                            // [confirmed: `0AB9:BB43-BB65`] the surname alone
                             let name = self.name(player);
                             format!("REJECTED: {name} wants to leave : hit any key")
                         }
