@@ -77,6 +77,8 @@ fn character_of(exe: &Exe, view: &View, figure: &Figure) -> Option<u8> {
     Some(match view.style {
         _ if figure.slot == 0 => figure.code,
         Style::Game => figure.code,
+        // [designed: T253] a saved view with letters shows the letters
+        _ if figure.code.is_ascii_uppercase() => figure.code,
         Style::Numbers => 0x2F + (figure.slot - 1) % 11,
         Style::Sides => exe.ds(0x096C + usize::from(side), 1)?[0],
         Style::Arrows => {

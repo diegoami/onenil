@@ -101,6 +101,7 @@ fn the_shown_matches_are_played_one_after_another() {
     };
     let start = MatchStart {
         sides: [side(1), side(2)],
+        attendance: 0,
     };
     let step = Step {
         delta: Vec::new(),

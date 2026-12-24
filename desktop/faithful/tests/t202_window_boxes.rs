@@ -72,6 +72,8 @@ fn image(app: &Application) -> Vec<u8> {
 /// PLAY NEXT GAME to the menu. `keys` answers a box; a box it does not is answered as an unasked week answers it.
 fn week(app: &mut Application, keys: impl Fn(&Question) -> Option<Vec<Key>>) -> Vec<Question> {
     let mut asked = Vec::new();
+    // [designed] these states' elevens may be refused at the team screen, which these tests are not about
+    app.controller.skip_team_screen = true;
     app.controller.screen = Screen::Main;
     app.controller.menu = 0;
     app.key(Key::Enter);
