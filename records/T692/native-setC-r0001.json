@@ -1,0 +1,395 @@
+{
+ "note": "[designed: T692] Native values for the second career (T323 set C), written before any original run of these weeks was read. Weeks 0-4 match T323's public record.",
+ "engine": "task/T252-sell-release 2747cfca",
+ "start": "new game: ENGL-95.DAT, one player, Division One, Manchester City, default names, SCOTLAND; then Watch match off",
+ "week_0_image_sha256": "9eb6a960b60e57a298154651139e5e3e33bf24208ce4014c9798ee9d57cdc050",
+ "build_draws": 61495,
+ "stopped": null,
+ "weeks": [
+  {
+   "call": 5,
+   "week_before": 4,
+   "week_after": 5,
+   "draws": 21192,
+   "image_sha256": "8e34976254852400e4e67a1a0b287cce6801c72a748bba8bc77e3a92fccc438a"
+  },
+  {
+   "call": 6,
+   "week_before": 5,
+   "week_after": 6,
+   "draws": 21259,
+   "image_sha256": "aa49aaa6ee50e19851e43a6a2e00b7d4c3cfdf7aff5bcfc5d265b2a4afebdfd1"
+  },
+  {
+   "call": 7,
+   "week_before": 6,
+   "week_after": 7,
+   "draws": 20925,
+   "image_sha256": "b1a61d926a92c88a891025a18345c8b5d6273aca782c1e3b2a3278e0c4659829"
+  },
+  {
+   "call": 8,
+   "week_before": 7,
+   "week_after": 8,
+   "draws": 16140,
+   "image_sha256": "3b9164482c30ddcdee4baa5d6d10c8aa73399ba61bc6c597cff24ab8796773be"
+  },
+  {
+   "call": 9,
+   "week_before": 8,
+   "week_after": 9,
+   "draws": 21325,
+   "image_sha256": "9f370a80a1e8a2ece15369c8ca2f21510a622145017d5e42dc76fc7b480c1b47"
+  },
+  {
+   "call": 10,
+   "week_before": 9,
+   "week_after": 10,
+   "draws": 11266,
+   "image_sha256": "9b4c8dfea25f0a4339786ce30d3b90aea719f3171c8113ff8d6ca8985b2f01ba"
+  },
+  {
+   "call": 11,
+   "week_before": 10,
+   "week_after": 11,
+   "draws": 20616,
+   "image_sha256": "ccf561292882dfbd4f1c089cff73c96e60873c554a999f710af0d37efc900af4"
+  },
+  {
+   "call": 12,
+   "week_before": 11,
+   "week_after": 12,
+   "draws": 11437,
+   "image_sha256": "5481658aa0ce82a83d8405d5c16a1ed6f57ed4f24e5416b15c004161b8b50d34"
+  },
+  {
+   "call": 13,
+   "week_before": 12,
+   "week_after": 13,
+   "draws": 21636,
+   "image_sha256": "7a0f9f15fd7b7502fe238b3234fdc33c87346e14f22d81a485f9d7a76ccedf3f"
+  },
+  {
+   "call": 14,
+   "week_before": 13,
+   "week_after": 14,
+   "draws": 15300,
+   "image_sha256": "7653559292ce4e8c0f002aa1a6998570a4e4b31f4ef5e67f8874de253e3c362a"
+  },
+  {
+   "call": 15,
+   "week_before": 14,
+   "week_after": 15,
+   "draws": 21189,
+   "image_sha256": "a103da590b32137ad111ba9f4026f9f9bce69d0047d8b52a0b580f693f5bde1c"
+  },
+  {
+   "call": 16,
+   "week_before": 15,
+   "week_after": 16,
+   "draws": 21827,
+   "image_sha256": "f1ad4029531bf4b44c86a976f6154016585bddfa1bab944dccb2a6aef5ad0157"
+  },
+  {
+   "call": 17,
+   "week_before": 16,
+   "week_after": 17,
+   "draws": 20771,
+   "image_sha256": "15ed82f0f62405228c76dd67089a59c8fae873cea59a4bc06709396891828faa"
+  },
+  {
+   "call": 18,
+   "week_before": 17,
+   "week_after": 18,
+   "draws": 16584,
+   "image_sha256": "e415bc727fc8dec9657f72a35936957004896701e0ca9fe501b7ed51bb3b8bbd"
+  },
+  {
+   "call": 19,
+   "week_before": 18,
+   "week_after": 19,
+   "draws": 21486,
+   "image_sha256": "4786ffdb52227031078f2125a14ff8e843386fcf46c3ed882d98d853b83124d4"
+  },
+  {
+   "call": 20,
+   "week_before": 19,
+   "week_after": 20,
+   "draws": 12768,
+   "image_sha256": "b50c46d5f5869a32f0e85935c17c4eafe5bf7c1dd387ea72aa630368d33bcb55"
+  },
+  {
+   "call": 21,
+   "week_before": 20,
+   "week_after": 21,
+   "draws": 21332,
+   "image_sha256": "5c130312b812318b5c6355b993c6afe48f85f398be37eac3318cf50eb66cee69"
+  },
+  {
+   "call": 22,
+   "week_before": 21,
+   "week_after": 22,
+   "draws": 5742,
+   "image_sha256": "87b92acb0cacb0b0c834e789e20c11ee5bf8cb4a142546e6fc09bd796c2bcf08"
+  },
+  {
+   "call": 23,
+   "week_before": 22,
+   "week_after": 23,
+   "draws": 13665,
+   "image_sha256": "b486d01c1c2e53cb2046c50e90ebdcac745c6d370da22ce7ee6b43e0ef68e439"
+  },
+  {
+   "call": 24,
+   "week_before": 23,
+   "week_after": 24,
+   "draws": 20941,
+   "image_sha256": "96f97cc4a021c76bfb0faf978c404058a75dc06044e907df6c7a2136214f38d3"
+  },
+  {
+   "call": 25,
+   "week_before": 24,
+   "week_after": 25,
+   "draws": 11162,
+   "image_sha256": "99d7af5b3cd696988aac53f93d472fc7266c33bb70c3bac318488119da5407eb"
+  },
+  {
+   "call": 26,
+   "week_before": 25,
+   "week_after": 26,
+   "draws": 21269,
+   "image_sha256": "978079aa731dab096f3171604d4ed9841fa3037b9a0512cb99b3a734468b43ed"
+  },
+  {
+   "call": 27,
+   "week_before": 26,
+   "week_after": 27,
+   "draws": 2941,
+   "image_sha256": "e228cdf25639223127db9c97345048420678acec2767ce1310a61a8fb7ae113a"
+  },
+  {
+   "call": 28,
+   "week_before": 27,
+   "week_after": 28,
+   "draws": 21397,
+   "image_sha256": "aff9a5899d4b7165ef89e5b565b8377abdca7d7ebd5c381cd25d075f627c6317"
+  },
+  {
+   "call": 29,
+   "week_before": 28,
+   "week_after": 29,
+   "draws": 15843,
+   "image_sha256": "d01bde411adff34bed579a9d01f028632c5f3bcf3dd88e2aed1ddeb79f73c500"
+  },
+  {
+   "call": 30,
+   "week_before": 29,
+   "week_after": 30,
+   "draws": 21373,
+   "image_sha256": "2de8ea93deeca773f0c85e2597988f474ea8c5bc682fbd2f8095b320c214107a"
+  },
+  {
+   "call": 31,
+   "week_before": 30,
+   "week_after": 31,
+   "draws": 682,
+   "image_sha256": "64a3642c4d5ce47dc70bdab6ab1f5cf8520e9b091c17cdf6830e78dfe17f87b3"
+  },
+  {
+   "call": 32,
+   "week_before": 31,
+   "week_after": 32,
+   "draws": 21030,
+   "image_sha256": "5f63969a2a33169f8972361c3a3abd14cd20b249291e5ab5345c28c32a7e051c"
+  },
+  {
+   "call": 33,
+   "week_before": 32,
+   "week_after": 33,
+   "draws": 2808,
+   "image_sha256": "4050a90c88c2374932aae4ea20ade46d9212e6bd356a21b689978b7d907f2caa"
+  },
+  {
+   "call": 34,
+   "week_before": 33,
+   "week_after": 34,
+   "draws": 21348,
+   "image_sha256": "545a122eecef619f0c859a4cf474023915618e68b67256b9e2ebf1487b81ef0d"
+  },
+  {
+   "call": 35,
+   "week_before": 34,
+   "week_after": 35,
+   "draws": 16791,
+   "image_sha256": "d28030063831e6825b1cbe09156f29472bffa77c09520f35982f556bbdb07cb5"
+  },
+  {
+   "call": 36,
+   "week_before": 35,
+   "week_after": 36,
+   "draws": 21082,
+   "image_sha256": "5dc8fffa607cd3fc5ff5f8deb888867cbb1a33fe6e43e6d3cb8ee51b5050ab06"
+  },
+  {
+   "call": 37,
+   "week_before": 36,
+   "week_after": 37,
+   "draws": 6286,
+   "image_sha256": "fcd068b96a85e989b5a0264edcfbd335f5b90d270893ad5a8773a423ff97b87d"
+  },
+  {
+   "call": 38,
+   "week_before": 37,
+   "week_after": 38,
+   "draws": 21002,
+   "image_sha256": "1cd4ded2d68949473ca5bdecc2c37531d710fd5ae4e54e73aaf7d49cf07954b5"
+  },
+  {
+   "call": 39,
+   "week_before": 38,
+   "week_after": 39,
+   "draws": 1907,
+   "image_sha256": "223c4ca65a8810422616bf5c634b27abedac7e95bd84f48ad4256a282b2cebb5"
+  },
+  {
+   "call": 40,
+   "week_before": 39,
+   "week_after": 40,
+   "draws": 20526,
+   "image_sha256": "b2e7e6d021bae2fb916dc0f8ee67711bb092210a8ba1a26ade0e37304bbdf608"
+  },
+  {
+   "call": 41,
+   "week_before": 40,
+   "week_after": 41,
+   "draws": 17124,
+   "image_sha256": "e39243d1a7a4e2daa506a0e45ffb30c4a219302a584948ac38a70bb11885b05d"
+  },
+  {
+   "call": 42,
+   "week_before": 41,
+   "week_after": 42,
+   "draws": 21311,
+   "image_sha256": "e01e762b716037a4d8df348fc17a272ec6e8aabfae277f63fb553ba159b16a34"
+  },
+  {
+   "call": 43,
+   "week_before": 42,
+   "week_after": 43,
+   "draws": 1933,
+   "image_sha256": "abd76f7c4043d88ff965f662cca192254206d0cb41ca55c77375691e3b92e0ba"
+  },
+  {
+   "call": 44,
+   "week_before": 43,
+   "week_after": 44,
+   "draws": 21195,
+   "image_sha256": "28a1aa40e685831ffcfe31000defaa7df80ac0f22af6ffcf39ff46244c855220"
+  },
+  {
+   "call": 45,
+   "week_before": 44,
+   "week_after": 45,
+   "draws": 22036,
+   "image_sha256": "a4cb122b01e2dbdb5d63c7d68b5413c0ee8d60b118bbf753cb7f515c502701bb"
+  },
+  {
+   "call": 46,
+   "week_before": 45,
+   "week_after": 46,
+   "draws": 619,
+   "image_sha256": "9cf84fbca99ffc7e9747a69a0b61e3bdd322c3973f8a20f0287a6e31f27f28b9"
+  },
+  {
+   "call": 47,
+   "week_before": 46,
+   "week_after": 47,
+   "draws": 20958,
+   "image_sha256": "e700cbf908c2ecb921cd6c14b31300f7ef6d6b4ac9920e39494bef7ac01360be"
+  },
+  {
+   "call": 48,
+   "week_before": 47,
+   "week_after": 48,
+   "draws": 1595,
+   "image_sha256": "a3b1c63be2943767e67828f6177d1e0f418f5ca444a01036dba5cb0fd3dac57e"
+  },
+  {
+   "call": 49,
+   "week_before": 48,
+   "week_after": 49,
+   "draws": 20789,
+   "image_sha256": "d9500902b590bdf23903d3d363897527c4312489eabaa7709a55a109106a52ac"
+  },
+  {
+   "call": 50,
+   "week_before": 49,
+   "week_after": 50,
+   "draws": 21345,
+   "image_sha256": "17546e4375700dbcf3f8f74a5ca733950dc8217a10d118875f0c248f4d119fbb"
+  },
+  {
+   "call": 51,
+   "week_before": 50,
+   "week_after": 51,
+   "draws": 6545,
+   "image_sha256": "0d2891bb243aa916d71d5af3a1811704f5b98465ce3591f55b1432b34e9898c4"
+  },
+  {
+   "call": 52,
+   "week_before": 51,
+   "week_after": 52,
+   "draws": 20943,
+   "image_sha256": "c827576c0d1ca482db9488730f582c04660b040d0be5728390b9f5dc36d17353"
+  },
+  {
+   "call": 53,
+   "week_before": 52,
+   "week_after": 53,
+   "draws": 1320,
+   "image_sha256": "e9171f78aed67c3509c8af5527063a6e3543518ca42e03a95b925f66eb5400c6"
+  },
+  {
+   "call": 54,
+   "week_before": 53,
+   "week_after": 54,
+   "draws": 20975,
+   "image_sha256": "10fe5ce236f13fcb2eb4f26a3d57bdfd62a5ee96e185ff20aa89b48e39df3747"
+  },
+  {
+   "call": 55,
+   "week_before": 54,
+   "week_after": 55,
+   "draws": 21429,
+   "image_sha256": "d7422756454a48ff6a18d70e99699af3c65c070cd93526c5bfb55260928a95af"
+  },
+  {
+   "call": 56,
+   "week_before": 55,
+   "week_after": 56,
+   "draws": 21663,
+   "image_sha256": "dfd8da5a8d19e13cc4a4a40d74e76734d65aa0978ded4c22726ea150632139e2"
+  },
+  {
+   "call": 57,
+   "week_before": 56,
+   "week_after": 57,
+   "draws": 6329,
+   "image_sha256": "3cb37067f78b9c3c2d354c0ff02fb46f27b6022a02e14cd1161fb1e5f7d6d0bb"
+  },
+  {
+   "call": 58,
+   "week_before": 57,
+   "week_after": 0,
+   "draws": 10726,
+   "image_sha256": "a7d1e85c7900c8a5d0c17ff19f9ee9e2431189abf210cb98d6712c3feec034d0"
+  },
+  {
+   "call": 59,
+   "week_before": 0,
+   "week_after": 1,
+   "draws": 23012,
+   "image_sha256": "793ce083e485b81aca33ac9c2ae1ebf81e4c77318af058718853b26f7078a72e"
+  }
+ ]
+}
