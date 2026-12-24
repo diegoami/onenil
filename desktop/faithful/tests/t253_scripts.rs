@@ -88,7 +88,7 @@ fn start(root: &Path, weeks: usize) -> Vec<u8> {
     machine.world.to_save_bytes()
 }
 
-fn play(script: &str, weeks: usize) -> Option<String> {
+fn play(script: &str, weeks: usize, before: &[Key]) -> Option<String> {
     let root = std::env::var_os("ONENIL_ORIGINALS")
         .map(PathBuf::from)
         .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.cache"));
@@ -106,7 +106,11 @@ fn play(script: &str, weeks: usize) -> Option<String> {
             .collect(),
         ..Script::default()
     }));
-    let folder = Folder(std::env::temp_dir().join(format!("t253s-{weeks}-{}", std::process::id())));
+    let folder = Folder(std::env::temp_dir().join(format!(
+        "t253s-{weeks}-{}-{}",
+        before.len(),
+        std::process::id()
+    )));
     std::fs::create_dir_all(&folder.0).unwrap();
     let save = folder.0.join("SAVE1.1-0");
     std::fs::write(&save, start(&root, weeks)).unwrap();
@@ -123,9 +127,9 @@ fn play(script: &str, weeks: usize) -> Option<String> {
     )
     .unwrap();
     app.controller.speed = 24;
-    // [designed] the scripts were run with the eleven put right and no screen before the match; week 41's eleven is
-    // refused at that screen until picked by hand
-    app.controller.skip_team_screen = true;
+    // [designed] with no keys for it, the screen before the match is passed over
+    app.controller.skip_team_screen = before.is_empty();
+    let mut before: std::collections::VecDeque<Key> = before.iter().copied().collect();
     app.key(Key::Enter);
     let (mut held, mut seen) = (false, 0);
     let (mut team, mut order, mut notice) = (0u64, 0u64, 0u64);
@@ -134,9 +138,9 @@ fn play(script: &str, weeks: usize) -> Option<String> {
     let end = Instant::now() + Duration::from_secs(90);
     while app.week_playing() || app.controller.screen != Screen::Main {
         app.update();
-        // [F624 §2.3] the team screen before the match: left by its first item
+        // [F624 §2.3] the team screen before the match: its keys, then left by its first item
         if app.controller.screen == Screen::TeamScreen {
-            app.key(Key::Enter);
+            app.key(before.pop_front().unwrap_or(Key::Enter));
         }
         app.controller.tick();
         assert!(
@@ -231,7 +235,7 @@ fn play(script: &str, weeks: usize) -> Option<String> {
 
 #[test]
 fn a_tactic_after_a_goal_a_substitution_and_a_view_from_the_windows_keys() {
-    let Some(image) = play("after-goal-sub-view-script.json", 7) else {
+    let Some(image) = play("after-goal-sub-view-script.json", 7, &[]) else {
         eprintln!("skipped: no originals (ONENIL_ORIGINALS or .cache)");
         return;
     };
@@ -243,7 +247,26 @@ fn a_tactic_after_a_goal_a_substitution_and_a_view_from_the_windows_keys() {
 
 #[test]
 fn a_half_time_tactic_and_a_kick_order_from_the_windows_keys() {
-    let Some(image) = play("order-and-own-tactic-script.json", 40) else {
+    let Some(image) = play("order-and-own-tactic-script.json", 40, &[]) else {
+        eprintln!("skipped: no originals (ONENIL_ORIGINALS or .cache)");
+        return;
+    };
+    assert_eq!(
+        image,
+        "a1a849c96a88ea5ae006123da4235715c3eeff2d3d13009caf9a4623f5ca8fe1"
+    );
+}
+
+/// [confirmed: archaeology runs/T660 `team_selections`] Week 41's eleven is refused at the screen before the match:
+/// the suspended tenth man is exchanged for the first eligible one through the screen's own player list, and the match
+/// is then the original's.
+#[test]
+fn a_refused_eleven_put_right_at_the_screen_before_the_match() {
+    // PLAY GAME, refused; Players; down to the tenth row; pick it; down to the next; place it; back; PLAY GAME
+    let mut keys = vec![Key::Enter, Key::Space];
+    keys.extend([Key::Down; 10]);
+    keys.extend([Key::Enter, Key::Down, Key::Enter, Key::Escape]);
+    let Some(image) = play("order-and-own-tactic-script.json", 40, &keys) else {
         eprintln!("skipped: no originals (ONENIL_ORIGINALS or .cache)");
         return;
     };
