@@ -1,8 +1,9 @@
 #![recursion_limit = "256"]
 //! [designed] Desktop feasibility controller; original evidence in docs/desktop-feasibility.md.
 pub mod application;
-pub mod cashflow;
+pub mod asking;
 pub mod campaign_match;
+pub mod cashflow;
 pub mod controller;
 pub mod cups;
 pub mod editor;

@@ -23,6 +23,8 @@ pub struct Application {
     carried: Option<onenil_season::machine::Machine>,
     /// [designed:T199] The week being played off the UI thread.
     week_job: Option<std::thread::JoinHandle<PlayedWeek>>,
+    /// [designed:T202] The questions of that week and the way back for their replies.
+    desk: Option<crate::asking::Desk>,
 }
 type PlayedWeek = Result<
     (
@@ -69,6 +71,7 @@ impl Application {
             original_league,
             carried: None,
             week_job: None,
+            desk: None,
             last_step: Instant::now(),
         })
     }
@@ -135,8 +138,12 @@ impl Application {
         self.week_job.is_some()
     }
     pub fn key(&mut self, key: Key) {
-        // [designed:T199] nothing changes the game under a week being played
+        // [designed:T199] nothing changes the game under a week being played; [designed:T202] a box of it takes its keys
         if self.week_playing() {
+            if self.controller.screen == Screen::Asked {
+                self.controller.key(key);
+                self.send_reply();
+            }
             return;
         }
         let watched = self.controller.watch_match;
@@ -348,15 +355,30 @@ impl Application {
         self.controller.message = "Playing the week ...".into();
         let answers = std::mem::take(&mut self.controller.week_answers);
         let game = self.controller.game_name.clone();
+        // [designed:T202] with the player's screens the week's questions are asked; without them it is the headless week
+        let answerer = self.controller.original.is_some().then(|| {
+            let (question_tx, questions) = std::sync::mpsc::channel();
+            let (replies, reply_rx) = std::sync::mpsc::channel();
+            self.desk = Some(crate::asking::Desk { questions, replies });
+            let answerer: crate::week::Answerer = Box::new(move |question, world| {
+                let asked = crate::asking::asked(question, world);
+                match question_tx.send(asked) {
+                    Ok(()) => reply_rx.recv().unwrap_or_else(|_| question.headless()),
+                    Err(_) => question.headless(),
+                }
+            });
+            answerer
+        });
         self.week_job = Some(std::thread::spawn(move || {
             let before = world.clone();
             let (world, machine, news, matches, seasonal, cup) =
-                crate::week::play_world_week_answering(
+                crate::week::play_world_week_asking(
                     &world,
                     crate::week::cached_exe(),
                     carried.as_ref(),
                     answers,
                     &game,
+                    answerer,
                 )?;
             // [confirmed: F205] the attendance is the long `DS:D6E8` the match left
             let attendance =
@@ -394,6 +416,37 @@ impl Application {
             ))
         }));
     }
+    /// [designed:T202] The week's next question, if it has one, goes on the screen.
+    fn take_question(&mut self) {
+        let Some(asked) = self
+            .desk
+            .as_ref()
+            .and_then(|desk| desk.questions.try_recv().ok())
+        else {
+            return;
+        };
+        if !self
+            .controller
+            .asked
+            .as_mut()
+            .is_some_and(|dialog| dialog.again(asked.clone()))
+        {
+            let exe = self.controller.original.as_ref().map(|o| &o.exe);
+            self.controller.asked = Some(crate::asking::Dialog::new(asked, exe.map(|e| &**e)));
+        }
+        self.controller.screen = Screen::Asked;
+    }
+    /// [designed:T202] The reply the keys made goes back to the waiting week.
+    fn send_reply(&mut self) {
+        let Some(reply) = self.controller.reply.take() else {
+            return;
+        };
+        if let Some(desk) = self.desk.as_ref() {
+            // the dialog is kept, in case the same question comes again
+            let _ = desk.replies.send(reply);
+        }
+        self.controller.screen = Screen::Main;
+    }
     /// [confirmed: F241 item 5, F242] a past season is looked at from its own file, `<game>.<yy>`, beside the game, after the
     /// current game is saved over its file. The live game stays in memory, so nothing is read back.
     fn open_past(&mut self, cursor: usize) {
@@ -426,6 +479,10 @@ impl Application {
         let Some(job) = self.week_job.take() else {
             return;
         };
+        (self.desk, self.controller.asked) = (None, None);
+        if self.controller.screen == Screen::Asked {
+            self.controller.screen = Screen::Main;
+        }
         let played = job.join().unwrap_or_else(|_| {
             Err("The week failed inside the game's code; nothing changed.".into())
         });
@@ -491,6 +548,7 @@ impl Application {
         self.update_worker(Ok(executable.to_owned()));
     }
     fn update_worker(&mut self, executable: Result<PathBuf, String>) {
+        self.take_question();
         self.take_week();
         self.sync_jobs();
         // [confirmed:T49/T102/T118] The league quick match is fast enough to

@@ -2,8 +2,13 @@
 //! pinned by digest: the one observed week's cash movement, transfer rows and
 //! following fixture. No value here generalises beyond that week.
 use crate::watched::{Match, Recorder};
-use onenil_campaign::{exe::Exe, guest::Region, world::World};
+use onenil_campaign::{
+    exe::Exe,
+    guest::{GuestWorld, Region},
+    world::World,
+};
 use onenil_season::{
+    ask::{self, Question, Reply},
     guest_rng,
     machine::Machine,
     season_end::history::{seasonal_name, SaveFile},
@@ -262,6 +267,22 @@ pub fn play_world_week_answering(
     answers: Vec<u8>,
     game: &str,
 ) -> Result<Played, String> {
+    play_world_week_asking(world, exe, carried, answers, game, None)
+}
+
+/// [designed: T202] What answers the week's questions while it is played; it may block, and the week waits.
+pub type Answerer = Box<dyn FnMut(&Question, &GuestWorld) -> Reply + Send>;
+
+/// [designed: T202] [`play_world_week_answering`], the week's questions asked of `answerer`; with none, the headless week's
+/// answers.
+pub fn play_world_week_asking(
+    world: &World,
+    exe: Option<Exe>,
+    carried: Option<&Machine>,
+    answers: Vec<u8>,
+    game: &str,
+    answerer: Option<Answerer>,
+) -> Result<Played, String> {
     let (first, second) = world.humans();
     if first != 0 && second != 0 {
         return Err(
@@ -292,14 +313,20 @@ pub fn play_world_week_answering(
     // the generator's state is the seed word of the image, so each week takes it up where the last one left it
     let recorder = Arc::new(Mutex::new(Recorder::default()));
     let log = recorder.clone();
-    let advanced = watch::watch(
-        move |moment| {
-            if let Ok(mut recorder) = log.lock() {
-                recorder.take(moment);
-            }
-        },
-        || machine.advance(&mut guest_rng(), &inputs),
-    );
+    let played = || {
+        watch::watch(
+            move |moment| {
+                if let Ok(mut recorder) = log.lock() {
+                    recorder.take(moment);
+                }
+            },
+            || machine.advance(&mut guest_rng(), &inputs),
+        )
+    };
+    let advanced = match answerer {
+        Some(answerer) => ask::with(answerer, played),
+        None => played(),
+    };
     let report = advanced.map_err(|stop| {
         format!(
             "The week stops at {}, which is not ported yet; nothing changed.",
