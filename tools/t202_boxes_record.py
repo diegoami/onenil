@@ -20,7 +20,8 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 REGIONS = {'players8': (0xD7BA, 0xA000), 'players15': (0xD7BE, 0xA800), 'clubs62': (0xD7C2, 0xB800),
            'initials': (0xD7AA, 0xBC00), 'countries': (0xD7AE, 0xBD00), 'names': (0xD7A2, 0xBE00),
-           'offsets': (0xD7A6, 0xCE00), 'clubnames': (0xD7B2, 0xD100), 'state': (0xD7D2, 0xD300)}
+           'offsets': (0xD7A6, 0xCE00), 'clubnames': (0xD7B2, 0xD100), 'state': (0xD7D2, 0xD300),
+           'dcd4': (0xDCD4, 0xD800), 'staffnames': (0xDCCC, 0xD900)}
 HUMANS, BACK, PAGE = 0xDCBA, (0xDD5C, 0x6100), 0x9A2A
 LIST_AT, INS = 0x3000, 13
 
@@ -122,6 +123,22 @@ def main():
                 row['buyer'] = buyer
                 row['amount'] = int(''.join(ch for ch in drawn if ch.isdigit()))
             rows.append(row)
+    # the job offer (`01EF:3A21`, near, the manager and the caller's frame): the offered club is the game record's byte
+    for offered in (1, 12, 40, 100, 150):
+        regions = {name: bytearray(data) for name, data in dump.items()}
+        regions['state'][0x19] = offered
+        patches = [(seg * 16, bytes(regions[name])) for name, (_, seg) in REGIONS.items()]
+        patches.append((BACK[1] * 16, bytes(4000)))
+        words = [1, oracle.CALLER_FRAME]
+        done = machine.call('01EF:3A21', words, bytes(base), blank, [], near=True, patches=patches)
+        if len(done['shots']) != 1:
+            sys.exit(f'the job offer of club {offered}: {len(done["shots"])} key reads')
+        screen = bytes(machine.uc.mem_read(oracle.REGIONS['screen'][1] * 16, 4000))
+        if args.pages:
+            for view in (0, 1):
+                (args.pages / f'job-{offered}-{view}.bin').write_bytes(screen)
+        rows.append({'box': 'job', 'player': offered, 'patch': [['state', 0x19, offered]],
+                     'screens': [hashlib.sha256(screen).hexdigest()[:16]] * 2})
     commit = subprocess.check_output(['git', '-C', str(args.arch), 'rev-parse', 'HEAD'], text=True).strip()
     head = {'schema': 'onenil/t202-boxes/1', 'archaeology': commit}
     lines = ',\n'.join(json.dumps(row, separators=(',', ':')) for row in rows)

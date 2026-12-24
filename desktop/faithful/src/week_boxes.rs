@@ -158,6 +158,27 @@ pub fn draw(exe: &Exe, world: &GuestWorld, question: &Question, held: &Held) -> 
             page.stored(exe, 0x4EDA)?;
             named(&mut page, exe, world, *player, (7, 59))?;
         }
+        // [confirmed: F625, `01EF:3A21`-`3930`] the offer is the row 25 alone: the manager, and the club on its dashes
+        Question::Job { manager, club } => {
+            page.stored(exe, 0x1468)?;
+            let person = usize::from(world.u16(Region::State, 3 + 2 * usize::from(*manager)));
+            page.print(25, 4, &[world.u8(Region::Dcd4, person)], 0x0F);
+            let entry = 11 * person;
+            let length = usize::from(world.u8(Region::Names11, entry)).min(10);
+            let surname: Vec<u8> = (1..=length)
+                .map(|k| world.u8(Region::Names11, entry + k))
+                .collect();
+            page.print(25, 6, &surname, 0x0F);
+            let dashes = exe.ds(0x0F10, 16)?;
+            page.print(25, 39, dashes.get(1..1 + usize::from(dashes[0]))?, 9);
+            let name: Vec<u8> = world
+                .league()
+                .club_name(*club)
+                .chars()
+                .map(|c| c as u8)
+                .collect();
+            page.print(25, 39, &name, club_ink(exe, world, *club)?);
+        }
         // [confirmed: F624 section 1]
         Question::Contract { player, .. } => contract_screen::draw(
             &mut page,
