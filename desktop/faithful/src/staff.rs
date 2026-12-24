@@ -105,10 +105,9 @@ impl RolePool {
         // name-for-name (the earlier per-boot randomisation claim is
         // withdrawn), so the whole recorded page is asserted against the
         // pinned pool, not just the first name.
-        let head = pool
-            .entries
-            .get(..page.names.len())
-            .ok_or_else(|| format!("the {role} pool is shorter than the recorded page"))?;
+        let head = pool.entries.get(..page.names.len()).ok_or_else(|| {
+            format!("the {role} pool is shorter than the recorded page")
+        })?;
         if head != page.names.as_slice() {
             return Err(format!(
                 "the {role} pool's first {} entries differ from the recorded page",

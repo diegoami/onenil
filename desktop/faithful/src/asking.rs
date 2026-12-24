@@ -158,12 +158,7 @@ pub fn page(exe: &Exe, question: &Question, world: &GuestWorld) -> Option<Page> 
                 .collect();
             let mut page = Page::default();
             let initial = world.u8(Region::Initials, id);
-            crate::cashflow::draw(
-                &mut page,
-                exe,
-                crate::cashflow::Row::Finished,
-                (initial, &name),
-            )?;
+            crate::cashflow::draw(&mut page, exe, crate::cashflow::Row::Finished, (initial, &name))?;
             Some(page)
         }
         _ => None,

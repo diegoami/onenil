@@ -248,7 +248,10 @@ impl Browser {
     }
 
     pub fn cursor(&self) -> usize {
-        self.cursors.get(self.division).copied().unwrap_or(0)
+        self.cursors
+            .get(self.division)
+            .copied()
+            .unwrap_or(0)
     }
 
     pub fn selected(&self) -> Option<&Club> {
@@ -279,10 +282,12 @@ impl Browser {
     /// recorded fields); everywhere else it refuses.
     pub fn club_view(&self) -> Result<&BTreeMap<String, String>, String> {
         let club = self.selected().ok_or("no club is selected")?;
-        self.record
-            .club_views
-            .get(&club.name)
-            .ok_or_else(|| format!("the club view is unwitnessed for {}", club.name))
+        self.record.club_views.get(&club.name).ok_or_else(|| {
+            format!(
+                "the club view is unwitnessed for {}",
+                club.name
+            )
+        })
     }
 
     pub fn key(&mut self, key: crate::controller::Key) -> Action {
@@ -299,7 +304,8 @@ impl Browser {
                     return Action::None;
                 }
                 _ => {
-                    self.message = "unwitnessed: the skills screen's further selection".into();
+                    self.message =
+                        "unwitnessed: the skills screen's further selection".into();
                     return Action::None;
                 }
             }
@@ -313,7 +319,8 @@ impl Browser {
                 let span = end - start;
                 if span > 0 {
                     let offset = self.cursors[self.division] - start;
-                    self.cursors[self.division] = start + (offset + span - 1) % span;
+                    self.cursors[self.division] =
+                        start + (offset + span - 1) % span;
                 }
                 self.message.clear();
                 Action::None
@@ -327,7 +334,8 @@ impl Browser {
                 let span = end - start;
                 if span > 0 {
                     let offset = self.cursors[self.division] - start;
-                    self.cursors[self.division] = start + (offset + 1) % span;
+                    self.cursors[self.division] =
+                        start + (offset + 1) % span;
                 }
                 self.message.clear();
                 Action::None
@@ -359,8 +367,7 @@ impl Browser {
                                 Action::None
                             }
                             None => {
-                                self.message =
-                                    "unwitnessed: the Right flips pages from a page start".into();
+                                self.message = "unwitnessed: the Right flips pages from a page start".into();
                                 Action::None
                             }
                         }
@@ -412,12 +419,14 @@ impl Browser {
                 // (CitySkills). Witnessed for Manchester City's club view
                 // only; the browser view's Space refuses.
                 if self.view == View::Club
-                    && self.selected().map(|c| c.name.as_str()) == Some("Manchester City")
+                    && self.selected().map(|c| c.name.as_str())
+                        == Some("Manchester City")
                 {
                     self.skills = true;
                     self.message.clear();
                 } else {
-                    self.message = "unwitnessed: the skills route is a named follow-up".into();
+                    self.message =
+                        "unwitnessed: the skills route is a named follow-up".into();
                 }
                 Action::None
             }
