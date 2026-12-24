@@ -215,7 +215,7 @@ pub fn with_watch_match(world: &World, on: bool) -> Result<World, String> {
 }
 
 /// [designed:T199] The machine of the last week, when it still stands for this world (the Watch match choice aside).
-fn still_current(machine: &Machine, world: &World) -> bool {
+pub(crate) fn still_current(machine: &Machine, world: &World) -> bool {
     let (held, now) = (machine.world.to_save_bytes(), world.save_bytes());
     let watch = Region::State.offset() + WATCH_AT;
     held.len() == now.len() && (0..held.len()).all(|at| at == watch || held[at] == now[at])

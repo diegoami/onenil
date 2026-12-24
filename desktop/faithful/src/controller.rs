@@ -48,6 +48,8 @@ pub enum Screen {
     /// [designed:T203] The season's end: the week-58 question and the list of past seasons (`history.rs`).
     Season,
     Watched,
+    /// [designed:T202] A loaded game's Players screen (`squad_screen.rs`).
+    Squad,
     /// [designed:T209] A new game's prompts (`new_game.rs`).
     NewGame,
     Quit,
@@ -76,7 +78,7 @@ pub enum Key {
     Y,
     N,
     Exhibition,
-    /// [confirmed: F634] the team screen's tactics in a match.
+    /// [confirmed: F634, F639] the tactics: in a match from the team screen, and from the main menu.
     T,
     /// [confirmed: F256] the letters of the cup screens (E is [`Key::Exhibition`]).
     L,
@@ -140,6 +142,14 @@ pub struct Controller {
     pub startup_new_requested: bool,
     /// [designed:T209] The new game being set up, while its prompts are on the screen.
     pub new_game: Option<Box<crate::new_game::NewGame>>,
+    /// [designed:T202] The Players screen is asked for: the application makes it, over the week's machine.
+    pub squad_requested: bool,
+    /// [designed:T202] the request is for the team's tactics, and the row they were left on (`DS:0BEE`)
+    pub tactics_requested: bool,
+    pub tactics_row: usize,
+    /// [designed:T202] the player screen's item (`DS:0CD4`) and his tactic in hand (`DS:0C74`)
+    pub squad_items: (usize, usize),
+    pub squad_screen: Option<Box<crate::squad_screen::SquadScreen>>,
     pub load_requested: bool,
     /// [designed:T199] PLAY NEXT GAME asked in a world session; the application runs the native week.
     pub play_week_requested: bool,
@@ -238,6 +248,11 @@ impl Default for Controller {
             startup_load_requested: false,
             startup_new_requested: false,
             new_game: None,
+            squad_requested: false,
+            tactics_requested: false,
+            tactics_row: 1,
+            squad_items: (1, 1),
+            squad_screen: None,
             load_requested: false,
             play_week_requested: false,
             cup_page: 1,
@@ -445,6 +460,11 @@ impl Controller {
             .collect()
     }
     pub(crate) fn players(&mut self) {
+        // [designed:T202] a loaded game's squad is the world's, on the original's screen
+        if self.editor.campaign.is_original_world() && self.original.is_some() {
+            self.squad_requested = true;
+            return;
+        }
         self.caller = self.screen;
         self.screen = Screen::Players;
     }
@@ -1130,6 +1150,11 @@ impl Controller {
             return;
         }
         self.message.clear();
+        // [designed:T202] the squad screen keeps its own keys
+        if self.screen == Screen::Squad {
+            self.squad_key(key);
+            return;
+        }
         // [designed:T209] the new game's prompts have keys of their own
         if self.screen == Screen::NewGame {
             self.new_game_key(key);
@@ -1139,7 +1164,7 @@ impl Controller {
             // [confirmed: W001] Y loads the saved game; [confirmed: W002] N continues
             // to new-game setup, which this rebuild does not implement. The
             // original's invalid-key behaviour is unvisited, so other keys are ignored.
-            Screen::NewGame => {}
+            Screen::NewGame | Screen::Squad => {}
             Screen::Startup => match key {
                 Key::Y => self.startup_load_requested = true,
                 Key::N => self.startup_new_requested = true,
@@ -1244,6 +1269,19 @@ impl Controller {
                 Key::Enter if self.editor.campaign.is_original_world() && self.menu == 0 => {
                     if !self.ask_season_end() {
                         self.play_week_requested = true;
+                    }
+                }
+                // [confirmed: F639 §3, F623] Team tactics, or `T`; without a club nothing is opened
+                Key::Enter | Key::T
+                    if self.editor.campaign.is_original_world()
+                        && self.original.is_some()
+                        && (self.menu == 2 || key == Key::T) =>
+                {
+                    if self.without_club() {
+                        self.say_no_club();
+                    } else {
+                        self.squad_requested = true;
+                        self.tactics_requested = true;
                     }
                 }
                 Key::Enter if self.editor.campaign.is_original_world() && self.menu == 13 => {
@@ -1924,7 +1962,21 @@ impl Controller {
 impl Controller {
     /// [designed:T209] Whether the keys are typed into a name, so the window sends characters and not letters' keys.
     pub fn typing(&self) -> bool {
-        self.screen == Screen::NewGame && self.new_game.as_ref().is_some_and(|game| game.typing())
+        (self.screen == Screen::NewGame && self.new_game.as_ref().is_some_and(|game| game.typing()))
+            || self.screen == Screen::Squad
+    }
+
+    /// [designed:T202] A key of the squad screen; leaving it, the application takes the game back.
+    fn squad_key(&mut self, key: Key) {
+        let Some(squad) = self.squad_screen.as_mut() else {
+            self.screen = Screen::Main;
+            return;
+        };
+        match squad.key(key) {
+            Ok(false) => {}
+            Ok(true) => self.screen = Screen::Main,
+            Err(refusal) => self.message = refusal,
+        }
     }
 
     fn new_game_key(&mut self, key: Key) {

@@ -98,6 +98,7 @@ pub fn run(
                         Key::Space
                             | Key::Y
                             | Key::N
+                            | Key::T
                             | Key::L
                             | Key::F
                             | Key::U

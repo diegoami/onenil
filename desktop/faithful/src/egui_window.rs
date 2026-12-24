@@ -67,6 +67,7 @@ impl eframe::App for Candidate {
                             Key::Space
                                 | Key::Y
                                 | Key::N
+                                | Key::T
                                 | Key::L
                                 | Key::F
                                 | Key::U
