@@ -2,6 +2,7 @@
 //! steps over the guest world (`onenil_campaign::guest`). Each later port task owns one stub file
 //! under `week/`, `season_end/` or `transfers.rs`, so the ports never edit a shared module list.
 pub mod machine;
+pub mod menu;
 pub mod new_game;
 pub mod season_end;
 pub mod transfers;

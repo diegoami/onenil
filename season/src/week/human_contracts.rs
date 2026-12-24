@@ -126,7 +126,17 @@ pub fn step_fee(current: i32, step: i32) -> i32 {
 /// plus 20,000).
 pub fn chairman_refuses(world: &GuestWorld, m: usize, cost: i32) -> bool {
     let club = usize::from(world.u8(Region::HumanClubs, m - 1));
-    let limit = -(finance::overdraft_facility(world, club).wrapping_add(LIMIT_EXTRA));
+    chairman_refuses_with(world, m, cost, finance::overdraft_facility(world, club))
+}
+
+/// [`chairman_refuses`] with the club's overdraft facility already found (`364E`).
+pub(crate) fn chairman_refuses_with(
+    world: &GuestWorld,
+    m: usize,
+    cost: i32,
+    facility: i32,
+) -> bool {
+    let limit = -(facility.wrapping_add(LIMIT_EXTRA));
     super::managers::balance(world, m).wrapping_sub(cost) < limit
 }
 
@@ -268,10 +278,10 @@ pub fn release(_world: &mut GuestWorld, _pid: usize) -> Result<(), Unported> {
     Err(Unported("1B55:67BD"))
 }
 
-/// [confirmed: F207 item 8, `01EF:2D98`] the staff hire's bonus: 58 games of the new staff's cost per game (the role table byte times the
-/// entry's rating byte, 16 bits); 0 for an empty entry.
+/// [confirmed: F207 item 8, F563 item 1, `01EF:2D98`] the staff hire's bonus: 58 games of the new staff's cost per game (the
+/// role table byte times the entry's rating byte, 16 bits); 0 for an empty entry and for one without a team (`2DA8`).
 pub fn hire_bonus(world: &GuestWorld, t: &WageTables, staff: usize) -> i32 {
-    if staff == 0 {
+    if staff == 0 || world.u8(Region::Dcc8, 4 * staff) == 0 {
         return 0;
     }
     let role = usize::from(world.u8(Region::Dcc8, 4 * staff + 3));
@@ -492,6 +502,7 @@ pub fn diff(input: &str) -> Option<String> {
         "payoff" if v.len() == 2 => Some(payoff(&t, v[0] as u8, v[1] as u8).to_string()),
         "hire" if v.len() == 2 => {
             let mut w = super::blank_world();
+            w.set_u8(Region::Dcc8, 4 * 3, 1); // a member of a team: the rule's other arm is `tools/diff/T257.py`'s
             w.set_u8(Region::Dcc8, 4 * 3 + 3, v[0] as u8);
             w.set_u8(Region::Dcc8, 4 * 3 + 2, v[1] as u8);
             Some(hire_bonus(&w, &t, 3).to_string())

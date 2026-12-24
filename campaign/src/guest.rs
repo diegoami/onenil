@@ -334,6 +334,19 @@ impl GuestWorld {
         &data[region.range(n)]
     }
 
+    /// [confirmed: F491 item 3.3, F668] a player's nationality `[DS:D7AE] + id`, which the original changes in memory alone
+    /// (a youth hired at a club abroad): it holds until the league file is read again, so a world carried from week to week
+    /// keeps it and a save does not hold it.
+    pub fn set_nationality(&mut self, id: usize, country: u8) {
+        let n = usize::from(u16::from_le_bytes([
+            self.league.bytes()[4],
+            self.league.bytes()[5],
+        ]));
+        let region = LeagueRegion::PlayerBlockB.range(n);
+        assert!(id < region.len(), "a player past the league's block");
+        self.league.set_byte(region.start + id, country);
+    }
+
     pub fn u8(&self, region: Region, at: usize) -> u8 {
         self.region(region)[at]
     }

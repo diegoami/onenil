@@ -8,7 +8,7 @@ use onenil_season::machine::Machine;
 use onenil_season::season_end::players;
 use onenil_season::week::finance::WageTables;
 use onenil_season::week::{blank_world, human_contracts, managers, menu};
-use onenil_season::{guest_rng, GameRng, Inputs, Unported};
+use onenil_season::{guest_rng, GameRng, Inputs};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -371,10 +371,10 @@ fn a_trial_youths_wage_is_asked_until_it_is_enough() {
     assert_eq!(left.u8(Region::Clubs62, 62 * 4 + 0x32), 11);
 }
 
-/// [confirmed: F625] the first job offer of the shipped game (in its second season): N goes on, Y stops at the move to
-/// the other club, `01EF:38C0`, which is not ported.
+/// [confirmed: F625, F316, F255] the first job offer of the shipped game (in its second season): N goes on, Y is the
+/// move to the other club (`01EF:38C0`), and the offer is cleared either way.
 #[test]
-fn a_job_offer_taken_stops_at_the_unported_move() {
+fn a_job_offer_taken_moves_the_manager() {
     let Some(root) = originals() else {
         eprintln!("skipped: no One-Nil96 originals");
         return;
@@ -383,15 +383,24 @@ fn a_job_offer_taken_stops_at_the_unported_move() {
     for _ in 1..=80 {
         let before = (machine.clone(), rng.clone());
         let (asked, _) = asked_week(&before.0, &before.1, Question::headless);
-        if asked.iter().any(|q| matches!(q, Question::Job { .. })) {
+        if let Some(&Question::Job { manager, club }) =
+            asked.iter().find(|q| matches!(q, Question::Job { .. }))
+        {
+            let old = machine
+                .world
+                .u8(Region::HumanClubs, usize::from(manager) - 1);
             let result = ask::with(
                 |q, _| match q {
                     Question::Job { .. } => Reply::Key(b'y'),
                     q => q.headless(),
                 },
-                move || machine.advance(&mut rng, &Inputs::default()).map(|_| ()),
+                || machine.advance(&mut rng, &Inputs::default()).map(|_| ()),
             );
-            assert_eq!(result, Err(Unported("01EF:38C0")));
+            result.unwrap();
+            let m = usize::from(manager);
+            assert_ne!(old, club);
+            assert_eq!(machine.world.u8(Region::HumanClubs, m - 1), club);
+            assert_eq!(machine.world.u8(Region::State, 0x18 + m), 0);
             return;
         }
         headless_week(&mut machine, &mut rng);
