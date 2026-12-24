@@ -50,6 +50,8 @@ pub enum Screen {
     Watched,
     /// [designed:T202] A loaded game's Players screen (`squad_screen.rs`).
     Squad,
+    /// [designed:T202] A loaded game's transfer market (`market_screen.rs`).
+    Market,
     /// [designed:T209] A new game's prompts (`new_game.rs`).
     NewGame,
     Quit,
@@ -150,6 +152,8 @@ pub struct Controller {
     /// [designed:T202] the player screen's item (`DS:0CD4`) and his tactic in hand (`DS:0C74`)
     pub squad_items: (usize, usize),
     pub squad_screen: Option<Box<crate::squad_screen::SquadScreen>>,
+    pub market_requested: bool,
+    pub market_screen: Option<Box<crate::market_screen::MarketScreen>>,
     pub load_requested: bool,
     /// [designed:T199] PLAY NEXT GAME asked in a world session; the application runs the native week.
     pub play_week_requested: bool,
@@ -253,6 +257,8 @@ impl Default for Controller {
             tactics_row: 1,
             squad_items: (1, 1),
             squad_screen: None,
+            market_requested: false,
+            market_screen: None,
             load_requested: false,
             play_week_requested: false,
             cup_page: 1,
@@ -1151,6 +1157,10 @@ impl Controller {
         }
         self.message.clear();
         // [designed:T202] the squad screen keeps its own keys
+        if self.screen == Screen::Market {
+            self.market_key(key);
+            return;
+        }
         if self.screen == Screen::Squad {
             self.squad_key(key);
             return;
@@ -1164,7 +1174,7 @@ impl Controller {
             // [confirmed: W001] Y loads the saved game; [confirmed: W002] N continues
             // to new-game setup, which this rebuild does not implement. The
             // original's invalid-key behaviour is unvisited, so other keys are ignored.
-            Screen::NewGame | Screen::Squad => {}
+            Screen::NewGame | Screen::Squad | Screen::Market => {}
             Screen::Startup => match key {
                 Key::Y => self.startup_load_requested = true,
                 Key::N => self.startup_new_requested = true,
@@ -1270,6 +1280,14 @@ impl Controller {
                     if !self.ask_season_end() {
                         self.play_week_requested = true;
                     }
+                }
+                // [confirmed: F681 section 1, F623] Transfer market
+                Key::Enter
+                    if self.editor.campaign.is_original_world()
+                        && self.original.is_some()
+                        && self.menu == 3 =>
+                {
+                    self.market_requested = true;
                 }
                 // [confirmed: F639 §3, F623] Team tactics, or `T`; without a club nothing is opened
                 Key::Enter | Key::T
@@ -1964,6 +1982,22 @@ impl Controller {
     pub fn typing(&self) -> bool {
         (self.screen == Screen::NewGame && self.new_game.as_ref().is_some_and(|game| game.typing()))
             || self.screen == Screen::Squad
+    }
+
+    /// [designed:T202] A key of the market; leaving it, the application takes the game back.
+    fn market_key(&mut self, key: Key) {
+        let Some(market) = self.market_screen.as_mut() else {
+            self.screen = Screen::Main;
+            return;
+        };
+        match market.key(key) {
+            Ok(false) => {}
+            Ok(true) => self.screen = Screen::Main,
+            Err(e) => {
+                self.message = e;
+                self.screen = Screen::Main;
+            }
+        }
     }
 
     /// [designed:T202] A key of the squad screen; leaving it, the application takes the game back.
