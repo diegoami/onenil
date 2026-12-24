@@ -627,6 +627,9 @@ impl Feed {
                     .pop_front()
                     .or_else(|| (at == At::Screen).then_some(Key::Return))
             }
+            // [designed] a point the window does not serve yet is given no key: the screen there is left
+            #[allow(unreachable_patterns)]
+            _ => None,
         }
     }
     /// A key pressed in the window for the match.

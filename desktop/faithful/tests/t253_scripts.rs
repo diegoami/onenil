@@ -203,6 +203,8 @@ fn play(script: &str, weeks: usize, watched: bool, before: &[Key]) -> Option<Str
                     notice += 1;
                     script.take(|e| e.get("notice").is_some_and(|v| number(v) == notice))
                 }
+                #[allow(unreachable_patterns)]
+                _ => unreachable!("the window waits nowhere else"),
             };
             drop(script);
             // a wait with no entry is answered as a week without a script answers it; at a notice, by letting it pass
