@@ -51,6 +51,7 @@ impl eframe::App for Candidate {
                     egui::Key::F10 => Some(Key::F10),
                     egui::Key::Y => Some(Key::Y),
                     egui::Key::N => Some(Key::N),
+                    egui::Key::T => Some(Key::T),
                     egui::Key::L => Some(Key::L),
                     egui::Key::F => Some(Key::F),
                     egui::Key::U => Some(Key::U),
@@ -66,6 +67,7 @@ impl eframe::App for Candidate {
                             Key::Space
                                 | Key::Y
                                 | Key::N
+                                | Key::T
                                 | Key::L
                                 | Key::F
                                 | Key::U
