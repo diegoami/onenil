@@ -181,6 +181,27 @@ pub(crate) fn grouped(value: i32) -> String {
     out
 }
 
+/// [confirmed: the records of F624, F680, F681] the row 25's message, centred in attribute 3: a notice over spaces; a
+/// `(Y/N)` question over squares with its two letters in 87h.
+pub(crate) fn message_line(page: &mut Page, message: &str) {
+    if message.is_empty() {
+        return;
+    }
+    let line: Vec<u8> = message.chars().map(|c| c as u8).take(78).collect();
+    let at = (80 - line.len()) / 2 + 1;
+    let question = message.contains("(Y/N)");
+    page.print(25, 1, &[if question { 0xFE } else { b' ' }; 80], 3);
+    page.print(25, at - 1, b" ", 3);
+    page.print(25, at, &line, 3);
+    page.print(25, at + line.len(), b" ", 3);
+    if question {
+        if let Some(open) = message.find("(Y/N)") {
+            page.paint(25, at + open + 1, 1, 0x87);
+            page.paint(25, at + open + 3, 1, 0x87);
+        }
+    }
+}
+
 /// [confirmed: `232A:0283`, `030C`] `text` ending on a column.
 pub(crate) fn right(page: &mut Page, row: usize, end: usize, text: &[u8], attribute: u8) {
     page.print(row, (end + 1).saturating_sub(text.len()), text, attribute);

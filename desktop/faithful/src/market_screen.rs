@@ -4,8 +4,9 @@ use crate::{
     asking::{self, Dialog},
     contract_screen,
     controller::Key,
-    original_screen::{grouped, text, Page},
+    original_screen::{self, grouped, text, Page},
     player_panel::{self, View},
+    scout_screen,
 };
 use onenil_campaign::{
     exe::Exe,
@@ -15,7 +16,7 @@ use onenil_season::{
     ask::{Question, Reply},
     guest_rng,
     machine::Machine,
-    menu::{bid, market},
+    menu::{bid, market, scout},
     transfers,
     week::{
         finance::WageTables,
@@ -137,7 +138,13 @@ fn player_row(page: &mut Page, exe: &Exe, world: &GuestWorld, id: usize, row: us
         .collect();
     page.print(row, 62, &surname, ink);
     let letter = exe.ds(0x8716 + usize::from(position), 1)?;
-    page.print(row, 74, letter, ink);
+    // [confirmed: F690] the letter keeps the position's colour: only the name is marked
+    page.print(
+        row,
+        74,
+        letter,
+        exe.ds(0x8708 + usize::from(position), 1)?[0],
+    );
     Some(())
 }
 
@@ -176,6 +183,12 @@ pub fn bid_page(
 /// What the keys are doing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
+    /// [confirmed: F211] the scout's conditions, the cursor in `cell`.
+    Conditions,
+    /// "You don't have a scout": any key, and the screen is left.
+    NoScout,
+    /// "There are no players fitting these conditions": any key, and the conditions again.
+    Nobody,
     List,
     /// A message on the row 25, waiting for any key; then the list.
     Notice,
@@ -220,6 +233,8 @@ pub struct MarketScreen {
     pub view: View,
     pub mode: Mode,
     pub message: String,
+    /// The conditions' cursor (`DS:01E3`).
+    pub cell: usize,
     bidding: Option<Bidding>,
     contract: Option<Box<Contracting>>,
     pub revision: u32,
@@ -243,10 +258,72 @@ impl MarketScreen {
             view,
             mode: Mode::List,
             message: String::new(),
+            cell: scout_screen::DONE,
             bidding: None,
             contract: None,
             revision: 0,
         })
+    }
+
+    /// [confirmed: F211 items 3 and 7, F547] the main menu's `Use scout`: `None` without a club, where nothing happens;
+    /// without a scout a message, else the conditions.
+    pub fn scout(machine: Machine, exe: Arc<Exe>, view: View) -> Option<Self> {
+        let mut screen = Self::open(machine, exe, view)?;
+        screen.kind = SCOUT;
+        screen.players = Vec::new();
+        screen.conditions();
+        if screen.mode != Mode::Conditions {
+            screen.say(Mode::NoScout, "You don't have a scout : hit any key");
+        }
+        Some(screen)
+    }
+
+    /// The conditions open: the cursor on DONE and DONE cleared.
+    fn conditions(&mut self) {
+        self.cell = scout_screen::DONE;
+        self.message.clear();
+        if scout::open(&mut self.machine.world) {
+            self.mode = Mode::Conditions;
+        }
+    }
+
+    /// [confirmed: F210, F211 item 5] the walk; the list from its top, or the message.
+    fn search(&mut self) -> Result<(), String> {
+        let tables = transfers::Tables::from_world(&self.machine.world)
+            .ok_or("The transfer tables are missing.")?;
+        self.players = scout::search(&self.machine.world, &tables)
+            .map_err(stopped)?
+            .unwrap_or_default();
+        self.place = Place::default();
+        self.mode = Mode::List;
+        Ok(())
+    }
+
+    fn conditions_key(&mut self, key: Key) -> Result<bool, String> {
+        match key {
+            Key::Escape => return Ok(true),
+            Key::Enter => {
+                scout::toggle(&mut self.machine.world, self.cell).map_err(stopped)?;
+            }
+            _ => self.cell = scout_screen::moved(&self.exe, self.cell, key),
+        }
+        // [confirmed: F211 item 4] after every key a set DONE starts the search
+        let turn = usize::from(self.machine.world.u8(Region::State, 4));
+        if self
+            .machine
+            .world
+            .u8(Region::State, 0x83 + 37 * turn + scout_screen::DONE - 1)
+            != 0
+        {
+            self.search()?;
+            if self.players.is_empty() {
+                self.say(
+                    Mode::Nobody,
+                    "There are no players fitting these conditions : hit any key",
+                );
+            }
+        }
+        Ok(false)
     }
 
     /// The player under the bar, 0 for none.
@@ -284,8 +361,15 @@ impl MarketScreen {
 
     /// The list made anew, from its top.
     fn relist(&mut self) {
-        self.players = market::list(&self.machine.world, self.kind);
-        self.place = Place::default();
+        if self.kind == SCOUT {
+            // the walk again; finding nobody it prints nothing (F547)
+            if let Err(e) = self.search() {
+                self.message = e;
+            }
+        } else {
+            self.players = market::list(&self.machine.world, self.kind);
+            self.place = Place::default();
+        }
     }
 
     /// [confirmed: `01EF:0F31-0F5D`] the bid screen is over: a bought player is off the list, which is made anew.
@@ -309,7 +393,11 @@ impl MarketScreen {
             return Ok(false);
         }
         match self.mode {
+            Mode::Conditions => return self.conditions_key(key),
+            Mode::NoScout => return Ok(true),
+            Mode::Nobody => self.conditions(),
             Mode::List => match key {
+                Key::Escape if self.kind == SCOUT => self.conditions(),
                 Key::Escape => return Ok(true),
                 Key::Enter => self.open_bid()?,
                 Key::Left | Key::Right if self.kind != SCOUT => {
@@ -571,16 +659,19 @@ impl MarketScreen {
     }
 
     fn message_line(&self, page: &mut Page) {
-        if !self.message.is_empty() {
-            let line: Vec<u8> = self.message.chars().map(|c| c as u8).take(78).collect();
-            page.print(25, 1, &[0xFE; 80], 3);
-            page.print(25, (80 - line.len()) / 2 + 1, &line, 3);
-        }
+        original_screen::message_line(page, &self.message);
     }
 
     pub fn page(&self) -> Option<Page> {
         let mut page = Page::default();
         let world = &self.machine.world;
+        if matches!(self.mode, Mode::Conditions | Mode::Nobody | Mode::NoScout) {
+            if self.mode != Mode::NoScout {
+                scout_screen::draw(&mut page, &self.exe, world, self.cell)?;
+            }
+            self.message_line(&mut page);
+            return Some(page);
+        }
         list_page(
             &mut page,
             &self.exe,
