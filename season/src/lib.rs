@@ -401,6 +401,34 @@ pub mod watch {
         key.is_some()
     }
 
+    thread_local! {
+        static BEFORE_MATCH: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    }
+
+    /// Whether the human opens the team screen before this match: the source is asked with [`At::PreMatch`], and the key
+    /// it gives is the screen's first. Asked once, before the headless week would repair a refused team.
+    pub(crate) fn asks_before_match() -> bool {
+        BEFORE_MATCH.with(|b| b.set(false));
+        let Some(keys) = engine_keys() else {
+            return false;
+        };
+        let poll = Poll {
+            tick: 0,
+            remaining: 0,
+            score: [0, 0],
+            at: At::PreMatch,
+        };
+        let key = keys.lock().ok().and_then(|mut f| f(poll, &[]));
+        OPENING.with(|k| *k.borrow_mut() = key);
+        BEFORE_MATCH.with(|b| b.set(key.is_some()));
+        key.is_some()
+    }
+
+    /// Whether [`asks_before_match`] was answered for the match now reaching its screen; taken once.
+    pub(crate) fn opens_before_match() -> bool {
+        BEFORE_MATCH.with(|b| b.replace(false))
+    }
+
     /// A match starts: its polls are counted from 1.
     pub(crate) fn kick_off() {
         KEYS.with(|k| {
