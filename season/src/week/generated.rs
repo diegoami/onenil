@@ -27,7 +27,9 @@ const SAVED: [(u16, R); 18] = [
     (0xDCE2, R::Dce2),
 ];
 /// The league file's far blocks (read only).
-const LEAGUE: [(u16, L); 4] = [
+const LEAGUE: [(u16, L); 5] = [
+    // [confirmed: the block table of the league file, R12] the surname pool, read by a player's panel
+    (0xD7A2, L::NamePool),
     (0xD7B2, L::ClubNames),
     (0xD7B6, L::ClubBlockA),
     (0xD7AE, L::PlayerBlockB),
@@ -103,6 +105,7 @@ fn stopped(routine: Routine) -> Unported {
         Routine::Slot => Unported("0AB9:7CD4"),
         Routine::Pause => Unported("0AB9:7D53"),
         Routine::Best => Unported("0AB9:B42E"),
+        Routine::TeamScreen => Unported("0AB9:D5D6"),
     }
 }
 
@@ -159,11 +162,13 @@ fn run_at(
     };
     crate::watch::part(routine);
     let observer = crate::watch::engine_observer();
-    let draws = native::run_observed(routine, ds, &mut blocks, &cells, observer).map_err(|e| {
-        // the stop names only the routine: say what refused
-        eprintln!("{}: {e}", stopped(routine).0);
-        stopped(routine)
-    })?;
+    let keys = crate::watch::engine_keys();
+    let draws =
+        native::run_observed(routine, ds, &mut blocks, &cells, observer, keys).map_err(|e| {
+            // the stop names only the routine: say what refused
+            eprintln!("{}: {e}", stopped(routine).0);
+            stopped(routine)
+        })?;
     for (b, &(_, r)) in blocks.iter().zip(&SAVED) {
         world.region_mut(r).copy_from_slice(&b.bytes);
     }

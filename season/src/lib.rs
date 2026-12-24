@@ -7,7 +7,9 @@ pub mod season_end;
 pub mod transfers;
 pub mod week;
 
-pub use watch::{watch, MatchEnd, MatchGoal, MatchPlayer, MatchSide, MatchStart, Moment};
+pub use watch::{
+    keys, watch, Key, KeyPoint, MatchEnd, MatchGoal, MatchPlayer, MatchSide, MatchStart, Moment,
+};
 
 pub use week::advance;
 
@@ -208,7 +210,7 @@ pub mod watch {
     use std::cell::RefCell;
     use std::sync::{Arc, Mutex};
 
-    pub use onenil_engine::watched_compiled::native::{Observer, Seen};
+    pub use onenil_engine::watched_compiled::native::{At, Key, Keys, Observer, Poll, Seen};
 
     /// A player of a side at kick-off.
     #[derive(Debug, Clone, PartialEq, Eq)]
@@ -248,8 +250,10 @@ pub mod watch {
 
     #[derive(Debug, Clone, PartialEq, Eq)]
     pub struct MatchEnd {
-        /// `DS:D0C4`, `D0C5`.
+        /// The score cells at the end, `DS:D0C4`, `D0C5`: after a shoot-out they hold its tally.
         pub score: [u8; 2],
+        /// The match's score, extra time's goals included and a shoot-out's not (`DS:D087`, `D086`).
+        pub match_score: [u8; 2],
         /// Side 0's list, then side 1's (at most eleven each, as the original keeps them).
         pub goals: Vec<MatchGoal>,
     }
@@ -287,6 +291,86 @@ pub mod watch {
         let sink: Sink = Arc::new(Mutex::new(observer));
         let _restore = Restore(WATCH.with(|w| w.borrow_mut().replace(Watch { sink, open: false })));
         run()
+    }
+
+    /// [designed: T252] A key point of a shown match.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub struct KeyPoint {
+        /// The poll's number in this match, from 1, across its halves (archaeology's `{"poll": n}`).
+        pub n: usize,
+        pub poll: Poll,
+    }
+
+    type Source = Arc<Mutex<dyn FnMut(KeyPoint) -> Option<Key> + Send>>;
+
+    thread_local! {
+        static KEYS: RefCell<Option<(Source, Arc<Mutex<usize>>)>> = const { RefCell::new(None) };
+        /// The key given at half time: the team screen's first wait takes it.
+        static OPENING: RefCell<Option<Key>> = const { RefCell::new(None) };
+    }
+
+    struct RestoreKeys(Option<(Source, Arc<Mutex<usize>>)>);
+    impl Drop for RestoreKeys {
+        fn drop(&mut self) {
+            KEYS.with(|k| *k.borrow_mut() = self.0.take());
+        }
+    }
+
+    /// [designed: T252] Run `run` (a week's advance on this thread) asking `source` for the human's key at every key
+    /// point of its shown matches. It may block: the match waits for it. With no key the week is the week without it.
+    pub fn keys<R>(
+        source: impl FnMut(KeyPoint) -> Option<Key> + Send + 'static,
+        run: impl FnOnce() -> R,
+    ) -> R {
+        let source: Source = Arc::new(Mutex::new(source));
+        let count = Arc::new(Mutex::new(0));
+        let _restore = RestoreKeys(KEYS.with(|k| k.borrow_mut().replace((source, count))));
+        run()
+    }
+
+    /// Whether the human opens the team screen at this half time: the source is asked with [`At::Interval`], and the key
+    /// it gives is the screen's first.
+    pub(crate) fn opens_at_half_time(ds: &[u8]) -> bool {
+        let Some(keys) = engine_keys() else {
+            return false;
+        };
+        let poll = Poll {
+            tick: 0,
+            remaining: u16::from_le_bytes([ds[0xD0AE], ds[0xD0AF]]),
+            score: [ds[0xD0C4], ds[0xD0C5]],
+            at: At::Interval,
+        };
+        let key = keys.lock().ok().and_then(|mut f| f(poll));
+        OPENING.with(|k| *k.borrow_mut() = key);
+        key.is_some()
+    }
+
+    /// A match starts: its polls are counted from 1.
+    pub(crate) fn kick_off() {
+        KEYS.with(|k| {
+            if let Some((_, count)) = k.borrow().as_ref() {
+                if let Ok(mut n) = count.lock() {
+                    *n = 0;
+                }
+            }
+        });
+    }
+
+    /// The engine's key source for a generated routine, when the week has one. Only the polls in play are counted.
+    pub(crate) fn engine_keys() -> Option<Keys> {
+        let (source, count) = KEYS.with(|k| k.borrow().clone())?;
+        Some(Arc::new(Mutex::new(move |poll: Poll| {
+            if poll.at == At::Screen {
+                if let Some(key) = OPENING.with(|k| k.borrow_mut().take()) {
+                    return Some(key);
+                }
+            }
+            let mut n = count.lock().ok()?;
+            *n += usize::from(poll.at == At::Play);
+            let point = KeyPoint { n: *n, poll };
+            drop(n);
+            source.lock().ok().and_then(|mut f| f(point))
+        })))
     }
 
     fn sink() -> Option<Sink> {
@@ -365,6 +449,16 @@ pub mod watch {
         tell(&s, Moment::Start(Box::new(start)));
     }
 
+    /// The statistics screen of the season's own code (`1998:045C` at `7E2A` and `E459`).
+    pub(crate) fn statistics(ds: &[u8]) {
+        if let Some(s) = sink() {
+            tell(
+                &s,
+                Moment::Seen(onenil_engine::watched_compiled::native::statistics_seen(ds)),
+            );
+        }
+    }
+
     /// The end of the match [`start`] told of, if any.
     pub(crate) fn end(ds: &[u8]) {
         let open = WATCH.with(|w| {
@@ -375,6 +469,7 @@ pub mod watch {
         let (true, Some(s)) = (open, sink()) else {
             return;
         };
+        statistics(ds);
         let mut goals = Vec::new();
         for side in 0..2u8 {
             for n in 1..=usize::from(ds[0xD128 + usize::from(side)]).min(11) {
@@ -391,6 +486,7 @@ pub mod watch {
             &s,
             Moment::End(MatchEnd {
                 score: [ds[0xD0C4], ds[0xD0C5]],
+                match_score: [ds[0xD087], ds[0xD086]],
                 goals,
             }),
         );
@@ -417,6 +513,7 @@ pub mod watch {
             ds[0xD6E6] = 2;
             ds[0xD0C8..0xD0CC].copy_from_slice(&[10, 11, 12, 13]);
             ds[0xD0C5] = 1;
+            ds[0xD087] = 3;
             ds[0xD129] = 1;
             set(&mut ds, 0xD0E3 + 0x21 + 3, 8);
             ds[0xD0E3 + 0x21 + 5] = 0x80 | 44;
@@ -432,7 +529,8 @@ pub mod watch {
                 },
             );
             let seen = seen.lock().unwrap();
-            let [Moment::Start(start), Moment::End(end)] = &seen[..] else {
+            let [Moment::Start(start), Moment::Seen(Seen::Mark(_)), Moment::End(end)] = &seen[..]
+            else {
                 panic!("{seen:?}");
             };
             let [first, second] = &start.sides;
@@ -444,7 +542,7 @@ pub mod watch {
                 Some((7, 'J'))
             );
             assert_eq!(first.squad[1], None);
-            assert_eq!(end.score, [0, 1]);
+            assert_eq!((end.score, end.match_score), ([0, 1], [3, 0]));
             assert_eq!(
                 end.goals,
                 [MatchGoal {

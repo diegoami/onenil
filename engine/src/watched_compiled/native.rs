@@ -51,6 +51,107 @@ pub enum Seen {
     Mark(serde_json::Value),
 }
 
+/// [confirmed: archaeology F634 §2] A key of the human during play. Every key not named here is read and ignored.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Key {
+    Esc,
+    Return,
+    Up,
+    Down,
+    Left,
+    Right,
+    Space,
+    F9,
+    F10,
+    R,
+    /// `T` and Home, read by the team screen's lists only.
+    T,
+    Home,
+}
+
+impl Key {
+    /// The code the original's handler leaves for the key (F634 §2).
+    pub(super) fn code(self) -> u16 {
+        match self {
+            Key::Esc => 1,
+            Key::Return => 2,
+            Key::Up => 5,
+            Key::Down => 6,
+            Key::Left => 7,
+            Key::Right => 8,
+            Key::Home => 9,
+            Key::Space => 0x20,
+            Key::R => 0x52,
+            Key::T => 0x54,
+            Key::F9 => 0xD1,
+            Key::F10 => 0xD2,
+        }
+    }
+}
+
+/// [confirmed: F634 §1] A key point: the poll of `0AB9:7916` that ends one player's turn, 22 a tick.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Poll {
+    pub tick: usize,
+    /// The minutes left, `DS:D0AE`.
+    pub remaining: u16,
+    /// The live goals `DS:D0C4`, `D0C5`.
+    pub score: [u8; 2],
+    pub at: At,
+}
+
+/// Where the key is asked for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum At {
+    /// The poll in play (`0AB9:7916`); no key goes on.
+    Play,
+    /// The team screen waits (`0AB9:D5D6` and its lists): it needs a key.
+    Screen,
+    /// The timed notice of an offered substitution (`0AB9:6A7A`); no key lets it pass.
+    Notice,
+    /// The kick order before a shoot-out waits (`0AB9:7EF0`); no key answers Return, the next of the list (O9).
+    Order,
+    /// Half time, before the team screen `D5D6(0)`: any key opens it, no key leaves it as it is (O10).
+    Interval,
+}
+
+/// [designed: T252] Asked at every key point; `None` is no key. It may block: the match waits.
+pub type Keys = Arc<Mutex<dyn FnMut(Poll) -> Option<Key> + Send>>;
+
+/// [confirmed: archaeology F383, F635 §4] What `1998:045C` reads of the data segment `ds` for its screen, added to
+/// `mark`: per side nine numbers (`DS:D0D2 + 10 k`), the two words of the possession and territory bars (`DS:D1C0`,
+/// `D1C4`), the man of the match (`DS:D142`), the scorer lines (`DS:D0E3 + 33 k + 3 m`: player and minute byte) and
+/// the skip flag `DS:D075`. Reads only.
+pub fn statistics(ds: &[u8], mark: &mut serde_json::Value) {
+    let word = |at: usize| u16::from_le_bytes([ds[at], ds[at + 1]]);
+    let sides = [0, 1];
+    mark["numbers"] = serde_json::json!(sides.map(|k| &ds[0xD0D2 + 10 * k..0xD0D2 + 10 * k + 9]));
+    mark["possession"] = serde_json::json!([word(0xD1C0), word(0xD1C2)]);
+    mark["territory"] = serde_json::json!([word(0xD1C4), word(0xD1C6)]);
+    mark["man_of_match"] = serde_json::json!(word(0xD142));
+    mark["scorers"] = serde_json::json!(sides.map(|k| {
+        (1..=11)
+            .map(|m| 0xD0E3 + 33 * k + 3 * m)
+            .filter(|&at| word(at) != 0)
+            .map(|at| [word(at), u16::from(ds[at + 2])])
+            .collect::<Vec<_>>()
+    }));
+    mark["skipped"] = serde_json::json!(ds[0xD075] != 0);
+}
+
+/// [designed: T252] The statistics the season's own code shows (half time, full time), as the mark the engine's
+/// `045C` gives.
+pub fn statistics_seen(ds: &[u8]) -> Seen {
+    let mut mark = serde_json::json!({
+        "site": "1998:045C",
+        "kind": "statistics",
+        "live_goals": [ds[0xD0C4], ds[0xD0C5]],
+        "elapsed": u16::from_le_bytes([ds[0xD0B2], ds[0xD0B3]]),
+    });
+    statistics(ds, &mut mark);
+    Seen::Mark(mark)
+}
+
 /// [designed: T249] Called during a run, in the run's own order: it may block (the run waits for it).
 pub type Observer = Arc<Mutex<dyn FnMut(Seen) + Send>>;
 
@@ -100,6 +201,8 @@ pub enum Routine {
     Pause,
     /// `0AB9:B42E` (F326 item 5): the best player of the match.
     Best,
+    /// [designed: T252] `0AB9:D5D6(0)`, the team screen of half time (`7E4C`), its keys the human's.
+    TeamScreen,
 }
 
 /// What a run cannot know and the machine must say.
@@ -148,16 +251,17 @@ pub fn run(
     blocks: &mut [Block],
     cells: &Cells<'_>,
 ) -> Result<Vec<Draw>, String> {
-    run_observed(routine, ds, blocks, cells, None)
+    run_observed(routine, ds, blocks, cells, None, None)
 }
 
-/// [designed: T249] [`run`] with an observer. It changes no draw and no byte.
+/// [designed: T249, T252] [`run`] with an observer, which changes no draw and no byte, and with the human's keys.
 pub fn run_observed(
     routine: Routine,
     ds: &mut [u8],
     blocks: &mut [Block],
     cells: &Cells<'_>,
     observer: Option<Observer>,
+    keys: Option<Keys>,
 ) -> Result<Vec<Draw>, String> {
     let mut image = vec![0u8; LEN];
     let mut known = vec![false; LEN];
@@ -258,6 +362,7 @@ pub fn run_observed(
     c.watch_trace = Some(vec![]);
     c.track_events = observer.is_some();
     c.observer = observer;
+    c.keys = keys;
     let result = match routine {
         Routine::ExtraEvent => c
             .push(0)
@@ -270,6 +375,18 @@ pub fn run_observed(
         Routine::Slot => c.invoke(match_graph::p_0ab9_7cd4, false, 0x0AB9, 0x7CD4, 0xE1A5),
         Routine::Pause => c.invoke(match_graph::p_0ab9_7d53, false, 0x0AB9, 0x7D53, 0xE1A8),
         Routine::Best => c.invoke(match_graph::p_0ab9_b42e, false, 0x0AB9, 0xB42E, 0xE1AB),
+        Routine::TeamScreen => {
+            c.in_screen = true;
+            c.push(0).and_then(|()| {
+                c.invoke(
+                    super::action_graph::p_0ab9_d5d6,
+                    false,
+                    0x0AB9,
+                    0xD5D6,
+                    0x7E4F,
+                )
+            })
+        }
     };
     c.see_marks();
     if let Err(e) = result {

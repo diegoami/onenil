@@ -10,3 +10,4 @@ onenil-campaign = { path = "../campaign" }
 
 [dev-dependencies]
 sha2 = "=0.10.9"
+serde_json = "=1.0.154"
