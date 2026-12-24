@@ -1,10 +1,11 @@
 //! T202: the Players screen of a loaded game changes the game the week plays. The digests are those of the original's
 //! recorded visits (archaeology `runs/T670/squad-r0001.json`); skipped without the player's own files (rule 14).
-use onenil_campaign::exe::Exe;
+use onenil_campaign::{exe::Exe, guest::Region};
 use onenil_desktop::{
     application::Application,
     controller::{Key, Screen},
     original_screen,
+    squad_screen::Mode,
 };
 use sha2::{Digest, Sha256};
 
@@ -313,6 +314,63 @@ fn the_tactics_flip_the_clubs_byte_and_keep_their_row() {
     assert_eq!(
         app.controller.editor.campaign.world().unwrap().save_bytes(),
         before
+    );
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// [confirmed: F680] the boxes with no question: a youth player is not sold and a trialist not released, each with its
+/// message; `U` on a player with no weeks left opens the contract screen; a question takes only `y`, `n` and Escape.
+#[test]
+fn the_squads_boxes_answer_as_the_original_draws_them() {
+    let Some((mut app, dir)) = shipped("boxes") else {
+        eprintln!("skipped: no originals");
+        return;
+    };
+    app.controller.menu = 1;
+    app.key(Key::Enter);
+    let squad = app.controller.squad_screen.as_ref().unwrap();
+    let [trialist, youth, done] = [1, 2, 3].map(|row| squad.player_at(row));
+    app.key(Key::Escape);
+    // the same save with the first a trialist, the second sixteen, the third's contract run out
+    let mut save = app
+        .controller
+        .editor
+        .campaign
+        .world()
+        .unwrap()
+        .save_bytes()
+        .to_vec();
+    save[Region::Players15.offset() + 15 * trialist + 0xD] = 3;
+    save[Region::Players8.offset() + 8 * youth + 1] = 16;
+    save[Region::Players15.offset() + 15 * done + 0xC] = 0;
+    std::fs::write(dir.join("SAVE1.1-0"), save).unwrap();
+    let mut app = Application::new(dir.clone(), dir.join("SAVE1.1-0"), true).unwrap();
+    app.controller.menu = 1;
+    app.key(Key::Enter);
+    let said = |app: &Application| {
+        app.controller
+            .squad_screen
+            .as_ref()
+            .unwrap()
+            .message
+            .clone()
+    };
+    app.key(Key::Char('f'));
+    assert_eq!(said(&app), "You can't sack trialists : hit any key");
+    for key in [Key::Space, Key::Down, Key::Char('s')] {
+        app.key(key);
+    }
+    assert_eq!(said(&app), "You can't sell youth players : hit any key");
+    for key in [Key::Space, Key::Down, Key::Char('f'), Key::Enter] {
+        app.key(key);
+    }
+    assert!(said(&app).starts_with("Get rid of "), "{}", said(&app));
+    for key in [Key::Escape, Key::Char('u')] {
+        app.key(key);
+    }
+    assert_eq!(
+        app.controller.squad_screen.as_ref().unwrap().mode,
+        Mode::Contract
     );
     std::fs::remove_dir_all(dir).unwrap();
 }

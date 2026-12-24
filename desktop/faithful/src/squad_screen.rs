@@ -5,8 +5,11 @@
 //! The screen works on the machine carried from the last week, so what a week leaves outside the save stays with it.
 use crate::asking::{self, Dialog};
 use crate::controller::Key;
-use crate::original_screen;
 use crate::original_screen::Page;
+use crate::{
+    contract_screen, original_screen,
+    player_panel::{self, View},
+};
 use onenil_campaign::{
     exe::Exe,
     guest::{GuestWorld, Region},
@@ -77,6 +80,8 @@ pub struct SquadScreen {
     /// The words of the row 25, when the screen asks or says something.
     pub message: String,
     pub contract: Option<Box<Contracting>>,
+    /// Which page of the panel shows (`DS:9A2A`).
+    pub view: View,
     /// The main menu behind the tactics: its row and the game's name.
     behind: (usize, String),
     /// Changes made, so that the window draws them.
@@ -94,6 +99,7 @@ impl SquadScreen {
             mode: Mode::List,
             message: String::new(),
             contract: None,
+            view: View::default(),
             behind: (0, String::new()),
             revision: 0,
         })
@@ -108,6 +114,7 @@ impl SquadScreen {
             mode: Mode::Tactics,
             message: String::new(),
             contract: None,
+            view: View::default(),
             behind: (menu, game.to_owned()),
             revision: 0,
         }
@@ -157,6 +164,12 @@ impl SquadScreen {
     /// One key; `true` when the screen is left, the game then standing at its menu.
     pub fn key(&mut self, key: Key) -> Result<bool, String> {
         self.revision += 1;
+        // [confirmed: F624 §1, §2.1] INS turns the panel on the list and on the contract
+        if key == Key::Insert && matches!(self.mode, Mode::List | Mode::Picked(_) | Mode::Contract)
+        {
+            self.view = self.view.other();
+            return Ok(false);
+        }
         match self.mode {
             // [confirmed: F639 §2] the eight rows wrap; Return flips the row's bit of the club's byte
             Mode::Tactics => match key {
@@ -204,9 +217,6 @@ impl SquadScreen {
                 Some(true) => {
                     let tables = self.wages()?;
                     match squad::release_cost(&self.machine.world, &tables, row) {
-                        squad::Release::Trialist => {
-                            self.say("You can't sack trialists : hit any key");
-                        }
                         squad::Release::Costs(0) => self.release(&tables, row),
                         squad::Release::Costs(cost) => self.ask(
                             Mode::PayOff(row),
@@ -250,24 +260,38 @@ impl SquadScreen {
                 return Ok(true);
             }
             Key::Enter if !empty => self.ask(Mode::Picked(row), "Where do you want to put him?"),
+            // [confirmed: F680 §2] a listed player nothing, a youth player a message and no question
             Key::Char('s' | 'S') if !empty => {
-                // a player already listed is not asked about (`66EE`)
                 let id = self.player_at(row);
-                if self.machine.world.u8(Region::Players15, 15 * id + 0xD) != 2 {
-                    let name = self.name(row);
-                    self.ask(Mode::Sell(row), format!("Sell {name}? (Y/N)"));
+                let world = &self.machine.world;
+                if world.u8(Region::Players15, 15 * id + 0xD) != 2 {
+                    if world.u8(Region::Players8, 8 * id + 1) < 0x12 {
+                        self.say("You can't sell youth players : hit any key");
+                    } else {
+                        let name = self.name(row);
+                        self.ask(Mode::Sell(row), format!("Sell {name}? (Y/N)"));
+                    }
                 }
             }
+            // [confirmed: F680 §1] a trialist is refused before any question
             Key::Char('f' | 'F') if !empty => {
-                let name = self.name(row);
-                self.ask(Mode::Release(row), format!("Get rid of {name}? (Y/N)"));
+                let tables = self.wages()?;
+                if squad::release_cost(&self.machine.world, &tables, row)
+                    == squad::Release::Trialist
+                {
+                    self.say("You can't sack trialists : hit any key");
+                } else {
+                    let name = self.name(row);
+                    self.ask(Mode::Release(row), format!("Get rid of {name}? (Y/N)"));
+                }
             }
             Key::Char('u' | 'U') if !empty => {
                 match player::off_market(&mut self.machine.world, row) {
                     player::OffMarket::Refused => {
                         self.say("Your chairman won't let you : hit any key")
                     }
-                    player::OffMarket::Contract => self.say(NOT_BUILT),
+                    // [confirmed: F680 §3] no weeks left: the contract screen
+                    player::OffMarket::Contract => self.open_contract(row)?,
                     player::OffMarket::Off | player::OffMarket::Nothing => {}
                 }
             }
@@ -410,41 +434,6 @@ impl SquadScreen {
         human_contracts::judge(world, &tables, m, id, answer, own, 0)
     }
 
-    /// [confirmed: F624 §1] the box in the columns 56 to 80: the stored frame, the name, the field in hand marked, the
-    /// chosen length and answer lit, the wage and the fee.
-    fn contract_box(&self, page: &mut Page) -> Option<()> {
-        let contract = self.contract.as_ref()?;
-        let exe = &*self.exe;
-        page.stored(exe, 0x14A0)?;
-        let name = self.name(contract.row);
-        let name: Vec<u8> = name.chars().map(|c| c as u8).take(18).collect();
-        page.print(4, 61, &name, 3);
-        let (offer, field) = contract.dialog.contract()?;
-        let row = [6, 9, 12, 15, 18][usize::from(field - 1).min(4)];
-        page.print(row, 57, &[0x10], 14);
-        let column_of =
-            |page: &Page, row: usize, code: u8| (57..=79).find(|&c| page.at(row, c).0 == code);
-        if let Some(column) = column_of(page, 7, b'0' + offer.length as u8) {
-            page.paint(7, column, 1, 0x70);
-        }
-        let (word, width) = if offer.clause { (b'y', 3) } else { (b'n', 2) };
-        if let Some(column) = column_of(page, 13, word) {
-            page.paint(13, column, width, 0x70);
-        }
-        let lit = |k: u8| if field == k { 14 } else { 5 };
-        page.print(10, 59, offer.offered.to_string().as_bytes(), lit(2));
-        page.print(16, 59, offer.fee.to_string().as_bytes(), lit(4));
-        match self.mode {
-            Mode::End { agreed } => {
-                page.stored(exe, if agreed { 0x16C0 } else { 0x1660 })?;
-            }
-            // on the fifth field the help says Return offers
-            _ if field == 5 => page.stored(exe, 0x1600)?,
-            _ => {}
-        }
-        Some(())
-    }
-
     /// [confirmed: F254] the cursor moves over the twenty rows; Left and Right do nothing. [designed] the ends stop.
     fn move_bar(&mut self, key: Key) {
         self.cursor = match key {
@@ -463,7 +452,9 @@ impl SquadScreen {
 
     fn release(&mut self, tables: &WageTables, row: usize) {
         match squad::release(&mut self.machine.world, tables, row) {
-            squad::Release::Refused => self.say("Your chairman won't let you : hit any key"),
+            squad::Release::Refused => {
+                self.say("Your chairman won't release the money : hit any key");
+            }
             _ => self.back(),
         }
     }
@@ -476,13 +467,30 @@ impl SquadScreen {
         let mut page = Page::default();
         list_column(&mut page, &self.exe, &self.machine.world, self.club())?;
         page.stored(&self.exe, 0x22AC)?;
+        // [confirmed: F254] the panel of the player under the bar
+        let under = self.player_at(self.cursor);
+        player_panel::draw(&mut page, &self.exe, &self.machine.world, under, self.view)?;
         page.stored(&self.exe, 0x4924)?;
         if let Mode::Picked(row) = self.mode {
             page.paint(screen_row(row), 59, 14, 0x8F);
         }
         page.paint(screen_row(self.cursor), 59, 14, 0x70);
-        if self.contract.is_some() {
-            self.contract_box(&mut page)?;
+        if let Some(contract) = &self.contract {
+            let (offer, field) = contract.dialog.contract()?;
+            let end = match self.mode {
+                Mode::End { agreed } => Some(agreed),
+                _ => None,
+            };
+            contract_screen::draw(
+                &mut page,
+                &self.exe,
+                &self.machine.world,
+                self.player_at(contract.row),
+                self.view,
+                offer,
+                field,
+                end,
+            )?;
         }
         if !self.message.is_empty() {
             let text: Vec<u8> = self.message.chars().map(|c| c as u8).take(78).collect();

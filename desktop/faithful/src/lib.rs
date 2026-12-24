@@ -3,6 +3,7 @@
 pub mod application;
 pub mod asking;
 pub mod campaign_match;
+pub mod contract_screen;
 pub mod cashflow;
 pub mod controller;
 pub mod cups;
