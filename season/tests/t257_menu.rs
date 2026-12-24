@@ -5,7 +5,7 @@ use onenil_campaign::{
     guest::{GuestWorld, Region},
 };
 use onenil_season::menu::{
-    self, job, player, settings, squad, squad::Release, staff, watch, youth,
+    self, bid, job, player, settings, squad, squad::Release, staff, watch, youth,
 };
 use onenil_season::week::{blank_world, finance::diff_tables};
 use std::sync::Arc;
