@@ -11,6 +11,7 @@ pub mod match_view;
 pub mod new_game;
 pub mod original_screen;
 pub mod other_teams;
+pub mod squad_screen;
 pub mod statistics;
 pub mod history;
 #[cfg(feature = "raster")]

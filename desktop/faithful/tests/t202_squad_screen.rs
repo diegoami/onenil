@@ -1,0 +1,168 @@
+//! T202: the Players screen of a loaded game changes the game the week plays. The digests are those of the original's
+//! recorded visits (archaeology `runs/T670/squad-r0001.json`); skipped without the player's own files (rule 14).
+use onenil_campaign::exe::Exe;
+use onenil_desktop::{
+    application::Application,
+    controller::{Key, Screen},
+};
+use sha2::{Digest, Sha256};
+
+fn digest(app: &Application) -> String {
+    let world = app.controller.editor.campaign.world().expect("a world");
+    Sha256::digest(world.save_bytes())[..8]
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+/// The shipped game with Watch match off, at the main menu; `None` without the files.
+fn shipped(tag: &str) -> Option<(Application, std::path::PathBuf)> {
+    let exe = Exe::find_cached()?;
+    let folder = exe.parent()?.to_owned();
+    let dir =
+        std::env::temp_dir().join(format!("onenil-desktop-t202-{tag}-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    for name in ["SAVE1.1-0", "ENGL-95.DAT"] {
+        std::fs::copy(folder.join(name), dir.join(name)).ok()?;
+    }
+    let mut app = Application::new(dir.clone(), dir.join("SAVE1.1-0"), true).unwrap();
+    // the configuration's first row
+    app.controller.menu = 15;
+    for key in [Key::Enter, Key::Enter, Key::Escape] {
+        app.key(key);
+    }
+    app.controller.menu = 1;
+    assert_eq!(
+        digest(&app),
+        "dc70e038770896c1",
+        "{}",
+        app.controller.message
+    );
+    Some((app, dir))
+}
+
+#[test]
+fn an_exchange_on_the_players_screen_changes_the_game_the_week_plays() {
+    let Some((mut app, dir)) = shipped("swap") else {
+        eprintln!("skipped: no originals");
+        return;
+    };
+    for key in [
+        Key::Space,
+        Key::Down,
+        Key::Enter,
+        Key::Down,
+        Key::Enter,
+        Key::Escape,
+    ] {
+        app.key(key);
+    }
+    assert_eq!(
+        app.controller.screen,
+        Screen::Main,
+        "{}",
+        app.controller.message
+    );
+    assert_eq!(
+        digest(&app),
+        "8a3a1aec824257cb",
+        "the original's swap of 2 and 3"
+    );
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn looking_at_the_squad_writes_what_the_original_writes() {
+    let Some((mut app, dir)) = shipped("look") else {
+        eprintln!("skipped: no originals");
+        return;
+    };
+    app.key(Key::Space);
+    assert_eq!(
+        app.controller.screen,
+        Screen::Squad,
+        "{}",
+        app.controller.message
+    );
+    let page = app.controller.squad_screen.as_ref().unwrap().page();
+    assert!(page.is_some(), "the screen is drawn");
+    app.key(Key::Escape);
+    assert_eq!(digest(&app), "9662b2853cc13433");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// The recorded visits' keys (the original's codes): 32 space, 6 down, 2 Return, 1 Escape, letters as typed.
+fn key(code: u8) -> Key {
+    match code {
+        32 => Key::Space,
+        6 => Key::Down,
+        2 => Key::Enter,
+        1 => Key::Escape,
+        other => Key::Char(char::from(other)),
+    }
+}
+
+/// `space`, `down` Downs, the other keys.
+fn keys(down: usize, rest: &[u8]) -> Vec<u8> {
+    let mut keys = vec![32];
+    keys.extend(std::iter::repeat_n(6, down));
+    keys.extend_from_slice(rest);
+    keys
+}
+
+/// `runs/T670/squad-r0001.json` and `runs/T657/{release,transfer}-r0001.json`: each visit's keys and image after it.
+#[test]
+fn the_recorded_visits_give_the_originals_images() {
+    let visits: [(&str, Vec<u8>, &str); 14] = [
+        ("swap-10-12", keys(9, &[2, 6, 6, 2, 1]), "89e77892738f8c4f"),
+        (
+            "swap-15-20",
+            keys(14, &[2, 6, 6, 6, 6, 6, 2, 1]),
+            "cf38525db84dadc2",
+        ),
+        ("pick-empty", keys(19, &[2, 1]), "9662b2853cc13433"),
+        ("r-row5", keys(4, &[b'r', 1]), "f52c8728a0cbfa85"),
+        ("R-row5", keys(4, &[b'R', 1]), "bd33d7cffa192d4a"),
+        ("r-keeper", keys(0, &[b'r', 32, 1]), "9662b2853cc13433"),
+        (
+            "club-position",
+            keys(4, &[b'r', b'C', 1]),
+            "9662b2853cc13433",
+        ),
+        (
+            "release-15-no",
+            keys(14, &[b'F', b'n', 1]),
+            "9662b2853cc13433",
+        ),
+        (
+            "release-15",
+            keys(14, &[b'F', b'y', b'y', 1]),
+            "c1557c5072a45bfe",
+        ),
+        (
+            "release-17",
+            keys(16, &[b'F', b'y', b'y', 1]),
+            "1df400b6d36f32b1",
+        ),
+        ("list-15-no", keys(14, &[b'S', b'n', 1]), "9662b2853cc13433"),
+        ("list-15", keys(14, &[b'S', b'y', 2, 1]), "847986d9f3143aab"),
+        ("unlist-10", keys(9, &[b'U', 1]), "f55ef5b428c99913"),
+        ("unlist-10-no", keys(9, &[1]), "9662b2853cc13433"),
+    ];
+    let mut wrong = Vec::new();
+    for (name, keys, want) in visits {
+        let Some((mut app, dir)) = shipped(name) else {
+            eprintln!("skipped: no originals");
+            return;
+        };
+        for code in keys {
+            app.key(key(code));
+        }
+        let got = digest(&app);
+        if got != want || app.controller.screen != Screen::Main {
+            wrong.push(format!("{name}: {got} {:?}", app.controller.screen));
+        }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}

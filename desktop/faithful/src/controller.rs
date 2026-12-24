@@ -46,6 +46,8 @@ pub enum Screen {
     /// [designed:T203] The season's end: the week-58 question and the list of past seasons (`history.rs`).
     Season,
     Watched,
+    /// [designed:T202] A loaded game's Players screen (`squad_screen.rs`).
+    Squad,
     /// [designed:T209] A new game's prompts (`new_game.rs`).
     NewGame,
     Quit,
@@ -136,6 +138,9 @@ pub struct Controller {
     pub startup_new_requested: bool,
     /// [designed:T209] The new game being set up, while its prompts are on the screen.
     pub new_game: Option<Box<crate::new_game::NewGame>>,
+    /// [designed:T202] The Players screen is asked for: the application makes it, over the week's machine.
+    pub squad_requested: bool,
+    pub squad_screen: Option<Box<crate::squad_screen::SquadScreen>>,
     pub load_requested: bool,
     /// [designed:T199] PLAY NEXT GAME asked in a world session; the application runs the native week.
     pub play_week_requested: bool,
@@ -227,6 +232,8 @@ impl Default for Controller {
             startup_load_requested: false,
             startup_new_requested: false,
             new_game: None,
+            squad_requested: false,
+            squad_screen: None,
             load_requested: false,
             play_week_requested: false,
             cup_page: 1,
@@ -430,6 +437,11 @@ impl Controller {
             .collect()
     }
     pub(crate) fn players(&mut self) {
+        // [designed:T202] a loaded game's squad is the world's, on the original's screen
+        if self.editor.campaign.is_original_world() && self.original.is_some() {
+            self.squad_requested = true;
+            return;
+        }
         self.caller = self.screen;
         self.screen = Screen::Players;
     }
@@ -1061,6 +1073,11 @@ impl Controller {
             return;
         }
         self.message.clear();
+        // [designed:T202] the squad screen keeps its own keys
+        if self.screen == Screen::Squad {
+            self.squad_key(key);
+            return;
+        }
         // [designed:T209] the new game's prompts have keys of their own
         if self.screen == Screen::NewGame {
             self.new_game_key(key);
@@ -1070,7 +1087,7 @@ impl Controller {
             // [confirmed: W001] Y loads the saved game; [confirmed: W002] N continues
             // to new-game setup, which this rebuild does not implement. The
             // original's invalid-key behaviour is unvisited, so other keys are ignored.
-            Screen::NewGame => {}
+            Screen::NewGame | Screen::Squad => {}
             Screen::Startup => match key {
                 Key::Y => self.startup_load_requested = true,
                 Key::N => self.startup_new_requested = true,
@@ -1855,7 +1872,21 @@ impl Controller {
 impl Controller {
     /// [designed:T209] Whether the keys are typed into a name, so the window sends characters and not letters' keys.
     pub fn typing(&self) -> bool {
-        self.screen == Screen::NewGame && self.new_game.as_ref().is_some_and(|game| game.typing())
+        (self.screen == Screen::NewGame && self.new_game.as_ref().is_some_and(|game| game.typing()))
+            || self.screen == Screen::Squad
+    }
+
+    /// [designed:T202] A key of the squad screen; leaving it, the application takes the game back.
+    fn squad_key(&mut self, key: Key) {
+        let Some(squad) = self.squad_screen.as_mut() else {
+            self.screen = Screen::Main;
+            return;
+        };
+        match squad.key(key) {
+            Ok(false) => {}
+            Ok(true) => self.screen = Screen::Main,
+            Err(refusal) => self.message = refusal,
+        }
     }
 
     fn new_game_key(&mut self, key: Key) {
