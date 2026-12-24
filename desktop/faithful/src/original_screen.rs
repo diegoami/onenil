@@ -166,7 +166,7 @@ pub(crate) fn code_text(exe: &Exe, offset: usize) -> Option<Vec<u8>> {
 }
 
 /// [confirmed: F224 item 4, `1B55:0F95`] a sum with a comma before every third digit.
-fn grouped(value: i32) -> String {
+pub(crate) fn grouped(value: i32) -> String {
     let digits = value.unsigned_abs().to_string();
     let mut out = String::new();
     for (i, c) in digits.chars().enumerate() {
