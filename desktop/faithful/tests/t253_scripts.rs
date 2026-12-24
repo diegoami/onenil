@@ -144,7 +144,16 @@ fn play(script: &str, weeks: usize, watched: bool, before: &[Key]) -> Option<Str
         app.update();
         // [F624 §2.3] the team screen before the match: its keys, then left by its first item
         if app.controller.screen == Screen::TeamScreen {
-            app.key(before.pop_front().unwrap_or(Key::Enter));
+            // a refused eleven's line, where the screen draws it, waits for a key of its own
+            let refused = app.controller.team.as_ref().is_some_and(|page| {
+                let text: Vec<u8> = page.iter().step_by(2).copied().collect();
+                text.windows(10).any(|w| w == b"ineligible")
+            });
+            app.key(if refused {
+                Key::Enter
+            } else {
+                before.pop_front().unwrap_or(Key::Enter)
+            });
         }
         app.controller.tick();
         assert!(
