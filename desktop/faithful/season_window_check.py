@@ -203,17 +203,22 @@ def bar(page):
     return next(k for k, row in ROWS.items() if cell(page, row, 62)[1] == 0x70)
 
 
-def colours(session):
-    """Each occupied row's colour (`1B55:724A`: 6 injured, 5 suspended or sent off, 4 on duty), read with the bar away."""
-    seen = {}
-    for move in ('Down', 'Up'):
+def squad(session):
+    """Each occupied row and whether its player cannot play, read from his panel as the bar passes (`Can't play`, F213
+    item 7: exactly the unavailable, `4F89`)."""
+    while bar(session.state()['team']) != 1:
+        pressed(session, 'Up')
+    held = {}
+    for k in range(1, 21):
         page = session.state()['team']
-        for k, row in ROWS.items():
-            code, attribute = cell(page, row, 62)
-            if code not in (0, 32) and attribute != 0x70:
-                seen[k] = attribute & 0x0F
-        pressed(session, move)
-    return seen
+        if bar(page) != k:
+            break
+        if cell(page, ROWS[k], 62)[0] not in (0, 32):
+            line = ''.join(chr(cell(page, 23, c)[0]) for c in range(1, 55))
+            held[k] = "Can't play" in line
+        if k < 20:
+            pressed(session, 'Down')
+    return held
 
 
 def exchange(session, out, into):
@@ -234,18 +239,16 @@ def team_screen(session, week, said):
     pressed(session, 'Return')
     pressed(session, 'space')
     for _ in range(12):
-        held = colours(session)
-        barred = lambda k: held.get(k) in (4, 5, 6)
-        out = next((k for k in range(1, 12) if k in held and barred(k)), None) or next((k for k in range(1, 12) if k not in held), None)
+        held = squad(session)
+        out = next((k for k in range(1, 12) if held.get(k)), None) or next((k for k in range(1, 12) if k not in held), None)
         if out is None:
             break
-        exchange(session, out, next(k for k in range(12, 21) if k in held and not barred(k)))
+        exchange(session, out, next(k for k in range(12, 21) if held.get(k) is False))
     if week in PICKS:
         exchange(session, *PICKS[week])
-    listed = [(k, ''.join(chr(c) for c in session.state()['team'][2 * (80 * (row - 1) + 59):2 * (80 * (row - 1) + 74):2] if c >= 32), cell(session.state()['team'], row, 62)[1]) for k, row in ROWS.items()]
     pressed(session, 'Escape')
     s = pressed(session, 'Return')
-    assert s['screen'] != 'TeamScreen', f'week {week}: the eleven is still refused after the repair: {said} {listed}'
+    assert s['screen'] != 'TeamScreen', f'week {week}: the eleven is still refused after the repair: {said}'
     return s
 
 
