@@ -134,20 +134,30 @@ with tempfile.TemporaryDirectory(prefix='onenil-t250-') as tmp:
         for week in range(first_week + 1, first_week + a.weeks + 1):
             key('Return')
             first = step(f'week-{week}-kick-off', lambda s: s['screen'] == 'Watched')
+            shown = lambda s, what: s['screen'] == 'Watched' and s['watched']['shown'].startswith(what)
+            if week == first_week + 1:
+                shot('1-kick-off')
+            step(f'week-{week}-half-time', lambda s: shown(s, 'Statistics') and s['watched']['at'] < s['watched']['steps'] - 1)
+            if week == first_week + 1:
+                shot(f'5-week-{week}-half-time')
+            key('Return')
+            wait(lambda s: shown(s, 'Play') or shown(s, 'Result'), 'the second half')
             if first['watched']['shootout'] is not None:
                 begins, total = first['watched']['shootout'], first['watched']['steps']
                 for k in (1, 2, 3):
                     wait(lambda s: s['watched'] and s['watched']['at'] >= begins + (total - begins) * k // 4, 'the shoot-out', 600)
                     shot(f'4-shoot-out-{k}')
             elif week == first_week + 1:
-                shot('1-kick-off')
                 wait(lambda s: s['watched'] and s['watched']['at'] > s['watched']['steps'] // 3, 'a third in')
                 shot('2-first-half')
-            end = wait(lambda s: s['screen'] == 'Watched' and s['watched']['at'] == s['watched']['steps'] - 1, 'full time', 600)
-            step(f'week-{week}-full-time', lambda s: s['screen'] == 'Watched' and s['watched']['at'] == s['watched']['steps'] - 1)
+            end = wait(lambda s: shown(s, 'Result'), 'full time', 600)
+            step(f'week-{week}-full-time', lambda s: shown(s, 'Result'))
             shot(f'3-week-{week}-full-time')
             matches.append(dict(week=week, steps=end['watched']['steps'], score=end['watched']['score'], clock=end['watched']['clock'],
                                 lines=end['watched']['lines']))
+            key('Return')
+            step(f'week-{week}-statistics', lambda s: shown(s, 'Statistics'))
+            shot(f'6-week-{week}-statistics')
             key('Return')
             # the week's transfer news follows the match
             after = wait(lambda s: s['screen'] in ('Main', 'WeekNews'), 'after the match')

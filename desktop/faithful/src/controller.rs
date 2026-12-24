@@ -920,9 +920,19 @@ impl Controller {
             self.message.clear();
             return;
         }
-        // [designed:T250] the match is already computed: Left and Right set the speed, Return or Esc goes to full time and
-        // then to the next match or the menu, keeping the week's message. [confirmed: F634] the view is not switched.
+        // [designed:T250] the match is already computed: Left and Right set the speed, Return or Esc goes to the result,
+        // then on to the next match or the menu, keeping the week's message. [confirmed: F634] the view is not switched.
+        // [confirmed: F635 §4] the statistics of half time and of full time take any key, the result row any key too.
         if self.screen == Screen::Watched {
+            use crate::watched::Shown;
+            let shown = self.watched.as_ref().map(|w| w.shown);
+            let key = match (shown, key) {
+                (_, Key::Left | Key::Right | Key::F7 | Key::F9 | Key::F10) => key,
+                (Some(Shown::Statistics(_)), _) => Key::Enter,
+                // [designed] Space is the commentary's history at the result (F635 §4), not built here: it stays
+                (Some(Shown::Result), key) if key != Key::Space => Key::Enter,
+                _ => key,
+            };
             match key {
                 Key::Right => self.speed = self.speed.saturating_add(1).min(24),
                 Key::Left => self.speed = self.speed.saturating_sub(1).max(1),
