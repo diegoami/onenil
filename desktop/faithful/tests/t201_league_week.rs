@@ -1,4 +1,5 @@
-//! [designed:T201] After a league week the window shows the division's results and table, each until a key.
+//! [designed:T201] After a week the window shows the week handler's screens, each until a key: a league week's results
+//! and table, a cup week's ties and then the page of the round it drew.
 use onenil_campaign::exe::Exe;
 use onenil_desktop::{
     application::Application,
@@ -18,7 +19,7 @@ impl Drop for Folder {
 }
 
 #[test]
-fn a_league_weeks_results_and_table_follow_the_week() {
+fn the_weeks_screens_follow_the_week() {
     let root = std::env::var_os("ONENIL_ORIGINALS")
         .map(PathBuf::from)
         .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.cache"));
@@ -40,8 +41,10 @@ fn a_league_weeks_results_and_table_follow_the_week() {
     )
     .unwrap();
     app.controller.speed = 24;
-    // weeks 1 to 4 are friendlies', week 5 the first league week
-    for week in 1..=5 {
+    // [designed] the elevens of these weeks are put right without the screen before the match
+    app.controller.skip_team_screen = true;
+    // weeks 1 to 4 are friendlies', 5 to 7 league weeks, week 8 the League Cup's
+    for week in 1..=8 {
         app.key(Key::Enter);
         let end = Instant::now() + Duration::from_secs(120);
         let mut shown = Vec::new();
@@ -69,14 +72,16 @@ fn a_league_weeks_results_and_table_follow_the_week() {
                     };
                     app.key(key);
                 }
-                Screen::TeamScreen => app.key(Key::Enter),
                 Screen::CupDraw => {
                     let drawn = app.controller.draws[0];
-                    // `INS` draws it again, any other key leaves it
-                    app.key(Key::Insert);
-                    assert_eq!(app.controller.draws.first(), Some(&drawn));
                     shown.push(drawn);
-                    app.key(Key::Space);
+                    // [confirmed: F644 §4] the first round's screen ends at any key, `INS` too; the others `INS` draws
+                    // again
+                    app.key(Key::Insert);
+                    if !matches!(drawn, Drawn::Round { .. }) {
+                        assert_eq!(app.controller.draws.first(), Some(&drawn));
+                        app.key(Key::Space);
+                    }
                 }
                 Screen::Watched => {
                     // [confirmed: F636, F672 §4] a screen of the match is left by its first item, the result screen by
@@ -96,16 +101,22 @@ fn a_league_weeks_results_and_table_follow_the_week() {
         }
         if week < 5 {
             assert!(shown.is_empty(), "week {week}: {shown:?}");
-        } else {
+        } else if week < 8 {
             assert!(
                 matches!(
                     shown[..],
                     [
-                        Drawn::Results { week: 5, league: a },
+                        Drawn::Results { week: of, league: a },
                         Drawn::Table { league: b }
-                    ] if a == b
+                    ] if of == week && a == b
                 ),
-                "{shown:?}"
+                "week {week}: {shown:?}"
+            );
+        } else {
+            // [confirmed: F475 item 4, F186 item 1] the League Cup's first round, then the page of the round just drawn
+            assert_eq!(
+                shown,
+                [Drawn::Round { kind: 3, week: 8 }, Drawn::Drawn { page: 2 }]
             );
         }
     }

@@ -213,6 +213,8 @@ pub struct Controller {
     /// [designed:T201] The cup week's screens still to be shown, and the game as the week handler saw it.
     pub draws: Vec<crate::cups::Drawn>,
     pub drawn_world: Option<onenil_campaign::world::World>,
+    /// [designed:T201] The game as the drawn rounds' pages saw it.
+    pub drawn_after: Option<onenil_campaign::world::World>,
     /// [designed:T203] The season's screens and the answers the next week takes.
     pub season: crate::history::Season,
     pub week_answers: Vec<u8>,
@@ -326,6 +328,7 @@ impl Default for Controller {
             cup_page: 1,
             draws: Vec::new(),
             drawn_world: None,
+            drawn_after: None,
             season: Default::default(),
             week_answers: Vec::new(),
             cashflow: None,

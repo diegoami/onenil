@@ -34,6 +34,12 @@ fn the_weeks_screens_are_recorded() {
     for week in 1..=8u8 {
         let report = machine.advance(&mut rng, &Inputs::default()).unwrap();
         menu::return_to_menu(&mut machine.world);
+        // [confirmed: F186 item 1] the League Cup's week 8 draws its next round, which has a page; no week before it draws
+        assert_eq!(
+            report.drawn.as_ref().map(|d| d.kinds.clone()),
+            (week == 8).then(|| vec![3]),
+            "week {week}"
+        );
         // [confirmed: F475 item 4] weeks 1 to 7 are league weeks (class 0), week 8 the League Cup's
         let Some(cup) = report.cup_draw else {
             assert!(week < 5, "week {week} has screens");
