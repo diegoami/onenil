@@ -3,7 +3,7 @@
 use onenil_campaign::exe::Exe;
 use onenil_campaign::guest::{GuestWorld, Region};
 use onenil_campaign::world::League;
-use onenil_season::ask::{self, Question, Reply};
+use onenil_season::ask::{self, Question, Reply, Said};
 use onenil_season::machine::Machine;
 use onenil_season::season_end::players;
 use onenil_season::week::finance::WageTables;
@@ -311,7 +311,19 @@ fn a_youth_kept_at_the_seasons_end_is_offered_a_contract() {
     result.unwrap();
     assert_eq!(asked[0], Question::KeepYouth { player: 81 });
     assert!(matches!(asked[1], Question::Contract { player: 81, .. }));
-    assert_eq!(asked.len(), 2);
+    // [confirmed: F624 section 1] the verdict and the end screen are told
+    assert!(matches!(
+        asked[2],
+        Question::ContractTold {
+            said: Said::Accepted,
+            ..
+        }
+    ));
+    assert!(matches!(
+        asked[3],
+        Question::ContractOver { agreed: true, .. }
+    ));
+    assert_eq!(asked.len(), 4);
     assert_eq!(signed.u16(Region::Clubs62, 62 * 4), 81);
     assert_eq!(signed.u8(Region::Players15, 15 * 81 + 0xD), 0);
     assert!(signed.u8(Region::Players15, 15 * 81 + 0xC) > 0);
@@ -361,7 +373,15 @@ fn a_trial_youths_wage_is_asked_until_it_is_enough() {
     else {
         panic!("{asked:?}")
     };
-    assert_eq!(asked.len(), 2);
+    // [confirmed: F648 section 2] asked again below the demand, then the signing is told
+    assert_eq!(asked.len(), 3);
+    assert_eq!(
+        asked[2],
+        Question::YouthSigned {
+            player: 81,
+            wage: demanded
+        }
+    );
     assert_eq!(signed.u16(Region::Clubs62, 62 * 4), 81);
     assert_eq!(signed.u8(Region::Players15, 15 * 81 + 9), demanded);
     assert_eq!(signed.u8(Region::Players15, 15 * 81 + 0xD), 1);
@@ -514,7 +534,18 @@ fn ignored_keys_the_young_and_the_next_round() {
         },
     );
     result.unwrap();
-    assert_eq!(asked, [Question::TenWeeks { player: 81 }]);
+    // a player below 18 is told so before the screen is drawn
+    assert_eq!(
+        asked,
+        [
+            Question::TenWeeks { player: 81 },
+            Question::ContractTold {
+                player: 81,
+                offer: None,
+                said: Said::Under18
+            }
+        ]
+    );
     assert_eq!(world.u16(Region::Seed, 0), seed);
     // the first round refused: the second starts with the terms left
     let mut world = youth(24);
@@ -539,7 +570,10 @@ fn ignored_keys_the_young_and_the_next_round() {
         },
     );
     result.unwrap();
-    let [Question::Contract { offer: one, .. }, Question::Contract { offer: two, .. }] = &asked[..]
+    let [Question::Contract { offer: one, .. }, Question::ContractTold {
+        said: Said::Refused(_),
+        ..
+    }, Question::Contract { offer: two, .. }] = &asked[..]
     else {
         panic!("{asked:?}")
     };

@@ -73,7 +73,7 @@ pub struct CupScreens {
 /// (a headless week) every question takes the owner's declared answer (O11-O13: N), so a week runs as before, draw for
 /// draw. With an answerer the week stops at the question, hands it the game as it stands there, and goes on with the key.
 pub mod ask {
-    use crate::week::human_contracts::{Answer, Offer};
+    use crate::week::human_contracts::{Answer, Offer, Refusal};
     use onenil_campaign::guest::GuestWorld;
     use std::cell::RefCell;
     use std::sync::{Arc, Mutex};
@@ -106,6 +106,21 @@ pub mod ask {
         KeepYouth { player: u16 },
         /// `0AB9:C0A3` (F207, F624): the contract screen, asked at each confirmation.
         Contract { player: u16, offer: Offer },
+        /// The contract screen's message after a confirmation, or before it is drawn for a player below 18 (F624 section 1);
+        /// `offer` is the terms on the screen. Any key.
+        ContractTold {
+            player: u16,
+            offer: Option<Offer>,
+            said: Said,
+        },
+        /// The contract screen's end: the discussions agreed, or not once the rounds are used up (F624 section 1). Any key.
+        ContractOver {
+            player: u16,
+            offer: Offer,
+            agreed: bool,
+        },
+        /// `06E8:3B6B` (F648 section 2): the youth is signed at the wage code `wage`. Any key.
+        YouthSigned { player: u16, wage: u8 },
         /// `1B55:378A` (F322, F648): the squad of the manager `manager` is transfer-listed for debt. Only Esc closes it.
         Debt { manager: u8 },
         /// `06E8:2FB1` from `3123` (F171, F648): a human club's player will retire at the end of the year.
@@ -120,6 +135,14 @@ pub mod ask {
         MonthAward,
         /// `1B55:2DB9` (F643) in the week's statement: the manager's stadium work is finished. Only Esc leaves it.
         StadiumReady { manager: u8 },
+    }
+
+    /// What the contract screen's message says.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub enum Said {
+        Under18,
+        Accepted,
+        Refused(Refusal),
     }
 
     /// What the human answers.
@@ -154,7 +177,10 @@ pub mod ask {
                 | Question::Dismissed { .. }
                 | Question::AssistantLeaves { .. }
                 | Question::MonthAward
-                | Question::StadiumReady { .. } => Reply::Key(ESC),
+                | Question::StadiumReady { .. }
+                | Question::ContractTold { .. }
+                | Question::ContractOver { .. }
+                | Question::YouthSigned { .. } => Reply::Key(ESC),
                 _ => Reply::Key(NO),
             }
         }

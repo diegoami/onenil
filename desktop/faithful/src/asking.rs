@@ -5,7 +5,7 @@
 //! With the player's files the boxes are drawn as the original draws them, where that is read; without them, and for the
 //! others, they are plain lines. The keys are the original's [confirmed: F625, F648, F624, F582].
 use crate::controller::Key;
-use crate::original_screen::Page;
+use crate::original_screen::{message_line, Page};
 use crate::player_panel::View;
 use crate::week_boxes;
 use onenil_campaign::exe::Exe;
@@ -83,6 +83,17 @@ pub fn asked(question: &Question, world: &GuestWorld) -> Asked {
             "Offer him a contract, or he leaves? (Y/N)".into(),
         ],
         Question::Contract { player: id, offer } => contract_lines(&player(*id), offer, 1),
+        Question::ContractTold {
+            player: id, said, ..
+        } => vec![week_boxes::verdict(&player(*id), *said)],
+        Question::ContractOver { agreed, .. } => vec![if *agreed {
+            "The discussions have ended in agreement. Press a key.".into()
+        } else {
+            "The discussions have ended in disagreement. Press a key.".into()
+        }],
+        Question::YouthSigned { player: id, .. } => {
+            vec![format!("{} accepts the wage. Press a key.", player(*id))]
+        }
         Question::Debt { manager } => vec![
             format!("{}:", human(*manager)),
             "Your chairman has transfer-listed your entire squad.   Press ESC".into(),
@@ -148,6 +159,15 @@ pub fn page(exe: &Exe, question: &Question, world: &GuestWorld) -> Option<Page> 
     let bytes = |text: String| text.chars().map(|c| c as u8).collect::<Vec<u8>>();
     let club = |id: u8| world.league().club_name(id);
     match question {
+        // [confirmed: F645 section 1, `01EF:4CB6`] the row 25 alone
+        Question::SaveSeason => {
+            let text = week_boxes::code_string(exe, 0x01EF, 0x4CB6)?;
+            let mut page = Page::default();
+            // `232A:06E5` asks it with its `(Y/N)`
+            let text = String::from_utf8(text).ok()?;
+            message_line(&mut page, &format!("{}? (Y/N)", text.trim_end()));
+            Some(page)
+        }
         Question::Debt { manager } => {
             let at = usize::from((*manager).clamp(1, 2)) - 1;
             let held = world.u8(Region::HumanClubs, at).max(1);
@@ -386,6 +406,10 @@ impl Dialog {
             | Question::Dismissed { .. }
             | Question::AssistantLeaves { .. }
             | Question::MonthAward => (key != Key::Insert).then_some(Reply::Key(0x1B)),
+            // [confirmed: F624 section 1, F648 section 2] "hit any key", `INS` too
+            Question::ContractTold { .. }
+            | Question::ContractOver { .. }
+            | Question::YouthSigned { .. } => Some(Reply::Key(0x1B)),
             Question::Trial { .. } => match key {
                 Key::Enter => Some(Reply::Wage(self.wage)),
                 Key::Escape => Some(Reply::Leave),
