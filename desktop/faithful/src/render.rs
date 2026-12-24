@@ -1499,6 +1499,29 @@ impl Renderer {
         }
         true
     }
+    /// [designed:T260] The configuration box over the main menu, its own row marked there.
+    fn original_configuration(&mut self, c: &Controller) -> bool {
+        if c.screen != Screen::Configuration {
+            return false;
+        }
+        let (Some(world), Some(exe)) = (c.editor.campaign.world(), c.original.as_ref()) else {
+            return false;
+        };
+        let Some(mut page) =
+            crate::original_screen::main_menu(&exe.exe, world, &c.game_name, 17, c.club_view)
+        else {
+            return false;
+        };
+        let row = c.configuration_menu + 1;
+        if crate::original_screen::configuration(&mut page, &exe.exe, world, row).is_none() {
+            return false;
+        }
+        self.page(&page, &exe.colours);
+        if !c.message.is_empty() {
+            self.text(0, 24, &c.message, exe.colours[14], exe.colours[0], 80);
+        }
+        true
+    }
     fn page(&mut self, page: &crate::original_screen::Page, colours: &[u32; 16]) {
         for (i, &(code, attribute)) in page.0.iter().enumerate() {
             self.cell(
@@ -1670,6 +1693,24 @@ impl Renderer {
                 return;
             }
         }
+        if c.screen == Screen::Hiring {
+            let colours = c.original.as_ref().map(|o| o.colours);
+            if let (Some(page), Some(colours)) =
+                (c.staff_screen.as_ref().and_then(|s| s.page()), colours)
+            {
+                self.page(&page, &colours);
+                return;
+            }
+        }
+        if c.screen == Screen::Teams {
+            let colours = c.original.as_ref().map(|o| o.colours);
+            if let (Some(page), Some(colours)) =
+                (c.teams_screen.as_ref().and_then(|t| t.page()), colours)
+            {
+                self.page(&page, &colours);
+                return;
+            }
+        }
         // [designed:T209] the new game's screens are pages of their own (`new_game.rs`)
         if c.screen == Screen::NewGame {
             let colours = c.original.as_ref().map(|o| o.colours);
@@ -1707,6 +1748,7 @@ impl Renderer {
             || self.original_news(c)
             || self.original_results(c)
             || self.original_main(c)
+            || self.original_configuration(c)
         {
             return;
         }
@@ -1727,8 +1769,8 @@ impl Renderer {
             Screen::Asked => {
                 self.rect(0, 0, 80, 25, GROUND);
                 if let Some(dialog) = c.asked.as_ref() {
-                    match (dialog.asked.page.as_ref(), c.original.as_ref()) {
-                        (Some(page), Some(original)) => self.page(page, &original.colours),
+                    match (dialog.page(), c.original.as_ref()) {
+                        (Some(page), Some(original)) => self.page(&page, &original.colours),
                         _ => {
                             for (row, line) in dialog.lines().iter().enumerate() {
                                 self.text(4, 8 + row, line, TEXT, GROUND, 74);
@@ -1750,7 +1792,12 @@ impl Renderer {
             Screen::OtherTeams => self.other_teams_screen(&c.other_teams),
             Screen::Statistics => self.statistics_screen(&c.statistics, c.statistics_locked),
             // drawn above
-            Screen::Season | Screen::NewGame | Screen::Squad | Screen::Market => {}
+            Screen::Season
+            | Screen::NewGame
+            | Screen::Squad
+            | Screen::Market
+            | Screen::Hiring
+            | Screen::Teams => {}
             // [confirmed:T53 W044/W045] The recorded history screens, drawn
             // verbatim from the pinned fixture.
             Screen::TeamHistory => self.team_history_screen(&c.team_history),

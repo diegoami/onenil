@@ -535,7 +535,8 @@ fn page_digest(cells: &[u8]) -> String {
 }
 
 /// [confirmed: archaeology F225, F229 (the team box's headers and its six rows); the listing `1B55:1FF1`, `0EE3`,
-/// `10AF`] A screen's wait hands over the page the original's text routines wrote.
+/// `10AF`] A screen's wait hands over the page the original's text routines wrote. [derived] The first digest changed when
+/// `1B55:142B` was ported: only row 3's fixture title differs, which the page showed as old stack bytes before.
 #[test]
 fn a_screen_wait_hands_over_the_page_the_player_sees() {
     let Some(root) = originals() else {
@@ -577,7 +578,7 @@ fn a_screen_wait_hands_over_the_page_the_player_sees() {
     assert_eq!(menu, back);
     assert_eq!(
         (page_digest(menu), page_digest(squad)),
-        ("77c58bdc68bf2202".into(), "7807b1cd579f9aea".into())
+        ("0c352266b60c3e34".into(), "7807b1cd579f9aea".into())
     );
 }
 
@@ -840,4 +841,46 @@ fn a_sale_and_a_release_are_asked_and_answered_in_the_team_screen() {
     let left = asked_in_the_team_screen(&dir, At::Interval, &[Space, Esc, Return]);
     let ignored = asked_in_the_team_screen(&dir, At::Interval, &[Space, F, Esc, Return]);
     assert!(ignored.0 == left.0 && ignored.1 == left.1);
+}
+
+/// [confirmed: the listing `1B55:142B`, `0AB9:D75D`] The team screen's third row carries the fixture's title, written
+/// from the player's own executable. Left unwritten it showed ten cells of the stack's old bytes. The row is pinned by
+/// digest (rule 14).
+#[test]
+fn the_team_screen_names_the_fixture() {
+    let Some(root) = originals() else {
+        eprintln!("skipped: no One-Nil96 originals");
+        return;
+    };
+    let dir = root.join("One-Nil96");
+    let save = std::fs::read(dir.join("SAVE1.1-0")).unwrap();
+    let league = League::load(dir.join("ENGL-95.DAT")).unwrap();
+    let exe = Arc::new(Exe::load(dir.join("1-0.EXE")).unwrap());
+    let mut m = Machine::load(exe, league, save).unwrap();
+    m.world.set_u8(Region::State, 0xF2, 1);
+    let mut rng = guest_rng();
+    let row = Arc::new(Mutex::new(Vec::new()));
+    let seen = row.clone();
+    keys(
+        move |point| match point.poll.at {
+            At::Interval => Some(Key::F9),
+            At::Screen => {
+                let mut row = seen.lock().unwrap();
+                if row.is_empty() {
+                    let page = onenil_season::watch::screen().unwrap();
+                    row.extend((0..40).map(|k| page[320 + 2 * k]));
+                }
+                Some(Key::Return)
+            }
+            _ => None,
+        },
+        || m.advance(&mut rng, &Inputs::default()),
+    )
+    .unwrap();
+    let row = row.lock().unwrap().clone();
+    assert!(row.iter().all(|&b| b != 0), "{row:02X?}");
+    assert_eq!(
+        format!("{:x}", <sha2::Sha256 as sha2::Digest>::digest(&row)),
+        "12bc8ea902cc72eac7f8dfecd0e811407b49cc88e9462a0d6eff55aa1dc4f631"
+    );
 }

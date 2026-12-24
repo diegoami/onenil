@@ -52,6 +52,10 @@ pub enum Screen {
     Squad,
     /// [designed:T202] A loaded game's transfer market (`market_screen.rs`).
     Market,
+    /// [designed:T260] A loaded game's staff browser (`staff_screen.rs`).
+    Hiring,
+    /// [designed:T260] A loaded game's other teams (`teams_screen.rs`).
+    Teams,
     /// [designed:T209] A new game's prompts (`new_game.rs`).
     NewGame,
     Quit,
@@ -80,8 +84,14 @@ pub enum Key {
     Y,
     N,
     Exhibition,
-    /// [confirmed: F672 §1] stop watching
+    /// [confirmed: F672 §1] `r`: stop watching; in a squad list, the positions one way
     R,
+    /// [confirmed: the listings `CE64`, `CE8F`] `R`, with shift: the positions the other way
+    ShiftR,
+    /// [confirmed: the listings `CBF0`, `E1C4`] hire a youth, sell, and print at the result screen
+    H,
+    S,
+    P,
     /// [confirmed: F634, F639] the tactics: in a match from the team screen, and from the main menu.
     T,
     /// [confirmed: F256] the letters of the cup screens (E is [`Key::Exhibition`]).
@@ -89,6 +99,35 @@ pub enum Key {
     F,
     U,
     C,
+}
+/// [designed: T253] The original's key for a key of the window, on the screens of a match: every one the engine names.
+fn match_key(key: Key) -> Option<onenil_season::watch::Key> {
+    use onenil_season::watch::Key as Match;
+    Some(match key {
+        Key::Escape => Match::Esc,
+        Key::Enter => Match::Return,
+        Key::Up => Match::Up,
+        Key::Down => Match::Down,
+        Key::Left => Match::Left,
+        Key::Right => Match::Right,
+        Key::Home => Match::Home,
+        Key::Space => Match::Space,
+        Key::Insert => Match::Ins,
+        Key::F9 => Match::F9,
+        Key::F10 => Match::F10,
+        Key::Y => Match::Y,
+        Key::N => Match::N,
+        Key::T => Match::T,
+        Key::R => Match::SmallR,
+        Key::ShiftR => Match::R,
+        Key::C => Match::C,
+        Key::F => Match::F,
+        Key::H => Match::H,
+        Key::S => Match::S,
+        Key::U => Match::U,
+        Key::P => Match::P,
+        _ => return None,
+    })
 }
 /// [designed:T78] Read-only interval bench selection state. The highlight and
 /// pending pick live here; the roster itself stays in the engine-owned snapshot.
@@ -155,6 +194,16 @@ pub struct Controller {
     pub squad_items: (usize, usize),
     pub squad_screen: Option<Box<crate::squad_screen::SquadScreen>>,
     pub market_requested: bool,
+    /// [designed:T260] the request is for the scout
+    pub scout_requested: bool,
+    /// [designed:T260] the staff browser, and its role and list place as last left (`DS:027F`, `027C`, `027E`)
+    pub staff_requested: bool,
+    pub staff_at: (usize, crate::market_screen::Place),
+    pub staff_screen: Option<Box<crate::staff_screen::StaffScreen>>,
+    /// [designed:T260] the other teams' browser, and the squad's bar and panel as last left (`DS:037E`, `9A2A`)
+    pub teams_requested: bool,
+    pub teams_at: (usize, crate::player_panel::View),
+    pub teams_screen: Option<Box<crate::teams_screen::TeamsScreen>>,
     pub market_screen: Option<Box<crate::market_screen::MarketScreen>>,
     pub load_requested: bool,
     /// [designed:T199] PLAY NEXT GAME asked in a world session; the application runs the native week.
@@ -193,6 +242,10 @@ pub struct Controller {
     pub watch_match: bool,
     /// [designed:T200, rule 17] The player's own executable, for the screens drawn from it.
     pub original: Option<Original>,
+    /// [designed:T260] The club whose watch mark Return on the fixtures turns, until the application has done it.
+    pub watch_mark: Option<u8>,
+    /// [designed:T260] The browser asked for is the Fixture list, not Other teams.
+    pub fixture_list: bool,
     /// [designed:T200] The weekly fixtures' cursor line and first entry, both from 1.
     pub fixtures_at: (usize, usize),
     /// [designed:T200] The division the league results show, 1 to 5.
@@ -260,6 +313,13 @@ impl Default for Controller {
             squad_items: (1, 1),
             squad_screen: None,
             market_requested: false,
+            scout_requested: false,
+            staff_requested: false,
+            staff_at: (1, crate::market_screen::Place::default()),
+            staff_screen: None,
+            teams_requested: false,
+            teams_at: (1, crate::player_panel::View::Details),
+            teams_screen: None,
             market_screen: None,
             load_requested: false,
             play_week_requested: false,
@@ -287,6 +347,8 @@ impl Default for Controller {
             original: None,
             news: Vec::new(),
             results_league: 1,
+            watch_mark: None,
+            fixture_list: false,
             fixtures_at: (1, 1),
             club_view: 1,
             configuration_menu: 0,
@@ -484,6 +546,37 @@ impl Controller {
         self.statistics = crate::statistics::Statistics::for_campaign(&self.editor.campaign);
         self.screen = Screen::Statistics;
     }
+    /// [designed:T260] A loaded world with the player's executable has the original's configuration box.
+    pub fn original_configuration(&self) -> bool {
+        self.original.is_some() && self.editor.campaign.world().is_some()
+    }
+    /// [confirmed: F229, F682] The box's keys over its six rows, round the ends: Return turns the row's setting over and
+    /// on Continue leaves. `configuration_menu` is the row from 0 and stays between visits (`DS:0020`).
+    fn configuration_key(&mut self, key: Key) {
+        match key {
+            Key::Down | Key::Right => self.configuration_menu = (self.configuration_menu + 1) % 6,
+            Key::Up | Key::Left => self.configuration_menu = (self.configuration_menu + 5) % 6,
+            Key::Home | Key::PageUp => self.configuration_menu = 0,
+            Key::End | Key::PageDown => self.configuration_menu = 5,
+            Key::Enter if self.configuration_menu == 5 => self.screen = Screen::Main,
+            Key::Enter => {
+                let Some(world) = self.editor.campaign.world() else {
+                    return;
+                };
+                match crate::week::with_setting_turned(world, self.configuration_menu + 1)
+                    .and_then(onenil_campaign::Campaign::from_world)
+                {
+                    Ok(campaign) => self.editor.campaign = campaign,
+                    Err(e) => self.message = e,
+                }
+                if let Some(world) = self.editor.campaign.world() {
+                    self.watch_match = crate::week::watch_match_on(world);
+                }
+            }
+            Key::Escape => self.screen = Screen::Main,
+            _ => {}
+        }
+    }
     fn unsupported(&mut self) {
         self.message = "This action is outside the desktop feasibility slice.".into();
     }
@@ -520,6 +613,16 @@ impl Controller {
         self.screen = Screen::Preparing;
     }
     /// The number of matches the weekly fixtures of the week after the one the game stands at list.
+    /// [designed:T260] Return on the fixtures: the application turns the watch mark of the row's club.
+    fn turn_watch_mark(&mut self) {
+        let (Some(world), Some(original)) = (self.editor.campaign.world(), self.original.as_ref())
+        else {
+            return;
+        };
+        let week = world.week().wrapping_add(1);
+        self.watch_mark =
+            crate::original_screen::fixture_club(&original.exe, world, week, self.fixtures_at.0);
+    }
     fn next_week_fixtures(&self) -> Option<usize> {
         let world = self.editor.campaign.world()?;
         let original = self.original.as_ref()?;
@@ -1040,20 +1143,7 @@ impl Controller {
     fn route_key(&mut self, key: Key) {
         // [designed:T253] the week waits at the team screen: its keys are the original's
         if self.screen == Screen::TeamScreen {
-            use onenil_season::watch::Key as Match;
-            self.match_key = self.match_key.or(match key {
-                Key::Escape => Some(Match::Esc),
-                Key::Enter => Some(Match::Return),
-                Key::Up => Some(Match::Up),
-                Key::Down => Some(Match::Down),
-                Key::Left => Some(Match::Left),
-                Key::Right => Some(Match::Right),
-                Key::Home => Some(Match::Home),
-                Key::Space => Some(Match::Space),
-                Key::T => Some(Match::T),
-                Key::F9 => Some(Match::F9),
-                _ => None,
-            });
+            self.match_key = self.match_key.or_else(|| match_key(key));
             return;
         }
         // [designed:T202] the week waits for this box: its keys answer it and do nothing else
@@ -1085,9 +1175,11 @@ impl Controller {
                 if at == Some(At::Result)
                     && !matches!(key, Key::Left | Key::Right | Key::F7 | Key::F9 | Key::F10)
                 {
+                    // [confirmed: the listing `E1C4`] `P` leaves the screen standing
                     let pressed = match key {
                         Key::Enter => Match::Return,
                         Key::Space => Match::Space,
+                        Key::P => Match::P,
                         _ => Match::Esc,
                     };
                     if pressed == Match::Esc {
@@ -1098,21 +1190,7 @@ impl Controller {
                 }
                 if shown.shown == Shown::Play || at.is_some_and(|at| at != At::Result) {
                     let waits = at.is_some();
-                    let pressed = match key {
-                        Key::Escape => Some(Match::Esc),
-                        Key::Enter => Some(Match::Return),
-                        Key::Up => Some(Match::Up),
-                        Key::Down => Some(Match::Down),
-                        Key::Left => Some(Match::Left),
-                        Key::Right => Some(Match::Right),
-                        Key::Home => Some(Match::Home),
-                        Key::Space => Some(Match::Space),
-                        Key::T => Some(Match::T),
-                        // [confirmed: F672 §1] read at the polls in play
-                        Key::R => Some(Match::R),
-                        Key::F9 => Some(Match::F9),
-                        _ => None,
-                    };
+                    let pressed = match_key(key);
                     match (key, pressed) {
                         (Key::End, _) if !waits => {
                             shown.leave();
@@ -1182,6 +1260,14 @@ impl Controller {
             self.market_key(key);
             return;
         }
+        if self.screen == Screen::Hiring {
+            self.staff_key(key);
+            return;
+        }
+        if self.screen == Screen::Teams {
+            self.teams_key(key);
+            return;
+        }
         if self.screen == Screen::Squad {
             self.squad_key(key);
             return;
@@ -1195,7 +1281,7 @@ impl Controller {
             // [confirmed: W001] Y loads the saved game; [confirmed: W002] N continues
             // to new-game setup, which this rebuild does not implement. The
             // original's invalid-key behaviour is unvisited, so other keys are ignored.
-            Screen::NewGame | Screen::Squad | Screen::Market => {}
+            Screen::NewGame | Screen::Squad | Screen::Market | Screen::Hiring | Screen::Teams => {}
             Screen::Startup => match key {
                 Key::Y => self.startup_load_requested = true,
                 Key::N => self.startup_new_requested = true,
@@ -1310,6 +1396,31 @@ impl Controller {
                 {
                     self.market_requested = true;
                 }
+                // [confirmed: F682] Other teams
+                Key::Enter
+                    if self.editor.campaign.is_original_world()
+                        && self.original.is_some()
+                        && self.menu == 14 =>
+                {
+                    self.teams_requested = true;
+                }
+                // [confirmed: F523, F682] New staff
+                Key::Enter
+                    if self.editor.campaign.is_original_world()
+                        && self.original.is_some()
+                        && self.menu == 5 =>
+                {
+                    self.staff_requested = true;
+                }
+                // [confirmed: F681 section 2, F623] Use scout
+                Key::Enter
+                    if self.editor.campaign.is_original_world()
+                        && self.original.is_some()
+                        && self.menu == 4 =>
+                {
+                    self.market_requested = true;
+                    self.scout_requested = true;
+                }
                 // [confirmed: F639 §3, F623] Team tactics, or `T`; without a club nothing is opened
                 Key::Enter | Key::T
                     if self.editor.campaign.is_original_world()
@@ -1328,7 +1439,7 @@ impl Controller {
                 }
                 Key::Enter
                     if self.editor.campaign.is_original_world()
-                        && ![1, 6, 7, 8, 11, 15, 16].contains(&self.menu) =>
+                        && ![1, 6, 7, 8, 10, 11, 15, 16].contains(&self.menu) =>
                 {
                     self.message = "This seeded/captured route is unavailable for the loaded original world in T165."
                         .into();
@@ -1378,6 +1489,11 @@ impl Controller {
                 // fourth played fixture (the League Cup Round 1 - F133) the
                 // slot shows the witnessed prerequisite message; after it the
                 // populated screen opens.
+                // [designed:T260] the Fixture list is the clubs' browser with a club's weeks
+                Key::Enter if self.menu == 10 && self.editor.campaign.is_original_world() => {
+                    self.fixture_list = true;
+                    self.teams_requested = true;
+                }
                 Key::Enter if self.menu == 11 => self.open_statistics(),
                 // [confirmed:T50 W036/W037] The transfer market's witnessed
                 // viewport; only the recorded player's terms are known (T128).
@@ -1388,7 +1504,10 @@ impl Controller {
                 // [confirmed:T49 W031] Game configuration opens the settings
                 // panel; only the Watch match switch changes in this build.
                 Key::Enter if self.menu == 15 => {
-                    self.configuration_menu = 0;
+                    // [designed:T260] the original's box keeps its row between visits
+                    if !self.original_configuration() {
+                        self.configuration_menu = 0;
+                    }
                     self.screen = Screen::Configuration;
                 }
                 // [confirmed:T102] The played league shows the round's results
@@ -1593,7 +1712,7 @@ impl Controller {
                         return;
                     }
                     Key::Enter => {
-                        self.message = "Choosing a match to watch is not in the window yet.".into();
+                        self.turn_watch_mark();
                         return;
                     }
                     Key::Up => Step::Up,
@@ -1623,6 +1742,7 @@ impl Controller {
                 }
                 _ => {}
             },
+            Screen::Configuration if self.original_configuration() => self.configuration_key(key),
             Screen::Configuration => match key {
                 Key::Up => self.configuration_menu = self.configuration_menu.saturating_sub(1),
                 Key::Down => self.configuration_menu = (self.configuration_menu + 1).min(5),
@@ -2003,6 +2123,40 @@ impl Controller {
     pub fn typing(&self) -> bool {
         (self.screen == Screen::NewGame && self.new_game.as_ref().is_some_and(|game| game.typing()))
             || self.screen == Screen::Squad
+            || self.screen == Screen::Hiring
+            || self.screen == Screen::Teams
+    }
+
+    /// [designed:T260] A key of the other teams' browser.
+    fn teams_key(&mut self, key: Key) {
+        let Some(teams) = self.teams_screen.as_mut() else {
+            self.screen = Screen::Main;
+            return;
+        };
+        match teams.key(key) {
+            Ok(false) => {}
+            Ok(true) => self.screen = Screen::Main,
+            Err(e) => {
+                self.message = e;
+                self.screen = Screen::Main;
+            }
+        }
+    }
+
+    /// [designed:T260] A key of the staff browser; leaving it, the application takes the game back.
+    fn staff_key(&mut self, key: Key) {
+        let Some(staff) = self.staff_screen.as_mut() else {
+            self.screen = Screen::Main;
+            return;
+        };
+        match staff.key(key) {
+            Ok(false) => {}
+            Ok(true) => self.screen = Screen::Main,
+            Err(e) => {
+                self.message = e;
+                self.screen = Screen::Main;
+            }
+        }
     }
 
     /// [designed:T202] A key of the market; leaving it, the application takes the game back.

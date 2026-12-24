@@ -29,7 +29,10 @@ pub struct Application {
     /// [designed:T202] The questions of that week and the way back for their replies.
     desk: Option<crate::asking::Desk>,
     /// [designed:T253] The week's match as it is played, and the world it was played from (for its board's words).
-    live: Option<(std::sync::Arc<crate::watched::Feed>, onenil_campaign::world::World)>,
+    live: Option<(
+        std::sync::Arc<crate::watched::Feed>,
+        onenil_campaign::world::World,
+    )>,
 }
 type PlayedWeek = Result<
     (
@@ -257,7 +260,11 @@ impl Application {
             .carried
             .as_ref()
             .filter(|machine| crate::week::still_current(machine, world))
-            .cloned();
+            .cloned()
+            .map(|mut machine| {
+                crate::week::take_settings(&mut machine, world);
+                machine
+            });
         let machine = match carried {
             Some(machine) => Ok(machine),
             None => onenil_season::machine::Machine::load(
@@ -269,6 +276,18 @@ impl Application {
         Some((machine, exe))
     }
 
+    /// [confirmed: F252] the watch mark of `club` and its opponent of the next game week, in the carried machine.
+    fn turn_watch_mark(&mut self, club: u8) {
+        match self.managed() {
+            Some((Ok(mut machine), _)) => {
+                onenil_season::menu::watch::toggle(&mut machine.world, club);
+                self.give_back(machine);
+            }
+            Some((Err(e), _)) => self.controller.message = e,
+            None => {}
+        }
+    }
+
     /// [confirmed: F681 section 1] the market over that machine; without a club nothing happens.
     fn open_market(&mut self) {
         let Some((machine, exe)) = self.managed() else {
@@ -277,11 +296,59 @@ impl Application {
         match machine {
             Ok(machine) => {
                 let view = crate::player_panel::View::Details;
-                if let Some(market) = crate::market_screen::MarketScreen::open(machine, exe, view) {
+                use crate::market_screen::MarketScreen;
+                let scout = std::mem::take(&mut self.controller.scout_requested);
+                let opened = if scout {
+                    MarketScreen::scout(machine, exe, view)
+                } else {
+                    MarketScreen::open(machine, exe, view)
+                };
+                if let Some(market) = opened {
                     self.controller.market_screen = Some(Box::new(market));
                     self.controller.screen = Screen::Market;
                     self.controller.message.clear();
                 }
+            }
+            Err(e) => self.controller.message = e,
+        }
+    }
+
+    /// [confirmed: F523] the staff browser, on the role and row it was last left on.
+    fn open_staff(&mut self) {
+        let Some((machine, exe)) = self.managed() else {
+            return;
+        };
+        let (role, place) = self.controller.staff_at;
+        match machine
+            .map(|machine| crate::staff_screen::StaffScreen::open(machine, exe, role, place))
+        {
+            Ok(Some(staff)) => {
+                self.controller.staff_screen = Some(Box::new(staff));
+                self.controller.screen = Screen::Hiring;
+                self.controller.message.clear();
+            }
+            Ok(None) => self.controller.message = "The staff tables are missing.".into(),
+            Err(e) => self.controller.message = e,
+        }
+    }
+
+    fn open_teams(&mut self) {
+        let Some((machine, exe)) = self.managed() else {
+            return;
+        };
+        let (cursor, panel) = self.controller.teams_at;
+        let view = self.controller.club_view;
+        match machine {
+            Ok(machine) => {
+                let open = if std::mem::take(&mut self.controller.fixture_list) {
+                    crate::teams_screen::TeamsScreen::open_fixtures
+                } else {
+                    crate::teams_screen::TeamsScreen::open
+                };
+                let teams = open(machine, exe, view, cursor, panel);
+                self.controller.teams_screen = Some(Box::new(teams));
+                self.controller.screen = Screen::Teams;
+                self.controller.message.clear();
             }
             Err(e) => self.controller.message = e,
         }
@@ -324,6 +391,19 @@ impl Application {
         if self.controller.screen != Screen::Market {
             if let Some(market) = self.controller.market_screen.take() {
                 self.give_back(market.machine);
+            }
+        }
+        if self.controller.screen != Screen::Hiring {
+            if let Some(staff) = self.controller.staff_screen.take() {
+                self.controller.staff_at = (staff.role, staff.place);
+                self.give_back(staff.machine);
+            }
+        }
+        if self.controller.screen != Screen::Teams {
+            if let Some(teams) = self.controller.teams_screen.take() {
+                self.controller.teams_at = (teams.cursor, teams.panel);
+                self.controller.club_view = teams.view;
+                self.give_back(teams.machine);
             }
         }
         if self.controller.screen == Screen::Squad {
@@ -390,6 +470,15 @@ impl Application {
         self.take_new_game();
         if std::mem::take(&mut self.controller.market_requested) {
             self.open_market();
+        }
+        if std::mem::take(&mut self.controller.staff_requested) {
+            self.open_staff();
+        }
+        if let Some(club) = self.controller.watch_mark.take() {
+            self.turn_watch_mark(club);
+        }
+        if std::mem::take(&mut self.controller.teams_requested) {
+            self.open_teams();
         }
         if std::mem::take(&mut self.controller.squad_requested) {
             self.open_squad();
@@ -598,6 +687,9 @@ impl Application {
                 asked.page = exe
                     .as_ref()
                     .and_then(|exe| crate::asking::page(exe, question, world));
+                asked.source = exe
+                    .clone()
+                    .map(|exe| (exe, std::sync::Arc::new(world.clone())));
                 match question_tx.send(asked) {
                     Ok(()) => reply_rx.recv().unwrap_or_else(|_| question.headless()),
                     Err(_) => question.headless(),
@@ -1049,7 +1141,18 @@ impl Application {
     pub fn snapshot(&self) -> serde_json::Value {
         let c = &self.controller;
         let playback = c.match_view();
-        serde_json::json!({"wait":self.live.as_ref().and_then(|(feed,_)|feed.waits()).map(|(at,_,n)|format!("{at:?} {n}")),"team":c.team.as_ref().filter(|_|c.screen == Screen::TeamScreen),"asked":c.asked.as_ref().filter(|_|c.screen == Screen::Asked).map(|d|format!("{:?}",d.asked.question).split([' ','{','(']).next().unwrap_or_default().to_owned()),"market_screen":c.market_screen.as_ref().map(|m|format!("{} {:?} {:?} {}",m.revision,m.place,m.mode,m.message)),"squad_screen":c.squad_screen.as_ref().map(|s|format!("{} {} {:?} {}",s.revision,s.cursor,s.mode,s.message)),"new_game":c.new_game.as_ref().map(|g|format!("{:?} {}",g.stage,g.message)),"squad_open":c.squad.is_some(),"squad_highlight":c.squad.as_ref().map(|s|s.highlight),"squad_picked":c.squad.as_ref().and_then(|s|s.picked),"interval_roster":c.interval_playback.as_ref().map(|p|p.timeline.snapshot.roster.clone()),"remaining_subs":c.interval_playback.as_ref().map(|p|p.timeline.snapshot.remaining_subs),"history_top":c.history_top,"visible_history":if c.screen == Screen::History {Some(c.visible_history())} else {None},"pitch_markers":playback.map(|p| p.view().players.iter().zip(p.markers()).map(|(player,m)|serde_json::json!({"scene":player.scene,"player":player.player,"selector":m[0],"attribute":m[1],"position":player.position,"label":crate::timeline::numbered_marker(m[0]).to_string()})).collect::<Vec<_>>()),"match_clubs":playback.map(|p|p.club_names),"recent_actions":playback.map(|p|p.events.iter().rev().take(8).rev().map(|e|serde_json::json!({"text":e.text,"native":e.native})).collect::<Vec<_>>()),"instruction":c.instruction,"option_available":(0..8).map(|i|c.option_available(i)).collect::<Vec<_>>(),"save_path":self.save_path,"game_name":c.game_name,"load_entries":c.load_entries,"load_index":c.load_index,"club_view":c.club_view,"menus":[c.menu,c.preparation_menu,c.option],"speed":c.speed,"close_requested":c.close_requested,"screen":format!("{:?}",c.screen),"league_division":c.league_division,"notice":c.notice,"panel":format!("{:?}",c.editor.panel),"selected":format!("{:?}",c.editor.selected),"card":c.editor.card(),"carried":c.editor.carried_player(),"first":c.editor.campaign.club.first_team,"reserve":c.editor.campaign.club.reserves,"campaign":c.editor.campaign,"exhibition":c.exhibition,"job":c.job_id,"worker_pid":self.job.as_ref().map(|j|j.pid()).or_else(||self.live_job.as_ref().map(|j|j.pid())),"live_worker":self.live_job.is_some(),"match_stage":if c.interval_playback.is_some(){Some("incomplete")}else if c.playback.is_some(){Some("complete")}else{None},"resuming":c.is_resuming(),"loaded_frames":playback.map(|p|p.loaded_frames),"phase":playback.map(|p|format!("{:?}",p.phase)),"frames":playback.map(|p|p.cursor),"events":playback.map(|p|p.events.len()),"clock":playback.map(|p|p.view().clock),"score":playback.map(|p|p.view().score),"quick":c.quick.as_ref().map(|b|serde_json::json!({"stage":b.stage,"clubs":b.clubs,"score":b.score,"lines":b.lines,"scorers":b.scorers,"attendance":b.attendance})),"watched":c.watched.as_ref().map(|w|{let (shootout,steps,step)=w.with(|m|(m.shootout,m.steps.len(),(m.steps[w.at].clock,m.steps[w.at].score,m.steps[w.at].said)));serde_json::json!({"match":w.which,"shown":format!("{:?}",w.shown),"shootout":shootout,"matches":w.matches(),"at":w.at,"steps":steps,"clock":step.0,"score":step.1,"lines":step.2})}),"watch_match":c.watch_match,"league_played":crate::played_league::for_campaign(&c.editor.campaign),"players":playback.map(|p|p.view().players.len()),"message":c.message})
+        // [designed:T253] where the match waits for a key, once the window shows it there
+        let wait = c
+            .watched
+            .as_ref()
+            .and_then(|w| w.waits())
+            .or_else(|| {
+                (c.screen == Screen::TeamScreen)
+                    .then(|| self.live.as_ref()?.0.waits())
+                    .flatten()
+            })
+            .map(|(at, _, n)| format!("{at:?} {n}"));
+        serde_json::json!({"wait":wait,"team":c.team.as_ref().filter(|_|c.screen == Screen::TeamScreen),"asked":c.asked.as_ref().filter(|_|c.screen == Screen::Asked).map(|d|format!("{:?}",d.asked.question).split([' ','{','(']).next().unwrap_or_default().to_owned()),"staff_screen":c.staff_screen.as_ref().map(|s|format!("{} {} {:?} {:?} {}",s.revision,s.role,s.place,s.mode,s.message)),"teams_screen":c.teams_screen.as_ref().map(|t|format!("{} {} {} {}",t.revision,t.top,t.row,t.message)),"market_screen":c.market_screen.as_ref().map(|m|format!("{} {:?} {:?} {}",m.revision,m.place,m.mode,m.message)),"squad_screen":c.squad_screen.as_ref().map(|s|format!("{} {} {:?} {}",s.revision,s.cursor,s.mode,s.message)),"new_game":c.new_game.as_ref().map(|g|format!("{:?} {}",g.stage,g.message)),"squad_open":c.squad.is_some(),"squad_highlight":c.squad.as_ref().map(|s|s.highlight),"squad_picked":c.squad.as_ref().and_then(|s|s.picked),"interval_roster":c.interval_playback.as_ref().map(|p|p.timeline.snapshot.roster.clone()),"remaining_subs":c.interval_playback.as_ref().map(|p|p.timeline.snapshot.remaining_subs),"history_top":c.history_top,"visible_history":if c.screen == Screen::History {Some(c.visible_history())} else {None},"pitch_markers":playback.map(|p| p.view().players.iter().zip(p.markers()).map(|(player,m)|serde_json::json!({"scene":player.scene,"player":player.player,"selector":m[0],"attribute":m[1],"position":player.position,"label":crate::timeline::numbered_marker(m[0]).to_string()})).collect::<Vec<_>>()),"match_clubs":playback.map(|p|p.club_names),"recent_actions":playback.map(|p|p.events.iter().rev().take(8).rev().map(|e|serde_json::json!({"text":e.text,"native":e.native})).collect::<Vec<_>>()),"instruction":c.instruction,"option_available":(0..8).map(|i|c.option_available(i)).collect::<Vec<_>>(),"save_path":self.save_path,"game_name":c.game_name,"load_entries":c.load_entries,"load_index":c.load_index,"club_view":c.club_view,"menus":[c.menu,c.preparation_menu,c.option],"speed":c.speed,"close_requested":c.close_requested,"screen":format!("{:?}",c.screen),"league_division":c.league_division,"notice":c.notice,"panel":format!("{:?}",c.editor.panel),"selected":format!("{:?}",c.editor.selected),"card":c.editor.card(),"carried":c.editor.carried_player(),"first":c.editor.campaign.club.first_team,"reserve":c.editor.campaign.club.reserves,"campaign":c.editor.campaign,"exhibition":c.exhibition,"job":c.job_id,"worker_pid":self.job.as_ref().map(|j|j.pid()).or_else(||self.live_job.as_ref().map(|j|j.pid())),"live_worker":self.live_job.is_some(),"match_stage":if c.interval_playback.is_some(){Some("incomplete")}else if c.playback.is_some(){Some("complete")}else{None},"resuming":c.is_resuming(),"loaded_frames":playback.map(|p|p.loaded_frames),"phase":playback.map(|p|format!("{:?}",p.phase)),"frames":playback.map(|p|p.cursor),"events":playback.map(|p|p.events.len()),"clock":playback.map(|p|p.view().clock),"score":playback.map(|p|p.view().score),"quick":c.quick.as_ref().map(|b|serde_json::json!({"stage":b.stage,"clubs":b.clubs,"score":b.score,"lines":b.lines,"scorers":b.scorers,"attendance":b.attendance})),"watched":c.watched.as_ref().map(|w|{let (shootout,steps,step)=w.with(|m|(m.shootout,m.steps.len(),(m.steps[w.at].clock,m.steps[w.at].score,m.steps[w.at].said)));serde_json::json!({"match":w.which,"shown":format!("{:?}",w.shown),"shootout":shootout,"matches":w.matches(),"at":w.at,"steps":steps,"clock":step.0,"score":step.1,"lines":step.2})}),"watch_match":c.watch_match,"league_played":crate::played_league::for_campaign(&c.editor.campaign),"players":playback.map(|p|p.view().players.len()),"message":c.message})
     }
 }
 

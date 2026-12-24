@@ -1,0 +1,10 @@
+{"schema":"onenil/t260-staff-visits/1","from":"archaeology runs/T662/staff-r0001.json, the keys after the browser opens","visits":{
+"physio-look":{"keys":[8,1],"image":"dc70e038770896c1de6d3fc5acf232a92c3fb8fc9b890ccd809516945d0fefea","week":"c453de8da5236edd9d4c2eca35d95e1f74f37ee2a3ee5f59415f3e38044a285b"},
+"physio-sack":{"keys":[8,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,2,121,1],"image":"dcd8520689ce6d7813ed407fd0abdc0b500b6810ab903eb96e5ee31e438d9ed4","week":"8419c68e90194460da5fbae42e56d579270155333da542016e2a2cb83e03ffce"},
+"physio-sack-then-hire":{"keys":[8,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,2,121,6,2,121,1],"image":"bf7c8f50706b3fc13326870fed0adfb8061439b5db2c1dac9c92b37b243005a9","week":"c8b5aad40daebb78f89ca217eff499202bab374e6d547ae9c495eab3a5e8cc8b"},
+"physio-hire-from-club":{"keys":[8,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,2,121,1],"image":"bf7c8f50706b3fc13326870fed0adfb8061439b5db2c1dac9c92b37b243005a9","week":"c8b5aad40daebb78f89ca217eff499202bab374e6d547ae9c495eab3a5e8cc8b"},
+"scout-look":{"keys":[8,8,1],"image":"dc70e038770896c1de6d3fc5acf232a92c3fb8fc9b890ccd809516945d0fefea","week":"c453de8da5236edd9d4c2eca35d95e1f74f37ee2a3ee5f59415f3e38044a285b"},
+"scout-sack":{"keys":[8,8,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,2,121,1],"image":"adda396a15685356fa3ba95990c17e8b2722c1e61156823e023c49b9ab88dc51","week":"440ea07628f1caa81ba28ba495fefbce07b2799c4b5dce0e16f76005e225bf8d"},
+"scout-sack-then-hire":{"keys":[8,8,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,2,121,6,2,121,1],"image":"bd9becd696b1362ec466ff8c7a67860cb1abc61c38d556e26d95299c3db76427","week":"b41f753ba57da36d400be2e81d59b43033a2b2db20221e534d2a82beb3ef2226"},
+"scout-hire-from-club":{"keys":[8,8,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,2,121,1],"image":"bd9becd696b1362ec466ff8c7a67860cb1abc61c38d556e26d95299c3db76427","week":"b41f753ba57da36d400be2e81d59b43033a2b2db20221e534d2a82beb3ef2226"}
+}}

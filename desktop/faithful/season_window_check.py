@@ -3,7 +3,7 @@
 
     xvfb-run -a -s '-screen 0 1280x900x24' python3 desktop/faithful/season_window_check.py \
         --binary desktop/faithful/target/release/onenil-desktop --record records/T204/season-off-r0001.json --shots DIR \
-        [--watch] [--weeks 58] [--reload-at 30]
+        [--watch] [--weeks 58] [--reload-at 30] [--work DIR [--resume]]
 
 From the shipped save the window plays a week at a time, past the rollover with `--weeks` above 58, Watch match off or on
 (`--watch`); with `--reload-at N` it saves after week N, closes the window and goes on from the saved file in a new one.
@@ -11,9 +11,14 @@ With `--new-game` it starts instead at the opening question, answers N, types a 
 archaeology's set A (ENGLAND 1994/95, Arsenal, the default manager, ENGLAND) under its declared clocks, and plays on.
 Each box of a week is answered with the headless week's reply (owner O10-O13). After every week the game is saved with F7
 and the file's digest is set beside the expected image of that week where there is one: the original's (`records/T182` and
-`records/T193`, Watch off; `records/T212`, the new game) or the native career's (`records/T210/career-r0003.jsonl`, Watch
+`records/T193`, Watch off, and past them `records/T204/original-weeks-r0001.json`, the weeks 37 to 126 of one career of
+archaeology's F687; `records/T212`, the new game) or the native career's (`records/T210/career-r0003.jsonl`, Watch
 on, of which the original witnessed weeks 1 to 9). A week that differs is listed, and the run goes on. The record holds
 keys, weeks, screens and digests only; screenshots go to `--shots`, outside git (rule 14).
+
+With `--work DIR` the game is played there and each week is appended to `DIR/progress.jsonl` as it ends. A run that stops
+is taken up with the same command and `--resume`: a new window loads the game saved after the last week written there and
+goes on, which the record names among its steps.
 """
 import argparse, ctypes as C, hashlib, json, os, shutil, subprocess, tempfile, time
 from pathlib import Path
@@ -29,9 +34,12 @@ p.add_argument('--font', type=Path, default=ROOT / '.cache/T51-font/PxPlus_IBM_V
 p.add_argument('--watch', action='store_true', help='play with Watch match on')
 p.add_argument('--weeks', type=int, default=58)
 p.add_argument('--reload-at', type=int, help='save, close and load again after this week')
+p.add_argument('--work', type=Path, help='keep the game and the weeks played here, so that a stopped run is taken up')
+p.add_argument('--resume', action='store_true', help='go on from the last week in --work')
 p.add_argument('--new-game', action='store_true', help='start from the opening question instead of the shipped save')
 a = p.parse_args()
 assert not a.record.exists(), 'a record is never overwritten'
+assert not a.resume or a.work, '--resume needs --work'
 # a record named for one Watch setting is not made under the other
 assert f'-{"off" if a.watch else "on"}' not in a.record.stem, f'{a.record.name} names the other Watch setting than asked (--watch {a.watch})'
 assert not subprocess.check_output(['git', 'status', '--porcelain', '--', 'desktop/faithful', 'season', 'campaign', 'engine'], cwd=ROOT), 'commit the producer first'
@@ -53,6 +61,8 @@ else:
     for line in (ROOT / 'records/T193/weeks-r0001.jsonl').read_text().splitlines():
         row = json.loads(line)
         ORACLE[row['week']] = row['original_image_sha256']
+    for row in json.loads((ROOT / 'records/T204/original-weeks-r0001.json').read_text())['rows']:
+        assert ORACLE.setdefault(row['week'], row['image_sha256']) == row['image_sha256'], f'two rows differ at week {row["week"]}'
 
 x = C.CDLL('libX11.so.6'); xt = C.CDLL('libXtst.so.6'); P = C.c_void_p; U = C.c_ulong; I = C.c_int
 for lib, name, res, args in [
@@ -362,19 +372,32 @@ def start_new_game(session):
     return 'Gatef.1-0'
 
 
-with tempfile.TemporaryDirectory(prefix='onenil-t204-') as tmp:
-    tmp = Path(tmp)
-    for name in ('SAVE1.1-0', 'ENGL-95.DAT'):
-        shutil.copyfile(a.originals / 'One-Nil96' / name, tmp / name)
-    source_sha = sha((tmp / 'SAVE1.1-0').read_bytes())
-    differing = []
+with tempfile.TemporaryDirectory(prefix='onenil-t204-') as scratch:
+    tmp = a.work or Path(scratch)
+    tmp.mkdir(parents=True, exist_ok=True)
+    progress = tmp / 'progress.jsonl'
+    producer = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
+    run = dict(producer=producer, watch=a.watch, new_game=a.new_game, reload_at=a.reload_at)
+    done = []
+    if a.resume:
+        head, *done = [json.loads(line) for line in progress.read_text().splitlines()]
+        assert head['run'] == run, f'the run in {tmp} is {head["run"]}, not {run}'
+        source_sha = head['source_save_sha256']
+    else:
+        assert not progress.exists(), f'{progress} holds a run: pass --resume or another --work'
+        for name in ('SAVE1.1-0', 'ENGL-95.DAT'):
+            shutil.copyfile(a.originals / 'One-Nil96' / name, tmp / name)
+        source_sha = sha((tmp / 'SAVE1.1-0').read_bytes())
+        progress.write_text(json.dumps(dict(run=run, source_save_sha256=source_sha)) + '\n')
+    weeks.extend(done)
+    differing = [w['week'] for w in weeks if w['expected_sha256'] not in (None, w['sha256'])]
 
     def saved(session, game):
         session.key('F7')
         session.wait(lambda s: s['message'] == 'Game saved.', 'saved')
         return sha((tmp / game).read_bytes())
 
-    def note(week, digest, seen):
+    def note(week, digest, seen, started=None):
         want = ORACLE.get(week)
         if week == 1 and not a.new_game:
             # the first image set beside both settings' rows: the other setting's means the run is not what was asked
@@ -382,26 +405,37 @@ with tempfile.TemporaryDirectory(prefix='onenil-t204-') as tmp:
                     'on': json.loads((ROOT / 'records/T210/career-r0003.jsonl').read_text().splitlines()[0])['image_sha256']}
             print('week 1 image', digest[:8], '; Watch off row', rows['off'][:8], '; Watch on row', rows['on'][:8])
             assert digest != rows['off' if a.watch else 'on'], 'week 1 is the other Watch setting\'s image'
-        weeks.append(dict(week=week, screens=seen, sha256=digest, expected_sha256=want, expected_from=SOURCE.get(week)))
+        weeks.append(dict(week=week, screens=seen, sha256=digest, expected_sha256=want, expected_from=SOURCE.get(week),
+                          seconds=started and round(time.monotonic() - started, 1)))
+        with progress.open('a') as out:
+            out.write(json.dumps(weeks[-1]) + '\n')
         print('week', week, digest[:8], 'expected', (want or '-')[:8], flush=True)
         if want not in (None, digest):
             differing.append(week)
 
-    game = 'SAVE1.1-0'
-    if a.new_game:
-        (tmp / game).unlink()
+    game = 'Gatef.1-0' if a.new_game else 'SAVE1.1-0'
+    first = 1
+    if done:
+        first = done[-1]['week'] + 1
+        # the game on disk is the one that week saved
+        assert sha((tmp / game).read_bytes()) == done[-1]['sha256'], 'the saved game is not the last week written'
+        session = Session(tmp, game)
+        steps.append(dict(name='resumed', after_week=first - 1))
+    elif a.new_game:
+        (tmp / 'SAVE1.1-0').unlink()
         session = Session(tmp, load=False)
     else:
         session = Session(tmp)
     try:
-        if a.new_game:
+        if a.new_game and not done:
             game = start_new_game(session)
             session.game = tmp / game
             note(0, saved(session, game), [])
         set_watch(session, a.watch)
-        for week in range(1, a.weeks + 1):
+        for week in range(first, a.weeks + 1):
+            started = time.monotonic()
             s, seen = play_week(session, week)
-            note(week, saved(session, game), seen)
+            note(week, saved(session, game), seen, started)
             if week == a.reload_at:
                 session.close()
                 session = Session(tmp, game)
@@ -413,7 +447,7 @@ with tempfile.TemporaryDirectory(prefix='onenil-t204-') as tmp:
                     for source in ('original', 'native')
                     for rows in [[w for w in weeks if w['expected_from'] == source]]}
         a.record.write_text(json.dumps(dict(
-            task='T204', compared=compared, producer=subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
+            task='T204', compared=compared, producer=producer,
             display='Xvfb, XTest keys', watch=a.watch, new_game=a.new_game, reload_at=a.reload_at,
             source_save_sha256=None if a.new_game else source_sha, differing=differing, weeks=weeks, steps=steps,
             keys=len(keys)), indent=1) + '\n')

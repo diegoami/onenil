@@ -1,0 +1,23 @@
+{"schema":"onenil/t202-boxes/1","archaeology":"35f518788fe2767834de0c36d88c8b2bfadb8a3e","cases":[
+{"box":"offer","player":2581,"patch":[["players15",38727,20]],"screens":["b6bda470600577f7","f3420aad111c5912"],"buyer":1,"amount":1866666},
+{"box":"offer, free","player":2581,"patch":[["players15",38727,0]],"screens":["fd8eccc8273be12b","78c3d61603074932"],"buyer":1,"amount":1260000},
+{"box":"youth","player":2581,"patch":[["players8",20649,17],["players15",38727,0],["players15",38724,20],["players15",38728,1]],"screens":["93708abbd976e280","520fb4b66c10233f"]},
+{"box":"keep","player":2581,"patch":[["players8",20650,28],["players15",38728,1],["players8",20649,28],["players15",38721,8],["players15",38722,4],["players15",38723,4]],"screens":["67901cf2a1f526ee","fb1eff0a16ed918f"]},
+{"box":"ten weeks","player":2581,"patch":[],"screens":["46d229569d97e14d","5d551b9a28f0ea1a"]},
+{"box":"retiring","player":2581,"patch":[["players8",20650,23],["players8",20649,28],["players15",38721,8],["players15",38722,3],["players15",38723,3]],"screens":["b084efcdba7a6959","83a9242f0f966bf4"]},
+{"box":"retired","player":2581,"patch":[["players8",20650,22],["players8",20649,28],["players15",38721,8],["players15",38722,3],["players15",38723,3]],"screens":["bf95057d34530243","84e8d59127631b2f"]},
+{"box":"offer","player":2585,"patch":[["players15",38787,20]],"screens":["a79b8385f12c264f","643260352a44528e"],"buyer":1,"amount":2600000},
+{"box":"offer, free","player":2585,"patch":[["players15",38787,0]],"screens":["d3088f77918f7bf3","08dd4cb73ac5549f"],"buyer":1,"amount":1755000},
+{"box":"youth","player":2585,"patch":[["players8",20681,17],["players15",38787,0],["players15",38784,20],["players15",38788,1]],"screens":["9b68791a044f15dc","703daf76120b1f5a"]},
+{"box":"keep","player":2585,"patch":[["players8",20682,26],["players15",38788,1],["players8",20681,26],["players15",38781,8],["players15",38782,4],["players15",38783,4]],"screens":["eb99fae147f98ab2","cbe9f56c712188cf"]},
+{"box":"ten weeks","player":2585,"patch":[],"screens":["08237c40d6343947","28b009e10e1093df"]},
+{"box":"retiring","player":2585,"patch":[["players8",20682,21],["players8",20681,26],["players15",38781,8],["players15",38782,3],["players15",38783,3]],"screens":["f99991771d1a014f","19839d72056715d9"]},
+{"box":"retired","player":2585,"patch":[["players8",20682,20],["players8",20681,26],["players15",38781,8],["players15",38782,3],["players15",38783,3]],"screens":["871510edbc7fd2d3","c18944eac418195f"]},
+{"box":"offer","player":2590,"patch":[["players15",38862,20]],"screens":["7ead0522428cff8a","8d6fa245b2b73b92"],"buyer":1,"amount":750000},
+{"box":"offer, free","player":2590,"patch":[["players15",38862,0]],"screens":["a4dbca6f415a4be5","ea4b78e686571488"],"buyer":1,"amount":675000},
+{"box":"youth","player":2590,"patch":[["players8",20721,17],["players15",38862,0],["players15",38859,20],["players15",38863,1]],"screens":["3c41913f3e0b5b9b","c6cacce9f1933309"]},
+{"box":"keep","player":2590,"patch":[["players8",20722,22],["players15",38863,1],["players8",20721,22],["players15",38856,8],["players15",38857,4],["players15",38858,4]],"screens":["c44f8c41d4249d07","d64d8d8af9312033"]},
+{"box":"ten weeks","player":2590,"patch":[],"screens":["fc48dc01426e0ea3","b68069d8f0b7346c"]},
+{"box":"retiring","player":2590,"patch":[["players8",20722,17],["players8",20721,22],["players15",38856,8],["players15",38857,3],["players15",38858,3]],"screens":["9cc401eba87087c3","6b19bd807c7fbd26"]},
+{"box":"retired","player":2590,"patch":[["players8",20722,16],["players8",20721,22],["players15",38856,8],["players15",38857,3],["players15",38858,3]],"screens":["7c489e56f91f709e","7112bfae1a6d15c1"]}
+]}

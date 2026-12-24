@@ -63,6 +63,23 @@ fn dump() {
     for (name, bytes) in [
         ("state", world.region(Region::State)),
         ("tableorder", world.region(Region::TableOrder)),
+        ("header", world.region(Region::HeaderByte)),
+        ("year", world.region(Region::HeaderYear)),
+        ("staff", world.region(Region::Dcc8)),
+        ("staffnames", world.region(Region::Names11)),
+        ("dcd0", world.region(Region::Dcd0)),
+        ("dcd4", world.region(Region::Dcd4)),
+        ("divisions", world.league_region(LeagueRegion::DivisionNames)),
+        ("clubs58", world.region(Region::Clubs58)),
+        ("clubs174", world.region(Region::Clubs174)),
+        ("clubs12", world.region(Region::Clubs12)),
+        ("clubs46", world.region(Region::Clubs46)),
+        ("dcdc", world.region(Region::Dcdc)),
+        ("blockA", world.league_region(LeagueRegion::ClubBlockA)),
+        ("d936", world.region(Region::D936)),
+        ("d9e6", world.region(Region::D9e6)),
+        ("block528", world.league_region(LeagueRegion::ClubBlock528)),
+        ("blockC", world.league_region(LeagueRegion::ClubBlockC)),
         ("players8", world.region(Region::Players8)),
         ("players15", world.region(Region::Players15)),
         ("clubs62", world.region(Region::Clubs62)),
@@ -72,6 +89,7 @@ fn dump() {
         ("names", world.league_region(LeagueRegion::NamePool)),
         ("offsets", world.league_region(LeagueRegion::NameOffsets)),
         ("clubnames", world.league_region(LeagueRegion::ClubNames)),
+        ("divisions", world.league_region(LeagueRegion::DivisionNames)),
     ] {
         std::fs::write(dir.join(name), bytes).unwrap();
     }

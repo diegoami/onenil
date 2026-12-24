@@ -181,6 +181,27 @@ pub(crate) fn grouped(value: i32) -> String {
     out
 }
 
+/// [confirmed: the records of F624, F680, F681] the row 25's message, centred in attribute 3: a notice over spaces; a
+/// `(Y/N)` question over squares with its two letters in 87h.
+pub(crate) fn message_line(page: &mut Page, message: &str) {
+    if message.is_empty() {
+        return;
+    }
+    let line: Vec<u8> = message.chars().map(|c| c as u8).take(78).collect();
+    let at = (80 - line.len()) / 2 + 1;
+    let question = message.contains("(Y/N)");
+    page.print(25, 1, &[if question { 0xFE } else { b' ' }; 80], 3);
+    page.print(25, at - 1, b" ", 3);
+    page.print(25, at, &line, 3);
+    page.print(25, at + line.len(), b" ", 3);
+    if question {
+        if let Some(open) = message.find("(Y/N)") {
+            page.paint(25, at + open + 1, 1, 0x87);
+            page.paint(25, at + open + 3, 1, 0x87);
+        }
+    }
+}
+
 /// [confirmed: `232A:0283`, `030C`] `text` ending on a column.
 pub(crate) fn right(page: &mut Page, row: usize, end: usize, text: &[u8], attribute: u8) {
     page.print(row, (end + 1).saturating_sub(text.len()), text, attribute);
@@ -305,21 +326,34 @@ pub(crate) fn club_view(page: &mut Page, exe: &Exe, world: &World, club: u8) -> 
     page.stored(exe, 0x23D8)?;
     let dashes = text(exe, 0x0F10)?;
     right(page, 4, 53, &dashes, 9);
-    right(page, 4, 53, &bytes(&world.club_name(club)), 0x0F);
+    // [confirmed: `1B55:0F3B`] the name's colour stays for the rows below
+    let humans = &image[Region::HumanClubs.offset()..][..2];
+    let ink = if humans.contains(&club) {
+        0x0F
+    } else {
+        exe.ds(0xA23C + usize::from(record[0x37]), 1)?[0]
+    };
+    right(page, 4, 53, &bytes(&world.club_name(club)), ink);
     let colours = guest.league_region(LeagueRegion::ClubBlock528);
     for k in 0..3 {
         page.print(6, 49 + 2 * k, &[2], colours[3 * index + k]);
     }
     let country = usize::from(guest.league_region(LeagueRegion::ClubBlockA)[index]);
-    right(page, 8, 53, &text(exe, 0x9A2C + 16 * country)?, 0x0F);
-    right(page, 10, 53, &league_text(world, record[0x37]), 0x0F);
-    right(page, 12, 53, record[0x36].to_string().as_bytes(), 0x0F);
+    right(page, 8, 53, &text(exe, 0x9A2C + 16 * country)?, ink);
+    right(page, 10, 53, &league_text(world, record[0x37]), ink);
+    right(page, 12, 53, record[0x36].to_string().as_bytes(), ink);
     let capacity = i32::from(image[Region::D9e6.offset() + index]) * 1000;
-    right(page, 14, 53, capacity.to_string().as_bytes(), 0x0F);
+    right(page, 14, 53, capacity.to_string().as_bytes(), ink);
     let step = usize::from(image[Region::D936.offset() + index] / 18).min(11);
     let word = usize::from(exe.ds(0x93EC + step, 1)?[0]);
-    right(page, 16, 53, &text(exe, 0x8A0C + 16 * word)?, 0x0F);
-    right(page, 18, 53, record[0x32].to_string().as_bytes(), 0x0F);
+    right(page, 16, 53, &text(exe, 0x8A0C + 16 * word)?, ink);
+    right(page, 18, 53, record[0x32].to_string().as_bytes(), ink);
+    // [confirmed: `1B55:2EFA` 3075-3097] the money rows only for a human's club and the two the game record names
+    // (`+19h`, `+1Ah`)
+    let state = &image[Region::State.offset()..];
+    if !(humans.contains(&club) || state[0x19] == club || state[0x1A] == club) {
+        return Some(());
+    }
     page.stored(exe, 0x2522)?;
     let manager = usize::from(image[Region::HumanClubs.offset()] != club);
     let at = Region::Managers.offset() + 0x5E * manager + 0x52;
@@ -460,6 +494,11 @@ pub(crate) fn team_view(page: &mut Page, exe: &Exe, world: &World, club: u8) -> 
 /// in the table's order with an opponent and a home or neutral venue, each tie once, then five blocks of eight (from the
 /// places `DS:1328` on) sorted by the home club's name. (A week of another class is listed unsorted; the league results are
 /// only shown for league weeks.)
+/// [designed:T260] The club under the fixtures' cursor line `entry` (from 1): the home club of that row (F228).
+pub fn fixture_club(exe: &Exe, world: &World, week: u8, entry: usize) -> Option<u8> {
+    week_list(exe, world, week)?.get(entry.checked_sub(1)?).copied()
+}
+
 fn week_list(exe: &Exe, world: &World, week: u8) -> Option<Vec<u8>> {
     let image = world.save_bytes();
     let calendar = &image[Region::Clubs174.range()];
@@ -950,6 +989,26 @@ pub fn viewer_menu(exe: &Exe, world: &World, game: &str, cursor: usize) -> Optio
 /// menu row `cursor` (the original's, from 1): with a club the left panel and the middle box in `view` (`DS:0D90`: 1 the club,
 /// 2 its staff, 3 its team), without one the sacked notice. `game` is the game's name. `None` when the executable does not hold a screen or the
 /// league file is cut short.
+/// [designed:T260] The Game configuration box over whatever `page` holds (`0006:10BF`; F229, F682): `cursor` is the row
+/// from 1, Continue the sixth. The rows' lines are the bytes `DS:0022 ...` and each mark is `DS:A2EA` at the setting.
+pub fn configuration(page: &mut Page, exe: &Exe, world: &World, cursor: usize) -> Option<()> {
+    page.stored(exe, 0x145E)?;
+    page.stored(exe, 0x49E8)?;
+    page.paint(usize::from(exe.ds(0x21 + cursor, 1)?[0]), 58, 20, 0x70);
+    for row in 1..=6 {
+        // [confirmed: `0006:1138`] Continue is marked as a setting of 1; the byte is taken as signed (`108F`)
+        let value = if row == 6 {
+            1
+        } else {
+            world.save_bytes()[Region::State.offset() + 0xF1 + row]
+        };
+        let at = 0xA2EAusize.wrapping_add_signed(isize::from(value as i8));
+        let line = usize::from(exe.ds(0x21 + row, 1)?[0]);
+        page.print(line, 79, &exe.ds(at, 1)?, 0x0E);
+    }
+    Some(())
+}
+
 pub fn main_menu(exe: &Exe, world: &World, game: &str, cursor: usize, view: u8) -> Option<Page> {
     let image = world.save_bytes();
     let state = &image[Region::State.offset()..];

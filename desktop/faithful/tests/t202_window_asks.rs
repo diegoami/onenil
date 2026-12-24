@@ -19,6 +19,7 @@ fn dialog(question: Question) -> Dialog {
             question,
             lines,
             page,
+            source: None,
         },
         None,
     )
@@ -171,6 +172,7 @@ fn week(app: &mut Application, answer: Option<Key>) -> Vec<Question> {
             app.key(Key::Enter);
         }
         if app.controller.screen == Screen::Asked {
+            drawn(app);
             asked.push(
                 app.controller
                     .asked
@@ -192,6 +194,16 @@ fn week(app: &mut Application, answer: Option<Key>) -> Vec<Question> {
         app.controller.message
     );
     asked
+}
+
+/// Every box but week 58's question is drawn from the player's files.
+fn drawn(app: &Application) {
+    let dialog = app.controller.asked.as_ref().unwrap();
+    assert!(
+        dialog.page().is_some() || dialog.asked.question == Question::SaveSeason,
+        "{:?}",
+        dialog.asked.question
+    );
 }
 
 fn image(app: &Application) -> Vec<u8> {
@@ -230,4 +242,34 @@ fn an_offer_answered_in_the_window() {
     let club = Region::Players8.offset() + 8 * 2590;
     assert_eq!(image(&yes)[club], buyer);
     assert_ne!(image(&no)[club], buyer);
+}
+
+/// [confirmed: F648 sections 1 and 3] `INS` turns the panel of a box that stands beside it and the box stays; a key the
+/// youth's box ignores puts the panel back on its first page; a player without a contract is sold by any other key.
+#[test]
+fn insert_turns_the_panel_and_the_box_stays() {
+    let offer = |contract| Question::Offer {
+        player: 1,
+        buyer: 2,
+        amount: 3,
+        contract,
+    };
+    for question in [
+        offer(true),
+        offer(false),
+        Question::KeepYouth { player: 1 },
+        Question::TenWeeks { player: 1 },
+        Question::Retiring { player: 1 },
+        Question::Retired { player: 1 },
+    ] {
+        assert_eq!(
+            dialog(question.clone()).key(Key::Insert),
+            None,
+            "{question:?}"
+        );
+    }
+    assert_eq!(
+        dialog(offer(false)).key(Key::Escape),
+        Some(Reply::Key(b'\r'))
+    );
 }

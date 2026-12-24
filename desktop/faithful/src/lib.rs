@@ -17,14 +17,18 @@ pub mod player_screen;
 pub mod other_teams;
 pub mod squad_screen;
 pub mod statistics;
+pub mod teams_screen;
 pub mod history;
 #[cfg(feature = "raster")]
 pub mod render;
+pub mod scout_screen;
+pub mod staff_screen;
 #[cfg(feature = "software")]
 pub mod software;
 pub mod timeline;
 pub mod watched;
 pub mod week;
+pub mod week_boxes;
 pub mod worker;
 pub mod youth_screen;
 
