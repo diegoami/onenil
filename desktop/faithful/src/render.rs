@@ -1574,12 +1574,28 @@ impl Renderer {
         if c.screen != Screen::WeekStatement {
             return false;
         }
-        let (Some(world), Some(exe)) = (c.editor.campaign.world(), c.original.as_ref()) else {
+        let (Some(shown), Some(exe)) = (c.cashflow.as_ref(), c.original.as_ref()) else {
             return false;
         };
-        let Some(page) = crate::original_screen::statement(&exe.exe, world) else {
+        // the numbers stay as they stood when the screen was opened
+        let world = &shown.before;
+        let Some(mut page) = crate::original_screen::statement(&exe.exe, world) else {
             return false;
         };
+        if let Some(row) = shown.row {
+            let initial = world
+                .save_bytes()
+                .get(
+                    onenil_campaign::guest::Region::Initials.offset()
+                        + usize::from(world.manager_name_id()),
+                )
+                .copied()
+                .unwrap_or(b' ');
+            let name: Vec<u8> = world.manager_name().chars().map(|c| c as u8).collect();
+            if crate::cashflow::draw(&mut page, &exe.exe, row, (initial, &name)).is_none() {
+                return false;
+            }
+        }
         self.page(&page, &exe.colours);
         true
     }

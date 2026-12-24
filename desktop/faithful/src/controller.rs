@@ -82,6 +82,13 @@ pub enum Key {
 }
 /// [designed:T78] Read-only interval bench selection state. The highlight and
 /// pending pick live here; the roster itself stays in the engine-owned snapshot.
+/// [designed:T200] The cash-flow statement as it was opened, and what its row 25 shows.
+#[derive(Debug, Clone)]
+pub struct Cashflow {
+    pub before: onenil_campaign::world::World,
+    pub row: Option<crate::cashflow::Row>,
+}
+
 /// [designed:T200] The loaded `1-0.EXE` and the colours of the `1-0.PAL` beside it; their bytes are never printed.
 #[derive(Clone)]
 pub struct Original {
@@ -140,6 +147,8 @@ pub struct Controller {
     /// [designed:T203] The season's screens and the answers the next week takes.
     pub season: crate::history::Season,
     pub week_answers: Vec<u8>,
+    /// [designed:T200] The cash-flow statement on the screen.
+    pub cashflow: Option<Cashflow>,
     /// [designed:T202] The question on the screen, and the reply its keys have made, for the week to take.
     pub asked: Option<crate::asking::Dialog>,
     pub reply: Option<onenil_season::ask::Reply>,
@@ -225,6 +234,7 @@ impl Default for Controller {
             drawn_world: None,
             season: Default::default(),
             week_answers: Vec::new(),
+            cashflow: None,
             asked: None,
             reply: None,
             past_requested: None,
@@ -554,12 +564,69 @@ impl Controller {
         if self.original.is_none() || world.managed_club() == 0 {
             return;
         }
-        match crate::original_screen::stadium_work(world) {
-            Some(0) => self.screen = Screen::WeekStatement,
+        self.cashflow = Some(Cashflow {
+            before: world.clone(),
+            row: None,
+        });
+        self.screen = Screen::WeekStatement;
+    }
+    /// [confirmed: F643] a key at the statement or at its row 25: the stadium work counts down as the screen is left, and
+    /// on Insert more seats are offered.
+    fn statement_key(&mut self, key: Key) {
+        let code = match key {
+            Key::Escape => crate::cashflow::ESC,
+            Key::Enter => crate::cashflow::RETURN,
+            Key::Up => 5,
+            Key::Down => 6,
+            Key::Left => 7,
+            Key::Right => 8,
+            Key::Home => 9,
+            Key::End => 10,
+            Key::PageUp => 11,
+            Key::PageDown => 12,
+            Key::Insert => crate::cashflow::INSERT,
+            // any other key: the letters, the space
+            _ => b' ',
+        };
+        let row = self.cashflow.as_ref().and_then(|shown| shown.row);
+        let next = self.with_guest(|guest, m| match row {
+            None => crate::cashflow::left(guest, m, code),
+            Some(row) => crate::cashflow::key(guest, m, row, code),
+        });
+        match (next.flatten(), self.cashflow.as_mut()) {
+            (Some(row), Some(shown)) => shown.row = Some(row),
             _ => {
-                self.message = "Cash flow during stadium work is not in the window yet.".into();
+                self.cashflow = None;
+                self.screen = Screen::Main;
             }
         }
+    }
+    /// `change` made to the loaded game for the manager of the turn; the game is taken up again when bytes changed.
+    fn with_guest<T>(
+        &mut self,
+        change: impl FnOnce(&mut onenil_campaign::guest::GuestWorld, usize) -> T,
+    ) -> Option<T> {
+        let world = self.editor.campaign.world()?;
+        let exe = self.original.as_ref()?.exe.clone();
+        let m = usize::from(world.manager_slot()).clamp(1, 2);
+        let mut guest = onenil_campaign::guest::GuestWorld::load(
+            world.save_bytes().to_vec(),
+            world.league.clone(),
+        )
+        .ok()?
+        .with_exe(exe);
+        let before = guest.to_save_bytes();
+        let result = change(&mut guest, m);
+        let after = guest.to_save_bytes();
+        if after != before {
+            let changed = onenil_campaign::world::World::new(after, world.league.clone())
+                .and_then(onenil_campaign::Campaign::from_world);
+            match changed {
+                Ok(campaign) => self.editor.campaign = campaign,
+                Err(e) => self.message = e,
+            }
+        }
+        Some(result)
     }
     /// [designed:T200] A loaded world whose manager of the turn has no club.
     pub fn without_club(&self) -> bool {
@@ -1396,15 +1463,9 @@ impl Controller {
                 crate::original_screen::navigate(&mut cursor, &mut top, step, 16, count);
                 self.fixtures_at = (cursor, top);
             }
-            // [confirmed: F643] every key leaves; Insert also opens the stadium work, which the window has not
             // [confirmed: F644 §3] the keys of the eleven pages
             Screen::CupResults => self.cup_key(key),
-            Screen::WeekStatement => {
-                self.screen = Screen::Main;
-                if key == Key::Insert {
-                    self.message = "Buying seats is not in the window yet.".into();
-                }
-            }
+            Screen::WeekStatement => self.statement_key(key),
             // [confirmed: F219 item 3, `232A:0EC4`] the keys step the five divisions, round; Esc leaves
             Screen::WeekResults => match key {
                 Key::Escape => self.screen = Screen::Main,
