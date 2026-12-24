@@ -219,9 +219,8 @@ def start_new_game(session):
     session.key('Return')
     stage('Players')
     session.key('Return')
+    # the browser opens on the page of the league's first sixteen; Arsenal is its twelfth
     stage('Club')
-    for _ in range(4):
-        session.key('Right')
     for _ in range(11):
         session.key('Down')
     session.key('Return')
