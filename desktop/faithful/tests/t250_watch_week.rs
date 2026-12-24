@@ -124,9 +124,6 @@ fn the_shown_matches_are_played_one_after_another() {
     };
     c.tick();
     assert_eq!(at(&c), (0, 1));
-    c.tick();
-    c.tick();
-    assert_eq!(at(&c), (0, 2));
     // the board's "display" keys step the four styles round; numbers is the first
     let style = |c: &Controller| c.watched.as_ref().unwrap().style;
     assert_eq!(style(&c), Style::Numbers);
@@ -136,6 +133,9 @@ fn the_shown_matches_are_played_one_after_another() {
     }
     c.key(Key::Up);
     assert_eq!(style(&c), Style::Sides);
+    c.tick();
+    c.tick();
+    assert_eq!(at(&c), (0, 2));
     c.key(Key::Space);
     assert_eq!((c.screen, at(&c)), (Screen::Watched, (0, 2)));
     c.key(Key::Enter);
