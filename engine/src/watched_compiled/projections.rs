@@ -58,20 +58,14 @@ pub(super) fn neutral_watch_input(c: &mut Cpu) -> Result<(), String> {
     // [confirmed: F447, F634 §1, `7916`] the poll: a waiting key is read and acted on, else `DB68` when it is pending
     if let Some(key) = poll(c, At::Play)? {
         act(c, key)?;
-    } else if c.read(ds, 0xD1CC, 8)? != 0
-        && c.read(ds, 0xD074, 8)? == 0
-        && c.read(ds, 0xD0AE, 16)? != 0
-        && c.read(ds, 0xD0B9, 8)? == 0
-    {
-        if c.read(ds, 0xD0B8, 8)? == 0 {
-            c.write(ds, 0xD1CC, 8, 1)?;
-        } else {
-            c.write(ds, 0xD074, 8, 1)?;
-            c.write(ds, 0xD075, 8, 1)?;
-            c.write(ds, 0xD1CC, 8, 0)?;
-        }
+    } else if c.read(ds, 0xD1CC, 8)? != 0 {
+        stop_watching(c)?;
     }
     if c.read(ds, 0xD074, 8)? != 0 {
+        // [designed: T252] unwatched after `R` there is no tick to start the step limit again: each turn's poll does
+        if c.inner_sites {
+            c.reset_root_budget();
+        }
         c.presentation
             .push(serde_json::json!({"site":"0AB9:79E6","kind":"speaker_off"}));
     }
@@ -99,6 +93,35 @@ fn poll(c: &mut Cpu, at: At) -> Result<Option<Key>, String> {
         _ => &c.e.image[page..page + 4000],
     };
     Ok(source(poll, cells))
+}
+
+/// [confirmed: the listing `0AB9:DB68`-`DBC5`; F638 §5] `DB68`, the key `R` and each later poll while `DS:D1CC` is set:
+/// nothing once the match is unwatched, at time 0 or with `D0B9` set. With the clock stopped (`D0B8` 0) it says
+/// `HANG ON` once and sets `D1CC`; with it running `D074` = `D075` = 1, `D1CC` = 0 and the statistics are drawn.
+fn stop_watching(c: &mut Cpu) -> Result<(), String> {
+    let ds = c.r[11];
+    if c.read(ds, 0xD074, 8)? != 0 || c.read(ds, 0xD0AE, 16)? == 0 || c.read(ds, 0xD0B9, 8)? != 0 {
+        return Ok(());
+    }
+    if c.read(ds, 0xD0B8, 8)? == 0 {
+        return c.write(ds, 0xD1CC, 8, 1);
+    }
+    c.write(ds, 0xD074, 8, 1)?;
+    c.write(ds, 0xD075, 8, 1)?;
+    c.write(ds, 0xD1CC, 8, 0)?;
+    // `1998:045C(1, 0)`: shown only, so only where somebody looks
+    if c.keys.is_some() {
+        c.push(0)?;
+        c.push(1)?;
+        c.invoke(
+            super::action_graph::p_1998_045c,
+            true,
+            0x1998,
+            0x045C,
+            0xDBC4,
+        )?;
+    }
+    Ok(())
 }
 
 /// [confirmed: F447 item 3, F634 §2, the listing `793F`-`79CE`] What `78B7` does with a key.
@@ -161,7 +184,7 @@ fn act(c: &mut Cpu, key: Key) -> Result<(), String> {
             c.in_screen = false;
             screen?;
         }
-        Key::R => return Err("leaving the watched match (R) is not ported".into()),
+        Key::R => stop_watching(c)?,
         Key::F10 => return Err("F10 ends the program".into()),
         // read and ignored in play
         Key::T | Key::Home => {}
@@ -192,11 +215,12 @@ pub(super) fn restore_presentation_clock(c: &mut Cpu) -> Result<(), String> {
 // At7E2F the source caller restores its saved pitch before any watched tick.
 // E45E is after the final watched walk-off. Other callers remain unsupported.
 pub(super) fn statistics_display(c: &mut Cpu) -> Result<(), String> {
-    // [designed: T252] the team screen's own entry (`D89B`, `DBBF`), when the human drives that screen
+    // [designed: T252] the team screen's own entry (`D89B`), `DB68`'s (`DBBF`, the key `R`) and the unwatched match's
+    // (`DFFB`), when the human's keys drive the match
     let from_screen = c.keys.is_some()
         && matches!(
             c.call_chain().last().copied(),
-            Some((0x0AB9, 0xD8A0 | 0xDBC4))
+            Some((0x0AB9, 0xD8A0 | 0xDBC4 | 0xE000))
         );
     if !from_screen
         && !matches!(
@@ -613,6 +637,35 @@ pub(super) fn continue_menu_key(c: &mut Cpu) -> Result<(), String> {
     {
         return screen_key(c);
     }
+    // [confirmed: the listing `7EA4`, `7ECF`: each half of extra time opens `D5D6(1)`] the human's too, asked as at half
+    // time; a wait they leave unanswered walks to `PLAY GAME` as without a source (O10)
+    if c.keys.is_some() && (chain.contains(&(0x0AB9, 0x7EA7)) || chain.contains(&(0x0AB9, 0x7ED2)))
+    {
+        let ds = c.r[11];
+        if c.extra_screen.is_none() {
+            let key = poll(c, At::Interval)?;
+            c.extra_screen = Some(key.is_some());
+            // the key that opened it is the screen's first: left in the program's queue for the wait below
+            if let Some(key) = key {
+                c.write(ds, 0xDE90, 16, key.code())?;
+                c.write(ds, 0xDE8E, 16, 1)?;
+            }
+        }
+        if c.extra_screen == Some(true) {
+            if c.read(ds, 0xDE8E, 16)? != 0 {
+                return screen_key(c);
+            }
+            match poll(c, At::Screen)? {
+                Some(key) => {
+                    c.write(ds, 0xDE90, 16, key.code())?;
+                    c.write(ds, 0xDE8E, 16, 1)?;
+                    c.reset_root_budget();
+                    return screen_key(c);
+                }
+                None => c.extra_screen = Some(false),
+            }
+        }
+    }
     let halftime = chain.ends_with(&[(0x0AB9, 0xD81C), (0x232A, 0x0FA6), (0x232A, 0x09A3)]);
     let players = chain.ends_with(&[(0x0AB9, 0xCE3D), (0x232A, 0x09A3)]);
     let final_screen = chain.ends_with(&[(0x0AB9, 0xE1C4), (0x232A, 0x09A3)])
@@ -705,7 +758,7 @@ pub(super) fn continue_menu_key(c: &mut Cpu) -> Result<(), String> {
 
 /// [designed: T252] The wait of the team screen opened in play (`24BC:0C17`): a key the screen pushed back comes first
 /// (`24BC:0C1A`-`0C3B`), else the human's. A screen waits: with no key the match cannot go on.
-fn screen_key(c: &mut Cpu) -> Result<(), String> {
+pub(super) fn screen_wait(c: &mut Cpu) -> Result<(), String> {
     let ds = c.r[11];
     c.pc = (0x24BC, 0x0C1A);
     let held = c.read(ds, 0xDE8E, 16)?;
@@ -733,6 +786,11 @@ fn screen_key(c: &mut Cpu) -> Result<(), String> {
     c.pc = (0x24BC, 0x0C53);
     c.write(ds, 0xDE8A, 16, code)?;
     c.r[0] = code;
+    Ok(())
+}
+
+fn screen_key(c: &mut Cpu) -> Result<(), String> {
+    screen_wait(c)?;
     c.ret(true, 0)
 }
 
