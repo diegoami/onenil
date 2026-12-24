@@ -311,6 +311,16 @@ impl Controller {
                     self.league_division = self.opening_table();
                     self.screen = Screen::LeagueTables;
                 }
+                // [confirmed: F244] the game's own screens over the loaded season: the cup results (`01EF:48DB`) on their
+                // first page and the fixture list (`0006:07A1(2)`)
+                2 => {
+                    self.cup_page = 1;
+                    self.screen = Screen::CupResults;
+                }
+                3 => {
+                    self.fixture_list = true;
+                    self.teams_requested = true;
+                }
                 4 => self.open_statistics(),
                 6 => self.players(),
                 7 => self.leave_past(cursor),
