@@ -326,21 +326,34 @@ pub(crate) fn club_view(page: &mut Page, exe: &Exe, world: &World, club: u8) -> 
     page.stored(exe, 0x23D8)?;
     let dashes = text(exe, 0x0F10)?;
     right(page, 4, 53, &dashes, 9);
-    right(page, 4, 53, &bytes(&world.club_name(club)), 0x0F);
+    // [confirmed: `1B55:0F3B`] the name's colour stays for the rows below
+    let humans = &image[Region::HumanClubs.offset()..][..2];
+    let ink = if humans.contains(&club) {
+        0x0F
+    } else {
+        exe.ds(0xA23C + usize::from(record[0x37]), 1)?[0]
+    };
+    right(page, 4, 53, &bytes(&world.club_name(club)), ink);
     let colours = guest.league_region(LeagueRegion::ClubBlock528);
     for k in 0..3 {
         page.print(6, 49 + 2 * k, &[2], colours[3 * index + k]);
     }
     let country = usize::from(guest.league_region(LeagueRegion::ClubBlockA)[index]);
-    right(page, 8, 53, &text(exe, 0x9A2C + 16 * country)?, 0x0F);
-    right(page, 10, 53, &league_text(world, record[0x37]), 0x0F);
-    right(page, 12, 53, record[0x36].to_string().as_bytes(), 0x0F);
+    right(page, 8, 53, &text(exe, 0x9A2C + 16 * country)?, ink);
+    right(page, 10, 53, &league_text(world, record[0x37]), ink);
+    right(page, 12, 53, record[0x36].to_string().as_bytes(), ink);
     let capacity = i32::from(image[Region::D9e6.offset() + index]) * 1000;
-    right(page, 14, 53, capacity.to_string().as_bytes(), 0x0F);
+    right(page, 14, 53, capacity.to_string().as_bytes(), ink);
     let step = usize::from(image[Region::D936.offset() + index] / 18).min(11);
     let word = usize::from(exe.ds(0x93EC + step, 1)?[0]);
-    right(page, 16, 53, &text(exe, 0x8A0C + 16 * word)?, 0x0F);
-    right(page, 18, 53, record[0x32].to_string().as_bytes(), 0x0F);
+    right(page, 16, 53, &text(exe, 0x8A0C + 16 * word)?, ink);
+    right(page, 18, 53, record[0x32].to_string().as_bytes(), ink);
+    // [confirmed: `1B55:2EFA` 3075-3097] the money rows only for a human's club and the two the game record names
+    // (`+19h`, `+1Ah`)
+    let state = &image[Region::State.offset()..];
+    if !(humans.contains(&club) || state[0x19] == club || state[0x1A] == club) {
+        return Some(());
+    }
     page.stored(exe, 0x2522)?;
     let manager = usize::from(image[Region::HumanClubs.offset()] != club);
     let at = Region::Managers.offset() + 0x5E * manager + 0x52;
