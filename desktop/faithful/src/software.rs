@@ -83,7 +83,16 @@ pub fn run(
                 NativeKey::Y => Some(Key::Y),
                 NativeKey::N => Some(Key::N),
                 NativeKey::T => Some(Key::T),
+                NativeKey::R
+                    if (window.is_key_down(NativeKey::LeftShift)
+                        || window.is_key_down(NativeKey::RightShift)) =>
+                {
+                    Some(Key::ShiftR)
+                }
                 NativeKey::R => Some(Key::R),
+                NativeKey::H => Some(Key::H),
+                NativeKey::S => Some(Key::S),
+                NativeKey::P => Some(Key::P),
                 NativeKey::L => Some(Key::L),
                 NativeKey::F => Some(Key::F),
                 NativeKey::U => Some(Key::U),
@@ -101,6 +110,10 @@ pub fn run(
                             | Key::N
                             | Key::T
                             | Key::R
+                            | Key::ShiftR
+                            | Key::H
+                            | Key::S
+                            | Key::P
                             | Key::L
                             | Key::F
                             | Key::U

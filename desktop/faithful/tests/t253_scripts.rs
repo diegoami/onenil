@@ -426,3 +426,26 @@ fn a_tactic_at_either_half_of_extra_time_from_the_window() {
         assert_eq!(&image[..8], expected, "from wait {first}");
     }
 }
+
+/// [confirmed: the listing `CBF0`; `season/tests/t252_keys.rs`] `S` in the squad list of the screen before the match asks
+/// for the sale, from the window: `N` leaves the week as the screen opened and left does, `Y` lists the player.
+#[test]
+fn a_sale_asked_at_the_screen_before_the_match_is_answered_from_the_window() {
+    let run = |keys: &[Key]| play("", 0, false, keys);
+    let Some(left) = run(&[Key::Space, Key::Escape, Key::Enter]) else {
+        eprintln!("skipped: no originals (ONENIL_ORIGINALS or .cache)");
+        return;
+    };
+    let declined = run(&[Key::Space, Key::S, Key::N, Key::Escape, Key::Enter]).unwrap();
+    assert_eq!(declined, left, "a sale declined changes nothing");
+    let listed = run(&[
+        Key::Space,
+        Key::S,
+        Key::Y,
+        Key::Space,
+        Key::Escape,
+        Key::Enter,
+    ])
+    .unwrap();
+    assert_ne!(listed, left, "a sale accepted lists the player");
+}

@@ -780,7 +780,7 @@ impl Playback {
     }
     pub fn press(&mut self, key: Key) {
         // [confirmed: F672 §1] read at a poll in play only
-        self.stopped |= key == Key::R
+        self.stopped |= matches!(key, Key::R | Key::SmallR)
             && self.shown == Shown::Play
             && self.waits().is_none_or(|w| w.0 == At::Play);
         if let Some(feed) = self.live_feed() {
