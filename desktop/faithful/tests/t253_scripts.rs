@@ -98,13 +98,13 @@ fn play(script: &str, weeks: usize, watched: bool, before: &[Key]) -> Option<Str
     play_with(script, weeks, watched, before, &[], &[])
 }
 
-/// As [`play`], with keys more for polls in play, and keys for the result screen and the team screen it opens.
+/// As [`play`], with entries more for the script, and keys for the result screen and the team screen it opens.
 fn play_with(
     script: &str,
     weeks: usize,
     watched: bool,
     before: &[Key],
-    at_polls: &[(u64, &str)],
+    more: &[(Value, &str)],
     result: &[Key],
 ) -> Option<String> {
     let root = std::env::var_os("ONENIL_ORIGINALS")
@@ -123,11 +123,7 @@ fn play_with(
             .unwrap()
             .iter()
             .map(|e| (e["at"].clone(), e["key"].as_str().unwrap().to_owned()))
-            .chain(
-                at_polls
-                    .iter()
-                    .map(|&(n, k)| (serde_json::json!({"poll": n}), k.to_owned())),
-            )
+            .chain(more.iter().map(|(at, k)| (at.clone(), (*k).to_owned())))
             .collect(),
         ..Script::default()
     }));
@@ -159,7 +155,7 @@ fn play_with(
     let mut result: std::collections::VecDeque<Key> = result.iter().copied().collect();
     let mut at_result = false;
     // [confirmed: F672 §1] after `R` the result screen is not entered
-    let stopped = at_polls.iter().any(|p| p.1 == "R");
+    let stopped = more.iter().any(|p| p.1 == "R");
     let (mut held, mut seen) = (false, 0);
     let (mut team, mut order, mut notice) = (0u64, 0u64, 0u64);
     // the script counts half time as one wait of the team screen, whose key opens it: what its first screen is given
@@ -387,12 +383,46 @@ fn stop_watching_from_the_window() {
             7,
             false,
             &[],
-            &[(poll, "R")],
+            &[(serde_json::json!({ "poll": poll }), "R")],
             &[],
         ) else {
             eprintln!("skipped: no originals (ONENIL_ORIGINALS or .cache)");
             return;
         };
         assert_eq!(&image[..8], expected, "R at {poll}");
+    }
+}
+
+/// [confirmed: F672 §3; `season/tests/t677_screens.rs`, archaeology `runs/T677`] Each half of extra time opens the team
+/// screen: a tactic changed there from the window ends in the original's images. Its waits are numbered on from the
+/// shoot-out script's eight; `Up` then puts the cursor back on `PLAY GAME`, which the window's Return takes.
+#[test]
+fn a_tactic_at_either_half_of_extra_time_from_the_window() {
+    let cup: Vec<Value> = serde_json::from_slice(
+        &std::fs::read(
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../records/T252/order-and-own-tactic-script.json"),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    // [confirmed: F672 §3] the first run's match ends in extra time, so no kick order is asked for
+    for (first, shootout, expected) in [(9, false, "ca44593b"), (10, true, "a5c4b0b9")] {
+        let extra: Vec<(Value, &str)> = cup
+            .iter()
+            .filter(|e| shootout || e["at"]["screen"] != "order")
+            .map(|e| (e["at"].clone(), e["key"].as_str().unwrap()))
+            .chain(
+                ["Down", "Return", "Home", "Return", "Esc", "Up"]
+                    .into_iter()
+                    .zip(first..)
+                    .map(|(key, n)| (serde_json::json!({"screen": "team", "n": n}), key)),
+            )
+            .collect();
+        let Some(image) = play_with("", 40, false, &[], &extra, &[]) else {
+            eprintln!("skipped: no originals (ONENIL_ORIGINALS or .cache)");
+            return;
+        };
+        assert_eq!(&image[..8], expected, "from wait {first}");
     }
 }
