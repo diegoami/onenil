@@ -156,3 +156,13 @@ pub(super) fn restore_row(c: &mut Cpu, buffer: (u16, u16), (start, held): (u16, 
         put(c, buffer.1, start.wrapping_add(i), b);
     }
 }
+
+/// One row of a buffer as it stands: its offset and bytes.
+pub(super) type Row = (u16, [u8; 160]);
+
+/// The 1-based `row` of the buffer, to be put back with [`restore_row`].
+pub(super) fn hold_row(c: &Cpu, buffer: (u16, u16), row: u16) -> Row {
+    let start = at(buffer.0, row, 1);
+    let held = std::array::from_fn(|i| byte(c, buffer.1, start.wrapping_add(i as u16)));
+    (start, held)
+}

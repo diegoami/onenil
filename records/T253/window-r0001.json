@@ -1,0 +1,1347 @@
+{
+ "task": "T253",
+ "producer": "8a9f19801d1716015b622ff1e09710eea6e50734",
+ "display": "Xvfb, XTest keys",
+ "runs": [
+  {
+   "week": "week7",
+   "script": "after-goal-sub-view-script.json",
+   "start_sha256": "aa118b459585056b0c104fc2fa00d35805d02387d405adf654a307c31687b3fd",
+   "saved_sha256": "3ffdfd2ffb0b5273c43d82a56cd1eec4093cdb6e9861376a3d4b5d08805a3a16",
+   "message": "Week played, now week 8. Offers answered No; team unchanged. Saved.",
+   "entries_never_reached": [],
+   "events": [
+    {
+     "key": "Return",
+     "at": "before the match",
+     "screen": "TeamScreen",
+     "shown": null,
+     "clock": null,
+     "score": null
+    },
+    {
+     "key": "Escape",
+     "at": "in play",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 86,
+     "score": [
+      0,
+      1
+     ]
+    },
+    {
+     "key": "Down",
+     "at": "Screen 2",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 85,
+     "score": [
+      0,
+      1
+     ]
+    },
+    {
+     "key": "Return",
+     "at": "Screen 3",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 85,
+     "score": [
+      0,
+      1
+     ]
+    },
+    {
+     "key": "Return",
+     "at": "Screen 4",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 85,
+     "score": [
+      0,
+      1
+     ]
+    },
+    {
+     "key": "Escape",
+     "at": "Screen 5",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 85,
+     "score": [
+      0,
+      1
+     ]
+    },
+    {
+     "key": "Up",
+     "at": "Screen 6",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 85,
+     "score": [
+      0,
+      1
+     ]
+    },
+    {
+     "key": "space",
+     "at": "Screen 7",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 85,
+     "score": [
+      0,
+      1
+     ]
+    },
+    {
+     "key": "Return",
+     "at": "Screen 8",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 85,
+     "score": [
+      0,
+      1
+     ]
+    },
+    {
+     "key": "Escape",
+     "at": "Screen 9",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 85,
+     "score": [
+      0,
+      1
+     ]
+    },
+    {
+     "key": "Return",
+     "at": "Screen 10",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 85,
+     "score": [
+      0,
+      1
+     ]
+    },
+    {
+     "key": "Return",
+     "at": "Notice 11",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 85,
+     "score": [
+      0,
+      1
+     ]
+    },
+    {
+     "key": "space",
+     "at": "Screen 12",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 85,
+     "score": [
+      0,
+      1
+     ]
+    },
+    {
+     "key": "Down",
+     "at": "Screen 13",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 85,
+     "score": [
+      0,
+      1
+     ]
+    },
+    {
+     "key": "Down",
+     "at": "Screen 14",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 85,
+     "score": [
+      0,
+      1
+     ]
+    },
+    {
+     "key": "Down",
+     "at": "Screen 15",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 85,
+     "score": [
+      0,
+      1
+     ]
+    },
+    {
+     "key": "Down",
+     "at": "Screen 16",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 85,
+     "score": [
+      0,
+      1
+     ]
+    },
+    {
+     "key": "Down",
+     "at": "Screen 17",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 85,
+     "score": [
+      0,
+      1
+     ]
+    },
+    {
+     "key": "Down",
+     "at": "Screen 18",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 85,
+     "score": [
+      0,
+      1
+     ]
+    },
+    {
+     "key": "Down",
+     "at": "Screen 19",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 85,
+     "score": [
+      0,
+      1
+     ]
+    },
+    {
+     "key": "Down",
+     "at": "Screen 20",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 85,
+     "score": [
+      0,
+      1
+     ]
+    },
+    {
+     "key": "Down",
+     "at": "Screen 21",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 85,
+     "score": [
+      0,
+      1
+     ]
+    },
+    {
+     "key": "Down",
+     "at": "Screen 22",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 85,
+     "score": [
+      0,
+      1
+     ]
+    },
+    {
+     "key": "Return",
+     "at": "Screen 23",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 85,
+     "score": [
+      0,
+      1
+     ]
+    },
+    {
+     "key": "Down",
+     "at": "Screen 24",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 85,
+     "score": [
+      0,
+      1
+     ]
+    },
+    {
+     "key": "Return",
+     "at": "Screen 25",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 85,
+     "score": [
+      0,
+      1
+     ]
+    },
+    {
+     "key": "Escape",
+     "at": "Screen 26",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 85,
+     "score": [
+      0,
+      1
+     ]
+    },
+    {
+     "key": "Return",
+     "at": "Screen 27",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 85,
+     "score": [
+      0,
+      1
+     ]
+    },
+    {
+     "key": "Return",
+     "at": "half time statistics",
+     "screen": "Watched",
+     "shown": "Statistics(0)",
+     "clock": 45,
+     "score": [
+      0,
+      2
+     ]
+    },
+    {
+     "key": "Return",
+     "at": "Screen 28",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 45,
+     "score": [
+      0,
+      2
+     ]
+    },
+    {
+     "key": "Down",
+     "at": "in play",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 30,
+     "score": [
+      0,
+      2
+     ]
+    },
+    {
+     "key": "Up",
+     "at": "in play",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 15,
+     "score": [
+      0,
+      3
+     ]
+    },
+    {
+     "key": "Escape",
+     "at": "Notice 29",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 3,
+     "score": [
+      0,
+      3
+     ]
+    },
+    {
+     "key": "Escape",
+     "at": "the result screen",
+     "screen": "Watched",
+     "shown": "Result",
+     "clock": 0,
+     "score": [
+      0,
+      3
+     ]
+    },
+    {
+     "key": "Return",
+     "at": "statistics",
+     "screen": "Watched",
+     "shown": "Statistics(1)",
+     "clock": 0,
+     "score": [
+      0,
+      3
+     ]
+    },
+    {
+     "key": "Return",
+     "at": "after the match",
+     "screen": "CupDraw",
+     "shown": null,
+     "clock": null,
+     "score": null
+    }
+   ],
+   "screenshots_outside_git": [
+    {
+     "name": "week7-01-play.png",
+     "raster_sha256": "1034136ded730444b9ec5bf3148afe60c60fc93455445e84250c737c6810acf3"
+    },
+    {
+     "name": "week7-02-team-1.png",
+     "raster_sha256": "d3c317c403d4664b8a1abc1f8f03aea6f22bfbfe6697f3a71e5ff111b3a3a492"
+    },
+    {
+     "name": "week7-03-team-4.png",
+     "raster_sha256": "2aeab53d7550194d15bd37aa4f3bc0518560956a2b9e729191f5a8ce233a596f"
+    },
+    {
+     "name": "week7-04-notice.png",
+     "raster_sha256": "26ee5463981b383bc254c5a06c4de49c2ed749e61d34cb810fa9021d1a1cabaf"
+    },
+    {
+     "name": "week7-05-team-10.png",
+     "raster_sha256": "725a8fcc4e279d0071b7b2fdc6ad1c3cbde8161db52183f90331ced81b1e5d07"
+    },
+    {
+     "name": "week7-06-team-22.png",
+     "raster_sha256": "7db73c0ce0591a0a6b7a8d8a271a82eca3398013b8c6cb6e8f69f6ad5b6607f3"
+    },
+    {
+     "name": "week7-07-team-24.png",
+     "raster_sha256": "0a99a59d5d9cd8b666cc33a6c8312d85e85eadf14136888d56fa41fcd8c730df"
+    },
+    {
+     "name": "week7-08-half-time.png",
+     "raster_sha256": "50e076b6f60500b66f969de061aed333b2142a23c4c75a9b359fbea18d737b96"
+    },
+    {
+     "name": "week7-09-play.png",
+     "raster_sha256": "4cc03a47921c37fb5be65e3d48ce924f1ff5dfa514421a83c878a607e6e45de0"
+    },
+    {
+     "name": "week7-10-play.png",
+     "raster_sha256": "3fd15bcd354da14a3019b31013b68056d10afcaa831bdd27d80b9b3abb21a807"
+    },
+    {
+     "name": "week7-11-notice.png",
+     "raster_sha256": "f27b51b5b18a28b2996e06ec78be4552d88770b69f8dfd5b05966cf8b03f1635"
+    },
+    {
+     "name": "week7-12-result.png",
+     "raster_sha256": "c97726fa40c2e194eee5f8bf0e6c908335ead51ae757415ded41ab57f45a7934"
+    }
+   ]
+  },
+  {
+   "week": "week40",
+   "script": "order-and-own-tactic-script.json",
+   "start_sha256": "31285558000d9d80e5eef25a04890346c1991805f43eace784f4b9e4a7d7ce6b",
+   "saved_sha256": "a1a849c96a88ea5ae006123da4235715c3eeff2d3d13009caf9a4623f5ca8fe1",
+   "message": "Week played, now week 41. Offers answered No; team unchanged. Saved.",
+   "entries_never_reached": [],
+   "events": [
+    {
+     "key": "space",
+     "at": "before the match",
+     "screen": "TeamScreen",
+     "shown": null,
+     "clock": null,
+     "score": null
+    },
+    {
+     "key": "Down",
+     "at": "before the match",
+     "screen": "TeamScreen",
+     "shown": null,
+     "clock": null,
+     "score": null
+    },
+    {
+     "key": "Down",
+     "at": "before the match",
+     "screen": "TeamScreen",
+     "shown": null,
+     "clock": null,
+     "score": null
+    },
+    {
+     "key": "Down",
+     "at": "before the match",
+     "screen": "TeamScreen",
+     "shown": null,
+     "clock": null,
+     "score": null
+    },
+    {
+     "key": "Down",
+     "at": "before the match",
+     "screen": "TeamScreen",
+     "shown": null,
+     "clock": null,
+     "score": null
+    },
+    {
+     "key": "Down",
+     "at": "before the match",
+     "screen": "TeamScreen",
+     "shown": null,
+     "clock": null,
+     "score": null
+    },
+    {
+     "key": "Down",
+     "at": "before the match",
+     "screen": "TeamScreen",
+     "shown": null,
+     "clock": null,
+     "score": null
+    },
+    {
+     "key": "Down",
+     "at": "before the match",
+     "screen": "TeamScreen",
+     "shown": null,
+     "clock": null,
+     "score": null
+    },
+    {
+     "key": "Down",
+     "at": "before the match",
+     "screen": "TeamScreen",
+     "shown": null,
+     "clock": null,
+     "score": null
+    },
+    {
+     "key": "Down",
+     "at": "before the match",
+     "screen": "TeamScreen",
+     "shown": null,
+     "clock": null,
+     "score": null
+    },
+    {
+     "key": "Down",
+     "at": "before the match",
+     "screen": "TeamScreen",
+     "shown": null,
+     "clock": null,
+     "score": null
+    },
+    {
+     "key": "Return",
+     "at": "before the match",
+     "screen": "TeamScreen",
+     "shown": null,
+     "clock": null,
+     "score": null
+    },
+    {
+     "key": "Down",
+     "at": "before the match",
+     "screen": "TeamScreen",
+     "shown": null,
+     "clock": null,
+     "score": null
+    },
+    {
+     "key": "Return",
+     "at": "before the match",
+     "screen": "TeamScreen",
+     "shown": null,
+     "clock": null,
+     "score": null
+    },
+    {
+     "key": "Escape",
+     "at": "before the match",
+     "screen": "TeamScreen",
+     "shown": null,
+     "clock": null,
+     "score": null
+    },
+    {
+     "key": "Return",
+     "at": "before the match",
+     "screen": "TeamScreen",
+     "shown": null,
+     "clock": null,
+     "score": null
+    },
+    {
+     "key": "Escape",
+     "at": "Notice 17",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 56,
+     "score": [
+      0,
+      0
+     ]
+    },
+    {
+     "key": "Escape",
+     "at": "Notice 18",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 55,
+     "score": [
+      0,
+      0
+     ]
+    },
+    {
+     "key": "Escape",
+     "at": "Notice 19",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 51,
+     "score": [
+      0,
+      0
+     ]
+    },
+    {
+     "key": "Escape",
+     "at": "Notice 20",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 49,
+     "score": [
+      0,
+      0
+     ]
+    },
+    {
+     "key": "Return",
+     "at": "half time statistics",
+     "screen": "Watched",
+     "shown": "Statistics(0)",
+     "clock": 45,
+     "score": [
+      0,
+      0
+     ]
+    },
+    {
+     "key": "space",
+     "at": "Screen 21",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 45,
+     "score": [
+      0,
+      0
+     ]
+    },
+    {
+     "key": "Down",
+     "at": "Screen 22",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 45,
+     "score": [
+      0,
+      0
+     ]
+    },
+    {
+     "key": "t",
+     "at": "Screen 23",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 45,
+     "score": [
+      0,
+      0
+     ]
+    },
+    {
+     "key": "Home",
+     "at": "Screen 24",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 45,
+     "score": [
+      0,
+      0
+     ]
+    },
+    {
+     "key": "Return",
+     "at": "Screen 25",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 45,
+     "score": [
+      0,
+      0
+     ]
+    },
+    {
+     "key": "Escape",
+     "at": "Screen 26",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 45,
+     "score": [
+      0,
+      0
+     ]
+    },
+    {
+     "key": "Escape",
+     "at": "Screen 27",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 45,
+     "score": [
+      0,
+      0
+     ]
+    },
+    {
+     "key": "Return",
+     "at": "Screen 28",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 45,
+     "score": [
+      0,
+      0
+     ]
+    },
+    {
+     "key": "Escape",
+     "at": "Notice 29",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 45,
+     "score": [
+      0,
+      0
+     ]
+    },
+    {
+     "key": "Escape",
+     "at": "Notice 30",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 39,
+     "score": [
+      0,
+      0
+     ]
+    },
+    {
+     "key": "Escape",
+     "at": "Notice 31",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 35,
+     "score": [
+      0,
+      0
+     ]
+    },
+    {
+     "key": "Escape",
+     "at": "Notice 32",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 34,
+     "score": [
+      0,
+      0
+     ]
+    },
+    {
+     "key": "Escape",
+     "at": "Notice 33",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 33,
+     "score": [
+      0,
+      0
+     ]
+    },
+    {
+     "key": "Escape",
+     "at": "Notice 34",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 31,
+     "score": [
+      1,
+      0
+     ]
+    },
+    {
+     "key": "Escape",
+     "at": "Notice 35",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 30,
+     "score": [
+      1,
+      0
+     ]
+    },
+    {
+     "key": "Escape",
+     "at": "Notice 36",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 29,
+     "score": [
+      1,
+      0
+     ]
+    },
+    {
+     "key": "Escape",
+     "at": "Notice 37",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 28,
+     "score": [
+      1,
+      0
+     ]
+    },
+    {
+     "key": "Escape",
+     "at": "Notice 38",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 23,
+     "score": [
+      1,
+      0
+     ]
+    },
+    {
+     "key": "Escape",
+     "at": "Notice 39",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 21,
+     "score": [
+      1,
+      0
+     ]
+    },
+    {
+     "key": "Escape",
+     "at": "Notice 40",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 13,
+     "score": [
+      1,
+      0
+     ]
+    },
+    {
+     "key": "Escape",
+     "at": "Notice 41",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 7,
+     "score": [
+      1,
+      0
+     ]
+    },
+    {
+     "key": "Escape",
+     "at": "Notice 42",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 6,
+     "score": [
+      1,
+      1
+     ]
+    },
+    {
+     "key": "Escape",
+     "at": "Notice 43",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 0,
+     "score": [
+      1,
+      1
+     ]
+    },
+    {
+     "key": "Return",
+     "at": "Screen 44",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 0,
+     "score": [
+      1,
+      1
+     ]
+    },
+    {
+     "key": "Escape",
+     "at": "Notice 45",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 0,
+     "score": [
+      1,
+      1
+     ]
+    },
+    {
+     "key": "Escape",
+     "at": "Notice 46",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 25,
+     "score": [
+      1,
+      1
+     ]
+    },
+    {
+     "key": "Escape",
+     "at": "Notice 47",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 21,
+     "score": [
+      1,
+      1
+     ]
+    },
+    {
+     "key": "Escape",
+     "at": "Notice 48",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 20,
+     "score": [
+      1,
+      1
+     ]
+    },
+    {
+     "key": "Escape",
+     "at": "Notice 49",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 20,
+     "score": [
+      1,
+      1
+     ]
+    },
+    {
+     "key": "Escape",
+     "at": "Notice 50",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 20,
+     "score": [
+      1,
+      1
+     ]
+    },
+    {
+     "key": "Escape",
+     "at": "Notice 51",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 17,
+     "score": [
+      1,
+      1
+     ]
+    },
+    {
+     "key": "Return",
+     "at": "Screen 52",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 16,
+     "score": [
+      1,
+      1
+     ]
+    },
+    {
+     "key": "Escape",
+     "at": "Notice 53",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 16,
+     "score": [
+      1,
+      1
+     ]
+    },
+    {
+     "key": "Escape",
+     "at": "Notice 54",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 11,
+     "score": [
+      1,
+      1
+     ]
+    },
+    {
+     "key": "Escape",
+     "at": "Notice 55",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 9,
+     "score": [
+      1,
+      1
+     ]
+    },
+    {
+     "key": "Down",
+     "at": "Order 56",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 0,
+     "score": [
+      1,
+      1
+     ]
+    },
+    {
+     "key": "Return",
+     "at": "Order 57",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 0,
+     "score": [
+      1,
+      1
+     ]
+    },
+    {
+     "key": "Up",
+     "at": "Order 58",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 0,
+     "score": [
+      1,
+      1
+     ]
+    },
+    {
+     "key": "Return",
+     "at": "Order 59",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 0,
+     "score": [
+      1,
+      1
+     ]
+    },
+    {
+     "key": "Return",
+     "at": "Order 60",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 0,
+     "score": [
+      1,
+      1
+     ]
+    },
+    {
+     "key": "Return",
+     "at": "Order 61",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 0,
+     "score": [
+      1,
+      1
+     ]
+    },
+    {
+     "key": "Return",
+     "at": "Order 62",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 0,
+     "score": [
+      1,
+      1
+     ]
+    },
+    {
+     "key": "Return",
+     "at": "Order 63",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 0,
+     "score": [
+      1,
+      1
+     ]
+    },
+    {
+     "key": "Return",
+     "at": "Order 64",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 0,
+     "score": [
+      1,
+      1
+     ]
+    },
+    {
+     "key": "Return",
+     "at": "Order 65",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 0,
+     "score": [
+      1,
+      1
+     ]
+    },
+    {
+     "key": "Return",
+     "at": "Order 66",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 0,
+     "score": [
+      1,
+      1
+     ]
+    },
+    {
+     "key": "Return",
+     "at": "Order 67",
+     "screen": "Watched",
+     "shown": "Play",
+     "clock": 0,
+     "score": [
+      1,
+      1
+     ]
+    },
+    {
+     "key": "Escape",
+     "at": "the result screen",
+     "screen": "Watched",
+     "shown": "Result",
+     "clock": 0,
+     "score": [
+      2,
+      3
+     ]
+    },
+    {
+     "key": "Return",
+     "at": "statistics",
+     "screen": "Watched",
+     "shown": "Statistics(1)",
+     "clock": 0,
+     "score": [
+      2,
+      3
+     ]
+    },
+    {
+     "key": "Return",
+     "at": "after the match",
+     "screen": "CupDraw",
+     "shown": null,
+     "clock": null,
+     "score": null
+    },
+    {
+     "key": "Return",
+     "at": "after the match",
+     "screen": "WeekNews",
+     "shown": null,
+     "clock": null,
+     "score": null
+    }
+   ],
+   "screenshots_outside_git": [
+    {
+     "name": "week40-01-notice.png",
+     "raster_sha256": "b9bf8fe22e4cd7c2a5cc5a96f2d8d39cf634b225cb9c2851f78571904ab0425f"
+    },
+    {
+     "name": "week40-02-notice.png",
+     "raster_sha256": "f6cf647204d69fdeb87e086d07bd603f7f113a579b0d420da0c6ea40a317b5af"
+    },
+    {
+     "name": "week40-03-notice.png",
+     "raster_sha256": "1e4152834db0229e1dc6eaf2e9c8edce47d9f279c41f815d2968c5b83c1e5c85"
+    },
+    {
+     "name": "week40-04-notice.png",
+     "raster_sha256": "d87d92558703bf3dfefbbb5ceaff5bc79bbe7f10b05e5063f21f9ef40c503aa6"
+    },
+    {
+     "name": "week40-05-half-time.png",
+     "raster_sha256": "52210af5c237367fb9ac48fe131e6663166cfab67ed1193e6dc8481df42b5207"
+    },
+    {
+     "name": "week40-06-team-4.png",
+     "raster_sha256": "6da8e13e84c1b5acbc1dc5397e0f5b9b79d4d23e4305a7aa0669a1d442da3014"
+    },
+    {
+     "name": "week40-07-notice.png",
+     "raster_sha256": "2f8a228e14ade328889274e2a9293c1b7de89cdbe5ba978f9c3b3211d7ba7f31"
+    },
+    {
+     "name": "week40-08-notice.png",
+     "raster_sha256": "08c065659754e98f149f1b5275bddb7af9c6316a96ab9eaac29dd0638c41bec9"
+    },
+    {
+     "name": "week40-09-notice.png",
+     "raster_sha256": "68bf91e1a9df75e92b917d08de66e99e8e9a3b9c805ecce1a9fd1f308c38ebc8"
+    },
+    {
+     "name": "week40-10-notice.png",
+     "raster_sha256": "28309a830993062ed2c26076d32e8310e45630a925a2cdd696aebdf029e99152"
+    },
+    {
+     "name": "week40-11-notice.png",
+     "raster_sha256": "87f8dfb6f291ab19826004ab403fe9f4642c3cab876e3c06118d5bfdb95b0d9e"
+    },
+    {
+     "name": "week40-12-notice.png",
+     "raster_sha256": "86139e0a2748e673702aab383b554e3182efab3ef176cf473c692ef321dfa34b"
+    },
+    {
+     "name": "week40-13-notice.png",
+     "raster_sha256": "b37864a7449fc81d25425316e5f8977f01e4340734bd227c895096b8952b4fe0"
+    },
+    {
+     "name": "week40-14-notice.png",
+     "raster_sha256": "58363ca15bde149f67beff393e5c4f66312d427b4f300fd5d835b1d5c7481ea3"
+    },
+    {
+     "name": "week40-15-notice.png",
+     "raster_sha256": "999c20760f605ef4674939207afe8a4b860a12d267e737e7274986dba8c295c1"
+    },
+    {
+     "name": "week40-16-notice.png",
+     "raster_sha256": "fdc45c888de9611b5ec8bc629e3c4eadb4306522940ba33be2d82a6f5c8096f2"
+    },
+    {
+     "name": "week40-17-notice.png",
+     "raster_sha256": "838a7e3b7f1a54e391fa133efe1035646ca97a3581ef17de585966a78a8039bc"
+    },
+    {
+     "name": "week40-18-notice.png",
+     "raster_sha256": "00980cd931226aec15fa39640eae72f12fa5d6f25708bc400291e061c021800b"
+    },
+    {
+     "name": "week40-19-notice.png",
+     "raster_sha256": "25877be33bb343cde525869865515d3eacd1958991cbfb3a8419577f956b5348"
+    },
+    {
+     "name": "week40-20-notice.png",
+     "raster_sha256": "518610a504243ba7471d8ce9fe74bb3a16abb74eb826d3dc01d38a720f7c76df"
+    },
+    {
+     "name": "week40-21-notice.png",
+     "raster_sha256": "0b3ea51beaea00db6a1f564932ce1de296430bece666e36b1f2482447482a7f1"
+    },
+    {
+     "name": "week40-22-notice.png",
+     "raster_sha256": "6108aa77fa8770774cd0201ea960ae5adc77b10c8e0d8b697e2cb2a649b389d4"
+    },
+    {
+     "name": "week40-23-notice.png",
+     "raster_sha256": "a4e6af1bd05ed8f970f1765f99a1912b5a1bbaeddc51f504801240dd15eb49f8"
+    },
+    {
+     "name": "week40-24-notice.png",
+     "raster_sha256": "d12345a98edd19099965b9bf196b71b1d4de082a27dec60720e570b21b89310c"
+    },
+    {
+     "name": "week40-25-notice.png",
+     "raster_sha256": "79e0ab076021a39dbc239ba28e37f54c6bcce6768ea21bfb7ab28c4313a13102"
+    },
+    {
+     "name": "week40-26-notice.png",
+     "raster_sha256": "d3d6e7a451d63a9e7b7c0f4e54ed84bae7e81b9a46daa34b0b2db7decab52dc9"
+    },
+    {
+     "name": "week40-27-notice.png",
+     "raster_sha256": "01163a9dea3ed1f4b039cc3e23af473aec421d312f33b7e77ae17a3455aefbdc"
+    },
+    {
+     "name": "week40-28-notice.png",
+     "raster_sha256": "e0615b440a32238be60d4ecc442b73dedf6fd1b27ec97e911dba967fa3c56836"
+    },
+    {
+     "name": "week40-29-team-10.png",
+     "raster_sha256": "39880808873ad13903390271dfc9a8efc8b5679501b5c86e475ff3e77a5661ca"
+    },
+    {
+     "name": "week40-30-notice.png",
+     "raster_sha256": "76424fe752fafa7c749f4122ca53e8362f4c045dfcfa8dcd8f7611aeb812be27"
+    },
+    {
+     "name": "week40-31-notice.png",
+     "raster_sha256": "d0e1c493517a655d8d3bc16bfd4f0287bf30a4930c0aafd587cafc6b23790e2a"
+    },
+    {
+     "name": "week40-32-notice.png",
+     "raster_sha256": "91a87bfa90751ae0033e36202d1edbda12bb7583f82279d22ace5e33aff5c010"
+    },
+    {
+     "name": "week40-33-kick-order.png",
+     "raster_sha256": "1e37da7f91a94692d3ee4b5fc1f2b9a414b4dac3011a9e376575818e161d56b5"
+    },
+    {
+     "name": "week40-34-kick-order.png",
+     "raster_sha256": "7925c46f04a26f676839b7ba9ff4e273c97ac29a7eac145b9e81d9f1b2d719fd"
+    },
+    {
+     "name": "week40-35-result.png",
+     "raster_sha256": "884b4f14cbbadad78f1a649c40b569f5a3bb936d9ffec82296bfb964c1ed96d0"
+    }
+   ]
+  }
+ ]
+}

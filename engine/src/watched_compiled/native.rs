@@ -67,6 +67,21 @@ pub enum Key {
     /// `T` and Home, read by the team screen's lists only.
     T,
     Home,
+    /// The letters the squad and player screens read, and `Y` and `N` of a question. All but `r` are upper-cased before
+    /// they are compared (`26C9:1986`).
+    C,
+    F,
+    H,
+    N,
+    S,
+    U,
+    Y,
+    /// `r`, the other way round the positions from `R` (`CE64`, `CE8F`).
+    SmallR,
+    /// The INS key, the players' change of information (`D833`).
+    Ins,
+    /// `P` of the result screen: print the commentary.
+    P,
 }
 
 impl Key {
@@ -85,6 +100,16 @@ impl Key {
             Key::T => 0x54,
             Key::F9 => 0xD1,
             Key::F10 => 0xD2,
+            Key::C => 0x63,
+            Key::F => 0x66,
+            Key::H => 0x68,
+            Key::N => 0x6E,
+            Key::S => 0x73,
+            Key::U => 0x75,
+            Key::Y => 0x79,
+            Key::SmallR => 0x72,
+            Key::Ins => 0x0D,
+            Key::P => 0x70,
         }
     }
 }
