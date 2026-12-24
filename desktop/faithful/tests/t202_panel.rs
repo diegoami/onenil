@@ -61,6 +61,8 @@ fn dump() {
     };
     let dir = std::path::PathBuf::from(dir);
     for (name, bytes) in [
+        ("state", world.region(Region::State)),
+        ("tableorder", world.region(Region::TableOrder)),
         ("players8", world.region(Region::Players8)),
         ("players15", world.region(Region::Players15)),
         ("clubs62", world.region(Region::Clubs62)),

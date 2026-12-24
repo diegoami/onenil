@@ -1,6 +1,10 @@
 //! [designed: T257] The squad screen's actions on one player or two places (`0AB9:CBF0`'s keys), and the team's tactics
-//! (`0AB9:966F`). Rows are the club list's places (1 to 20) as the opened screen shows them ([`super::squad::enter`]).
-use super::{squad::player, turn};
+//! (`0AB9:966F`). Rows are the places (1 to 20) of the club's list as the opened screen shows them ([`super::squad::enter`]), or of the
+//! manager's own ([`super::squad::OWN`]).
+use super::{
+    squad::{player, slot},
+    turn,
+};
 use crate::week::finance::WageTables;
 use crate::week::human_contracts::{self, Answer, Offer};
 use crate::week::{computer_team, managers};
@@ -26,46 +30,18 @@ fn picked(world: &GuestWorld, row: usize) -> Option<(u8, usize)> {
 }
 
 /// [confirmed: F335 item 6, `0AB9:C3C6`] Return on a player and then on a place (which may be empty): the two words are
-/// exchanged and the eleven sorted again (`1B55:7777`). `false` when the first row is empty.
+/// exchanged, within a list or across the two ([`super::squad::OWN`]), and the club's eleven sorted again
+/// (`1B55:7777`). `false` when the first row is empty.
 pub fn exchange(world: &mut GuestWorld, from: usize, to: usize) -> Result<bool, Unported> {
-    exchange_lists(world, (List::Club, from), (List::Club, to))
-}
-
-/// [confirmed: F462 items 1 and 3] the two lists of the squad screen: the club's squad and the manager's own twenty.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum List {
-    Club,
-    Own,
-}
-
-/// [confirmed: F462, `0AB9:C3C6`] the exchange between any two places of the two lists; only the club's eleven is sorted
-/// after it. `false` when the first place is empty.
-pub fn exchange_lists(
-    world: &mut GuestWorld,
-    from: (List, usize),
-    to: (List, usize),
-) -> Result<bool, Unported> {
-    let Some((m, club)) = turn(world) else {
+    let Some((club, id)) = picked(world, from) else {
         return Ok(false);
     };
-    let place = |(list, row): (List, usize)| match list {
-        _ if !(1..=20).contains(&row) => None,
-        List::Club => Some((
-            Region::Clubs62,
-            CLUB * (usize::from(club) - 1) + 2 * (row - 1),
-        )),
-        List::Own => Some((Region::State, 0x28 * m + 0x30 + 2 * (row - 1))),
-    };
-    let (Some((r1, a1)), Some((r2, a2))) = (place(from), place(to)) else {
+    let (Some((r1, a1)), Some((r2, a2))) = (slot(world, club, from), slot(world, club, to)) else {
         return Ok(false);
     };
-    let id = world.u16(r1, a1);
-    if id == 0 {
-        return Ok(false);
-    }
     let other = world.u16(r2, a2);
     world.set_u16(r1, a1, other);
-    world.set_u16(r2, a2, id);
+    world.set_u16(r2, a2, id as u16);
     computer_team::sort_club(world, club).map_err(|_| Unported("1B55:7777"))?;
     Ok(true)
 }
