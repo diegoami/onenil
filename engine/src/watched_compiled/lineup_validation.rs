@@ -2,7 +2,7 @@
 //! nine original positive/negative cases in T41/lineup-validation-r0002.
 //! Warning0098 returns its boolean argument unchanged. Text construction and
 //! modal drawing are presentation;availability/keeper/role checks stay native.
-use super::{action_graph, compiled::Cpu};
+use super::{action_graph, cells, compiled::Cpu, projections};
 use serde_json::json;
 fn put(c: &mut Cpu, bp: u16, relative: i16, width: u8, value: u16, pc: u16) -> Result<(), String> {
     c.pc = (0x0AB9, pc);
@@ -18,6 +18,48 @@ fn unavailable(c: &mut Cpu, player: u16) -> Result<bool, String> {
     c.invoke(action_graph::p_1b55_4f89, true, 0x1B55, 0x4F89, 0xD378)?;
     Ok(c.r[0] & 255 != 0)
 }
+/// [confirmed: the listing `0AB9:D3F0`-`D58A`, `232A:0098`, `24BC:0702`-`0778`] A refusal says why on the bottom row,
+/// the club's name first, and waits for a key. Shown to a player only: without a key source nothing is drawn or asked.
+fn refusal(c: &mut Cpu, club: u16, warning: &str, counts: &[u8; 15]) -> Result<(), String> {
+    if c.keys.is_none() {
+        return Ok(());
+    }
+    let ds = c.r[11];
+    let code = c.code_base.wrapping_add(0x0AB9);
+    let (names, segment) = c.far(ds, 0xD7B2)?;
+    let name = names.wrapping_add(club.wrapping_mul(16)).wrapping_sub(16);
+    let mut text = cells::pascal(c, segment, name);
+    let position = |c: &Cpu, role: u16| cells::pascal(c, ds, 0x8724 + 19 * role);
+    match warning {
+        "missing_players" => text.extend(cells::pascal(c, code, 0xD23E)),
+        "unavailable_players" => text.extend(cells::pascal(c, code, 0xD258)),
+        "missing_keeper" => {
+            text.extend(cells::pascal(c, code, 0xD295));
+            text.extend(position(c, 0));
+        }
+        _ => {
+            let role = if warning == "multiple_keepers" {
+                0
+            } else {
+                (1..=13u16)
+                    .find(|&r| counts[usize::from(r)] > 3)
+                    .unwrap_or(0)
+            };
+            text.extend(cells::pascal(c, code, 0xD284));
+            text.extend(position(c, role));
+            text.extend(cells::pascal(c, code, 0xD293));
+        }
+    }
+    let prompt = c.code_base.wrapping_add(0x24BC);
+    text.extend(cells::pascal(c, prompt, 0x06F2));
+    text.extend(cells::pascal(c, prompt, 0x06F6));
+    let buffer = c.far(ds, 0xDD5C)?;
+    let held = cells::message_row(c, buffer, &text);
+    projections::screen_wait(c)?;
+    cells::restore_row(c, buffer, held);
+    Ok(())
+}
+
 pub(super) fn run(c: &mut Cpu) -> Result<(), String> {
     if c.watch_trace.is_none() || c.call_chain().last().copied() != Some((0x0AB9, 0xD8D6)) {
         return Err("lineup validation outside proven menu caller".into());
@@ -126,6 +168,9 @@ pub(super) fn run(c: &mut Cpu) -> Result<(), String> {
                     break;
                 }
             }
+        }
+        if let Some(warning) = warning {
+            refusal(c, club, warning, &counts)?;
         }
         put(
             c,

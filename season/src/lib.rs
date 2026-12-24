@@ -118,6 +118,8 @@ pub mod ask {
         AssistantLeaves { from: u8, to: u8 },
         /// `1B55:7090` (F221): the manager of the month box.
         MonthAward,
+        /// `1B55:2DB9` (F643) in the week's statement: the manager's stadium work is finished. Only Esc leaves it.
+        StadiumReady { manager: u8 },
     }
 
     /// What the human answers.
@@ -151,7 +153,8 @@ pub mod ask {
                 | Question::Retired { .. }
                 | Question::Dismissed { .. }
                 | Question::AssistantLeaves { .. }
-                | Question::MonthAward => Reply::Key(ESC),
+                | Question::MonthAward
+                | Question::StadiumReady { .. } => Reply::Key(ESC),
                 _ => Reply::Key(NO),
             }
         }
@@ -250,6 +253,8 @@ pub mod watch {
     #[derive(Debug, Clone, PartialEq, Eq)]
     pub struct MatchStart {
         pub sides: [MatchSide; 2],
+        /// [confirmed: F205] the attendance (`DS:D6E8`), as the board shows it from the kick-off.
+        pub attendance: i32,
     }
 
     /// An entry of a side's goal list (`DS:D128`, `D0E3`, F325).
@@ -331,6 +336,19 @@ pub mod watch {
         }
     }
 
+    thread_local! {
+        static SCREEN: RefCell<Option<Vec<u8>>> = const { RefCell::new(None) };
+    }
+
+    /// [designed: T252] Inside the key source, at a wait that shows a screen: the 4,000 bytes of the text page the
+    /// player sees, 25 rows of 80 cells, each a CP437 character and an attribute byte, as the original's own text
+    /// routines wrote them. `None` in play and outside the source.
+    pub fn screen() -> Option<Vec<u8>> {
+        SCREEN
+            .with(|s| s.borrow().clone())
+            .filter(|cells| !cells.is_empty())
+    }
+
     /// [designed: T252] Run `run` (a week's advance on this thread) asking `source` for the human's key at every key
     /// point of its shown matches. It may block: the match waits for it. With no key the week is the week without it.
     pub fn keys<R>(
@@ -383,9 +401,54 @@ pub mod watch {
             score: [ds[0xD0C4], ds[0xD0C5]],
             at: At::Interval,
         };
-        let key = keys.lock().ok().and_then(|mut f| f(poll));
+        let key = keys.lock().ok().and_then(|mut f| f(poll, &[]));
         OPENING.with(|k| *k.borrow_mut() = key);
         key.is_some()
+    }
+
+    thread_local! {
+        static BEFORE_MATCH: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    }
+
+    /// Whether the human opens the team screen before this match: the source is asked with [`At::PreMatch`], and the key
+    /// it gives is the screen's first. Asked once, before the headless week would repair a refused team.
+    pub(crate) fn asks_before_match() -> bool {
+        BEFORE_MATCH.with(|b| b.set(false));
+        let Some(keys) = engine_keys() else {
+            return false;
+        };
+        let poll = Poll {
+            tick: 0,
+            remaining: 0,
+            score: [0, 0],
+            at: At::PreMatch,
+        };
+        let key = keys.lock().ok().and_then(|mut f| f(poll, &[]));
+        OPENING.with(|k| *k.borrow_mut() = key);
+        BEFORE_MATCH.with(|b| b.set(key.is_some()));
+        key.is_some()
+    }
+
+    /// Whether [`asks_before_match`] was answered for the match now reaching its screen; taken once.
+    pub(crate) fn opens_before_match() -> bool {
+        BEFORE_MATCH.with(|b| b.replace(false))
+    }
+
+    /// The result screen's wait: the human's key, or none.
+    pub(crate) fn result_key(ds: &[u8]) -> Option<Key> {
+        let keys = engine_keys()?;
+        let poll = Poll {
+            tick: 0,
+            remaining: 0,
+            score: [ds[0xD0C4], ds[0xD0C5]],
+            at: At::Result,
+        };
+        // the player sees the pitch's page; the stored footer `DS:4B12` is not drawn
+        let pitch = ds.get(0x10000..0x10000 + 4000).unwrap_or(&[]);
+        SCREEN.with(|s| s.borrow_mut().replace(pitch.to_vec()).map(drop));
+        let key = keys.lock().ok().and_then(|mut f| f(poll, pitch));
+        SCREEN.with(|s| s.borrow_mut().take());
+        key
     }
 
     /// A match starts: its polls are counted from 1.
@@ -402,7 +465,7 @@ pub mod watch {
     /// The engine's key source for a generated routine, when the week has one. Only the polls in play are counted.
     pub(crate) fn engine_keys() -> Option<Keys> {
         let (source, count) = KEYS.with(|k| k.borrow().clone())?;
-        Some(Arc::new(Mutex::new(move |poll: Poll| {
+        Some(Arc::new(Mutex::new(move |poll: Poll, cells: &[u8]| {
             if poll.at == At::Screen {
                 if let Some(key) = OPENING.with(|k| k.borrow_mut().take()) {
                     return Some(key);
@@ -412,7 +475,10 @@ pub mod watch {
             *n += usize::from(poll.at == At::Play);
             let point = KeyPoint { n: *n, poll };
             drop(n);
-            source.lock().ok().and_then(|mut f| f(point))
+            SCREEN.with(|s| s.borrow_mut().replace(cells.to_vec()).map(drop));
+            let key = source.lock().ok().and_then(|mut f| f(point));
+            SCREEN.with(|s| s.borrow_mut().take());
+            key
         })))
     }
 
@@ -494,6 +560,7 @@ pub mod watch {
         };
         let start = MatchStart {
             sides: [side(0), side(1)],
+            attendance: i32::from_le_bytes([ds[0xD6E8], ds[0xD6E9], ds[0xD6EA], ds[0xD6EB]]),
         };
         WATCH.with(|w| {
             if let Some(w) = w.borrow_mut().as_mut() {

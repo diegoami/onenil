@@ -113,10 +113,16 @@ pub enum At {
     Order,
     /// Half time, before the team screen `D5D6(0)`: any key opens it, no key leaves it as it is (O10).
     Interval,
+    /// Before kick-off, before the team screen `D5D6(1)`: any key opens it, no key is the week without it (O8, O10).
+    PreMatch,
+    /// The result screen of a watched match waits (`0AB9:E1BF`); Return opens the team screen, Space the events, any
+    /// other key, and no key, leaves it.
+    Result,
 }
 
-/// [designed: T252] Asked at every key point; `None` is no key. It may block: the match waits.
-pub type Keys = Arc<Mutex<dyn FnMut(Poll) -> Option<Key> + Send>>;
+/// [designed: T252] Asked at every key point, with the text page the player sees (80 x 25 cells of a character and an
+/// attribute byte; nothing in play); `None` is no key. It may block: the match waits.
+pub type Keys = Arc<Mutex<dyn FnMut(Poll, &[u8]) -> Option<Key> + Send>>;
 
 /// [confirmed: archaeology F383, F635 §4] What `1998:045C` reads of the data segment `ds` for its screen, added to
 /// `mark`: per side nine numbers (`DS:D0D2 + 10 k`), the two words of the possession and territory bars (`DS:D1C0`,
@@ -203,6 +209,10 @@ pub enum Routine {
     Best,
     /// [designed: T252] `0AB9:D5D6(0)`, the team screen of half time (`7E4C`), its keys the human's.
     TeamScreen,
+    /// [designed: T252] `0AB9:D5D6(1)`, the team screen before kick-off (`E300`), its keys the human's.
+    PreMatch,
+    /// [designed: T252] `0AB9:D5D6(1)` from the result screen (`E1E5`), its keys the human's.
+    ResultScreen,
 }
 
 /// What a run cannot know and the machine must say.
@@ -228,6 +238,14 @@ const PAGE_LEN: usize = 4000;
 pub fn fresh_pitch(ds: &mut [u8]) {
     if ds.len() >= DS_LEN + SCREENS_LEN {
         ds[DS_LEN + 1] = 0; // a drawn page's first attribute is not 0
+    }
+}
+
+/// [confirmed: the listing `0AB9:7E12`-`7E21`] At half time the pitch's page `[DS:DD58]` is copied to `[DS:DD60]`, which
+/// the team screen `D5D6(0)` copies back over the pitch as it is left (`D8DD`-`D8F3`).
+pub fn save_pitch(ds: &mut [u8]) {
+    if ds.len() >= DS_LEN + SCREENS_LEN {
+        ds.copy_within(DS_LEN..DS_LEN + PAGE_LEN, DS_LEN + 3 * PAGE_LEN);
     }
 }
 
@@ -384,6 +402,30 @@ pub fn run_observed(
                     0x0AB9,
                     0xD5D6,
                     0x7E4F,
+                )
+            })
+        }
+        Routine::PreMatch => {
+            c.in_screen = true;
+            c.push(1).and_then(|()| {
+                c.invoke(
+                    super::action_graph::p_0ab9_d5d6,
+                    false,
+                    0x0AB9,
+                    0xD5D6,
+                    0xE303,
+                )
+            })
+        }
+        Routine::ResultScreen => {
+            c.in_screen = true;
+            c.push(1).and_then(|()| {
+                c.invoke(
+                    super::action_graph::p_0ab9_d5d6,
+                    false,
+                    0x0AB9,
+                    0xD5D6,
+                    0xE1E8,
                 )
             })
         }

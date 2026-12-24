@@ -96,11 +96,9 @@ fn keys_that_change_nothing_change_nothing_and_unread_screens_stop_by_name() {
     assert_eq!((quiet.speed, quiet.view), (0, 0));
     assert_eq!(quiet.draws, none.draws);
     assert_eq!(quiet.ds, none.ds);
-    for key in [Key::R, Key::F10] {
-        let run = half(&[(1, key)]);
-        assert_eq!(run.result, Err(Unported("0AB9:7C3F")), "{key:?}");
-        assert_eq!(run.points.len(), 1, "{key:?}");
-    }
+    let run = half(&[(1, Key::F10)]);
+    assert_eq!(run.result, Err(Unported("0AB9:7C3F")));
+    assert_eq!(run.points.len(), 1);
 }
 
 fn originals() -> Option<PathBuf> {
@@ -172,7 +170,7 @@ fn screened(dir: &Path, open: usize, screen: &[Key]) -> Screened {
             if point.poll.at == At::Screen {
                 queue.lock().unwrap().pop_front()
             } else {
-                (point.n == open).then_some(Key::Esc)
+                (point.poll.at == At::Play && point.n == open).then_some(Key::Esc)
             }
         },
         || m.advance(&mut rng, &Inputs::default()),
@@ -240,7 +238,12 @@ fn the_team_screen_in_play_leaves_the_match_alone_unless_a_tactic_changes() {
 
 /// Week 1 with a substitution asked for on the squad screen at poll 100, `answer` at the first notice and then `swap`'s
 /// keys: the draws, the club's twenty squad words and the notices offered.
-fn substitution(dir: &Path, answer: Option<Key>, swap: &[Key]) -> (usize, Vec<u16>, usize) {
+fn substitution(
+    dir: &Path,
+    answer: Option<Key>,
+    swap: &[Key],
+    half_time: Option<Key>,
+) -> (usize, Vec<u16>, usize) {
     use Key::{Esc, Return, Space};
     let save = std::fs::read(dir.join("SAVE1.1-0")).unwrap();
     let league = League::load(dir.join("ENGL-95.DAT")).unwrap();
@@ -260,11 +263,14 @@ fn substitution(dir: &Path, answer: Option<Key>, swap: &[Key]) -> (usize, Vec<u1
             At::Play => (point.n == 100).then_some(Esc),
             At::Screen => screen.pop_front(),
             At::Notice => {
+                let page = onenil_season::watch::screen().unwrap();
+                assert_eq!(page_digest(&page[160 * 24..]), "84f7b390c8e5c242");
                 let mut n = count.lock().unwrap();
                 *n += 1;
                 answer.filter(|_| *n == 1)
             }
-            At::Order | At::Interval => None,
+            At::Interval => half_time,
+            At::Order | At::PreMatch | At::Result => None,
         },
         || m.advance(&mut rng, &Inputs::default()),
     )
@@ -287,16 +293,16 @@ fn a_substitution_is_asked_for_offered_at_a_stoppage_and_made() {
     };
     let dir = root.join("One-Nil96");
     use Key::{Down, Esc, Return, Space};
-    let (draws, squad, offered) = substitution(&dir, None, &[]);
+    let (draws, squad, offered) = substitution(&dir, None, &[], None);
     assert_eq!(draws, 176_134);
     assert!(offered > 1, "offered again at each stoppage");
-    let (same, unchanged, _) = substitution(&dir, Some(Esc), &[]);
+    let (same, unchanged, _) = substitution(&dir, Some(Esc), &[], None);
     assert_eq!((same, &unchanged), (draws, &squad));
     // Space, ten Downs, Return, Down, Return: places 11 and 12
     let mut swap = vec![Space];
     swap.extend([Down; 10]);
     swap.extend([Return, Down, Return, Esc, Return]);
-    let (other, after, offered) = substitution(&dir, Some(Return), &swap);
+    let (other, after, offered) = substitution(&dir, Some(Return), &swap, None);
     assert_eq!(offered, 1, "made, so not offered again");
     assert_ne!(other, draws);
     assert_ne!(after[..11], squad[..11]);
@@ -304,6 +310,16 @@ fn a_substitution_is_asked_for_offered_at_a_stoppage_and_made() {
         after[..11].contains(&squad[11]),
         "the first substitute came on"
     );
+    // [confirmed: the listing `7E12`-`7E21`, `D8DD`-`D8F3`; archaeology `runs/T661` (the original opens the screen at
+    // half time)] after the substitution, the half-time screen opened and left changes nothing
+    for open in [Return, Key::F9] {
+        let swap_and_open = match open {
+            Return => swap.clone(),
+            _ => [swap.clone(), vec![Return]].concat(),
+        };
+        let (opened, side, _) = substitution(&dir, Some(Return), &swap_and_open, Some(open));
+        assert_eq!((opened, side), (other, after.clone()), "{open:?}");
+    }
 }
 
 /// [confirmed: archaeology F636 §3] Half time: left alone the week is unchanged; opened and left too; a tactic changed
@@ -510,4 +526,223 @@ fn the_view_is_saved_and_the_next_match_starts_in_it() {
     assert_eq!(saved.0, pressed.0);
     assert!(saved.2 == pressed.2, "the same image either way");
     assert_ne!(saved.0, 176_134);
+}
+
+/// A page's or a row's digest: the screens' texts are the original's and are not written here.
+fn page_digest(cells: &[u8]) -> String {
+    use sha2::Digest;
+    format!("{:x}", sha2::Sha256::digest(cells))[..16].to_string()
+}
+
+/// [confirmed: archaeology F225, F229 (the team box's headers and its six rows); the listing `1B55:1FF1`, `0EE3`,
+/// `10AF`] A screen's wait hands over the page the original's text routines wrote.
+#[test]
+fn a_screen_wait_hands_over_the_page_the_player_sees() {
+    let Some(root) = originals() else {
+        eprintln!("skipped: no One-Nil96 originals");
+        return;
+    };
+    let dir = root.join("One-Nil96");
+    let save = std::fs::read(dir.join("SAVE1.1-0")).unwrap();
+    let league = League::load(dir.join("ENGL-95.DAT")).unwrap();
+    let exe = Arc::new(Exe::load(dir.join("1-0.EXE")).unwrap());
+    let mut m = Machine::load(exe, league, save).unwrap();
+    m.world.set_u8(Region::State, 0xF2, 0);
+    let mut rng = guest_rng();
+    rng.attach_trace();
+    let pages = Arc::new(Mutex::new(Vec::new()));
+    let seen = pages.clone();
+    // the menu opened with a key it ignores, the squad, back, play
+    let mut script: VecDeque<Key> = [Key::F9, Key::Space, Key::Esc, Key::Return].into();
+    keys(
+        move |point| match point.poll.at {
+            At::Interval => script.pop_front(),
+            At::Screen => {
+                seen.lock()
+                    .unwrap()
+                    .push(onenil_season::watch::screen().unwrap());
+
+                script.pop_front()
+            }
+            _ => None,
+        },
+        || m.advance(&mut rng, &Inputs::default()),
+    )
+    .unwrap();
+    assert_eq!(rng.take_trace().unwrap().len(), 23_006);
+    assert_eq!(onenil_season::watch::screen(), None);
+    let pages = pages.lock().unwrap();
+    assert_eq!(pages.len(), 3);
+    let [menu, squad, back] = [&pages[0], &pages[1], &pages[2]];
+    assert_eq!(menu, back);
+    assert_eq!(
+        (page_digest(menu), page_digest(squad)),
+        ("77c58bdc68bf2202".into(), "7807b1cd579f9aea".into())
+    );
+}
+
+/// Week 1 with `before` asked before kick-off and `screen`'s keys at its waits: the result, the draws, the image and the
+/// club's squad words. `unfit` declares the player at that place injured before the week.
+fn before_the_match(
+    dir: &Path,
+    watched: u8,
+    unfit: Option<usize>,
+    before: Option<Key>,
+    screen: &[Key],
+    rows: &Arc<Mutex<Vec<Vec<u8>>>>,
+) -> (usize, Vec<u8>, Vec<u16>, usize) {
+    let save = std::fs::read(dir.join("SAVE1.1-0")).unwrap();
+    let league = League::load(dir.join("ENGL-95.DAT")).unwrap();
+    let exe = Arc::new(Exe::load(dir.join("1-0.EXE")).unwrap());
+    let mut m = Machine::load(exe, league, save).unwrap();
+    m.world.set_u8(Region::State, 0xF2, watched);
+    let at = 62 * (usize::from(m.world.u8(Region::HumanClubs, 0)) - 1);
+    if let Some(place) = unfit {
+        let id = usize::from(m.world.u16(Region::Clubs62, at + 2 * (place - 1)));
+        m.world.set_u8(Region::Players15, 15 * id + 8, 0);
+    }
+    let mut rng = guest_rng();
+    rng.attach_trace();
+    let left = Arc::new(Mutex::new(screen.iter().copied().collect::<VecDeque<_>>()));
+    let queue = left.clone();
+    let bottom = rows.clone();
+    keys(
+        move |point| match point.poll.at {
+            At::PreMatch => before,
+            At::Screen => {
+                let page = onenil_season::watch::screen().unwrap();
+                bottom.lock().unwrap().push(page[160 * 24..].to_vec());
+                queue.lock().unwrap().pop_front()
+            }
+            _ => None,
+        },
+        || m.advance(&mut rng, &Inputs::default()),
+    )
+    .unwrap();
+    let squad = (0..20)
+        .map(|k| m.world.u16(Region::Clubs62, at + 2 * k))
+        .collect();
+    let unused = left.lock().unwrap().len();
+    (
+        rng.take_trace().unwrap().len(),
+        m.world.to_save_bytes(),
+        squad,
+        unused,
+    )
+}
+
+/// [confirmed: the listing `E2FE`-`E300` (`D5D6(1)` before kick-off), `D29E`] Opened and left by `PLAY GAME`, the week is
+/// the week without it, watched or not.
+#[test]
+fn the_team_screen_before_kick_off_left_alone_changes_nothing() {
+    let Some(root) = originals() else {
+        eprintln!("skipped: no One-Nil96 originals");
+        return;
+    };
+    let dir = root.join("One-Nil96");
+    for (watched, draws) in [(0, 23_006), (1, 176_134)] {
+        let rows = Arc::default();
+        let none = before_the_match(&dir, watched, None, None, &[], &rows);
+        assert_eq!(none.0, draws);
+        let opened = before_the_match(&dir, watched, None, Some(Key::F9), &[Key::Return], &rows);
+        let differ: Vec<usize> = (0..none.1.len())
+            .filter(|&i| none.1[i] != opened.1[i])
+            .collect();
+        eprintln!(
+            "watched {watched}: draws {} {}, {} bytes differ {:?}",
+            none.0,
+            opened.0,
+            differ.len(),
+            &differ[..differ.len().min(40)]
+        );
+        assert_eq!(opened.3, 0, "the screen was asked");
+        assert!(
+            (opened.0, &opened.1) == (none.0, &none.1),
+            "watched {watched}"
+        );
+    }
+}
+
+/// [confirmed: the listing `D29E`: an ineligible player in the eleven is refused] A human who opens the screen is not
+/// repaired for: `PLAY GAME` is refused until they take the injured player out.
+#[test]
+fn a_refused_line_up_waits_for_the_human_before_kick_off() {
+    let Some(root) = originals() else {
+        eprintln!("skipped: no One-Nil96 originals");
+        return;
+    };
+    let dir = root.join("One-Nil96");
+    use Key::{Down, Esc, Return, Space, F9};
+    // the screen sorts the eleven, so the injured man of place 10 stands in place 11. PLAY GAME is refused: the reason
+    // is on the bottom row and takes a key, the screen stands; then Space, ten Downs to place 11, Return, five to place 16, Return, out and PLAY GAME
+    let mut screen = vec![Return, Space, Space];
+    screen.extend([Down; 10]);
+    screen.extend([Return]);
+    screen.extend([Down; 5]);
+    screen.extend([Return, Esc, Return]);
+    let rows = Arc::default();
+    let picked = before_the_match(&dir, 0, Some(10), Some(F9), &screen, &rows);
+    // [confirmed: the listing `D258`, `06F2`, `06F6`] the message's row, then the menu's own again
+    let rows = rows.lock().unwrap();
+    let text = |row: &[u8]| (0..80).map(|k| char::from(row[2 * k])).collect::<String>();
+    assert_ne!(rows[1], rows[0]);
+    assert!(
+        text(&rows[1]).contains(" : hit any key"),
+        "{}",
+        text(&rows[1])
+    );
+    assert_eq!(page_digest(&rows[1]), "fdf79eabf1069889");
+    assert_eq!(rows[2], rows[0], "the row is put back");
+    assert_eq!(picked.3, 0, "every key asked for");
+    let shipped = std::fs::read(dir.join("SAVE1.1-0")).unwrap();
+    let league = League::load(dir.join("ENGL-95.DAT")).unwrap();
+    let exe = Arc::new(Exe::load(dir.join("1-0.EXE")).unwrap());
+    let m = Machine::load(exe, league, shipped).unwrap();
+    let at = 62 * (usize::from(m.world.u8(Region::HumanClubs, 0)) - 1);
+    let place = |p: usize| m.world.u16(Region::Clubs62, at + 2 * (p - 1));
+    assert!(!picked.2[..11].contains(&place(10)), "{:?}", picked.2);
+    assert!(picked.2[..11].contains(&place(16)), "{:?}", picked.2);
+}
+
+/// Week 1 watched with `script`'s keys, then the week after: each week's draws, `D074` and `D075` not being saved.
+fn two_weeks(dir: &Path, script: &'static [(usize, Key)]) -> (usize, usize) {
+    let save = std::fs::read(dir.join("SAVE1.1-0")).unwrap();
+    let league = League::load(dir.join("ENGL-95.DAT")).unwrap();
+    let exe = Arc::new(Exe::load(dir.join("1-0.EXE")).unwrap());
+    let mut m = Machine::load(exe, league, save).unwrap();
+    m.world.set_u8(Region::State, 0xF2, 1);
+    let mut rng = guest_rng();
+    rng.attach_trace();
+    let mut week = |keys_of_it: &'static [(usize, Key)]| {
+        let before = rng.draw_count();
+        keys(
+            move |point| {
+                keys_of_it
+                    .iter()
+                    .find(|k| point.poll.at == At::Play && k.0 == point.n)
+                    .map(|k| k.1)
+            },
+            || m.advance(&mut rng, &Inputs::default()),
+        )
+        .unwrap();
+        (rng.draw_count() - before) as usize
+    };
+    (week(script), week(&[]))
+}
+
+/// [confirmed: the listing `0AB9:DB68`; archaeology F672 §1 (the rest of the match is unwatched and draws far less;
+/// the next week is watched as before)] `R` stops watching; a second `R` changes nothing.
+#[test]
+fn r_leaves_the_watched_match_and_the_next_week_is_watched() {
+    let Some(root) = originals() else {
+        eprintln!("skipped: no One-Nil96 originals");
+        return;
+    };
+    let dir = root.join("One-Nil96");
+    let none = two_weeks(&dir, &[]);
+    let left = two_weeks(&dir, &[(2_000, Key::R)]);
+    assert_eq!(none.0, 176_134);
+    assert!(left.0 < 100_000, "{left:?}");
+    assert!(left.1 > 150_000, "watched again: {left:?}");
+    assert_eq!(two_weeks(&dir, &[(2_000, Key::R), (2_010, Key::R)]), left);
 }

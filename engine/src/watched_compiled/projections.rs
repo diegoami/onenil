@@ -58,20 +58,14 @@ pub(super) fn neutral_watch_input(c: &mut Cpu) -> Result<(), String> {
     // [confirmed: F447, F634 §1, `7916`] the poll: a waiting key is read and acted on, else `DB68` when it is pending
     if let Some(key) = poll(c, At::Play)? {
         act(c, key)?;
-    } else if c.read(ds, 0xD1CC, 8)? != 0
-        && c.read(ds, 0xD074, 8)? == 0
-        && c.read(ds, 0xD0AE, 16)? != 0
-        && c.read(ds, 0xD0B9, 8)? == 0
-    {
-        if c.read(ds, 0xD0B8, 8)? == 0 {
-            c.write(ds, 0xD1CC, 8, 1)?;
-        } else {
-            c.write(ds, 0xD074, 8, 1)?;
-            c.write(ds, 0xD075, 8, 1)?;
-            c.write(ds, 0xD1CC, 8, 0)?;
-        }
+    } else if c.read(ds, 0xD1CC, 8)? != 0 {
+        stop_watching(c)?;
     }
     if c.read(ds, 0xD074, 8)? != 0 {
+        // [designed: T252] unwatched after `R` there is no tick to start the step limit again: each turn's poll does
+        if c.inner_sites {
+            c.reset_root_budget();
+        }
         c.presentation
             .push(serde_json::json!({"site":"0AB9:79E6","kind":"speaker_off"}));
     }
@@ -91,7 +85,43 @@ fn poll(c: &mut Cpu, at: At) -> Result<Option<Key>, String> {
         at,
     };
     let mut source = keys.lock().map_err(|_| "the key source panicked")?;
-    Ok(source(poll))
+    // [designed: T252] what the player is looking at: the pitch's own page under the timed notice, else the page
+    // the screens are drawn on
+    let page = if at == At::Notice { 0x90000 } else { 0x91000 };
+    let cells: &[u8] = match at {
+        At::Play => &[],
+        _ => &c.e.image[page..page + 4000],
+    };
+    Ok(source(poll, cells))
+}
+
+/// [confirmed: the listing `0AB9:DB68`-`DBC5`; F638 §5] `DB68`, the key `R` and each later poll while `DS:D1CC` is set:
+/// nothing once the match is unwatched, at time 0 or with `D0B9` set. With the clock stopped (`D0B8` 0) it says
+/// `HANG ON` once and sets `D1CC`; with it running `D074` = `D075` = 1, `D1CC` = 0 and the statistics are drawn.
+fn stop_watching(c: &mut Cpu) -> Result<(), String> {
+    let ds = c.r[11];
+    if c.read(ds, 0xD074, 8)? != 0 || c.read(ds, 0xD0AE, 16)? == 0 || c.read(ds, 0xD0B9, 8)? != 0 {
+        return Ok(());
+    }
+    if c.read(ds, 0xD0B8, 8)? == 0 {
+        return c.write(ds, 0xD1CC, 8, 1);
+    }
+    c.write(ds, 0xD074, 8, 1)?;
+    c.write(ds, 0xD075, 8, 1)?;
+    c.write(ds, 0xD1CC, 8, 0)?;
+    // `1998:045C(1, 0)`: shown only, so only where somebody looks
+    if c.keys.is_some() {
+        c.push(0)?;
+        c.push(1)?;
+        c.invoke(
+            super::action_graph::p_1998_045c,
+            true,
+            0x1998,
+            0x045C,
+            0xDBC4,
+        )?;
+    }
+    Ok(())
 }
 
 /// [confirmed: F447 item 3, F634 §2, the listing `793F`-`79CE`] What `78B7` does with a key.
@@ -154,7 +184,7 @@ fn act(c: &mut Cpu, key: Key) -> Result<(), String> {
             c.in_screen = false;
             screen?;
         }
-        Key::R => return Err("leaving the watched match (R) is not ported".into()),
+        Key::R => stop_watching(c)?,
         Key::F10 => return Err("F10 ends the program".into()),
         // read and ignored in play
         Key::T | Key::Home => {}
@@ -185,11 +215,12 @@ pub(super) fn restore_presentation_clock(c: &mut Cpu) -> Result<(), String> {
 // At7E2F the source caller restores its saved pitch before any watched tick.
 // E45E is after the final watched walk-off. Other callers remain unsupported.
 pub(super) fn statistics_display(c: &mut Cpu) -> Result<(), String> {
-    // [designed: T252] the team screen's own entry (`D89B`, `DBBF`), when the human drives that screen
+    // [designed: T252] the team screen's own entry (`D89B`), `DB68`'s (`DBBF`, the key `R`) and the unwatched match's
+    // (`DFFB`), when the human's keys drive the match
     let from_screen = c.keys.is_some()
         && matches!(
             c.call_chain().last().copied(),
-            Some((0x0AB9, 0xD8A0 | 0xDBC4))
+            Some((0x0AB9, 0xD8A0 | 0xDBC4 | 0xE000))
         );
     if !from_screen
         && !matches!(
@@ -267,7 +298,10 @@ pub(super) fn menu_template(c: &mut Cpu) -> Result<(), String> {
     {
         return Err(format!("menu template outside proven presentation caller/page: template={template:04X} header={header:04X} call={call:?} chain={:?}",c.call_chain()));
     }
-    c.far(header_segment, header)?; // Requires the admitted typed presentation pointer.
+    let buffer = c.far(header_segment, header)?; // Requires the admitted typed presentation pointer.
+    if header == 0xDD5C && c.keys.is_some() {
+        super::cells::stored(c, buffer, (template, template_segment));
+    }
     c.presentation
         .push(serde_json::json!({"site":"232A:052F","kind":"menu_template","template":template}));
     c.ret(true, 8)
@@ -291,11 +325,18 @@ fn menu_text(c: &mut Cpu, root: u16, styled: bool) -> Result<(), String> {
     {
         return Err("menu text outside proven presentation page/domain".into());
     }
-    c.far(ds, header)?;
+    let buffer = c.far(ds, header)?;
+    let text = match c.keys {
+        Some(_) => Some(c.far(ss, sp.wrapping_add(12))?),
+        None => None,
+    };
     if styled {
         let style = c.read(ss, sp.wrapping_add(16), 8)?;
         c.pc = (0x232A, 0x043B);
         c.write(ds, 0xDD64, 16, style)?;
+    }
+    if let Some(text) = text {
+        super::cells::text(c, buffer, row, col, text, root == 0x0283);
     }
     c.presentation.push(serde_json::json!({"site":format!("232A:{root:04X}"),"kind":"menu_text","column":col,"row":row}));
     c.ret(true, if styled { 14 } else { 12 })
@@ -322,6 +363,14 @@ pub(super) fn menu_team_name(c: &mut Cpu) -> Result<(), String> {
     c.enter(0)?;
     c.pc = (0x232A, 0x043B);
     c.write(c.r[11], 0xDD64, 16, 9)?;
+    // only for a player: a run with no key source reads none of the names
+    let buffer = match c.keys {
+        Some(_) => Some(c.far(c.r[11], 0xDD5C)?),
+        None => None,
+    };
+    if let Some(buffer) = buffer {
+        super::cells::text(c, buffer, row, col, (0x0F10, c.r[11]), false);
+    }
     if club != 0 {
         c.push(club)?;
         c.invoke(
@@ -333,11 +382,34 @@ pub(super) fn menu_team_name(c: &mut Cpu) -> Result<(), String> {
         )?;
         c.pc = (0x1B55, 0x0F10);
         c.write(c.r[11], 0xDD64, 16, c.r[0] & 255)?;
+        if let Some(buffer) = buffer {
+            let (names, segment) = c.far(c.r[11], 0xD7B2)?;
+            let name = names.wrapping_add(club.wrapping_mul(16)).wrapping_sub(16);
+            super::cells::text(c, buffer, row, col, (name, segment), false);
+        }
     }
     c.presentation.push(serde_json::json!({"site":"1B55:0EE3","kind":"team_name","club":club,"column":col,"row":row}));
     c.r[4] = c.r[5];
     c.r[5] = c.pop()?;
     c.ret(true, 6)
+}
+/// [confirmed: the listing `1B55:44DC`] The surname of `player`: the bytes of the pool `[DS:D7A2]` between his offset
+/// and the next one's (`[DS:D7A6]`), ten at most. For drawing alone.
+fn surname(c: &Cpu, player: u16) -> Result<Vec<u8>, String> {
+    let (offsets, segment) = c.far(c.r[11], 0xD7A6)?;
+    let (pool, pool_segment) = c.far(c.r[11], 0xD7A2)?;
+    let word = |k: u16| {
+        c.peek(segment, offsets.wrapping_add(k.wrapping_mul(2)), 16)
+            .unwrap_or(0)
+    };
+    let (from, to) = (word(player), word(player + 1));
+    Ok((from..to)
+        .take(10)
+        .map(|i| {
+            c.peek(pool_segment, pool.wrapping_add(i), 8)
+                .map_or(b' ', |v| v as u8)
+        })
+        .collect())
 }
 pub(super) fn menu_player_name(c: &mut Cpu) -> Result<(), String> {
     if c.watch_trace.is_none() {
@@ -362,6 +434,32 @@ pub(super) fn menu_player_name(c: &mut Cpu) -> Result<(), String> {
         }
         c.pc = (0x1B55, 0x2078);
         let style = c.read(c.r[11], 0x8708 + role, 8)?;
+        if c.keys.is_some() {
+            c.push(player)?;
+            c.push(role)?;
+            c.invoke(
+                super::action_graph::p_1b55_724a,
+                true,
+                0x1B55,
+                0x724A,
+                0x2021,
+            )?;
+            let colour = c.r[0] & 255;
+            c.pc = (0x232A, 0x043B);
+            c.write(c.r[11], 0xDD64, 16, colour)?;
+            let buffer = c.far(c.r[11], 0xDD5C)?;
+            let (initials, segment) = c.far(c.r[11], 0xD7AA)?;
+            let initial = c
+                .peek(segment, initials.wrapping_add(player), 8)
+                .map_or(b' ', |v| v as u8);
+            super::cells::characters(c, buffer, row, col, &[initial], false);
+            let surname = surname(c, player)?;
+            super::cells::characters(c, buffer, row, col + 2, &surname, false);
+            c.write(c.r[11], 0xDD64, 16, style)?;
+            let letter = c.peek(c.r[11], 0x8716 + role, 8).map_or(b' ', |v| v as u8);
+            super::cells::characters(c, buffer, row, col + 14, &[letter], false);
+        }
+        // the last print's style is what stays
         c.pc = (0x232A, 0x043B);
         c.write(c.r[11], 0xDD64, 16, style)?;
     }
@@ -430,6 +528,22 @@ pub(super) fn menu_formation(c: &mut Cpu) -> Result<(), String> {
     let mut counts = Vec::new();
     for index in 0..4 {
         counts.push(c.read(ss, bp.wrapping_sub(4).wrapping_add(index), 8)?);
+    }
+    // only for a player: the string is printed, nothing reads it
+    let text = if c.keys.is_some() {
+        format!("{}-{}-{}", counts[1], counts[2], counts[3])
+    } else {
+        String::new()
+    };
+    for (i, b) in [text.len() as u8]
+        .into_iter()
+        .chain(text.bytes())
+        .enumerate()
+    {
+        // the hidden output is the caller's local, in the stack
+        if c.keys.is_some() {
+            c.write(ss, output.wrapping_add(i as u16), 8, u16::from(b))?;
+        }
     }
     c.presentation.push(
         serde_json::json!({"site":"1B55:10AF","kind":"formation","club":club,"counts":counts}),
@@ -523,6 +637,35 @@ pub(super) fn continue_menu_key(c: &mut Cpu) -> Result<(), String> {
     {
         return screen_key(c);
     }
+    // [confirmed: the listing `7EA4`, `7ECF`: each half of extra time opens `D5D6(1)`] the human's too, asked as at half
+    // time; a wait they leave unanswered walks to `PLAY GAME` as without a source (O10)
+    if c.keys.is_some() && (chain.contains(&(0x0AB9, 0x7EA7)) || chain.contains(&(0x0AB9, 0x7ED2)))
+    {
+        let ds = c.r[11];
+        if c.extra_screen.is_none() {
+            let key = poll(c, At::Interval)?;
+            c.extra_screen = Some(key.is_some());
+            // the key that opened it is the screen's first: left in the program's queue for the wait below
+            if let Some(key) = key {
+                c.write(ds, 0xDE90, 16, key.code())?;
+                c.write(ds, 0xDE8E, 16, 1)?;
+            }
+        }
+        if c.extra_screen == Some(true) {
+            if c.read(ds, 0xDE8E, 16)? != 0 {
+                return screen_key(c);
+            }
+            match poll(c, At::Screen)? {
+                Some(key) => {
+                    c.write(ds, 0xDE90, 16, key.code())?;
+                    c.write(ds, 0xDE8E, 16, 1)?;
+                    c.reset_root_budget();
+                    return screen_key(c);
+                }
+                None => c.extra_screen = Some(false),
+            }
+        }
+    }
     let halftime = chain.ends_with(&[(0x0AB9, 0xD81C), (0x232A, 0x0FA6), (0x232A, 0x09A3)]);
     let players = chain.ends_with(&[(0x0AB9, 0xCE3D), (0x232A, 0x09A3)]);
     let final_screen = chain.ends_with(&[(0x0AB9, 0xE1C4), (0x232A, 0x09A3)])
@@ -615,7 +758,7 @@ pub(super) fn continue_menu_key(c: &mut Cpu) -> Result<(), String> {
 
 /// [designed: T252] The wait of the team screen opened in play (`24BC:0C17`): a key the screen pushed back comes first
 /// (`24BC:0C1A`-`0C3B`), else the human's. A screen waits: with no key the match cannot go on.
-fn screen_key(c: &mut Cpu) -> Result<(), String> {
+pub(super) fn screen_wait(c: &mut Cpu) -> Result<(), String> {
     let ds = c.r[11];
     c.pc = (0x24BC, 0x0C1A);
     let held = c.read(ds, 0xDE8E, 16)?;
@@ -643,6 +786,11 @@ fn screen_key(c: &mut Cpu) -> Result<(), String> {
     c.pc = (0x24BC, 0x0C53);
     c.write(ds, 0xDE8A, 16, code)?;
     c.r[0] = code;
+    Ok(())
+}
+
+fn screen_key(c: &mut Cpu) -> Result<(), String> {
+    screen_wait(c)?;
     c.ret(true, 0)
 }
 

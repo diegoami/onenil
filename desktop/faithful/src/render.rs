@@ -1574,12 +1574,28 @@ impl Renderer {
         if c.screen != Screen::WeekStatement {
             return false;
         }
-        let (Some(world), Some(exe)) = (c.editor.campaign.world(), c.original.as_ref()) else {
+        let (Some(shown), Some(exe)) = (c.cashflow.as_ref(), c.original.as_ref()) else {
             return false;
         };
-        let Some(page) = crate::original_screen::statement(&exe.exe, world) else {
+        // the numbers stay as they stood when the screen was opened
+        let world = &shown.before;
+        let Some(mut page) = crate::original_screen::statement(&exe.exe, world) else {
             return false;
         };
+        if let Some(row) = shown.row {
+            let initial = world
+                .save_bytes()
+                .get(
+                    onenil_campaign::guest::Region::Initials.offset()
+                        + usize::from(world.manager_name_id()),
+                )
+                .copied()
+                .unwrap_or(b' ');
+            let name: Vec<u8> = world.manager_name().chars().map(|c| c as u8).collect();
+            if crate::cashflow::draw(&mut page, &exe.exe, row, (initial, &name)).is_none() {
+                return false;
+            }
+        }
         self.page(&page, &exe.colours);
         true
     }
@@ -1635,6 +1651,16 @@ impl Renderer {
         true
     }
     pub fn draw(&mut self, c: &Controller) {
+        // [designed:T202] the squad screen is a page of its own (`squad_screen.rs`)
+        if c.screen == Screen::Squad {
+            let colours = c.original.as_ref().map(|o| o.colours);
+            if let (Some(page), Some(colours)) =
+                (c.squad_screen.as_ref().and_then(|s| s.page()), colours)
+            {
+                self.page(&page, &colours);
+                return;
+            }
+        }
         // [designed:T209] the new game's screens are pages of their own (`new_game.rs`)
         if c.screen == Screen::NewGame {
             let colours = c.original.as_ref().map(|o| o.colours);
@@ -1679,12 +1705,26 @@ impl Renderer {
             // drawn above from the player's own files
             Screen::CupResults => self.text(0, 24, "Cup results: Esc.", TEXT, GROUND, 80),
             Screen::CupDraw => self.text(0, 24, "Cup results: a key goes on.", TEXT, GROUND, 80),
+            // [designed:T253] the original's own page, as the week wrote it
+            Screen::TeamScreen => {
+                if let (Some(cells), Some(original)) = (c.team.as_ref(), c.original.as_ref()) {
+                    let page = crate::original_screen::Page(
+                        cells.chunks(2).map(|c| (c[0], c[1])).collect(),
+                    );
+                    self.page(&page, &original.colours);
+                }
+            }
             // [designed:T202] the week's box as plain lines
             Screen::Asked => {
                 self.rect(0, 0, 80, 25, GROUND);
                 if let Some(dialog) = c.asked.as_ref() {
-                    for (row, line) in dialog.lines().iter().enumerate() {
-                        self.text(4, 8 + row, line, TEXT, GROUND, 74);
+                    match (dialog.asked.page.as_ref(), c.original.as_ref()) {
+                        (Some(page), Some(original)) => self.page(page, &original.colours),
+                        _ => {
+                            for (row, line) in dialog.lines().iter().enumerate() {
+                                self.text(4, 8 + row, line, TEXT, GROUND, 74);
+                            }
+                        }
                     }
                 }
             }
@@ -1701,7 +1741,7 @@ impl Renderer {
             Screen::OtherTeams => self.other_teams_screen(&c.other_teams),
             Screen::Statistics => self.statistics_screen(&c.statistics, c.statistics_locked),
             // drawn above
-            Screen::Season | Screen::NewGame => {}
+            Screen::Season | Screen::NewGame | Screen::Squad => {}
             // [confirmed:T53 W044/W045] The recorded history screens, drawn
             // verbatim from the pinned fixture.
             Screen::TeamHistory => self.team_history_screen(&c.team_history),

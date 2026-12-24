@@ -19,6 +19,7 @@
 use crate::week::computer_team;
 use crate::week::eligibility::cannot_play;
 use crate::week::fulltime;
+use crate::week::generated::{self, Entry};
 use crate::week::income;
 use crate::week::kit_colours::kit_colours_ds;
 use crate::week::lineup_sort::lineup_sort;
@@ -144,8 +145,15 @@ pub fn play(
     ds[0xD1CC] = 0;
     ds[0xD074] = 0;
     ds[0xD075] = 0;
-    // `0AB9:D5D6(1)` on O10's path (F285, F494)
-    team_screen(world, ds)?;
+    // `0AB9:D5D6(1)`: the human's own where they opened it, else O10's path (F285, F494)
+    if crate::watch::opens_before_match() {
+        generated::run(world, ds, rng, Entry::PreMatch)?;
+        // [confirmed: the listing `E303`-`E326`] then the pitch's page is copied back over the screen; what `DA41` drew
+        // is not drawn here, so it is the fresh page again
+        onenil_engine::watched_compiled::native::fresh_pitch(ds);
+    } else {
+        team_screen(world, ds)?;
+    }
     // F380 item 5: each side's squad bytes `DS:D197 + 20 side + place` := `p15[6]` of the players; the substitutes beyond the eleven who cannot play lower `DS:D6E0 + side`
     for side in 0..2usize {
         let club = usize::from(word(ds, D6E4 + 2 * side) as u8);

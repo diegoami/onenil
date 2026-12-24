@@ -175,10 +175,83 @@ ANSWERS = {'Contract': 'Return', 'Offer': 'n', 'Job': 'n', 'TenWeeks': 'n', 'Kee
            'AssistantLeaves': 'Escape', 'MonthAward': 'Escape'}
 
 
+# [designed: owner O15] the exchanges the watched career declares where the line-up O8 leaves is still refused
+PICKS = {}
+if a.watch:
+    for line in (ROOT / 'records/T210/career-r0003.jsonl').read_text().splitlines():
+        row = json.loads(line)
+        pick = row.get('declared_pick')
+        if pick:
+            PICKS[row['week']] = (pick['out']['place'], pick['in']['place'])
+ROWS = {k: k + 1 + (k > 11) + (k > 14) for k in range(1, 21)}
+
+
+def pressed(session, name):
+    """A key at the team screen or a wait of the match: until the next wait, or the screen is left."""
+    before = session.state().get('wait')
+    session.key(name)
+    return session.wait(lambda s: s['screen'] != 'TeamScreen' or s.get('wait') != before, 'the next wait')
+
+
+def cell(page, row, column):
+    at = 2 * (80 * (row - 1) + column - 1)
+    return page[at], page[at + 1]
+
+
+def bar(page):
+    """The squad row under the list's bar."""
+    return next(k for k, row in ROWS.items() if cell(page, row, 62)[1] == 0x70)
+
+
+def colours(session):
+    """Each occupied row's colour (`1B55:724A`: 6 injured, 5 suspended or sent off, 4 on duty), read with the bar away."""
+    seen = {}
+    for move in ('Down', 'Up'):
+        page = session.state()['team']
+        for k, row in ROWS.items():
+            code, attribute = cell(page, row, 62)
+            if code not in (0, 32) and attribute != 0x70:
+                seen[k] = attribute & 0x0F
+        pressed(session, move)
+    return seen
+
+
+def exchange(session, out, into):
+    """Return on a row, then on the row to take its place."""
+    for target in (out, into):
+        while (at := bar(session.state()['team'])) != target:
+            pressed(session, 'Down' if at < target else 'Up')
+        pressed(session, 'Return')
+
+
+def team_screen(session, week, said):
+    """[F624 section 2.3] PLAY GAME; a refused eleven gets owner O8's repair at the screen's player list (the first starter
+    who cannot play, else the first empty place, for the first of the bench who can), then O15's declared pick."""
+    s = pressed(session, 'Return')
+    if s['screen'] != 'TeamScreen':
+        return s
+    said.append(''.join(chr(c) for c in s['team'][2 * 80 * 24::2] if 32 <= c < 127).strip())
+    pressed(session, 'Return')
+    pressed(session, 'space')
+    for _ in range(12):
+        held = colours(session)
+        barred = lambda k: held.get(k) in (4, 5, 6)
+        out = next((k for k in range(1, 12) if k in held and barred(k)), None) or next((k for k in range(1, 12) if k not in held), None)
+        if out is None:
+            break
+        exchange(session, out, next(k for k in range(12, 21) if k in held and not barred(k)))
+    if week in PICKS:
+        exchange(session, *PICKS[week])
+    pressed(session, 'Escape')
+    s = pressed(session, 'Return')
+    assert s['screen'] != 'TeamScreen', f'week {week}: the eleven is still refused after the repair: {said}'
+    return s
+
+
 def play_week(session, week):
     """Return on the play row, then every screen and box the week shows until the main menu."""
     session.key('Return')
-    seen = []
+    seen, said, done = [], [], None
     deadline = time.monotonic() + 1800
     while time.monotonic() < deadline:
         s = session.wait(lambda s: s['message'] != 'Playing the week ...' or s['screen'] != 'Main', 'the week', 900)
@@ -192,17 +265,32 @@ def play_week(session, week):
         label = f"{screen}:{s['asked']}" if s.get('asked') else screen
         if label not in seen:
             seen.append(label)
-        if screen == 'Asked':
+        if screen == 'TeamScreen':
+            team_screen(session, week, said)
+        elif screen == 'Watched':
+            shown, wait = (s.get('watched') or {}).get('shown'), s.get('wait')
+            if wait and wait != done:
+                # a screen or an order of the match is left as it stands; a notice passes
+                done = wait
+                session.key('Escape' if wait.startswith('Notice') else 'Return')
+            elif shown == 'Play':
+                # asks for the result; the original reads no such key
+                session.key('End')
+            else:
+                session.key('Return')
+        elif screen == 'Asked':
             session.key(ANSWERS[s['asked']])
         elif screen == 'Season':
             # week 58 asks before it is played: N (the seasonal game is not kept)
             session.key('n')
         else:
-            # a watched match: a key jumps to the result, the next ones pass its statistics
+            # the week's own pages
             session.key('Return')
         time.sleep(.2)
     else:
         raise AssertionError(f'week {week} never reached the menu')
+    if said:
+        seen.append('refused: ' + '; '.join(said))
     return s, seen
 
 

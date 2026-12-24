@@ -59,6 +59,8 @@ pub fn half_time(world: &mut GuestWorld, ds: &mut [u8], rng: &mut GameRng) -> Re
     }
     ds[0xD0BA] = 1;
     line_up_screen(ds);
+    // `7E12`: the pitch is kept aside while the statistics and the team screen are shown
+    onenil_engine::watched_compiled::native::save_pitch(ds);
     if ds[0xD074] == 0 {
         // `7E2A`: the statistics, before the team screen
         crate::watch::statistics(ds);
@@ -98,7 +100,7 @@ pub fn second_half(
     // [confirmed: F327 item 3] a drawn leg: extra time, then the shoot-out
     if ds[0x0D2A] != 0 && decider(world, club, week)? {
         // with `D074` set the halves are the short form's driver, the ports; the watched form runs from the generated code
-        if ds[0xD074] == 0 {
+        if crate::week::match_play::whole(world, ds) {
             generated::run(world, ds, rng, Entry::ExtraFirst)?;
             generated::run(world, ds, rng, Entry::ExtraSecond)?;
         } else {
@@ -123,8 +125,27 @@ pub fn second_half(
         }
         generated::run(world, ds, rng, Entry::Pause)?;
         generated::run(world, ds, rng, Entry::Best)?;
+        result_screen(world, ds, rng)?;
     }
     Ok(())
+}
+
+/// [confirmed: the listing `E1AB`-`E1EC`] The result screen of a watched match: `DS:DD56` := 1, then a key at a time.
+/// Return opens the team screen (`D5D6(1)`, which says CONTINUE), Space the list of events, which changes nothing, and
+/// any other key leaves. [designed] With no key source, or no key, it is left at once. `P` (`E1D1`) is not ported.
+fn result_screen(world: &mut GuestWorld, ds: &mut [u8], rng: &mut GameRng) -> Result<(), Unported> {
+    loop {
+        let shown = ds[0xDD56];
+        match crate::watch::result_key(ds) {
+            Some(crate::watch::Key::Return) => {
+                ds[0xDD56] = 1;
+                generated::run(world, ds, rng, Entry::ResultScreen)?;
+                ds[0xDD56] = shown;
+            }
+            Some(crate::watch::Key::Space) => {}
+            _ => return Ok(()),
+        }
+    }
 }
 
 /// [confirmed: F327 item 3, `E101`-`E18B`] The shoot-out's winner takes the high nibble 8 of the week's venue byte: the club when `D0C5` is above
