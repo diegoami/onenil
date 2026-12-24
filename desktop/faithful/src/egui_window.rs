@@ -41,6 +41,10 @@ impl eframe::App for Candidate {
                     egui::Key::F10 => Some(Key::F10),
                     egui::Key::Y => Some(Key::Y),
                     egui::Key::N => Some(Key::N),
+                    egui::Key::L => Some(Key::L),
+                    egui::Key::F => Some(Key::F),
+                    egui::Key::U => Some(Key::U),
+                    egui::Key::C => Some(Key::C),
                     egui::Key::E => Some(Key::Exhibition),
                     _ => None,
                 };
