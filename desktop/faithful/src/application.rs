@@ -458,8 +458,12 @@ impl Application {
             let (question_tx, questions) = std::sync::mpsc::channel();
             let (replies, reply_rx) = std::sync::mpsc::channel();
             self.desk = Some(crate::asking::Desk { questions, replies });
+            let exe = self.controller.original.as_ref().map(|o| o.exe.clone());
             let answerer: crate::week::Answerer = Box::new(move |question, world| {
-                let asked = crate::asking::asked(question, world);
+                let mut asked = crate::asking::asked(question, world);
+                asked.page = exe
+                    .as_ref()
+                    .and_then(|exe| crate::asking::page(exe, question, world));
                 match question_tx.send(asked) {
                     Ok(()) => reply_rx.recv().unwrap_or_else(|_| question.headless()),
                     Err(_) => question.headless(),

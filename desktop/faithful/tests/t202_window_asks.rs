@@ -13,7 +13,15 @@ use std::path::PathBuf;
 
 fn dialog(question: Question) -> Dialog {
     let lines = vec![String::new(), String::new()];
-    Dialog::new(Asked { question, lines }, None)
+    let page = None;
+    Dialog::new(
+        Asked {
+            question,
+            lines,
+            page,
+        },
+        None,
+    )
 }
 
 #[test]

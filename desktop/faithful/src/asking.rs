@@ -5,6 +5,7 @@
 //! [designed] The boxes are written as plain lines for now; the original's stored boxes and the player's panel are not
 //! drawn yet. The keys are the original's [confirmed: F625, F648, F624, F582].
 use crate::controller::Key;
+use crate::original_screen::Page;
 use onenil_campaign::exe::Exe;
 use onenil_campaign::guest::{GuestWorld, Region};
 use onenil_season::ask::{Question, Reply};
@@ -16,6 +17,8 @@ use std::sync::mpsc::{Receiver, Sender};
 pub struct Asked {
     pub question: Question,
     pub lines: Vec<String>,
+    /// The box as the original draws it, for those drawn so far.
+    pub page: Option<Page>,
 }
 
 /// The names of a question, as the game holds them when it is asked.
@@ -95,10 +98,70 @@ pub fn asked(question: &Question, world: &GuestWorld) -> Asked {
             club(*to)
         )],
         Question::MonthAward => vec!["Manager of the month. Press any key.".into()],
+        Question::StadiumReady { .. } => {
+            vec!["The work on your stadium is finished.   Press ESC".into()]
+        }
     };
     Asked {
         question: question.clone(),
         lines,
+        page: None,
+    }
+}
+
+/// [confirmed: F648 §4] row 25 of the debt notice: the manager's club on fifteen dashes, then the stored row `DS:2E6A`.
+pub fn debt_page(exe: &Exe, club: &[u8]) -> Option<Page> {
+    let mut page = Page::default();
+    page.stored(exe, 0x2E6A)?;
+    let dashes = exe.ds(0x0F10, 16)?;
+    page.print(25, 1, dashes.get(1..1 + usize::from(dashes[0]))?, 9);
+    page.print(25, 1, club, 0x0F);
+    Some(page)
+}
+
+/// [confirmed: F649] the assistant's line: row 25 in attribute 3, centred on blanks. `left` is the human's club.
+pub fn assistant_page(left: &str, joined: &str) -> Page {
+    let text = format!("{left}: your assistant has joined {joined} : hit any key");
+    let text: Vec<u8> = text.chars().map(|c| c as u8).collect();
+    let mut page = Page::default();
+    page.print(25, 1, &[b' '; 80], 3);
+    page.print(25, 80usize.saturating_sub(text.len()) / 2 + 1, &text, 3);
+    page
+}
+
+/// [confirmed: F625] the manager's leaving screen: two stored screens and nothing else.
+pub fn dismissed_page(exe: &Exe) -> Option<Page> {
+    let mut page = Page::default();
+    page.stored(exe, 0x5212)?;
+    page.stored(exe, 0x4EDA)?;
+    Some(page)
+}
+
+/// The original's box for `question`, when it is drawn. [designed] The rows the original leaves as they were are blank.
+pub fn page(exe: &Exe, question: &Question, world: &GuestWorld) -> Option<Page> {
+    let bytes = |text: String| text.chars().map(|c| c as u8).collect::<Vec<u8>>();
+    let club = |id: u8| world.league().club_name(id);
+    match question {
+        Question::Debt { manager } => {
+            let at = usize::from((*manager).clamp(1, 2)) - 1;
+            let held = world.u8(Region::HumanClubs, at).max(1);
+            debt_page(exe, &bytes(club(held)))
+        }
+        Question::AssistantLeaves { from, to } => Some(assistant_page(&club(*from), &club(*to))),
+        Question::Dismissed { .. } => dismissed_page(exe),
+        Question::StadiumReady { manager } => {
+            let id = usize::from(world.u16(Region::State, 3 + 2 * usize::from(*manager)));
+            let entry = 11 * id;
+            let length = usize::from(world.u8(Region::Names11, entry)).min(10);
+            let name: Vec<u8> = (1..=length)
+                .map(|k| world.u8(Region::Names11, entry + k))
+                .collect();
+            let mut page = Page::default();
+            let initial = world.u8(Region::Initials, id);
+            crate::cashflow::draw(&mut page, exe, crate::cashflow::Row::Finished, (initial, &name))?;
+            Some(page)
+        }
+        _ => None,
     }
 }
 
@@ -245,8 +308,10 @@ impl Dialog {
                 Key::N => no,
                 _ => None,
             },
-            // [confirmed: F648 §4] only Esc closes the debt notice
-            Question::Debt { .. } => (key == Key::Escape).then_some(Reply::Key(0x1B)),
+            // [confirmed: F648 §4, F643] only Esc closes the debt notice and the finished work's
+            Question::Debt { .. } | Question::StadiumReady { .. } => {
+                (key == Key::Escape).then_some(Reply::Key(0x1B))
+            }
             Question::Retiring { .. }
             | Question::Retired { .. }
             | Question::Dismissed { .. }

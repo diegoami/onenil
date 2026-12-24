@@ -118,6 +118,8 @@ pub mod ask {
         AssistantLeaves { from: u8, to: u8 },
         /// `1B55:7090` (F221): the manager of the month box.
         MonthAward,
+        /// `1B55:2DB9` (F643) in the week's statement: the manager's stadium work is finished. Only Esc leaves it.
+        StadiumReady { manager: u8 },
     }
 
     /// What the human answers.
@@ -151,7 +153,8 @@ pub mod ask {
                 | Question::Retired { .. }
                 | Question::Dismissed { .. }
                 | Question::AssistantLeaves { .. }
-                | Question::MonthAward => Reply::Key(ESC),
+                | Question::MonthAward
+                | Question::StadiumReady { .. } => Reply::Key(ESC),
                 _ => Reply::Key(NO),
             }
         }
