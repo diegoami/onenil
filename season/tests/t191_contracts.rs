@@ -229,9 +229,12 @@ fn the_payoff_the_hire_bonus_and_the_release() {
     assert_eq!(payoff(&t, 100, 0), 0);
     assert_eq!(payoff(&t, 100, 10), i32::from(t.wage(100)) * 10);
     let mut w = world();
+    // [confirmed: F563 item 1, `2DA8`] an entry without a team costs nothing to sign
     w.set_u8(Region::Dcc8, 4 * 9 + 3, 2);
     w.set_u8(Region::Dcc8, 4 * 9 + 2, 50);
     let cost = i32::from(t.role_cost[2]) * 50;
+    assert_eq!(hire_bonus(&w, &t, 9), 0, "unemployed");
+    w.set_u8(Region::Dcc8, 4 * 9, 3);
     assert_eq!(hire_bonus(&w, &t, 9), cost * 58);
     assert_eq!(hire_bonus(&w, &t, 0), 0, "an empty entry");
     post_hire(&mut w, &t, 1, 9);

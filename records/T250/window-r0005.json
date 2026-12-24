@@ -1,0 +1,401 @@
+{
+ "task": "T250",
+ "producer": "2764358b50da78b9d904d606d064a86468fe911f",
+ "display": "Xvfb, XTest keys",
+ "source_save_sha256": "6ef61bcf78af17a78cbbdc50b68839be169552464b4f2ee9eec5ea9b3740bc36",
+ "saved_after_week_4_sha256": "7cc8b1ba31e50ff2996258e0cb524e5ef5499f1b0611f786621de209f1dc777f",
+ "matches": [
+  {
+   "week": 1,
+   "steps": 84150,
+   "score": [
+    4,
+    1
+   ],
+   "clock": 0,
+   "lines": 749
+  },
+  {
+   "week": 2,
+   "steps": 86394,
+   "score": [
+    1,
+    1
+   ],
+   "clock": 0,
+   "lines": 856
+  },
+  {
+   "week": 3,
+   "steps": 85426,
+   "score": [
+    0,
+    3
+   ],
+   "clock": 0,
+   "lines": 865
+  },
+  {
+   "week": 4,
+   "steps": 87736,
+   "score": [
+    1,
+    2
+   ],
+   "clock": 0,
+   "lines": 945
+  }
+ ],
+ "keys": [
+  "Right",
+  "Right",
+  "Right",
+  "Return",
+  "Return",
+  "Return",
+  "Return",
+  "Return",
+  "Return",
+  "Return",
+  "Return",
+  "Return",
+  "Return",
+  "Return",
+  "Return",
+  "Return",
+  "Return",
+  "Return",
+  "Return",
+  "Return",
+  "Return",
+  "Return",
+  "Return",
+  "F7"
+ ],
+ "steps": [
+  {
+   "name": "loaded",
+   "screen": "Main",
+   "menu": 0,
+   "watch_match": true,
+   "message": "",
+   "week_index": 0,
+   "cash": 452000
+  },
+  {
+   "name": "week-1-kick-off",
+   "screen": "Watched",
+   "menu": 0,
+   "watch_match": true,
+   "message": "Week played, now week 1. Offers answered No; team unchanged. Saved.",
+   "week_index": 1,
+   "cash": 421491
+  },
+  {
+   "name": "week-1-half-time",
+   "screen": "Watched",
+   "menu": 0,
+   "watch_match": true,
+   "message": "Week played, now week 1. Offers answered No; team unchanged. Saved.",
+   "week_index": 1,
+   "cash": 421491
+  },
+  {
+   "name": "week-1-full-time",
+   "screen": "Watched",
+   "menu": 0,
+   "watch_match": true,
+   "message": "Week played, now week 1. Offers answered No; team unchanged. Saved.",
+   "week_index": 1,
+   "cash": 421491
+  },
+  {
+   "name": "week-1-statistics",
+   "screen": "Watched",
+   "menu": 0,
+   "watch_match": true,
+   "message": "Week played, now week 1. Offers answered No; team unchanged. Saved.",
+   "week_index": 1,
+   "cash": 421491
+  },
+  {
+   "name": "week-1-news",
+   "screen": "WeekNews",
+   "menu": 0,
+   "watch_match": true,
+   "message": "Week played, now week 1. Offers answered No; team unchanged. Saved.",
+   "week_index": 1,
+   "cash": 421491
+  },
+  {
+   "name": "week-1-menu",
+   "screen": "Main",
+   "menu": 0,
+   "watch_match": true,
+   "message": "Week played, now week 1. Offers answered No; team unchanged. Saved.",
+   "week_index": 1,
+   "cash": 421491
+  },
+  {
+   "name": "week-2-kick-off",
+   "screen": "Watched",
+   "menu": 0,
+   "watch_match": true,
+   "message": "Week played, now week 2. Offers answered No; team unchanged. Saved.",
+   "week_index": 2,
+   "cash": 421631
+  },
+  {
+   "name": "week-2-half-time",
+   "screen": "Watched",
+   "menu": 0,
+   "watch_match": true,
+   "message": "Week played, now week 2. Offers answered No; team unchanged. Saved.",
+   "week_index": 2,
+   "cash": 421631
+  },
+  {
+   "name": "week-2-full-time",
+   "screen": "Watched",
+   "menu": 0,
+   "watch_match": true,
+   "message": "Week played, now week 2. Offers answered No; team unchanged. Saved.",
+   "week_index": 2,
+   "cash": 421631
+  },
+  {
+   "name": "week-2-statistics",
+   "screen": "Watched",
+   "menu": 0,
+   "watch_match": true,
+   "message": "Week played, now week 2. Offers answered No; team unchanged. Saved.",
+   "week_index": 2,
+   "cash": 421631
+  },
+  {
+   "name": "week-2-news",
+   "screen": "WeekNews",
+   "menu": 0,
+   "watch_match": true,
+   "message": "Week played, now week 2. Offers answered No; team unchanged. Saved.",
+   "week_index": 2,
+   "cash": 421631
+  },
+  {
+   "name": "week-2-menu",
+   "screen": "Main",
+   "menu": 0,
+   "watch_match": true,
+   "message": "Week played, now week 2. Offers answered No; team unchanged. Saved.",
+   "week_index": 2,
+   "cash": 421631
+  },
+  {
+   "name": "week-3-kick-off",
+   "screen": "Watched",
+   "menu": 0,
+   "watch_match": true,
+   "message": "Week played, now week 3. Offers answered No; team unchanged. Saved.",
+   "week_index": 3,
+   "cash": 420319
+  },
+  {
+   "name": "week-3-half-time",
+   "screen": "Watched",
+   "menu": 0,
+   "watch_match": true,
+   "message": "Week played, now week 3. Offers answered No; team unchanged. Saved.",
+   "week_index": 3,
+   "cash": 420319
+  },
+  {
+   "name": "week-3-full-time",
+   "screen": "Watched",
+   "menu": 0,
+   "watch_match": true,
+   "message": "Week played, now week 3. Offers answered No; team unchanged. Saved.",
+   "week_index": 3,
+   "cash": 420319
+  },
+  {
+   "name": "week-3-statistics",
+   "screen": "Watched",
+   "menu": 0,
+   "watch_match": true,
+   "message": "Week played, now week 3. Offers answered No; team unchanged. Saved.",
+   "week_index": 3,
+   "cash": 420319
+  },
+  {
+   "name": "week-3-news",
+   "screen": "WeekNews",
+   "menu": 0,
+   "watch_match": true,
+   "message": "Week played, now week 3. Offers answered No; team unchanged. Saved.",
+   "week_index": 3,
+   "cash": 420319
+  },
+  {
+   "name": "week-3-menu",
+   "screen": "Main",
+   "menu": 0,
+   "watch_match": true,
+   "message": "Week played, now week 3. Offers answered No; team unchanged. Saved.",
+   "week_index": 3,
+   "cash": 420319
+  },
+  {
+   "name": "week-4-kick-off",
+   "screen": "Watched",
+   "menu": 0,
+   "watch_match": true,
+   "message": "Week played, now week 4. Offers answered No; team unchanged. Saved.",
+   "week_index": 4,
+   "cash": 382027
+  },
+  {
+   "name": "week-4-half-time",
+   "screen": "Watched",
+   "menu": 0,
+   "watch_match": true,
+   "message": "Week played, now week 4. Offers answered No; team unchanged. Saved.",
+   "week_index": 4,
+   "cash": 382027
+  },
+  {
+   "name": "week-4-full-time",
+   "screen": "Watched",
+   "menu": 0,
+   "watch_match": true,
+   "message": "Week played, now week 4. Offers answered No; team unchanged. Saved.",
+   "week_index": 4,
+   "cash": 382027
+  },
+  {
+   "name": "week-4-statistics",
+   "screen": "Watched",
+   "menu": 0,
+   "watch_match": true,
+   "message": "Week played, now week 4. Offers answered No; team unchanged. Saved.",
+   "week_index": 4,
+   "cash": 382027
+  },
+  {
+   "name": "week-4-news",
+   "screen": "WeekNews",
+   "menu": 0,
+   "watch_match": true,
+   "message": "Week played, now week 4. Offers answered No; team unchanged. Saved.",
+   "week_index": 4,
+   "cash": 382027
+  },
+  {
+   "name": "week-4-menu",
+   "screen": "Main",
+   "menu": 0,
+   "watch_match": true,
+   "message": "Week played, now week 4. Offers answered No; team unchanged. Saved.",
+   "week_index": 4,
+   "cash": 382027
+  },
+  {
+   "name": "saved",
+   "screen": "Main",
+   "menu": 0,
+   "watch_match": true,
+   "message": "Game saved.",
+   "week_index": 4,
+   "cash": 382027
+  }
+ ],
+ "screenshots_outside_git": [
+  {
+   "name": "1-kick-off",
+   "size": [
+    1440,
+    900
+   ],
+   "sha256": "2b68a1fe459afbcbc9385f73c11e7205c19bf267967bedf5c2ff85d7595a120a"
+  },
+  {
+   "name": "5-week-1-half-time",
+   "size": [
+    1440,
+    900
+   ],
+   "sha256": "c431319db96f56bcb316b6e487a43c2ca9029e487a895d108c0fe356ef3d11a6"
+  },
+  {
+   "name": "2-first-half",
+   "size": [
+    1440,
+    900
+   ],
+   "sha256": "270820b55b57b76e34d322dae2c603632bd8daf5b64161d5bdc8c707212ed1b6"
+  },
+  {
+   "name": "3-week-1-full-time",
+   "size": [
+    1440,
+    900
+   ],
+   "sha256": "ae9f1c5e833350c8933ec3b7405545156eace9a2456ffdd3b7981644894c53f8"
+  },
+  {
+   "name": "6-week-1-statistics",
+   "size": [
+    1440,
+    900
+   ],
+   "sha256": "9ce98fcda4baff18639efa4819b0b2684e4d43c845dbeda865967b265015a071"
+  },
+  {
+   "name": "3-week-2-full-time",
+   "size": [
+    1440,
+    900
+   ],
+   "sha256": "dff64de74d37f9d13c72d1b79b50504a5551375141c7277ec3fb09c7764ef541"
+  },
+  {
+   "name": "6-week-2-statistics",
+   "size": [
+    1440,
+    900
+   ],
+   "sha256": "0b1526551e3d5998b95cc4d65d8de7d59aa2f86e7db6dc45d2bdc7b2e796fbdf"
+  },
+  {
+   "name": "3-week-3-full-time",
+   "size": [
+    1440,
+    900
+   ],
+   "sha256": "35ecb62a1b99aac5f0a9ee9cb90ce3bebf8639f4c3e2658ccfe4bbb31a014161"
+  },
+  {
+   "name": "6-week-3-statistics",
+   "size": [
+    1440,
+    900
+   ],
+   "sha256": "d8b28e746c3f662bc75724694bbfa35534cbf208be95c38fd2e190045e146472"
+  },
+  {
+   "name": "3-week-4-full-time",
+   "size": [
+    1440,
+    900
+   ],
+   "sha256": "5aed95c46b3cc4efcd4c0fab9ba854f0db029d799c81f0c9ff7233a554117546"
+  },
+  {
+   "name": "6-week-4-statistics",
+   "size": [
+    1440,
+    900
+   ],
+   "sha256": "6d2f797a93ddcb35c1c543f79a02f7ce5ff5294ae3ba7f5eb21acb6c0b27a113"
+  }
+ ]
+}

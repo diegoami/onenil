@@ -1519,9 +1519,7 @@ impl Renderer {
             return false;
         };
         // the board's number is `30 - n`: the window's speed takes `n`'s place
-        let Some(page) =
-            crate::match_view::draw(&exe.exe, &shown.view(30u8.saturating_sub(c.speed)))
-        else {
+        let Some(page) = shown.page(&exe.exe, 30u8.saturating_sub(c.speed)) else {
             return false;
         };
         self.page(&page, &exe.colours);

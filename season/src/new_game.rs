@@ -512,7 +512,7 @@ fn club_rank(world: &GuestWorld, club: usize) -> u16 {
 /// `01EF:27E1(m)` (F255 item 8): the twenty players' byte +6 of the 15-byte record halved, read signed, at least 1; the
 /// manager's record cleared and its dword `+0x52` := `1B55:357B(club)` = `(2 rating + rank + DS:D935[club]) 800` (F520);
 /// the state's entry `+0x18 + 3m` := the expectation `1B55:26BD(club)`, 0, the week + 1.
-fn new_job(world: &mut GuestWorld, m: usize, club: usize) -> Result<(), Unported> {
+pub(crate) fn new_job(world: &mut GuestWorld, m: usize, club: usize) -> Result<(), Unported> {
     let at = RECORD * (club - 1);
     for k in 0..20 {
         let id = usize::from(world.u16(Region::Clubs62, at + 2 * k));

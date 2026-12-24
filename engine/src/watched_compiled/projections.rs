@@ -628,9 +628,13 @@ fn screen_key(c: &mut Cpu) -> Result<(), String> {
         c.write(ds, 0xDE8E, 16, held - 1)?;
         code
     } else {
-        poll(c, At::Screen)?
+        let code = poll(c, At::Screen)?
             .ok_or("the team screen waits for a key")?
-            .code()
+            .code();
+        // [designed: T252] the step limit is against a routine that runs away, not against how long the human stays:
+        // it starts again at each of their keys
+        c.reset_root_budget();
+        code
     };
     c.pc = (0x24BC, 0x0C48);
     c.write(ds, 0xDE88, 16, code)?;
