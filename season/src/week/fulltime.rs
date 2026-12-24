@@ -142,7 +142,8 @@ fn result_screen(world: &mut GuestWorld, ds: &mut [u8], rng: &mut GameRng) -> Re
                 generated::run(world, ds, rng, Entry::ResultScreen)?;
                 ds[0xDD56] = shown;
             }
-            Some(crate::watch::Key::Space) => {}
+            // the list of events changes nothing; [designed] there is no printer to print the commentary on
+            Some(crate::watch::Key::Space | crate::watch::Key::P) => {}
             _ => return Ok(()),
         }
     }
