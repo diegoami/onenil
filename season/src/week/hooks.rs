@@ -15,6 +15,10 @@ pub struct MachineHooks<'a> {
 }
 
 impl Hooks for MachineHooks<'_> {
+    fn clear_best_players(&mut self) {
+        self.ds[0xD144..0xD148].fill(0);
+    }
+
     /// [confirmed: F326 item 5] the words `DS:D142 + 2 m` of the segment.
     fn best_players(&mut self) -> [u16; 2] {
         [1, 2].map(|m| u16::from_le_bytes([self.ds[0xD142 + 2 * m], self.ds[0xD143 + 2 * m]]))

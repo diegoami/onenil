@@ -333,26 +333,17 @@ fn a_refused_eleven_put_right_at_the_screen_before_the_match() {
     );
 }
 
-/// [designed: owner O15; `records/T210/career-r0003.jsonl`] Week 26 of the watched career, where the eleven O8 leaves has
-/// no goalkeeper: the screen before the match is given the repair and then the declared pick as keys.
+/// [confirmed: `records/T210/career-r0004.jsonl`, row 26] Week 26 of the watched career, through the window, with no
+/// pick. The refused eleven this week once had came from the players of the match carried in `DS:D144` (T699).
 #[test]
-fn the_declared_pick_of_week_26_given_as_keys() {
-    // Players; Flowers, at the eleventh row, for the first on the bench
-    let mut keys = vec![Key::Space];
-    keys.extend([Key::Down; 10]);
-    keys.extend([Key::Enter, Key::Down, Key::Enter]);
-    // the pick: Berg, at the fifth row, for Mimms, at the eighteenth; back, then PLAY GAME
-    keys.extend([Key::Up; 7]);
-    keys.push(Key::Enter);
-    keys.extend([Key::Down; 13]);
-    keys.extend([Key::Enter, Key::Escape]);
-    let Some(image) = play("", 25, true, &keys) else {
+fn week_26_of_the_watched_career_from_the_window() {
+    let Some(image) = play("", 25, true, &[]) else {
         eprintln!("skipped: no originals (ONENIL_ORIGINALS or .cache)");
         return;
     };
     assert_eq!(
         image,
-        "2ecdfe1a63ab3465f0619c59e7e1754b168512bb0c8715b37269c3d59cc5c83f"
+        "721d4f03b72e4bde0e089c94858b7e2d98d6f770e52eb2da4a5d8d798487fdbc"
     );
 }
 

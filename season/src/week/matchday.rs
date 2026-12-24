@@ -54,6 +54,9 @@ pub struct Report {
 
 /// The routines the matchday calls that other tasks port. The defaults refuse with the routine's address.
 pub trait Hooks {
+    /// [confirmed: the listing `0AB9:EAC1`-`EAC4`; archaeology T699] The matchday starts by clearing `DS:D144` and
+    /// `D146`, the words [`Hooks::best_players`] reads.
+    fn clear_best_players(&mut self) {}
     /// `DS:D142[1]`, `[2]`: the best player of each human manager's last match (`0AB9:B42E`), 0 when none was watched.
     fn best_players(&mut self) -> [u16; 2] {
         [0, 0]
@@ -209,6 +212,7 @@ pub fn play_week(
     gate: u8,
     hooks: &mut dyn Hooks,
 ) -> Result<Report, Unported> {
+    hooks.clear_best_players();
     let mut gate = gate;
     let list = fixture_list(world, week);
     let fixture = |i: usize, world: &GuestWorld| {
