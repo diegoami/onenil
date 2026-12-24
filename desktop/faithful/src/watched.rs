@@ -511,6 +511,8 @@ struct Fed {
     free: bool,
     /// The half time's screen was passed.
     half: bool,
+    /// The result screen was reached: play is over, though the week has not yet told so.
+    resulting: bool,
     /// The week's match is watched; without it only the screens before a match wait.
     watching: bool,
     /// The team screen before a match is shown.
@@ -545,6 +547,7 @@ impl Default for Feed {
                 want: AHEAD,
                 free: false,
                 half: false,
+                resulting: false,
                 watching: true,
                 before: true,
                 keys: VecDeque::new(),
@@ -577,7 +580,7 @@ impl Feed {
     pub fn take(&self, moment: Moment) {
         let mut fed = self.state();
         if matches!(moment, Moment::Start(_)) {
-            (fed.want, fed.free, fed.half) = (AHEAD, false, false);
+            (fed.want, fed.free, fed.half, fed.resulting) = (AHEAD, false, false, false);
         }
         fed.recorder.take(moment);
     }
@@ -628,9 +631,28 @@ impl Feed {
                     .pop_front()
                     .or_else(|| (at == At::Screen).then_some(Key::Return))
             }
-            // [designed] the result screen's keys are not served yet: it is left, as an unasked week leaves it
-            At::Result => None,
+            // [confirmed: F672 §4, the listing `E1AB`-`E1EC`] the result screen waits: `Return` opens the team screen,
+            // `Space` the list of events, any other key leaves it
+            At::Result => {
+                if !fed.watching || fed.free {
+                    return None;
+                }
+                // the week tells of the match's end only once this screen is left: the wait is the end of play
+                fed.resulting = true;
+                fed.waits = Some((at, Vec::new()));
+                fed.waited += 1;
+                while fed.keys.is_empty() && !fed.free {
+                    fed = self.moved.wait(fed).unwrap_or_else(PoisonError::into_inner);
+                }
+                fed.waits = None;
+                fed.keys.pop_front()
+            }
         }
+    }
+    /// Whether the match of that number is at its result screen: the last one kicked off.
+    fn resulting(&self, which: usize) -> bool {
+        let fed = self.state();
+        fed.resulting && which + 1 == fed.recorder.matches.len()
     }
     /// A key pressed in the window for the match.
     pub fn press(&self, key: Key) {
@@ -691,6 +713,7 @@ pub struct Playback {
     passed: usize,
     /// The result was asked for while the match was still being played.
     skipping: bool,
+    leaving: bool,
 }
 
 /// What of a watched match is on the screen.
@@ -721,6 +744,7 @@ impl Playback {
             shown: Shown::Play,
             passed: 0,
             skipping: false,
+            leaving: false,
         }
     }
     /// `read` on the match on the screen.
@@ -741,14 +765,15 @@ impl Playback {
             Matches::Live(feed) => feed.matches(),
         }
     }
-    /// [designed: T253] The match is being played and has not ended: its keys go to the match.
+    /// [designed: T253] The match is being played and the week has not told its end: its keys go to the match.
     pub fn is_live(&self) -> bool {
-        self.live_feed().is_some() && !self.over()
+        self.live_feed().is_some() && self.with(|m| m.end.is_none())
     }
     /// Where the live match waits for a key, once the window has shown it up to there.
     pub fn waits(&self) -> Option<(At, Vec<u8>, usize)> {
         let waits = self.live_feed()?.waits()?;
-        (self.shown == Shown::Play && self.at >= self.last()).then_some(waits)
+        (matches!(self.shown, Shown::Play | Shown::Result) && self.at >= self.last())
+            .then_some(waits)
     }
     pub fn press(&self, key: Key) {
         if let Some(feed) = self.live_feed() {
@@ -768,7 +793,7 @@ impl Playback {
     fn over(&self) -> bool {
         match &self.matches {
             Matches::Done(_) => true,
-            Matches::Live(_) => self.with(|m| m.end.is_some()),
+            Matches::Live(feed) => self.with(|m| m.end.is_some()) || feed.resulting(self.which),
         }
     }
     fn last(&self) -> usize {
@@ -804,6 +829,11 @@ impl Playback {
     }
     /// `steps` further on, stopping at half time's screen and at the result.
     pub fn forward(&mut self, steps: usize) {
+        // the result screen was left: on to the statistics once the week has told them
+        if self.shown == Shown::Result && self.leaving && !self.is_live() {
+            self.leaving = false;
+            self.leave();
+        }
         if self.shown != Shown::Play {
             return;
         }
@@ -852,6 +882,8 @@ impl Playback {
                 }
                 return true;
             }
+            // the week is still at its result screen: nothing to go on to yet
+            Shown::Result if self.is_live() && !self.skipping => return true,
             Shown::Result => {
                 if let Some(number) = self.full_time() {
                     self.shown = Shown::Statistics(number);
@@ -866,6 +898,10 @@ impl Playback {
         (self.which, self.at, self.passed) = (self.which + 1, 0, 0);
         self.shown = Shown::Play;
         true
+    }
+    /// [designed: T253] The key that leaves the result screen was given: the window goes on when the week has.
+    pub fn leaving(&mut self) {
+        self.leaving = true;
     }
     /// The screen as it stands, by the player's own `1-0.EXE`.
     pub fn page(&self, exe: &Exe, speed: u8) -> Option<Page> {
