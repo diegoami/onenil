@@ -215,7 +215,8 @@ fn push_log(
     let position = world.u8(Region::Players8, p8(pid, 7));
     let w0 = world.u16(Region::Players15, p15(pid, 0));
     let w2 = world.u16(Region::Players15, p15(pid, 2));
-    let season = world.u16(Region::State, 1);
+    // the season is the byte +1 of the game record, stored as a word (`6424-643A`); the byte after it is not the season's
+    let season = u16::from(world.u8(Region::State, 1));
     let week = world.u8(Region::State, 0);
     let e = base + ENTRY;
     world.set_u8(Region::Dce2, e, class);
@@ -443,6 +444,8 @@ pub fn diff(input: &str) -> Option<String> {
             w.set_u16(Region::Players15, p15(pid, 0), v[6] as u16);
             w.set_u16(Region::Players15, p15(pid, 2), v[7] as u16);
             w.set_u16(Region::State, 1, v[8] as u16);
+            // another field's byte, which the entry must not take
+            w.set_u8(Region::State, 2, 7);
             w.set_u8(Region::State, 0, v[9] as u8);
             push_log(&mut w, 1, pid, v[2] as usize, v[3] as usize, v[10] as i32);
             let log = w.region(Region::Dce2);
@@ -476,5 +479,22 @@ pub fn diff_tables() -> Tables {
         adjustment,
         age_limit: [27, 30],
         steps: [7, -7, 700, -700, 7000, -7000, 70_000, -70_000],
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_logs_season_is_one_byte_of_the_game_record() {
+        let mut w = crate::week::blank_world();
+        w.set_u8(Region::HumanClubs, 0, 1);
+        w.set_u8(Region::State, 0, 9);
+        w.set_u8(Region::State, 1, 2);
+        w.set_u8(Region::State, 2, 7);
+        push_log(&mut w, 1, 5, 1, 1, 100);
+        let log = w.region(Region::Dce2);
+        assert_eq!(&log[ENTRY + 0xF..2 * ENTRY], &[2, 0, 9]);
     }
 }
