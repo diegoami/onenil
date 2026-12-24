@@ -984,6 +984,26 @@ pub fn viewer_menu(exe: &Exe, world: &World, game: &str, cursor: usize) -> Optio
 /// menu row `cursor` (the original's, from 1): with a club the left panel and the middle box in `view` (`DS:0D90`: 1 the club,
 /// 2 its staff, 3 its team), without one the sacked notice. `game` is the game's name. `None` when the executable does not hold a screen or the
 /// league file is cut short.
+/// [designed:T260] The Game configuration box over whatever `page` holds (`0006:10BF`; F229, F682): `cursor` is the row
+/// from 1, Continue the sixth. The rows' lines are the bytes `DS:0022 ...` and each mark is `DS:A2EA` at the setting.
+pub fn configuration(page: &mut Page, exe: &Exe, world: &World, cursor: usize) -> Option<()> {
+    page.stored(exe, 0x145E)?;
+    page.stored(exe, 0x49E8)?;
+    page.paint(usize::from(exe.ds(0x21 + cursor, 1)?[0]), 58, 20, 0x70);
+    for row in 1..=6 {
+        // [confirmed: `0006:1138`] Continue is marked as a setting of 1; the byte is taken as signed (`108F`)
+        let value = if row == 6 {
+            1
+        } else {
+            world.save_bytes()[Region::State.offset() + 0xF1 + row]
+        };
+        let at = 0xA2EAusize.wrapping_add_signed(isize::from(value as i8));
+        let line = usize::from(exe.ds(0x21 + row, 1)?[0]);
+        page.print(line, 79, &exe.ds(at, 1)?, 0x0E);
+    }
+    Some(())
+}
+
 pub fn main_menu(exe: &Exe, world: &World, game: &str, cursor: usize, view: u8) -> Option<Page> {
     let image = world.save_bytes();
     let state = &image[Region::State.offset()..];

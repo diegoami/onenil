@@ -505,6 +505,37 @@ impl Controller {
         self.statistics = crate::statistics::Statistics::for_campaign(&self.editor.campaign);
         self.screen = Screen::Statistics;
     }
+    /// [designed:T260] A loaded world with the player's executable has the original's configuration box.
+    pub fn original_configuration(&self) -> bool {
+        self.original.is_some() && self.editor.campaign.world().is_some()
+    }
+    /// [confirmed: F229, F682] The box's keys over its six rows, round the ends: Return turns the row's setting over and
+    /// on Continue leaves. `configuration_menu` is the row from 0 and stays between visits (`DS:0020`).
+    fn configuration_key(&mut self, key: Key) {
+        match key {
+            Key::Down | Key::Right => self.configuration_menu = (self.configuration_menu + 1) % 6,
+            Key::Up | Key::Left => self.configuration_menu = (self.configuration_menu + 5) % 6,
+            Key::Home | Key::PageUp => self.configuration_menu = 0,
+            Key::End | Key::PageDown => self.configuration_menu = 5,
+            Key::Enter if self.configuration_menu == 5 => self.screen = Screen::Main,
+            Key::Enter => {
+                let Some(world) = self.editor.campaign.world() else {
+                    return;
+                };
+                match crate::week::with_setting_turned(world, self.configuration_menu + 1)
+                    .and_then(onenil_campaign::Campaign::from_world)
+                {
+                    Ok(campaign) => self.editor.campaign = campaign,
+                    Err(e) => self.message = e,
+                }
+                if let Some(world) = self.editor.campaign.world() {
+                    self.watch_match = crate::week::watch_match_on(world);
+                }
+            }
+            Key::Escape => self.screen = Screen::Main,
+            _ => {}
+        }
+    }
     fn unsupported(&mut self) {
         self.message = "This action is outside the desktop feasibility slice.".into();
     }
@@ -1442,7 +1473,10 @@ impl Controller {
                 // [confirmed:T49 W031] Game configuration opens the settings
                 // panel; only the Watch match switch changes in this build.
                 Key::Enter if self.menu == 15 => {
-                    self.configuration_menu = 0;
+                    // [designed:T260] the original's box keeps its row between visits
+                    if !self.original_configuration() {
+                        self.configuration_menu = 0;
+                    }
                     self.screen = Screen::Configuration;
                 }
                 // [confirmed:T102] The played league shows the round's results
@@ -1677,6 +1711,7 @@ impl Controller {
                 }
                 _ => {}
             },
+            Screen::Configuration if self.original_configuration() => self.configuration_key(key),
             Screen::Configuration => match key {
                 Key::Up => self.configuration_menu = self.configuration_menu.saturating_sub(1),
                 Key::Down => self.configuration_menu = (self.configuration_menu + 1).min(5),

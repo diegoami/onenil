@@ -1499,6 +1499,29 @@ impl Renderer {
         }
         true
     }
+    /// [designed:T260] The configuration box over the main menu, its own row marked there.
+    fn original_configuration(&mut self, c: &Controller) -> bool {
+        if c.screen != Screen::Configuration {
+            return false;
+        }
+        let (Some(world), Some(exe)) = (c.editor.campaign.world(), c.original.as_ref()) else {
+            return false;
+        };
+        let Some(mut page) =
+            crate::original_screen::main_menu(&exe.exe, world, &c.game_name, 17, c.club_view)
+        else {
+            return false;
+        };
+        let row = c.configuration_menu + 1;
+        if crate::original_screen::configuration(&mut page, &exe.exe, world, row).is_none() {
+            return false;
+        }
+        self.page(&page, &exe.colours);
+        if !c.message.is_empty() {
+            self.text(0, 24, &c.message, exe.colours[14], exe.colours[0], 80);
+        }
+        true
+    }
     fn page(&mut self, page: &crate::original_screen::Page, colours: &[u32; 16]) {
         for (i, &(code, attribute)) in page.0.iter().enumerate() {
             self.cell(
@@ -1725,6 +1748,7 @@ impl Renderer {
             || self.original_news(c)
             || self.original_results(c)
             || self.original_main(c)
+            || self.original_configuration(c)
         {
             return;
         }

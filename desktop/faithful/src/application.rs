@@ -29,7 +29,10 @@ pub struct Application {
     /// [designed:T202] The questions of that week and the way back for their replies.
     desk: Option<crate::asking::Desk>,
     /// [designed:T253] The week's match as it is played, and the world it was played from (for its board's words).
-    live: Option<(std::sync::Arc<crate::watched::Feed>, onenil_campaign::world::World)>,
+    live: Option<(
+        std::sync::Arc<crate::watched::Feed>,
+        onenil_campaign::world::World,
+    )>,
 }
 type PlayedWeek = Result<
     (
@@ -252,7 +255,11 @@ impl Application {
             .carried
             .as_ref()
             .filter(|machine| crate::week::still_current(machine, world))
-            .cloned();
+            .cloned()
+            .map(|mut machine| {
+                crate::week::take_settings(&mut machine, world);
+                machine
+            });
         let machine = match carried {
             Some(machine) => Ok(machine),
             None => onenil_season::machine::Machine::load(
@@ -295,7 +302,8 @@ impl Application {
             return;
         };
         let (role, place) = self.controller.staff_at;
-        match machine.map(|machine| crate::staff_screen::StaffScreen::open(machine, exe, role, place))
+        match machine
+            .map(|machine| crate::staff_screen::StaffScreen::open(machine, exe, role, place))
         {
             Ok(Some(staff)) => {
                 self.controller.staff_screen = Some(Box::new(staff));

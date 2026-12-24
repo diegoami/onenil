@@ -135,7 +135,9 @@ pub fn league_display(campaign: &Campaign) -> Result<(Value, [String; 2]), Strin
 /// naming sources ([T122]), without the prepared-fixture dependency (the
 /// prepared fixture may be consumed by full time). An unwitnessed identity
 /// stays unnamed and records by its id; fabricated names would be dishonest.
-pub fn league_player_names(campaign: &Campaign) -> Result<std::collections::BTreeMap<u16, String>, String> {
+pub fn league_player_names(
+    campaign: &Campaign,
+) -> Result<std::collections::BTreeMap<u16, String>, String> {
     let metadata = league_metadata()?;
     let mut names = std::collections::BTreeMap::new();
     for player in &campaign.players {
