@@ -1,6 +1,6 @@
 //! [designed] Arithmetic/ABI support for compiled native Rust procedures.
 //! No opcode decoding,original executable or instruction stream exists here.
-use super::native::{Observer, Seen};
+use super::native::{Keys, Observer, Seen};
 use crate::{Draw, Engine};
 use std::cell::Cell;
 #[derive(Clone, Copy, Debug, serde::Serialize, PartialEq, Eq)]
@@ -53,6 +53,10 @@ pub(super) struct Cpu {
     pub last_return: Option<(u16, u16)>,
     /// [designed: T249] See `native::run_observed`.
     pub observer: Option<Observer>,
+    /// [designed: T252] See `native::Keys`.
+    pub keys: Option<Keys>,
+    /// [designed: T252] The team screen was opened from a key point and reads its keys from `keys`.
+    pub in_screen: bool,
     /// The slot whose turn is running, and the officials as last told: the observer's own, read by nothing else.
     turn: Option<u8>,
     officials: Option<([[u8; 7]; 3], [u8; 7])>,
@@ -101,6 +105,8 @@ impl Cpu {
             watch_clocks: None,
             last_return: None,
             observer: None,
+            keys: None,
+            in_screen: false,
             turn: None,
             officials: None,
             stack: vec![0; 65540],
@@ -530,6 +536,15 @@ impl Cpu {
                     ball,
                 });
             }
+        } else if (cs, ip) == (0x1998, 0x02DF) {
+            // [confirmed: F638 §2] the score is drawn again, at a goal and where one is taken back: `DS:D0C4`, `D0C5`
+            let score = [self.record::<1>(0xD0C4)?[0], self.record::<1>(0xD0C5)?[0]];
+            self.see(Seen::Mark(serde_json::json!({
+                "site": "1998:02DF",
+                "kind": "score",
+                "tick": self.watch_tick,
+                "score": score,
+            })));
         } else if cs == 0x1998 && matches!(ip, 0x087B | 0x09A3 | 0x093F) {
             let officials = [
                 self.record(0xCF2E)?,

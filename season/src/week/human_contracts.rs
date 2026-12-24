@@ -216,9 +216,23 @@ pub fn renegotiate(
     }
     let human_club = usize::from(world.u8(Region::HumanClubs, m - 1));
     let own = usize::from(world.u8(Region::Players8, p8(pid, 0))) == human_club;
-    let offer = new_offer(world, rng, t, pid, own);
+    // [confirmed: F582 item 1, `0AB9:C0C6`] a player below 18 is refused before the screen draws anything
+    if world.u8(Region::Players8, p8(pid, 1)) < 18 {
+        return Ok(false);
+    }
+    let mut offer = new_offer(world, rng, t, pid, own);
     for _ in 0..offer.rounds {
-        let Some(answer) = ask(&offer) else {
+        // [designed: T202] the player at the screen when the week is played; else the caller's answer
+        let question = crate::ask::Question::Contract {
+            player: pid as u16,
+            offer: offer.clone(),
+        };
+        let answer = match crate::ask::asked(&question, world) {
+            Some(crate::ask::Reply::Contract(answer)) => Some(answer),
+            Some(_) => None,
+            None => ask(&offer),
+        };
+        let Some(answer) = answer else {
             return Ok(false);
         };
         match judge(world, t, m, pid, &answer, own, extra) {
@@ -228,7 +242,8 @@ pub fn renegotiate(
             }
             // [confirmed: F207 item 4, BF06-BF0D] a refusal by the club's own gate uses the rounds all at once
             Some(Refusal::OwnClub) => return Ok(false),
-            Some(_) => {}
+            // [confirmed: F582 item 4] the next round starts with the terms as left
+            Some(_) => offer = answer,
         }
     }
     Ok(false)
@@ -308,10 +323,10 @@ fn squad_pass_listed(
     pass_words(world, rng, t, m, ids, words, ask, list, best)
 }
 
-/// [confirmed: F479 item 5, F326 item 4, `06E8:3B6B` and `01EF:0141`-`0172`] [designed: owner O13] the wage screen of a
-/// player under 18 whose contract ran out: the demand draws `random(6)` twice (`49D7`, before any key); the headless week
-/// leaves it with Esc, so `67BD` releases him: both records and his word in the walked list are zeroed and the count of the
-/// manager's club falls by one.
+/// [confirmed: F479 item 5, F326 item 4, `06E8:3B6B` and `01EF:0141`-`0172`] the wage screen of a player under 18 whose
+/// contract ran out: the demand draws `random(6)` twice (`49D7`, before any key). Signed at a code of at least the demand,
+/// his byte `+0xD` is 1 and the code is written to `+9`. Left (the headless week's Esc, O13), `67BD` releases him: both
+/// records and his word in the walked list are zeroed and the count of the manager's club falls by one.
 fn leave_young(
     world: &mut GuestWorld,
     rng: &mut GameRng,
@@ -319,8 +334,27 @@ fn leave_young(
     pid: usize,
     word: (Region, usize),
 ) {
-    rng.draw(world.image_mut(), 6, "1B55:49F4");
-    rng.draw(world.image_mut(), 6, "1B55:49FC");
+    let code = world.u8(Region::Players8, p8(pid, 4));
+    let up = i32::from(rng.draw(world.image_mut(), 6, "1B55:49F4"));
+    let down = i32::from(rng.draw(world.image_mut(), 6, "1B55:49FC"));
+    let demanded = (i32::from(code) + up - down).clamp(4, 255) as u8;
+    let question = crate::ask::Question::Trial {
+        player: pid as u16,
+        offered: code,
+        demanded,
+    };
+    // below the demand the screen says "Not enough" and stays: it is asked again
+    loop {
+        match crate::ask::reply(question.clone(), world) {
+            crate::ask::Reply::Wage(offered) if offered >= demanded => {
+                world.set_u8(Region::Players15, p15(pid, 0xD), 1);
+                world.set_u8(Region::Players15, p15(pid, 9), offered);
+                return;
+            }
+            crate::ask::Reply::Wage(_) => {}
+            _ => break,
+        }
+    }
     for k in 0..8 {
         world.set_u8(Region::Players8, p8(pid, k), 0);
     }
@@ -372,6 +406,13 @@ fn pass_words(
                 continue;
             }
             world.set_u8(Region::Players15, p15(pid, 0xC), counter - 1);
+            // [confirmed: F326 item 4] at ten weeks left the notice `3082`, and on yes the contract screen (headless N)
+            if counter - 1 == 10 {
+                let question = crate::ask::Question::TenWeeks { player: pid as u16 };
+                if crate::ask::yes_or_no(question, true, world) {
+                    renegotiate(world, rng, t, m, pid, 0, ask)?;
+                }
+            }
             if counter == 1 {
                 let age = world.u8(Region::Players8, p8(pid, 1));
                 if age < 18 {

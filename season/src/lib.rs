@@ -7,7 +7,9 @@ pub mod season_end;
 pub mod transfers;
 pub mod week;
 
-pub use watch::{watch, MatchEnd, MatchGoal, MatchPlayer, MatchSide, MatchStart, Moment};
+pub use watch::{
+    keys, watch, Key, KeyPoint, MatchEnd, MatchGoal, MatchPlayer, MatchSide, MatchStart, Moment,
+};
 
 pub use week::advance;
 
@@ -52,8 +54,161 @@ pub struct WeekReport {
     pub seasonal: Option<Vec<u8>>,
     /// The transfers, in the order the original draws them.
     pub news: Vec<TransferNews>,
-    /// [designed: T201] The cup whose draw this week made, for its screen; no port sets it yet.
-    pub cup_draw: Option<u8>,
+    /// [designed: T201] A cup week's screens (`01EF:4ACD`): the game as it stood when the week handler drew them, before
+    /// the next round's draw (`4A8F`). Output only.
+    pub cup_draw: Option<CupScreens>,
+}
+
+/// [confirmed: F475 item 4] the week's cup screens: the week played, its class (`DS:A26A`: 3 the League Cup, 4 the FA Cup,
+/// 5 the European cups) and the game as `4ACD` saw it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CupScreens {
+    pub week: u8,
+    pub class: u8,
+    pub save: Vec<u8>,
+}
+
+/// [designed: T202, "the week asks"] The questions the week puts to the human, and who answers them. With no one asked
+/// (a headless week) every question takes the owner's declared answer (O11-O13: N), so a week runs as before, draw for
+/// draw. With an answerer the week stops at the question, hands it the game as it stands there, and goes on with the key.
+pub mod ask {
+    use crate::week::human_contracts::{Answer, Offer};
+    use onenil_campaign::guest::GuestWorld;
+    use std::cell::RefCell;
+    use std::sync::{Arc, Mutex};
+
+    /// A question of the week, at the routine that shows it.
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub enum Question {
+        /// `01EF:4E5D` in week 58 (F240, F645): save the full seasonal information?
+        SaveSeason,
+        /// `06E8:36EA` (F648): a computer club offers `amount` for a human club's player. Without a `contract` he is sold
+        /// whatever the key.
+        Offer {
+            player: u16,
+            buyer: u8,
+            amount: i32,
+            contract: bool,
+        },
+        /// `01EF:3A21` (F625): another club wants the manager `manager` (1 or 2).
+        Job { manager: u8, club: u8 },
+        /// `06E8:3082` in the weekly pass (F326): a contract has ten weeks left; yes opens the contract screen.
+        TenWeeks { player: u16 },
+        /// `06E8:3B6B` (F479, F648): the contract of a player of 17 or less has run out; he is signed at a wage code of at
+        /// least `demanded`, or he leaves.
+        Trial {
+            player: u16,
+            offered: u8,
+            demanded: u8,
+        },
+        /// `06E8:30CB` at the season's end (F551): a youth is one no longer; yes opens the contract screen, no releases him.
+        KeepYouth { player: u16 },
+        /// `0AB9:C0A3` (F207, F624): the contract screen, asked at each confirmation.
+        Contract { player: u16, offer: Offer },
+        /// `1B55:378A` (F322, F648): the squad of the manager `manager` is transfer-listed for debt. Only Esc closes it.
+        Debt { manager: u8 },
+        /// `06E8:2FB1` from `3123` (F171, F648): a human club's player will retire at the end of the year.
+        Retiring { player: u16 },
+        /// The same box for a player who has retired; his records are zeroed after it.
+        Retired { player: u16 },
+        /// `01EF:291E` (F280, F625): the manager `manager` leaves their club.
+        Dismissed { manager: u8 },
+        /// `01EF:36E5` (F649): the assistant of the human's club `from` has joined the club `to`.
+        AssistantLeaves { from: u8, to: u8 },
+        /// `1B55:7090` (F221): the manager of the month box.
+        MonthAward,
+    }
+
+    /// What the human answers.
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub enum Reply {
+        /// The key of a "(Y/N)" question or a box.
+        Key(u8),
+        /// The wage code a youth is signed at.
+        Wage(u8),
+        /// The contract screen's fields as confirmed.
+        Contract(Answer),
+        /// The screen is left with nothing done.
+        Leave,
+    }
+
+    /// Escape: it closes every box that asks nothing.
+    pub const ESC: u8 = 0x1B;
+
+    /// The key that answers no.
+    pub const NO: u8 = b'n';
+
+    impl Question {
+        /// [designed: owner O11-O13] what a week nobody is asked about answers: N; Esc at a youth's wage; the contract
+        /// screen keeps its offer (Return).
+        pub fn headless(&self) -> Reply {
+            match self {
+                Question::Trial { .. } => Reply::Leave,
+                Question::Contract { offer, .. } => Reply::Contract(offer.clone()),
+                Question::Debt { .. }
+                | Question::Retiring { .. }
+                | Question::Retired { .. }
+                | Question::Dismissed { .. }
+                | Question::AssistantLeaves { .. }
+                | Question::MonthAward => Reply::Key(ESC),
+                _ => Reply::Key(NO),
+            }
+        }
+    }
+
+    type Answerer = Arc<Mutex<dyn FnMut(&Question, &GuestWorld) -> Reply + Send>>;
+
+    thread_local! {
+        static ASKED: RefCell<Option<Answerer>> = const { RefCell::new(None) };
+    }
+
+    struct Restore(Option<Answerer>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            ASKED.with(|a| *a.borrow_mut() = self.0.take());
+        }
+    }
+
+    /// Run `run` (a week's advance on this thread) asking `answerer` its questions; it may block, and the week waits.
+    pub fn with<R>(
+        answerer: impl FnMut(&Question, &GuestWorld) -> Reply + Send + 'static,
+        run: impl FnOnce() -> R,
+    ) -> R {
+        let answerer: Answerer = Arc::new(Mutex::new(answerer));
+        let _restore = Restore(ASKED.with(|a| a.borrow_mut().replace(answerer)));
+        run()
+    }
+
+    /// The answerer's reply to `question`; `None` when nobody is asked.
+    pub(crate) fn asked(question: &Question, world: &GuestWorld) -> Option<Reply> {
+        let answerer = ASKED.with(|a| a.borrow().clone())?;
+        let reply = answerer.lock().ok().map(|mut a| a(question, world));
+        reply
+    }
+
+    /// A box that asks nothing: the week waits until the answerer returns, whatever it returns.
+    pub(crate) fn notice(question: Question, world: &GuestWorld) {
+        asked(&question, world);
+    }
+
+    /// The reply to `question`: the answerer's, or the headless week's.
+    pub(crate) fn reply(question: Question, world: &GuestWorld) -> Reply {
+        asked(&question, world).unwrap_or_else(|| question.headless())
+    }
+
+    /// A "(Y/N)" question: `Y` and `N` answer it, Escape too where `escape` (not at the job offer, F625); any other key
+    /// is ignored and the question stays (F625, F648), so it is asked again. A reply that is no key is no.
+    pub(crate) fn yes_or_no(question: Question, escape: bool, world: &GuestWorld) -> bool {
+        loop {
+            match reply(question.clone(), world) {
+                Reply::Key(b'n' | b'N') => return false,
+                Reply::Key(ESC) if escape => return false,
+                Reply::Key(b'y' | b'Y') => return true,
+                Reply::Key(_) => {}
+                _ => return false,
+            }
+        }
+    }
 }
 
 /// [designed: T249] The shown matches of a week as they run. The observer is called in the week's own order and
@@ -65,7 +220,7 @@ pub mod watch {
     use std::cell::RefCell;
     use std::sync::{Arc, Mutex};
 
-    pub use onenil_engine::watched_compiled::native::{Observer, Seen};
+    pub use onenil_engine::watched_compiled::native::{At, Key, Keys, Observer, Poll, Seen};
 
     /// A player of a side at kick-off.
     #[derive(Debug, Clone, PartialEq, Eq)]
@@ -105,8 +260,10 @@ pub mod watch {
 
     #[derive(Debug, Clone, PartialEq, Eq)]
     pub struct MatchEnd {
-        /// `DS:D0C4`, `D0C5`.
+        /// The score cells at the end, `DS:D0C4`, `D0C5`: after a shoot-out they hold its tally.
         pub score: [u8; 2],
+        /// The match's score, extra time's goals included and a shoot-out's not (`DS:D087`, `D086`).
+        pub match_score: [u8; 2],
         /// Side 0's list, then side 1's (at most eleven each, as the original keeps them).
         pub goals: Vec<MatchGoal>,
     }
@@ -144,6 +301,86 @@ pub mod watch {
         let sink: Sink = Arc::new(Mutex::new(observer));
         let _restore = Restore(WATCH.with(|w| w.borrow_mut().replace(Watch { sink, open: false })));
         run()
+    }
+
+    /// [designed: T252] A key point of a shown match.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub struct KeyPoint {
+        /// The poll's number in this match, from 1, across its halves (archaeology's `{"poll": n}`).
+        pub n: usize,
+        pub poll: Poll,
+    }
+
+    type Source = Arc<Mutex<dyn FnMut(KeyPoint) -> Option<Key> + Send>>;
+
+    thread_local! {
+        static KEYS: RefCell<Option<(Source, Arc<Mutex<usize>>)>> = const { RefCell::new(None) };
+        /// The key given at half time: the team screen's first wait takes it.
+        static OPENING: RefCell<Option<Key>> = const { RefCell::new(None) };
+    }
+
+    struct RestoreKeys(Option<(Source, Arc<Mutex<usize>>)>);
+    impl Drop for RestoreKeys {
+        fn drop(&mut self) {
+            KEYS.with(|k| *k.borrow_mut() = self.0.take());
+        }
+    }
+
+    /// [designed: T252] Run `run` (a week's advance on this thread) asking `source` for the human's key at every key
+    /// point of its shown matches. It may block: the match waits for it. With no key the week is the week without it.
+    pub fn keys<R>(
+        source: impl FnMut(KeyPoint) -> Option<Key> + Send + 'static,
+        run: impl FnOnce() -> R,
+    ) -> R {
+        let source: Source = Arc::new(Mutex::new(source));
+        let count = Arc::new(Mutex::new(0));
+        let _restore = RestoreKeys(KEYS.with(|k| k.borrow_mut().replace((source, count))));
+        run()
+    }
+
+    /// Whether the human opens the team screen at this half time: the source is asked with [`At::Interval`], and the key
+    /// it gives is the screen's first.
+    pub(crate) fn opens_at_half_time(ds: &[u8]) -> bool {
+        let Some(keys) = engine_keys() else {
+            return false;
+        };
+        let poll = Poll {
+            tick: 0,
+            remaining: u16::from_le_bytes([ds[0xD0AE], ds[0xD0AF]]),
+            score: [ds[0xD0C4], ds[0xD0C5]],
+            at: At::Interval,
+        };
+        let key = keys.lock().ok().and_then(|mut f| f(poll));
+        OPENING.with(|k| *k.borrow_mut() = key);
+        key.is_some()
+    }
+
+    /// A match starts: its polls are counted from 1.
+    pub(crate) fn kick_off() {
+        KEYS.with(|k| {
+            if let Some((_, count)) = k.borrow().as_ref() {
+                if let Ok(mut n) = count.lock() {
+                    *n = 0;
+                }
+            }
+        });
+    }
+
+    /// The engine's key source for a generated routine, when the week has one. Only the polls in play are counted.
+    pub(crate) fn engine_keys() -> Option<Keys> {
+        let (source, count) = KEYS.with(|k| k.borrow().clone())?;
+        Some(Arc::new(Mutex::new(move |poll: Poll| {
+            if poll.at == At::Screen {
+                if let Some(key) = OPENING.with(|k| k.borrow_mut().take()) {
+                    return Some(key);
+                }
+            }
+            let mut n = count.lock().ok()?;
+            *n += usize::from(poll.at == At::Play);
+            let point = KeyPoint { n: *n, poll };
+            drop(n);
+            source.lock().ok().and_then(|mut f| f(point))
+        })))
     }
 
     fn sink() -> Option<Sink> {
@@ -222,6 +459,16 @@ pub mod watch {
         tell(&s, Moment::Start(Box::new(start)));
     }
 
+    /// The statistics screen of the season's own code (`1998:045C` at `7E2A` and `E459`).
+    pub(crate) fn statistics(ds: &[u8]) {
+        if let Some(s) = sink() {
+            tell(
+                &s,
+                Moment::Seen(onenil_engine::watched_compiled::native::statistics_seen(ds)),
+            );
+        }
+    }
+
     /// The end of the match [`start`] told of, if any.
     pub(crate) fn end(ds: &[u8]) {
         let open = WATCH.with(|w| {
@@ -232,6 +479,7 @@ pub mod watch {
         let (true, Some(s)) = (open, sink()) else {
             return;
         };
+        statistics(ds);
         let mut goals = Vec::new();
         for side in 0..2u8 {
             for n in 1..=usize::from(ds[0xD128 + usize::from(side)]).min(11) {
@@ -248,6 +496,7 @@ pub mod watch {
             &s,
             Moment::End(MatchEnd {
                 score: [ds[0xD0C4], ds[0xD0C5]],
+                match_score: [ds[0xD087], ds[0xD086]],
                 goals,
             }),
         );
@@ -274,6 +523,7 @@ pub mod watch {
             ds[0xD6E6] = 2;
             ds[0xD0C8..0xD0CC].copy_from_slice(&[10, 11, 12, 13]);
             ds[0xD0C5] = 1;
+            ds[0xD087] = 3;
             ds[0xD129] = 1;
             set(&mut ds, 0xD0E3 + 0x21 + 3, 8);
             ds[0xD0E3 + 0x21 + 5] = 0x80 | 44;
@@ -289,7 +539,8 @@ pub mod watch {
                 },
             );
             let seen = seen.lock().unwrap();
-            let [Moment::Start(start), Moment::End(end)] = &seen[..] else {
+            let [Moment::Start(start), Moment::Seen(Seen::Mark(_)), Moment::End(end)] = &seen[..]
+            else {
                 panic!("{seen:?}");
             };
             let [first, second] = &start.sides;
@@ -301,7 +552,7 @@ pub mod watch {
                 Some((7, 'J'))
             );
             assert_eq!(first.squad[1], None);
-            assert_eq!(end.score, [0, 1]);
+            assert_eq!((end.score, end.match_score), ([0, 1], [3, 0]));
             assert_eq!(
                 end.goals,
                 [MatchGoal {

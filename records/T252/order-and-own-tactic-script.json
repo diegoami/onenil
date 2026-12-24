@@ -1,0 +1,22 @@
+[
+{"at": {"screen": "team", "n": 1}, "key": "space"},
+{"at": {"screen": "team", "n": 2}, "key": "Down"},
+{"at": {"screen": "team", "n": 3}, "key": "t"},
+{"at": {"screen": "team", "n": 4}, "key": "Home"},
+{"at": {"screen": "team", "n": 5}, "key": "Return"},
+{"at": {"screen": "team", "n": 6}, "key": "Esc"},
+{"at": {"screen": "team", "n": 7}, "key": "Esc"},
+{"at": {"screen": "team", "n": 8}, "key": "Return"},
+{"at": {"screen": "order", "n": 1}, "key": "Down"},
+{"at": {"screen": "order", "n": 2}, "key": "Return"},
+{"at": {"screen": "order", "n": 3}, "key": "Up"},
+{"at": {"screen": "order", "n": 4}, "key": "Return"},
+{"at": {"screen": "order", "n": 5}, "key": "Return"},
+{"at": {"screen": "order", "n": 6}, "key": "Return"},
+{"at": {"screen": "order", "n": 7}, "key": "Return"},
+{"at": {"screen": "order", "n": 8}, "key": "Return"},
+{"at": {"screen": "order", "n": 9}, "key": "Return"},
+{"at": {"screen": "order", "n": 10}, "key": "Return"},
+{"at": {"screen": "order", "n": 11}, "key": "Return"},
+{"at": {"screen": "order", "n": 12}, "key": "Return"}
+]
