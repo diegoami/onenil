@@ -252,7 +252,22 @@ impl Application {
                 world.save_bytes().to_vec(),
             ),
         };
-        match machine.and_then(|machine| crate::squad_screen::SquadScreen::open(machine, exe)) {
+        let c = &self.controller;
+        let tactics = c.tactics_requested;
+        let (row, menu, game) = (
+            c.tactics_row,
+            if c.menu == 0 { 1 } else { c.menu + 2 },
+            c.game_name.clone(),
+        );
+        self.controller.tactics_requested = false;
+        match machine.and_then(|machine| {
+            use crate::squad_screen::SquadScreen;
+            if tactics {
+                Ok(SquadScreen::tactics(machine, exe, row, menu, &game))
+            } else {
+                SquadScreen::open(machine, exe)
+            }
+        }) {
             Ok(squad) => {
                 self.controller.squad_screen = Some(Box::new(squad));
                 self.controller.screen = Screen::Squad;
@@ -273,6 +288,11 @@ impl Application {
         let Some(world) = self.controller.editor.campaign.world() else {
             return;
         };
+        if squad.mode == crate::squad_screen::Mode::Tactics {
+            // [confirmed: F639 §4] the row is kept and the middle view is the team
+            self.controller.tactics_row = squad.cursor;
+            self.controller.club_view = 3;
+        }
         let played = onenil_campaign::world::World::new(
             squad.machine.world.to_save_bytes(),
             world.league.clone(),

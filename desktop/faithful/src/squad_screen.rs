@@ -5,10 +5,12 @@
 //! The screen works on the machine carried from the last week, so what a week leaves outside the save stays with it.
 use crate::asking::{self, Dialog};
 use crate::controller::Key;
+use crate::original_screen;
 use crate::original_screen::Page;
 use onenil_campaign::{
     exe::Exe,
     guest::{GuestWorld, Region},
+    world::World,
 };
 use onenil_season::{
     ask::{Question, Reply},
@@ -51,6 +53,8 @@ pub enum Mode {
     PayOff(usize),
     /// A notice waits for any key.
     Notice,
+    /// [confirmed: F639] the team's tactics, from the main menu; the cursor is the row, 1 to 8.
+    Tactics,
 }
 
 /// [confirmed: F207, F582] the contract screen of one player: the game as it was when the screen opened and the offers
@@ -73,6 +77,8 @@ pub struct SquadScreen {
     /// The words of the row 25, when the screen asks or says something.
     pub message: String,
     pub contract: Option<Box<Contracting>>,
+    /// The main menu behind the tactics: its row and the game's name.
+    behind: (usize, String),
     /// Changes made, so that the window draws them.
     pub revision: u32,
 }
@@ -88,8 +94,23 @@ impl SquadScreen {
             mode: Mode::List,
             message: String::new(),
             contract: None,
+            behind: (0, String::new()),
             revision: 0,
         })
+    }
+
+    /// [confirmed: F639, F230] `T` at the main menu: the tactics, opening on the row left last. Nothing is sorted.
+    pub fn tactics(machine: Machine, exe: Arc<Exe>, row: usize, menu: usize, game: &str) -> Self {
+        Self {
+            machine,
+            exe,
+            cursor: row.clamp(1, 8),
+            mode: Mode::Tactics,
+            message: String::new(),
+            contract: None,
+            behind: (menu, game.to_owned()),
+            revision: 0,
+        }
     }
 
     fn club(&self) -> u8 {
@@ -137,6 +158,18 @@ impl SquadScreen {
     pub fn key(&mut self, key: Key) -> Result<bool, String> {
         self.revision += 1;
         match self.mode {
+            // [confirmed: F639 §2] the eight rows wrap; Return flips the row's bit of the club's byte
+            Mode::Tactics => match key {
+                Key::Up | Key::Left => self.cursor = (self.cursor + 6) % 8 + 1,
+                Key::Down | Key::Right => self.cursor = self.cursor % 8 + 1,
+                Key::Home | Key::PageUp => self.cursor = 1,
+                Key::End | Key::PageDown => self.cursor = 8,
+                Key::Enter => {
+                    player::team_tactic(&mut self.machine.world, self.cursor as u8);
+                }
+                Key::Escape => return Ok(true),
+                _ => {}
+            },
             Mode::Notice => self.back(),
             Mode::Contract => self.contract_key(key)?,
             // [confirmed: F624 §1] any key closes the message; then the terms again, or the end screen
@@ -385,7 +418,7 @@ impl SquadScreen {
         page.stored(exe, 0x14A0)?;
         let name = self.name(contract.row);
         let name: Vec<u8> = name.chars().map(|c| c as u8).take(18).collect();
-        page.print(4, 62, &name, 3);
+        page.print(4, 61, &name, 3);
         let (offer, field) = contract.dialog.contract()?;
         let row = [6, 9, 12, 15, 18][usize::from(field - 1).min(4)];
         page.print(row, 57, &[0x10], 14);
@@ -399,8 +432,8 @@ impl SquadScreen {
             page.paint(13, column, width, 0x70);
         }
         let lit = |k: u8| if field == k { 14 } else { 5 };
-        page.print(10, 60, offer.offered.to_string().as_bytes(), lit(2));
-        page.print(16, 60, offer.fee.to_string().as_bytes(), lit(4));
+        page.print(10, 59, offer.offered.to_string().as_bytes(), lit(2));
+        page.print(16, 59, offer.fee.to_string().as_bytes(), lit(4));
         match self.mode {
             Mode::End { agreed } => {
                 page.stored(exe, if agreed { 0x16C0 } else { 0x1660 })?;
@@ -437,6 +470,9 @@ impl SquadScreen {
 
     /// The screen: the list's frame and rows from the executable; `None` when it does not hold them.
     pub fn page(&self) -> Option<Page> {
+        if self.mode == Mode::Tactics {
+            return self.tactics_page();
+        }
         let mut page = Page::default();
         list_column(&mut page, &self.exe, &self.machine.world, self.club())?;
         page.stored(&self.exe, 0x22AC)?;
@@ -454,6 +490,23 @@ impl SquadScreen {
             page.print(25, 1, &[0xFE; 80], 3);
             page.print(25, at, &text, 3);
         }
+        Some(page)
+    }
+}
+
+impl SquadScreen {
+    /// [confirmed: F639 §1] the main menu with the team in the middle, the stored box over its column, the row lit.
+    fn tactics_page(&self) -> Option<Page> {
+        let world = World::new(
+            self.machine.world.to_save_bytes(),
+            self.machine.world.league().clone(),
+        )
+        .ok()?;
+        let (menu, game) = &self.behind;
+        let mut page = original_screen::main_menu(&self.exe, &world, game, *menu, 3)?;
+        page.stored(&self.exe, 0x176C)?;
+        page.stored(&self.exe, 0x145E)?;
+        page.paint(15 + self.cursor, 22, 33, 0x70);
         Some(page)
     }
 }

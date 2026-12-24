@@ -76,6 +76,8 @@ pub enum Key {
     Y,
     N,
     Exhibition,
+    /// [confirmed: F639] the tactics
+    T,
     /// [confirmed: F256] the letters of the cup screens (E is [`Key::Exhibition`]).
     L,
     F,
@@ -140,6 +142,9 @@ pub struct Controller {
     pub new_game: Option<Box<crate::new_game::NewGame>>,
     /// [designed:T202] The Players screen is asked for: the application makes it, over the week's machine.
     pub squad_requested: bool,
+    /// [designed:T202] the request is for the team's tactics, and the row they were left on (`DS:0BEE`)
+    pub tactics_requested: bool,
+    pub tactics_row: usize,
     pub squad_screen: Option<Box<crate::squad_screen::SquadScreen>>,
     pub load_requested: bool,
     /// [designed:T199] PLAY NEXT GAME asked in a world session; the application runs the native week.
@@ -233,6 +238,8 @@ impl Default for Controller {
             startup_new_requested: false,
             new_game: None,
             squad_requested: false,
+            tactics_requested: false,
+            tactics_row: 1,
             squad_screen: None,
             load_requested: false,
             play_week_requested: false,
@@ -1192,6 +1199,19 @@ impl Controller {
                 Key::Enter if self.editor.campaign.is_original_world() && self.menu == 0 => {
                     if !self.ask_season_end() {
                         self.play_week_requested = true;
+                    }
+                }
+                // [confirmed: F639 §3, F623] Team tactics, or `T`; without a club nothing is opened
+                Key::Enter | Key::T
+                    if self.editor.campaign.is_original_world()
+                        && self.original.is_some()
+                        && (self.menu == 2 || key == Key::T) =>
+                {
+                    if self.without_club() {
+                        self.say_no_club();
+                    } else {
+                        self.squad_requested = true;
+                        self.tactics_requested = true;
                     }
                 }
                 Key::Enter if self.editor.campaign.is_original_world() && self.menu == 13 => {

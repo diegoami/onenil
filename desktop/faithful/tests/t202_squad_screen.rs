@@ -4,6 +4,7 @@ use onenil_campaign::exe::Exe;
 use onenil_desktop::{
     application::Application,
     controller::{Key, Screen},
+    original_screen,
 };
 use sha2::{Digest, Sha256};
 
@@ -245,4 +246,73 @@ fn the_contract_screens_visits_give_the_originals_images() {
         std::fs::remove_dir_all(dir).unwrap();
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// [confirmed: F639, F230] the team's tactics from the main menu: a row's Return flips its bit of the club's byte `+0x39`
+/// in the world the week plays, Escape keeps the row for the next opening, and the screen is the menu with the box over it.
+#[test]
+fn the_tactics_flip_the_clubs_byte_and_keep_their_row() {
+    let Some((mut app, dir)) = shipped("tactics") else {
+        eprintln!("skipped: no originals");
+        return;
+    };
+    let before = app
+        .controller
+        .editor
+        .campaign
+        .world()
+        .unwrap()
+        .save_bytes()
+        .to_vec();
+    app.controller.menu = 2;
+    app.key(Key::Enter);
+    assert_eq!(app.controller.screen, Screen::Squad);
+    // up from the first row is the eighth, "zonal" or "man to man"
+    for key in [Key::Up, Key::Enter] {
+        app.key(key);
+    }
+    let page = app
+        .controller
+        .squad_screen
+        .as_ref()
+        .unwrap()
+        .page()
+        .unwrap();
+    let line: String = (22..55)
+        .map(|c| original_screen::character(page.at(23, c).0))
+        .collect();
+    assert!(
+        line.contains("zonal") || line.contains("man to man"),
+        "{line}"
+    );
+    assert_eq!(page.at(23, 22).1, 0x70);
+    app.key(Key::Escape);
+    assert_eq!(
+        (app.controller.screen, app.controller.club_view),
+        (Screen::Main, 3)
+    );
+    let after = app
+        .controller
+        .editor
+        .campaign
+        .world()
+        .unwrap()
+        .save_bytes()
+        .to_vec();
+    let changed: Vec<u8> = before
+        .iter()
+        .zip(&after)
+        .filter(|(a, b)| a != b)
+        .map(|(a, b)| a ^ b)
+        .collect();
+    assert_eq!(changed, [0x80]);
+    // `T` opens it again on the row it was left on, and a second Return puts the byte back
+    for key in [Key::T, Key::Enter, Key::Escape] {
+        app.key(key);
+    }
+    assert_eq!(
+        app.controller.editor.campaign.world().unwrap().save_bytes(),
+        before
+    );
+    std::fs::remove_dir_all(dir).unwrap();
 }
