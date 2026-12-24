@@ -2,6 +2,7 @@
 //! played back as views of the original's match screen. The week is already computed: nothing here reaches it, so speed,
 //! a skip or closing the window changes no draw.
 use crate::match_view::{Figure, Line, Style, View};
+use crate::original_screen::Page;
 use onenil_campaign::{exe::Exe, guest::Region, world::World};
 use onenil_season::watch::{MatchEnd, MatchStart, Moment, Seen};
 use onenil_season::week::generated::Entry;
@@ -20,6 +21,50 @@ pub struct Step {
     /// The pass of the match loop the step was told in, counted over the whole match, and the slot whose turn it ends.
     pub tick: usize,
     pub slot: Option<u8>,
+}
+
+/// [confirmed: F383, F635 §4] what a statistics screen of the match shows (`1998:045C`), as the machine held it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Statistics {
+    /// How many of the match's steps had been told: fewer than all of them at half time.
+    pub after: usize,
+    /// Per side, the nine numbers of its column (`DS:D0D2 + 10 k`).
+    pub numbers: [[u8; 9]; 2],
+    /// The two counts each bar splits (`DS:D1C0`, `D1C4`).
+    pub possession: [u16; 2],
+    pub territory: [u16; 2],
+    /// `DS:D142`, 0 for none.
+    pub man_of_match: u16,
+    /// Per side, the goal lines: the player and the minute byte (bit 7: a penalty or an own goal).
+    pub scorers: [Vec<(u16, u8)>; 2],
+    /// The goals as they stood (`DS:D0C4`, `D0C5`).
+    pub goals: [u8; 2],
+    /// `DS:D075`: the rest of the match was skipped, and the screen has no table.
+    pub skipped: bool,
+}
+
+impl Statistics {
+    fn told(mark: &Value, after: usize) -> Self {
+        let small = |v: &Value| number(v) as u8;
+        let pair = |v: &Value| [number(&v[0]) as u16, number(&v[1]) as u16];
+        Self {
+            after,
+            numbers: [0, 1].map(|k| std::array::from_fn(|j| small(&mark["numbers"][k][j]))),
+            possession: pair(&mark["possession"]),
+            territory: pair(&mark["territory"]),
+            man_of_match: number(&mark["man_of_match"]) as u16,
+            scorers: [0, 1].map(|k| {
+                mark["scorers"][k]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .map(|line| (number(&line[0]) as u16, small(&line[1])))
+                    .collect()
+            }),
+            goals: [0, 1].map(|k| small(&mark["live_goals"][k])),
+            skipped: mark["skipped"].as_bool().unwrap_or(false),
+        }
+    }
 }
 
 /// The cells of the 80 x 25 screen.
@@ -177,6 +222,8 @@ pub struct Match {
     pub end: Option<MatchEnd>,
     /// The step the penalty shoot-out begins at, when the match has one.
     pub shootout: Option<usize>,
+    /// The statistics screens of the match, in the order shown: half time's, then full time's.
+    pub statistics: Vec<Statistics>,
     /// The pitch before every `EVERY`th step.
     frames: Vec<Vec<u32>>,
     pitch: Pitch,
@@ -223,6 +270,7 @@ impl Match {
             end: None,
             shootout: None,
             frames: Vec::new(),
+            statistics: Vec::new(),
             pitch: Pitch::default(),
         }
     }
@@ -455,6 +503,19 @@ pub struct Playback {
     pub which: usize,
     pub at: usize,
     pub style: Style,
+    pub shown: Shown,
+    /// How many of the match's statistics screens have been passed.
+    passed: usize,
+}
+
+/// What of a watched match is on the screen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Shown {
+    Play,
+    /// The statistics screen of that number (`Match::statistics`), waiting for a key.
+    Statistics(usize),
+    /// [confirmed: F327, F635 §4, `E008`] the match over, the result row under the pitch, waiting for a key.
+    Result,
 }
 
 impl Playback {
@@ -465,28 +526,89 @@ impl Playback {
             which: 0,
             at: 0,
             style: Style::default(),
+            shown: Shown::Play,
+            passed: 0,
         })
     }
     fn last(&self) -> usize {
         self.matches[self.which].steps.len() - 1
     }
+    /// The match is played out: its last pass is on the screen.
     pub fn ended(&self) -> bool {
         self.at >= self.last()
     }
-    /// `steps` further on, stopping at the match's last pass.
-    pub fn forward(&mut self, steps: usize) {
-        self.at = self.at.saturating_add(steps).min(self.last());
+    /// The half time's screen still to come: its number and the step it follows.
+    fn interval(&self) -> Option<(usize, usize)> {
+        let of = &self.matches[self.which];
+        let screen = of.statistics.get(self.passed)?;
+        (screen.after < of.steps.len()).then(|| (self.passed, screen.after.saturating_sub(1)))
     }
-    /// The full time shown, then the next match; `false` when there is none.
+    /// The full time's screen, when the match told one.
+    fn full_time(&self) -> Option<usize> {
+        let of = &self.matches[self.which];
+        of.statistics
+            .iter()
+            .rposition(|screen| screen.after >= of.steps.len())
+    }
+    /// `steps` further on, stopping at half time's screen and at the result.
+    pub fn forward(&mut self, steps: usize) {
+        if self.shown != Shown::Play {
+            return;
+        }
+        let to = self.at.saturating_add(steps).min(self.last());
+        match self.interval() {
+            Some((number, at)) if to >= at => {
+                (self.at, self.shown) = (at, Shown::Statistics(number));
+            }
+            _ => {
+                self.at = to;
+                if self.ended() {
+                    self.shown = Shown::Result;
+                }
+            }
+        }
+    }
+    /// A key: from play to the result, from the result to the full time's statistics, from half time's statistics back
+    /// to play, and from the last screen of a match to the next; `false` when there is none.
     pub fn leave(&mut self) -> bool {
-        if !self.ended() {
-            self.at = self.last();
-            true
-        } else if self.which + 1 < self.matches.len() {
-            (self.which, self.at) = (self.which + 1, 0);
-            true
-        } else {
-            false
+        match self.shown {
+            Shown::Play => {
+                (self.at, self.shown) = (self.last(), Shown::Result);
+                return true;
+            }
+            Shown::Statistics(number) if Some(number) != self.full_time() => {
+                self.passed = number + 1;
+                self.shown = Shown::Play;
+                return true;
+            }
+            Shown::Result => {
+                if let Some(number) = self.full_time() {
+                    self.shown = Shown::Statistics(number);
+                    return true;
+                }
+            }
+            Shown::Statistics(_) => {}
+        }
+        if self.which + 1 >= self.matches.len() {
+            return false;
+        }
+        (self.which, self.at, self.passed) = (self.which + 1, 0, 0);
+        self.shown = Shown::Play;
+        true
+    }
+    /// The screen as it stands, by the player's own `1-0.EXE`.
+    pub fn page(&self, exe: &Exe, speed: u8) -> Option<Page> {
+        let view = self.view(speed);
+        match self.shown {
+            Shown::Play => crate::match_view::draw(exe, &view),
+            Shown::Result => crate::match_view::result(exe, &view),
+            Shown::Statistics(number) => {
+                let of = &self.matches[self.which];
+                let table = of.statistics.get(number)?;
+                // [confirmed: `0AB9:7D86`] the score kept at half time (`DS:D0C6`)
+                let half = of.statistics.first().filter(|s| s.after < of.steps.len());
+                crate::match_view::statistics(exe, &view, table, half.map(|s| s.goals), &of.start)
+            }
         }
     }
     pub fn view(&self, speed: u8) -> View {
@@ -547,6 +669,10 @@ impl Recorder {
                         secondary,
                         ..
                     } => current.say(code, side, player, secondary),
+                    Seen::Mark(mark) if mark["kind"] == "statistics" => {
+                        let after = current.steps.len();
+                        current.statistics.push(Statistics::told(&mark, after));
+                    }
                     Seen::Mark(_) => {}
                 }
             }
