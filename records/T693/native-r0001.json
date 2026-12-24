@@ -16,10 +16,10 @@
  },
  "runs": {
   "injury-keeper-on-bench": {
-   "declared_at_week_draw": 326,
+   "declared_at_week_draw": 444,
    "minute": 2,
    "after_routine": {
-    "week_draw": 327,
+    "week_draw": 445,
     "eleven": [
      2101,
      2102,
@@ -52,10 +52,10 @@
    "week_after_sha256": "e77ce1a5e6bf164fdaca5daf513079e89afbbe89ebaa2b3dadbfaa66e4053c8a"
   },
   "injury-no-keeper": {
-   "declared_at_week_draw": 326,
+   "declared_at_week_draw": 444,
    "minute": 2,
    "after_routine": {
-    "week_draw": 327,
+    "week_draw": 445,
     "eleven": [
      2112,
      2102,
@@ -88,10 +88,10 @@
    "week_after_sha256": "3033c2ce537081d498ecd69e6b2f623da962078b0205021d5fed561d4e375429"
   },
   "injury-keeper-on-bench-count-0": {
-   "declared_at_week_draw": 326,
+   "declared_at_week_draw": 444,
    "minute": 2,
    "after_routine": {
-    "week_draw": 327,
+    "week_draw": 445,
     "eleven": [
      2101,
      2102,
@@ -124,10 +124,10 @@
    "week_after_sha256": "8a841dc894555c1a28deff78e380a9eab60608a29bab6d861dec596bbd5cec27"
   },
   "injury-no-keeper-count-0": {
-   "declared_at_week_draw": 326,
+   "declared_at_week_draw": 444,
    "minute": 2,
    "after_routine": {
-    "week_draw": 327,
+    "week_draw": 445,
     "eleven": [
      2112,
      2102,
@@ -160,10 +160,10 @@
    "week_after_sha256": "3033c2ce537081d498ecd69e6b2f623da962078b0205021d5fed561d4e375429"
   },
   "injury-no-keeper-count-0-slot-spent": {
-   "declared_at_week_draw": 326,
+   "declared_at_week_draw": 444,
    "minute": 2,
    "after_routine": {
-    "week_draw": 327,
+    "week_draw": 445,
     "eleven": [
      2102,
      2103,
@@ -196,10 +196,10 @@
    "week_after_sha256": "6212f85950062b178cb23bcd4ad0a1ff18b0bb354ed75d7f7cbcfd2143de7489"
   },
   "sending-off-keeper-on-bench": {
-   "declared_at_week_draw": 326,
+   "declared_at_week_draw": 444,
    "minute": 2,
    "after_routine": {
-    "week_draw": 326,
+    "week_draw": 444,
     "eleven": [
      2101,
      2103,
@@ -232,10 +232,10 @@
    "week_after_sha256": "19e39014f52e663d9bae4c590472ad0a076e6d114d02f3a0981861e65ac01a6f"
   },
   "sending-off-no-keeper": {
-   "declared_at_week_draw": 326,
+   "declared_at_week_draw": 444,
    "minute": 2,
    "after_routine": {
-    "week_draw": 326,
+    "week_draw": 444,
     "eleven": [
      2112,
      2103,
@@ -268,10 +268,10 @@
    "week_after_sha256": "b376407bd47fc1168f65834374fdc3b7ecb8a469f6c8aa7439865d7385153fe7"
   },
   "sending-off-no-keeper-count-0": {
-   "declared_at_week_draw": 326,
+   "declared_at_week_draw": 444,
    "minute": 2,
    "after_routine": {
-    "week_draw": 326,
+    "week_draw": 444,
     "eleven": [
      2112,
      2103,
@@ -303,5 +303,6 @@
    "week_draws": 21510,
    "week_after_sha256": "b376407bd47fc1168f65834374fdc3b7ecb8a469f6c8aa7439865d7385153fe7"
   }
- }
+ },
+ "correction": "made after the comparison: the two week-draw fields counted from the first foul-routine call, not the one declared at; 118 added. Every other value is as first committed."
 }
