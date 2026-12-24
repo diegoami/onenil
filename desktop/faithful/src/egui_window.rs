@@ -28,7 +28,10 @@ impl eframe::App for Candidate {
                 }
             }
             if let egui::Event::Key {
-                key, pressed: true, ..
+                key,
+                pressed: true,
+                modifiers,
+                ..
             } = event
             {
                 let key = match key {
@@ -52,7 +55,11 @@ impl eframe::App for Candidate {
                     egui::Key::Y => Some(Key::Y),
                     egui::Key::N => Some(Key::N),
                     egui::Key::T => Some(Key::T),
+                    egui::Key::R if modifiers.shift => Some(Key::ShiftR),
                     egui::Key::R => Some(Key::R),
+                    egui::Key::H => Some(Key::H),
+                    egui::Key::S => Some(Key::S),
+                    egui::Key::P => Some(Key::P),
                     egui::Key::L => Some(Key::L),
                     egui::Key::F => Some(Key::F),
                     egui::Key::U => Some(Key::U),
@@ -70,6 +77,10 @@ impl eframe::App for Candidate {
                                 | Key::N
                                 | Key::T
                                 | Key::R
+                                | Key::ShiftR
+                                | Key::H
+                                | Key::S
+                                | Key::P
                                 | Key::L
                                 | Key::F
                                 | Key::U
