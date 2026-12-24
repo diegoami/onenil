@@ -1,0 +1,308 @@
+{
+ "what": "the computer's keeper goes out, Watch off; engine values given before the original's records were read",
+ "engine": "task/T252-sell-release 695832fc plus a temporary declaration hook (not committed)",
+ "start_image_sha256": "4c7e4a874af1ecf038b0d95e9f4a26ad598a40256926f9cbafe12d447adc9534",
+ "declaration": "runs/T693/observe.py (read only that file)",
+ "club": 106,
+ "side": 1,
+ "keeper": 2118,
+ "second_keeper": {
+  "place": 12,
+  "id": 2101
+ },
+ "control": {
+  "week_draws": 21510,
+  "week_after_sha256": "dc3bb6bd9d053209f4ed4b50d7ed34ac532db7579d55fbbf16a2e7f0825a7d98"
+ },
+ "runs": {
+  "injury-keeper-on-bench": {
+   "declared_at_week_draw": 444,
+   "minute": 2,
+   "after_routine": {
+    "week_draw": 445,
+    "eleven": [
+     2101,
+     2102,
+     2103,
+     2104,
+     2117,
+     2106,
+     2107,
+     2108,
+     2116,
+     2110,
+     2111
+    ],
+    "bench": [
+     2118,
+     2112,
+     2113,
+     2115,
+     2114,
+     2105,
+     2109,
+     0,
+     0
+    ],
+    "D6E0": 2,
+    "D6DE": 1,
+    "D6E2": 0
+   },
+   "week_draws": 21510,
+   "week_after_sha256": "e77ce1a5e6bf164fdaca5daf513079e89afbbe89ebaa2b3dadbfaa66e4053c8a"
+  },
+  "injury-no-keeper": {
+   "declared_at_week_draw": 444,
+   "minute": 2,
+   "after_routine": {
+    "week_draw": 445,
+    "eleven": [
+     2112,
+     2102,
+     2103,
+     2104,
+     2117,
+     2106,
+     2107,
+     2108,
+     2116,
+     2110,
+     2111
+    ],
+    "bench": [
+     2101,
+     2118,
+     2113,
+     2115,
+     2114,
+     2105,
+     2109,
+     0,
+     0
+    ],
+    "D6E0": 1,
+    "D6DE": 0,
+    "D6E2": 0
+   },
+   "week_draws": 21510,
+   "week_after_sha256": "3033c2ce537081d498ecd69e6b2f623da962078b0205021d5fed561d4e375429"
+  },
+  "injury-keeper-on-bench-count-0": {
+   "declared_at_week_draw": 444,
+   "minute": 2,
+   "after_routine": {
+    "week_draw": 445,
+    "eleven": [
+     2101,
+     2102,
+     2103,
+     2104,
+     2117,
+     2106,
+     2107,
+     2108,
+     2116,
+     2110,
+     2111
+    ],
+    "bench": [
+     2118,
+     2112,
+     2113,
+     2115,
+     2114,
+     2105,
+     2109,
+     0,
+     0
+    ],
+    "D6E0": 0,
+    "D6DE": 1,
+    "D6E2": 0
+   },
+   "week_draws": 21510,
+   "week_after_sha256": "8a841dc894555c1a28deff78e380a9eab60608a29bab6d861dec596bbd5cec27"
+  },
+  "injury-no-keeper-count-0": {
+   "declared_at_week_draw": 444,
+   "minute": 2,
+   "after_routine": {
+    "week_draw": 445,
+    "eleven": [
+     2112,
+     2102,
+     2103,
+     2104,
+     2117,
+     2106,
+     2107,
+     2108,
+     2116,
+     2110,
+     2111
+    ],
+    "bench": [
+     2101,
+     2118,
+     2113,
+     2115,
+     2114,
+     2105,
+     2109,
+     0,
+     0
+    ],
+    "D6E0": 255,
+    "D6DE": 0,
+    "D6E2": 0
+   },
+   "week_draws": 21510,
+   "week_after_sha256": "3033c2ce537081d498ecd69e6b2f623da962078b0205021d5fed561d4e375429"
+  },
+  "injury-no-keeper-count-0-slot-spent": {
+   "declared_at_week_draw": 444,
+   "minute": 2,
+   "after_routine": {
+    "week_draw": 445,
+    "eleven": [
+     2102,
+     2103,
+     2104,
+     2117,
+     2106,
+     2107,
+     2108,
+     2116,
+     2110,
+     2111,
+     2118
+    ],
+    "bench": [
+     2101,
+     2112,
+     2113,
+     2115,
+     2114,
+     2105,
+     2109,
+     0,
+     0
+    ],
+    "D6E0": 0,
+    "D6DE": 1,
+    "D6E2": 0
+   },
+   "week_draws": 21704,
+   "week_after_sha256": "6212f85950062b178cb23bcd4ad0a1ff18b0bb354ed75d7f7cbcfd2143de7489"
+  },
+  "sending-off-keeper-on-bench": {
+   "declared_at_week_draw": 444,
+   "minute": 2,
+   "after_routine": {
+    "week_draw": 444,
+    "eleven": [
+     2101,
+     2103,
+     2104,
+     2117,
+     2106,
+     2107,
+     2108,
+     2116,
+     2110,
+     2111,
+     2118
+    ],
+    "bench": [
+     2102,
+     2112,
+     2113,
+     2115,
+     2114,
+     2105,
+     2109,
+     0,
+     0
+    ],
+    "D6E0": 2,
+    "D6DE": 1,
+    "D6E2": 0
+   },
+   "week_draws": 21510,
+   "week_after_sha256": "19e39014f52e663d9bae4c590472ad0a076e6d114d02f3a0981861e65ac01a6f"
+  },
+  "sending-off-no-keeper": {
+   "declared_at_week_draw": 444,
+   "minute": 2,
+   "after_routine": {
+    "week_draw": 444,
+    "eleven": [
+     2112,
+     2103,
+     2104,
+     2117,
+     2106,
+     2107,
+     2108,
+     2116,
+     2110,
+     2111,
+     2118
+    ],
+    "bench": [
+     2101,
+     2102,
+     2113,
+     2115,
+     2114,
+     2105,
+     2109,
+     0,
+     0
+    ],
+    "D6E0": 1,
+    "D6DE": 0,
+    "D6E2": 0
+   },
+   "week_draws": 21510,
+   "week_after_sha256": "b376407bd47fc1168f65834374fdc3b7ecb8a469f6c8aa7439865d7385153fe7"
+  },
+  "sending-off-no-keeper-count-0": {
+   "declared_at_week_draw": 444,
+   "minute": 2,
+   "after_routine": {
+    "week_draw": 444,
+    "eleven": [
+     2112,
+     2103,
+     2104,
+     2117,
+     2106,
+     2107,
+     2108,
+     2116,
+     2110,
+     2111,
+     2118
+    ],
+    "bench": [
+     2101,
+     2102,
+     2113,
+     2115,
+     2114,
+     2105,
+     2109,
+     0,
+     0
+    ],
+    "D6E0": 255,
+    "D6DE": 0,
+    "D6E2": 0
+   },
+   "week_draws": 21510,
+   "week_after_sha256": "b376407bd47fc1168f65834374fdc3b7ecb8a469f6c8aa7439865d7385153fe7"
+  }
+ },
+ "correction": "made after the comparison: the two week-draw fields counted from the first foul-routine call, not the one declared at; 118 added. Every other value is as first committed."
+}

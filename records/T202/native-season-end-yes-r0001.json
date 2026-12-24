@@ -1,0 +1,11 @@
+{
+  "what": "T619 call 2 (week 57 to 0) with the seasonal question answered Y; engine values given before any reading of the original's run",
+  "engine": "task/T202-season-end-order b132880e",
+  "start_image_sha256": "fede5bad7cbd989178c2a2a1025aed451935814866d2aede0cc469f6e8812455",
+  "watch": false,
+  "question_at_week_draw": 126,
+  "week_draws": 10733,
+  "week_after_sha256": "8a08d8fba48fdd5dddfcf76e740c699e144111e461711390b20a6eef705fef3d",
+  "seasonal_file": {"length": 194426, "sha256": "7a72fc1575a3ff42d5b0533cc3ee1c514304687d363d182cac44f8f2d4307c58"},
+  "with_no": "the same draws and image, no file; equal to runs/T619/season/call-02-r0001.json"
+}
