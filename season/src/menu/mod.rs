@@ -2,6 +2,7 @@
 //! their questions and their keys, are the window's.
 pub mod bid;
 pub mod job;
+pub mod market;
 pub mod player;
 pub mod scout;
 pub mod settings;
@@ -352,6 +353,15 @@ pub fn diff(input: &str) -> Option<String> {
                 scout::toggle(&mut w, cell).ok()?;
             }
             return Some(fnv(w.region(Region::State)).to_string());
+        }
+        // the market's list of one half: the table order, then the list
+        14 => {
+            for place in 0..176 {
+                w.set_u8(Region::TableOrder, place, next()? as u8);
+            }
+            let list = market::list(&w, next()? as u8);
+            let bytes: Vec<u8> = list.iter().flat_map(|id| id.to_le_bytes()).collect();
+            return Some(format!("{} {}", list.len(), fnv(&bytes)));
         }
         _ => return None,
     };
