@@ -9,7 +9,8 @@ answer the flag they are given and `06E5` yes; the overdraft `364E`, the wage `4
 state's values (the rules of each are checked elsewhere); the draw `232A:076D` is the generator's arithmetic. The role
 table is synthetic (`diff_tables`): no original byte is read.
 
-A payload is integers: kind (0 release, 1 staff, 2 squad visit, 3 a squad action, 4 a team tactic, 5 the staff list, 6 the contract screen, 7 the youth hire: `1B55:5E79` with its screen `5A60`, then `0AB9:95D1`), the manager, his or her club, the other manager's club,
+A payload is integers: kind (0 release, 1 staff, 2 squad visit, 3 a squad action, 4 a team tactic, 5 the staff list, 6 the contract screen, 7 the youth hire: `1B55:5E79` with its screen `5A60`, then `0AB9:95D1`,
+8 the job application `0006:01D0` with `01EF:38C0`, `368A`, `23B9`, `27E1`; the squad rebuild `68EB` (T198) stubbed), the manager, his or her club, the other manager's club,
 a count of patches and that many `region offset value` (the blocks of `season/src/menu/mod.rs`'s `diff`), then the
 kind's arguments: `row facility`; `member own_rank their_rank window*5 seed`; nothing; `action a b` (0 exchange rows a and
 b; 1 reposition, b up; 2 club position; 3 sell; 4 off the market, b the facility; 5 own tactic, b the panel's row); `row`; or `kind base`, answered `8 count checksum`; or `player step leave seed`; or `line period seed` (answered with the initials' checksum too).
@@ -30,7 +31,7 @@ BLOCKS = [(0xD7D2, 247), (0xD7BA, 31368), (0xD7BE, 58815), (0xD7C2, 10912), (0xD
 SEGMENTS = [0x4000, 0x4100, 0x5000, 0x6000, 0x7000, 0x7100, 0x7400, 0x7600]
 STATE, P8, P15, CLUBS, MANAGERS, CLUBS46, STAFF, INITIALS = range(8)
 ROLE_TABLE, WINDOWS = 0x02DC, (1, 201, 401, 601, 801)
-CODE_SEGMENTS = (0x01EF, 0x06E8, 0x0AB9, 0x1998, 0x1B55, 0x24BC, 0x26C9, 0x232A)
+CODE_SEGMENTS = (0x0006, 0x01EF, 0x06E8, 0x0AB9, 0x1998, 0x1B55, 0x24BC, 0x26C9, 0x232A)
 STUBS = {
     "ask": (0x232A, 0x0098, b"\xca\x06\x00"), "yes": (0x232A, 0x06E5, b"\xca\x04\x00"),
     "digits": (0x232A, 0x07C9, b"\xca\x04\x00"), "f0b53": (0x26C9, 0x0B53, b"\xca\x04\x00"),
@@ -43,7 +44,7 @@ STUBS = {
     "getkey": (0x232A, 0x099B, b"\xcb"), "list": (0x0AB9, 0xAC87, b"\xca\x06\x00"),
     "rights": (0x1B55, 0x4759, b"\xca\x02\x00"), "panel": (0x0AB9, 0x95B3, b"\xca\x02\x00"),
     "bar": (0x232A, 0x0203, b"\xca\x06\x00"), "menu": (0x232A, 0x0F8B, b"\xca\x06\x00"),
-    "mouse": (0x232A, 0x0085, b"\xcb"), "odds": (0x24BC, 0x0D1C, b"\xca\x02\x00"),
+    "mouse": (0x232A, 0x0085, b"\xcb"), "rebuild": (0x1B55, 0x68EB, b"\xca\x02\x00"), "odds": (0x24BC, 0x0D1C, b"\xca\x02\x00"),
     "tactics": (0x1B55, 0x3323, b"\xca\x02\x00"),
 }
 RETURN, ESCAPE = 2, 1
@@ -211,7 +212,7 @@ def contract_state(rng):
 
 
 # the port's made-up tables (season/src/menu/mod.rs, DIFF_SPANS)
-SPANS = [(0x0D9A, 1, 1, 1, 4), (0x0D9B, 4, 3, 13, 1), (0x0DA6, 196, 5, 17, 3), (0x130A, 8, 3, 5, 1),
+SPANS = [(0x101C, 8, 3, 7, 1), (0x0D9A, 1, 1, 1, 4), (0x0D9B, 4, 3, 13, 1), (0x0DA6, 196, 5, 17, 3), (0x130A, 8, 3, 5, 1),
          (0x12BA, 3, 1, 3, 0), (0x129E, 42, 1, 2, 0), (0x12CE, 2, 3, 40, 20), (0x12E3, 21, 11, 200, 0),
          (0x1312, 7, 5, 30, 10), (0x12E2, 1, 1, 1, 21)]
 
@@ -239,10 +240,46 @@ def youth_state(rng):
     return [7, m, club, other, *patches(entries), rng.randrange(14), rng.randrange(1, 5), rng.randrange(65536)]
 
 
+def job_state(rng):
+    m = rng.choice([1, 2])
+    old, other, target = rng.sample(range(1, 177), 3)
+    old = rng.choice([0, old, old, old])
+    target = rng.choice([target, target, target, other])
+    manager, present, spare, excluded = rng.sample(range(1, 200), 4)
+    # the two managers' entries stand at the game record's words +5 and +7, which the pool's draw passes over
+    entries = word(STATE, 3 + 2 * m, manager) + word(STATE, 3 + 2 * (3 - m), rng.choice([0, excluded]))
+    entries += [(STATE, 0, rng.randrange(1, 55)), (STATE, 0x19, rng.choice([0, target])),
+                (STATE, 0x1A, rng.choice([0, target]))]
+    free = set(rng.sample(range(1, 201), rng.choice([1, 3, 20]))) - {manager, present}
+    free.add(spare)
+    for i in range(1, 201):
+        entries += [(STAFF, 4 * i, 0 if i in free else 1 + i % 3), (STAFF, 4 * i + 2, rng.randrange(256))]
+    for club in {old, target} - {0}:
+        base = 62 * (club - 1)
+        entries += [(CLUBS, base + 0x33, rng.randrange(1, 177)), (CLUBS, base + 0x36, rng.randrange(1, 17)),
+                    (CLUBS, base + 0x37, rng.randrange(8)), (CLUBS, base + 0x3A, rng.randrange(2)),
+                    (8, club - 1, rng.randrange(256))]
+        entries += word(CLUBS, base + 0x30, rng.randrange(1, 40))
+    entries += word(CLUBS, 62 * (target - 1) + 0x28, present)
+    if old:
+        entries += word(CLUBS, 62 * (old - 1) + 0x28, manager)
+        second = 201 + rng.randrange(100)
+        entries += word(CLUBS, 62 * (old - 1) + 0x2A, rng.choice([0, second]))
+        entries += [(STAFF, 4 * second + 2, rng.randrange(256)), (STAFF, 4 * manager, old)]
+    ids = rng.sample(range(1, 3920), 20)
+    for k, i in enumerate(ids):
+        entries += word(CLUBS, 62 * (target - 1) + 2 * k, rng.choice([0, i, i]))
+        entries.append((P15, 15 * i + 6, rng.randrange(256)))
+    for k in rng.sample(range(188), 12):
+        entries.append((MANAGERS, k, rng.randrange(256)))
+    entries.append((STAFF, 4 * manager + 1, rng.choice([0, target, 9])))
+    return [8, m, old, other, *patches(entries), target, int(rng.random() < .8), rng.randrange(65536)]
+
+
 def states(n, seed):
     rng = random.Random(seed)
     makers = (release_state, staff_state, visit_state, action_state, action_state, action_state, team_state, list_state, contract_state, contract_state,
-              youth_state, youth_state)
+              youth_state, youth_state, job_state, job_state)
     return [" ".join(map(str, makers[i % len(makers)](rng))) for i in range(n)]
 
 
@@ -299,11 +336,18 @@ class Machine:
             self.asked.append(flag)
             self._answer(flag)
         elif name == "yes":
-            self._answer(1)
+            self._answer(self.yes)
         elif name == "wage":
             self._answer(wage(self._argument(0) & 0xFF))
         elif name == "overdraft":
             self._answer(self.facility)
+        elif name == "rank" and self.ranks is None:
+            # `265B` from the club's record itself (the job's move asks it through `357B`)
+            base = SEGMENTS[CLUBS] * 16 + 62 * ((self._argument(0) & 0xFF) - 1)
+            record = bytes(uc.mem_read(base, 62))
+            first = int.from_bytes(record[:2], "little")
+            place = record[0x36] or uc.mem_read(SEGMENTS[P8] * 16 + 8 * first + 5, 1)[0]
+            self._answer(rank(record[0x33], place) & 0xFFFF)
         elif name == "rank":
             self._answer(self.ranks[0] if self._argument(0) & 0xFF == self.club else self.ranks[1])
         elif name == "draw":
@@ -332,6 +376,11 @@ class Machine:
         for value in [*words, *([0xF000, 0] if far else [0])]:
             sp -= 2
             uc.mem_write(self.ss * 16 + sp, (value & 0xFFFF).to_bytes(2, "little"))
+        # nothing of the state before carries over: the flags (the string direction) and the free registers
+        for register in (x86.UC_X86_REG_AX, x86.UC_X86_REG_BX, x86.UC_X86_REG_CX, x86.UC_X86_REG_DX,
+                         x86.UC_X86_REG_SI, x86.UC_X86_REG_DI):
+            uc.reg_write(register, 0)
+        uc.reg_write(x86.UC_X86_REG_EFLAGS, 2)
         for register, value in ((x86.UC_X86_REG_SS, self.ss), (x86.UC_X86_REG_SP, sp), (x86.UC_X86_REG_DS, self.ds),
                                 (x86.UC_X86_REG_ES, self.ds), (x86.UC_X86_REG_CS, segment),
                                 (x86.UC_X86_REG_BP, 0x1000)):
@@ -346,18 +395,24 @@ class Machine:
         uc, ds = self.uc, self.ds * 16
         uc.mem_write(ds, bytes(0x10000))
         uc.mem_write(self.ss * 16, bytes(0x10000))
+        # the screen buffers `DS:DD58` and `DS:DD5C`: scratch memory, never the code at address 0
+        for cell, segment in ((0xDD58, 0x8000), (0xDD5C, 0x8200)):
+            uc.mem_write(segment * 16, bytes(0x2000))
+            uc.mem_write(ds + cell, (0).to_bytes(2, "little") + segment.to_bytes(2, "little"))
         for (cell, size), segment in zip(BLOCKS, SEGMENTS):
             uc.mem_write(segment * 16, bytes(size))
             uc.mem_write(ds + cell, (0).to_bytes(2, "little") + segment.to_bytes(2, "little"))
         for i in range(0, len(entries), 3):
             region, at, value = entries[i:i + 3]
-            uc.mem_write(SEGMENTS[region] * 16 + at, bytes([value]))
+            # the ninth block, `DS:D936`, stands in the data segment itself
+            uc.mem_write(ds + 0xD936 + at if region == 8 else SEGMENTS[region] * 16 + at, bytes([value]))
         state = SEGMENTS[STATE] * 16
         uc.mem_write(state + 3, bytes([2, m]))
         uc.mem_write(ds + 0xDCB9 + m, bytes([club]))
         uc.mem_write(ds + 0xDCB9 + 3 - m, bytes([other]))
         uc.mem_write(ds + ROLE_TABLE, bytes((7 * r + 3) & 255 for r in range(256)))
         self.asked, self.seed, self.club, self.facility, self.ranks = [], 0, club, 0, (0, 0)
+        self.yes = 1
         self.keys, self.menu = [], []
         uc.mem_write(ds + 0x037E, b"\x01")
         clubs = SEGMENTS[CLUBS]
@@ -401,6 +456,23 @@ class Machine:
             self.keys += [(ESCAPE, None), (ESCAPE, None)]
             self.call(0x0AB9, 0xCBF0, [1], far=True)
             outcome = 6
+        elif kind == 8:
+            target, self.yes, self.seed = rest
+            self.ranks = None
+            for at, length, step, modulus, plus in SPANS:
+                uc.mem_write(ds + at, bytes(((i * step + i // 7) % modulus + plus) & 255 for i in range(length)))
+            for k, start in enumerate((1, 201, 401, 601, 801)):
+                uc.mem_write(ds + 0x0272 + 2 * k, start.to_bytes(2, "little"))
+            for cell, segment in ((0xDCCC, 0x7900), (0xDCD0, 0x7A00), (0xDCD4, 0x7B00), (0xD7B2, 0x7C00)):
+                uc.mem_write(segment * 16, bytes(0x2000))
+                uc.mem_write(ds + cell, (0).to_bytes(2, "little") + segment.to_bytes(2, "little"))
+            self.call(0x0006, 0x01D0, [target], far=False)
+            taken = uc.reg_read(self.x86.UC_X86_REG_AX) & 0xFF
+            outcome = 30 if self.asked and self.asked[0] else 32 if taken else 31
+            sums = [fnv(bytes(uc.mem_read(segment * 16, size))) for (_, size), segment in zip(BLOCKS, SEGMENTS)]
+            sums.append(fnv(bytes(uc.mem_read(ds + 0xD936, 176))))
+            clubs_now = [uc.mem_read(ds + 0xDCBA + k, 1)[0] for k in range(2)]
+            return " ".join(map(str, [outcome, *sums, *clubs_now, self.seed]))
         elif kind == 7:
             line, period, self.seed = rest
             for at, length, step, modulus, plus in SPANS:

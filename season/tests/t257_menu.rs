@@ -4,7 +4,7 @@ use onenil_campaign::{
     exe::Exe,
     guest::{GuestWorld, Region},
 };
-use onenil_season::menu::{self, player, squad, squad::Release, staff, youth};
+use onenil_season::menu::{self, job, player, squad, squad::Release, staff, youth};
 use onenil_season::week::{blank_world, finance::diff_tables};
 use std::sync::Arc;
 
@@ -240,4 +240,27 @@ fn a_full_squad_and_a_crowd_of_trialists_stop_a_youth_hire() {
         w.set_u16(Region::State, 0x28 + 0x30 + 2 * k, 101);
     }
     assert_eq!(youth::refused(&w), Some(youth::Youth::FullSquad));
+}
+
+/// A club above the applicant says no and nothing changes; the club that offered takes the manager without a test.
+#[test]
+fn an_application_is_refused_or_needs_an_answer() {
+    let mut w = world();
+    let mut rng = onenil_season::guest_rng();
+    w.set_u16(Region::State, 3 + 2, 50);
+    w.set_u8(Region::Dcc8, 4 * 50 + 2, 10);
+    let before = w.clone();
+    let club = 20;
+    assert_eq!(
+        job::apply(&mut w, &mut rng, club, true),
+        Ok(job::Application::NotInterested)
+    );
+    assert_eq!(w.image(), before.image());
+    w.set_u8(Region::State, 0x18 + 1, club);
+    assert_eq!(job::interested(&w, club), Ok(true));
+    assert_eq!(
+        job::apply(&mut w, &mut rng, club, false),
+        Ok(job::Application::Declined)
+    );
+    assert_eq!(w.u8(Region::HumanClubs, 0), CLUB as u8);
 }

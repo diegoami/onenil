@@ -1,5 +1,6 @@
 //! [designed: T257] What the main menu's screens do to the world, as calls (`docs/season/T257.md`). The screens themselves,
 //! their questions and their keys, are the window's.
+pub mod job;
 pub mod player;
 pub mod squad;
 pub mod staff;
@@ -19,7 +20,9 @@ pub fn turn(world: &GuestWorld) -> Option<(usize, u8)> {
 }
 
 /// The differential's made-up tables: offset, length, and `(i * step + i / 7) % modulus + plus`.
-const DIFF_SPANS: [(usize, usize, usize, usize, usize); 10] = [
+const DIFF_SPANS: [(usize, usize, usize, usize, usize); 11] = [
+    // the board's expectation by level
+    (0x101C, 8, 3, 7, 1),
     // the name classes, a count first (21 in the original)
     (0x12E2, 1, 1, 1, 21),
     (0x0D9A, 1, 1, 1, 4),
@@ -55,7 +58,13 @@ pub fn diff(input: &str) -> Option<String> {
             (at, bytes)
         })
         .collect();
-    let spans: Vec<(usize, &[u8])> = spans.iter().map(|(at, b)| (*at, b.as_slice())).collect();
+    let mut spans: Vec<(usize, &[u8])> = spans.iter().map(|(at, b)| (*at, b.as_slice())).collect();
+    // the staff pool's windows (`DS:0272`), for the job's replacement draw
+    let windows: Vec<u8> = [1u16, 201, 401, 601, 801]
+        .iter()
+        .flat_map(|w| w.to_le_bytes())
+        .collect();
+    spans.push((0x0272, &windows));
     let exe = std::sync::Arc::new(onenil_campaign::exe::Exe::synthetic(&spans));
     let mut w = crate::week::blank_world().with_exe(exe);
     let mut rng = crate::guest_rng();
@@ -74,6 +83,7 @@ pub fn diff(input: &str) -> Option<String> {
         Region::Clubs46,
         Region::Dcc8,
         Region::Initials,
+        Region::D936,
     ];
     for _ in 0..next()? {
         let (region, at, value) = (next()? as usize, next()? as usize, next()? as u8);
@@ -198,10 +208,33 @@ pub fn diff(input: &str) -> Option<String> {
             };
             let sums: Vec<String> = regions
                 .iter()
+                .take(8)
                 .map(|&r| fnv(w.region(r)).to_string())
                 .collect();
             let seed = rng.seed(w.image());
             return Some(format!("{outcome} {} {seed}", sums.join(" ")));
+        }
+        // the job application: the club, the answer, the seed
+        8 => {
+            let (target, accept) = (next()? as u8, next()? != 0);
+            rng.set_seed(w.image_mut(), next()? as u16);
+            let outcome = match job::apply_with(&mut w, &mut rng, target, accept, false).ok()? {
+                job::Application::NotInterested => 30,
+                job::Application::Declined => 31,
+                job::Application::Taken => 32,
+            };
+            let sums: Vec<String> = regions
+                .iter()
+                .map(|&r| fnv(w.region(r)).to_string())
+                .collect();
+            let clubs = w.region(Region::HumanClubs);
+            let seed = rng.seed(w.image());
+            return Some(format!(
+                "{outcome} {} {} {} {seed}",
+                sums.join(" "),
+                clubs[0],
+                clubs[1]
+            ));
         }
         _ => return None,
     };
