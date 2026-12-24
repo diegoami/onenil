@@ -612,7 +612,8 @@ impl Feed {
                 while !fed.half && !fed.free {
                     fed = self.moved.wait(fed).unwrap_or_else(PoisonError::into_inner);
                 }
-                // [confirmed: F636 §3] the original shows the team screen at half time; `F9`, which its menu ignores, opens it
+                // [confirmed: F636 §3; the listing `7EA4`, `7ECF`] the original shows the team screen at half time and at each
+                // half of extra time; `F9`, which its menu ignores, opens it
                 (!fed.free).then_some(Key::F9)
             }
             At::Screen | At::Order | At::Notice => {
@@ -627,9 +628,8 @@ impl Feed {
                     .pop_front()
                     .or_else(|| (at == At::Screen).then_some(Key::Return))
             }
-            // [designed] a point the window does not serve yet is given no key: the screen there is left
-            #[allow(unreachable_patterns)]
-            _ => None,
+            // [designed] the result screen's keys are not served yet: it is left, as an unasked week leaves it
+            At::Result => None,
         }
     }
     /// A key pressed in the window for the match.
