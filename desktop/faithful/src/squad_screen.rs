@@ -779,12 +779,7 @@ impl SquadScreen {
                 end,
             )?;
         }
-        if !self.message.is_empty() {
-            let text: Vec<u8> = self.message.chars().map(|c| c as u8).take(78).collect();
-            let at = (80 - text.len()) / 2 + 1;
-            page.print(25, 1, &[0xFE; 80], 3);
-            page.print(25, at, &text, 3);
-        }
+        original_screen::message_line(&mut page, &self.message);
         Some(page)
     }
 }
@@ -847,7 +842,8 @@ pub(crate) fn list_column(
             .take(11)
             .collect();
         page.print(row, 62, &surname, colour);
-        page.print(row, 73, exe.ds(0x8716 + role, 1)?, colour);
+        // [confirmed: F690] the letter keeps the position's colour: only the name is marked
+        page.print(row, 73, exe.ds(0x8716 + role, 1)?, position);
     }
     Some(())
 }

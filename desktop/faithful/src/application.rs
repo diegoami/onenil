@@ -272,7 +272,14 @@ impl Application {
         match machine {
             Ok(machine) => {
                 let view = crate::player_panel::View::Details;
-                if let Some(market) = crate::market_screen::MarketScreen::open(machine, exe, view) {
+                use crate::market_screen::MarketScreen;
+                let scout = std::mem::take(&mut self.controller.scout_requested);
+                let opened = if scout {
+                    MarketScreen::scout(machine, exe, view)
+                } else {
+                    MarketScreen::open(machine, exe, view)
+                };
+                if let Some(market) = opened {
                     self.controller.market_screen = Some(Box::new(market));
                     self.controller.screen = Screen::Market;
                     self.controller.message.clear();

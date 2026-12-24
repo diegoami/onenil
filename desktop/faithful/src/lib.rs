@@ -20,6 +20,7 @@ pub mod statistics;
 pub mod history;
 #[cfg(feature = "raster")]
 pub mod render;
+pub mod scout_screen;
 #[cfg(feature = "software")]
 pub mod software;
 pub mod timeline;
