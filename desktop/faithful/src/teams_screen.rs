@@ -332,7 +332,11 @@ impl TeamsScreen {
                     }
                 }
             }
-            _ => bar_key(&mut self.cursor, &mut self.panel, key),
+            _ => {
+                bar_key(&mut self.cursor, &mut self.panel, key);
+                self.machine
+                    .set_u8(crate::squad_screen::BAR, self.cursor as u8);
+            }
         }
     }
 
@@ -353,7 +357,14 @@ impl TeamsScreen {
     fn squad(&self, page: &mut Page) -> Option<()> {
         let players: Vec<usize> = (1..=20).map(|row| usize::from(self.player(row))).collect();
         let at = (self.cursor, self.panel);
-        squad_view(page, &self.exe, &self.machine.world, &players, at, self.buys())
+        squad_view(
+            page,
+            &self.exe,
+            &self.machine.world,
+            &players,
+            at,
+            self.buys(),
+        )
     }
 
     /// [confirmed: `01EF:49EE`, `1B55:345A`, `0AB9:9FD0`] the division's sixteen clubs, the middle panel and the squad of

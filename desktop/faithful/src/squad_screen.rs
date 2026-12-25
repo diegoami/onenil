@@ -85,7 +85,7 @@ pub struct Contracting {
 }
 
 /// The squad bar's cell, `DS:037E`, the squad page's before the match too.
-const BAR: usize = 0x37E;
+pub(crate) const BAR: usize = 0x37E;
 
 #[derive(Clone)]
 pub struct SquadScreen {
@@ -671,6 +671,7 @@ impl SquadScreen {
     /// Right do nothing. It is kept in `DS:037E` for the next screen.
     fn move_bar(&mut self, key: Key) {
         self.cursor = match key {
+            // [confirmed: the routine run, `t260_squad.rs`] the bar goes round the ends
             Key::Up => (self.cursor + PLACES - 2) % PLACES + 1,
             Key::Down => self.cursor % PLACES + 1,
             Key::Home | Key::PageUp => 1,

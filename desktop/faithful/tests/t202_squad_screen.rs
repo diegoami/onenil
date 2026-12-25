@@ -572,5 +572,26 @@ fn the_squad_bar_stays_where_it_was_left_and_goes_round() {
         app.key(Key::Up);
     }
     assert_eq!(bar(&app), 20, "round the other");
+    // [confirmed: `0AB9:AD43`] the squad behind the club browser has the same bar
+    app.key(Key::Escape);
+    app.controller.menu = 14;
+    for key in [Key::Enter, Key::Space, Key::Down, Key::Down, Key::Down] {
+        app.key(key);
+    }
+    assert_eq!(
+        app.controller.teams_screen.as_ref().expect("open").cursor,
+        3
+    );
+    app.key(Key::Escape);
+    app.key(Key::Escape);
+    assert_eq!(
+        app.controller.screen,
+        Screen::Main,
+        "{}",
+        app.controller.message
+    );
+    app.controller.menu = 1;
+    app.key(Key::Space);
+    assert_eq!(bar(&app), 3, "moved by the other club's squad");
     std::fs::remove_dir_all(dir).unwrap();
 }

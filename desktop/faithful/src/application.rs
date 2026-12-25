@@ -331,7 +331,7 @@ impl Application {
         let Some((machine, exe)) = self.managed() else {
             return;
         };
-        let (cursor, panel) = self.controller.teams_at;
+        let panel = self.controller.teams_at.1;
         let view = self.controller.club_view;
         match machine {
             Ok(machine) => {
@@ -340,6 +340,8 @@ impl Application {
                 } else {
                     crate::teams_screen::TeamsScreen::open
                 };
+                // [confirmed: `0AB9:AD43`] the browser's squad has the own squad's bar, `DS:037E`
+                let cursor = usize::from(machine.u8(crate::squad_screen::BAR)).clamp(1, 20);
                 let teams = open(machine, exe, view, cursor, panel);
                 self.controller.teams_screen = Some(Box::new(teams));
                 self.controller.screen = Screen::Teams;
