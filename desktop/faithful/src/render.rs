@@ -883,7 +883,7 @@ impl Renderer {
         ];
         let x = 55;
         for (i, label) in items.iter().enumerate() {
-            let selected = i == c.configuration_menu;
+            let selected = i == c.remembered.configuration_menu;
             let (fg, bg) = if selected {
                 (GROUND, TEXT)
             } else {
@@ -1483,14 +1483,7 @@ impl Renderer {
         if c.screen != Screen::Main {
             return false;
         }
-        let (Some(world), Some(exe)) = (c.editor.campaign.world(), c.original.as_ref()) else {
-            return false;
-        };
-        // the original's menu row: 1 is PLAY NEXT GAME, 2 the second manager's, 3 Players
-        let row = if c.menu == 0 { 1 } else { c.menu + 2 };
-        let Some(page) =
-            crate::original_screen::main_menu(&exe.exe, world, &c.game_name, row, c.club_view)
-        else {
+        let (Some(exe), Some(page)) = (c.original.as_ref(), c.main_page()) else {
             return false;
         };
         self.page(&page, &exe.colours);
@@ -1504,18 +1497,9 @@ impl Renderer {
         if c.screen != Screen::Configuration {
             return false;
         }
-        let (Some(world), Some(exe)) = (c.editor.campaign.world(), c.original.as_ref()) else {
+        let (Some(exe), Some(page)) = (c.original.as_ref(), c.main_page()) else {
             return false;
         };
-        let Some(mut page) =
-            crate::original_screen::main_menu(&exe.exe, world, &c.game_name, 17, c.club_view)
-        else {
-            return false;
-        };
-        let row = c.configuration_menu + 1;
-        if crate::original_screen::configuration(&mut page, &exe.exe, world, row).is_none() {
-            return false;
-        }
         self.page(&page, &exe.colours);
         if !c.message.is_empty() {
             self.text(0, 24, &c.message, exe.colours[14], exe.colours[0], 80);
@@ -1567,8 +1551,11 @@ impl Renderer {
         if c.screen != Screen::CupDraw {
             return false;
         }
-        let (Some(world), Some(&shown), Some(exe)) =
-            (c.drawn_world.as_ref(), c.draws.first(), c.original.as_ref())
+        let world = match c.draws.first() {
+            Some(crate::cups::Drawn::Drawn { .. }) => c.drawn_after.as_ref(),
+            _ => c.drawn_world.as_ref(),
+        };
+        let (Some(world), Some(&shown), Some(exe)) = (world, c.draws.first(), c.original.as_ref())
         else {
             return false;
         };
@@ -1609,7 +1596,7 @@ impl Renderer {
             let initial = world
                 .save_bytes()
                 .get(
-                    onenil_campaign::guest::Region::Initials.offset()
+                    onenil_campaign::guest::Region::Dcd4.offset()
                         + usize::from(world.manager_name_id()),
                 )
                 .copied()
@@ -1620,6 +1607,51 @@ impl Renderer {
             }
         }
         self.page(&page, &exe.colours);
+        true
+    }
+    /// [designed:T200] The statistics, as the original draws them; a locked screen is its row 25 over the menu.
+    fn original_statistics(&mut self, c: &Controller) -> bool {
+        if c.screen != Screen::Statistics {
+            return false;
+        }
+        let (Some(world), Some(exe)) = (c.editor.campaign.world(), c.original.as_ref()) else {
+            return false;
+        };
+        let page = if c.statistics_locked {
+            c.main_page()
+                .zip(crate::statistics::notice(&exe.exe))
+                .map(|(mut page, notice)| {
+                    crate::original_screen::message_over(&mut page, &notice);
+                    page
+                })
+        } else {
+            crate::statistics::page(&exe.exe, world, c.statistics_division)
+        };
+        let Some(page) = page else {
+            return false;
+        };
+        self.page(&page, &exe.colours);
+        true
+    }
+    /// [designed:T200] The player history list and the team histories, as the original draws them.
+    fn original_histories(&mut self, c: &Controller) -> bool {
+        if c.screen != Screen::TeamHistory {
+            return false;
+        }
+        let (Some(screens), Some(world), Some(exe)) = (
+            c.histories.as_ref(),
+            c.editor.campaign.world(),
+            c.original.as_ref(),
+        ) else {
+            return false;
+        };
+        let Some(page) = screens.page(&exe.exe, world) else {
+            return false;
+        };
+        self.page(&page, &exe.colours);
+        if !c.message.is_empty() {
+            self.text(0, 24, &c.message, exe.colours[14], exe.colours[0], 80);
+        }
         true
     }
     /// [designed:T200] The league table, as the original draws it.
@@ -1658,13 +1690,7 @@ impl Renderer {
         if c.screen != Screen::WeekFixtures {
             return false;
         }
-        let (Some(world), Some(exe)) = (c.editor.campaign.world(), c.original.as_ref()) else {
-            return false;
-        };
-        let (cursor, top) = c.fixtures_at;
-        let week = world.week().wrapping_add(1);
-        let Some(page) = crate::original_screen::fixtures(&exe.exe, world, week, top, cursor)
-        else {
+        let (Some(exe), Some(page)) = (c.original.as_ref(), c.fixtures_page()) else {
             return false;
         };
         self.page(&page, &exe.colours);
@@ -1742,6 +1768,8 @@ impl Renderer {
         if self.original_watched(c)
             || self.original_fixtures(c)
             || self.original_table(c)
+            || self.original_statistics(c)
+            || self.original_histories(c)
             || self.original_statement(c)
             || self.original_cups(c)
             || self.original_draw(c)

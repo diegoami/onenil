@@ -3,7 +3,7 @@
 use onenil_campaign::{exe::Exe, guest::Region, world::World};
 use onenil_desktop::{
     controller::Key,
-    market_screen::{MarketScreen, Mode},
+    market_screen::MarketScreen,
     original_screen::{character, Page},
     player_panel::View,
 };
@@ -94,11 +94,6 @@ fn the_markets_messages_are_the_originals_screens_at_every_key() {
             .zip(visit["screens"].as_array().unwrap())
             .enumerate()
         {
-            // the contract's pages wait for lane E's correction of `contract_screen.rs`
-            if screen.mode == Mode::Contract {
-                screen.key(key(code.as_u64().unwrap())).unwrap();
-                continue;
-            }
             let page = screen.page().expect("a page");
             let got: String = Sha256::digest(cells(&page))[..8]
                 .iter()

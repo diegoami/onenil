@@ -352,7 +352,8 @@ pub fn tables_page(exe: &Exe, world: &World) -> Option<Page> {
 pub fn page(exe: &Exe, world: &World, page: u8) -> Option<Page> {
     let mut shown = match page {
         1 | 3 | 5 | 7 | 9 => first_page(exe, world, page)?,
-        11 => return tables_page(exe, world),
+        // [confirmed: the routine run, `t201_cups.rs`] the browsed tables keep the pages' row 25 too
+        11 => tables_page(exe, world)?,
         _ => second_page(exe, world, page)?,
     };
     let mut frame = Page::default();
@@ -419,6 +420,12 @@ pub enum Drawn {
     Rounds { page: u8 },
     /// `487C(1)`: the group tables: Insert draws them again.
     Tables,
+    /// `1B31(kind, 1)` with `DS:02D6` set: a cup's round just drawn: Insert draws it again.
+    Drawn { page: u8 },
+    /// `3EE3(week, 1)`: the league week's results of a division (1 to 5): Insert draws them again.
+    Results { week: u8, league: u8 },
+    /// `4743(0)`: the division's table, one look: Insert draws it again.
+    Table { league: u8 },
 }
 
 impl Drawn {
@@ -454,6 +461,43 @@ pub fn week_screens(week: u8, class: u8, group_week: bool) -> Vec<Drawn> {
     }
 }
 
+/// [confirmed: F475 item 4, `01EF:4ACD`] the screens of a league week, over the game as the week handler saw it: for each
+/// human manager with a club the division's results and then its table, the first manager always and another only when
+/// the two managers' clubs are in different divisions.
+pub fn league_screens(week: u8, world: &World) -> Vec<Drawn> {
+    let image = world.save_bytes();
+    let managers = usize::from(image[Region::State.offset() + 3]);
+    let club = |k: usize| image[Region::HumanClubs.offset() + k - 1];
+    let level =
+        |club: u8| image[Region::Clubs62.offset() + 62 * (usize::from(club.max(1)) - 1) + 0x37];
+    let apart = level(club(1)) != level(club(2));
+    (1..=managers.min(2))
+        .filter(|&k| club(k) != 0 && (k == 1 || apart))
+        .flat_map(|k| {
+            let league = level(club(k)) + 1;
+            [Drawn::Results { week, league }, Drawn::Table { league }]
+        })
+        .collect()
+}
+
+/// [confirmed: F186 item 1, F198 item 2, F475] the pages of the rounds drawn in a week, by the cups' kinds.
+pub fn drawn_screens(kinds: &[u8]) -> Vec<Drawn> {
+    kinds
+        .iter()
+        .filter_map(|kind| {
+            let page = match kind {
+                3 => 2,
+                4 => 4,
+                6 => 10,
+                7 => 8,
+                8 => 6,
+                _ => return None,
+            };
+            Some(Drawn::Drawn { page })
+        })
+        .collect()
+}
+
 /// The screen `shown` as the week draws it over the game `world` (as it stood then): rows 1 to 24 and the prompt's row 25
 /// (`DS:4EF4`, or `DS:4EDA` under the group tables).
 pub fn draw_screen(exe: &Exe, world: &World, shown: Drawn) -> Option<Page> {
@@ -485,6 +529,17 @@ pub fn draw_screen(exe: &Exe, world: &World, shown: Drawn) -> Option<Page> {
         // [confirmed: F258 item 1] `DS:4EAE` only while `DS:02D6` is set, which `4ACD` leaves clear
         Drawn::Rounds { page } => (rounds_page(exe, world, page, true)?, 0x4EF4),
         Drawn::Tables => (tables_page(exe, world)?, 0x4EDA),
+        // [confirmed: F258 item 1, F644 §4] `DS:4EAE` while `DS:02D6` is set
+        Drawn::Drawn { page } => (rounds_page(exe, world, page, true)?, 0x4EAE),
+        // [confirmed: F219 item 3, F642] both wait with `press any key`
+        Drawn::Results { week, league } => (
+            crate::original_screen::league_results(exe, world, week, league)?,
+            0x4EDA,
+        ),
+        Drawn::Table { league } => (
+            crate::original_screen::league_table(exe, world, league)?,
+            0x4EDA,
+        ),
     };
     let mut row = Page::default();
     row.stored(exe, prompt)?;

@@ -159,6 +159,26 @@ pub fn run(world: &mut GuestWorld, rng: &mut GameRng, _inputs: &Inputs) -> Resul
     Cups { world, rng }.round(next_round(week), kind)
 }
 
+/// [designed: T201] the cups whose next round the week just drew, in the order shown: a domestic cup's round after its
+/// first (`0BA1`-`0BBE`), and each European round of [`super::european::run`] (`1384`: every path ends at its page). Read
+/// only.
+pub fn drawn(world: &GuestWorld) -> Vec<u8> {
+    let week = world.u8(Region::State, 0);
+    let mut kinds = Vec::new();
+    if let Some(kind @ 3..=4) = super::schedule_kind(world, week) {
+        if week != 0x25 && week != 0x33 && !matches!(next_round(week), 8 | 0x17) {
+            kinds.push(kind);
+        }
+    }
+    kinds.extend_from_slice(match week {
+        12 | 22 => &[6, 7, 8],
+        33 | 43 => &[7, 8],
+        53 => &[6],
+        _ => &[],
+    });
+    kinds
+}
+
 fn fnv(bytes: &[u8]) -> u32 {
     bytes.iter().fold(0x811C_9DC5u32, |h, &b| {
         (h ^ u32::from(b)).wrapping_mul(0x0100_0193)

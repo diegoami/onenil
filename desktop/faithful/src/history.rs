@@ -299,22 +299,40 @@ impl Controller {
 
     /// [confirmed: F235, `0EC4`] the viewer's menu wraps; [confirmed: F241 item 5.6] Escape and the seventh item leave.
     fn viewer_key(&mut self, cursor: usize, row: usize, key: Key) {
-        let to = |row| Season::Viewer { cursor, row };
+        // [confirmed: archaeology T707] the bar (`DS:0028`) stays between visits for as long as the program runs
+        let mut to = |row| {
+            self.viewer_row = row;
+            self.season = Season::Viewer { cursor, row };
+        };
         match key {
-            Key::Up | Key::Left => self.season = to((row + VIEWER_ROWS - 2) % VIEWER_ROWS + 1),
-            Key::Down | Key::Right => self.season = to(row % VIEWER_ROWS + 1),
-            Key::Home | Key::PageUp => self.season = to(1),
-            Key::End | Key::PageDown => self.season = to(VIEWER_ROWS),
+            Key::Up | Key::Left => to((row + VIEWER_ROWS - 2) % VIEWER_ROWS + 1),
+            Key::Down | Key::Right => to(row % VIEWER_ROWS + 1),
+            Key::Home | Key::PageUp => to(1),
+            Key::End | Key::PageDown => to(VIEWER_ROWS),
             Key::Escape => self.leave_past(cursor),
             Key::Enter => match row {
                 1 => {
                     self.league_division = self.opening_table();
                     self.screen = Screen::LeagueTables;
                 }
+                // [confirmed: F244] the game's own screens over the loaded season: the cup results (`01EF:48DB`) on their
+                // first page and the fixture list (`0006:07A1(2)`)
+                2 => {
+                    self.cup_page = 1;
+                    self.screen = Screen::CupResults;
+                }
+                3 => {
+                    self.fixture_list = true;
+                    self.teams_requested = true;
+                }
                 4 => self.open_statistics(),
+                5 => {
+                    self.histories = Some(crate::team_history::Histories::default());
+                    self.screen = Screen::TeamHistory;
+                }
                 6 => self.players(),
                 7 => self.leave_past(cursor),
-                _ => self.message = "This screen of a past season is not in the window yet.".into(),
+                _ => (),
             },
             _ => (),
         }
@@ -323,7 +341,10 @@ impl Controller {
     /// [confirmed: F241 item 5, F242] a loaded past season stands in for the game until the viewer is left.
     pub(crate) fn enter_past(&mut self, past: onenil_campaign::Campaign, cursor: usize) {
         self.live = Some(Box::new(std::mem::replace(&mut self.editor.campaign, past)));
-        self.season = Season::Viewer { cursor, row: 1 };
+        self.season = Season::Viewer {
+            cursor,
+            row: self.viewer_row,
+        };
         self.screen = Screen::Season;
         self.message.clear();
     }
@@ -346,7 +367,7 @@ impl Controller {
                 world,
                 &self.game_name,
                 1,
-                self.club_view,
+                self.remembered.club_view,
             )
         };
         let page = match self.season {

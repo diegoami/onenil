@@ -52,8 +52,13 @@ impl Page {
     /// [confirmed: listing `24BC:0000`] a stored screen at `DS:at`: the first cell (a word, 1-based), the rows, the cells
     /// of a row; `0xFF a` sets the attribute, `0 n` repeats the last cell `n` times.
     pub(crate) fn stored(&mut self, exe: &Exe, at: usize) -> Option<()> {
-        let head = exe.ds(at, 4)?;
+        let head = exe.ds(at, 2)?;
         let first = usize::from(u16::from_le_bytes([head[0], head[1]])).checked_sub(1)?;
+        self.stored_at(exe, at, first)
+    }
+    /// The same screen from the cell `first` (from 0), for a screen the original moves about.
+    pub(crate) fn stored_at(&mut self, exe: &Exe, at: usize, first: usize) -> Option<()> {
+        let head = exe.ds(at, 4)?;
         let (rows, width) = (usize::from(head[2]), usize::from(head[3]));
         let mut p = at + 4;
         let mut next = || {
@@ -202,6 +207,11 @@ pub(crate) fn message_line(page: &mut Page, message: &str) {
     }
 }
 
+/// The row 25's message alone, for the checks against the original.
+pub fn message_over(page: &mut Page, message: &str) {
+    message_line(page, message);
+}
+
 /// [confirmed: `232A:0283`, `030C`] `text` ending on a column.
 pub(crate) fn right(page: &mut Page, row: usize, end: usize, text: &[u8], attribute: u8) {
     page.print(row, (end + 1).saturating_sub(text.len()), text, attribute);
@@ -316,10 +326,12 @@ fn left_panel(page: &mut Page, exe: &Exe, world: &World, turn: usize, club: u8) 
     club_name(page, exe, world, opponent, 13, 3)?;
     let record = club_record(image, opponent);
     let manager = u16::from_le_bytes([record[0x28], record[0x29]]);
-    page.print(15, 3, &pool_name(image, manager), 0x03);
-    page.print(17, 3, &league_text(world, record[0x37]), 0x03);
+    // [confirmed: the routine run, `t260_menu.rs`; `1B55:0F3B`] the lines below take the colour the name was printed in
+    let ink = page.at(13, 3).1;
+    page.print(15, 3, &pool_name(image, manager), ink);
+    page.print(17, 3, &league_text(world, record[0x37]), ink);
     if (record[0x37] as i8) < 5 {
-        right(page, 18, 17, record[0x36].to_string().as_bytes(), 0x03);
+        right(page, 18, 17, record[0x36].to_string().as_bytes(), ink);
     }
     let word = text(exe, 0xA244 + 8 * usize::from(venue & 0xF))?;
     right(page, 22, 17, &word, 0x05);
@@ -327,7 +339,13 @@ fn left_panel(page: &mut Page, exe: &Exe, world: &World, turn: usize, club: u8) 
 }
 
 /// [confirmed: F227, F532, `1B55:2EFA`] the middle box, view 1: the club and its cash and overdraft.
-pub(crate) fn club_view(page: &mut Page, exe: &Exe, world: &World, club: u8) -> Option<()> {
+pub(crate) fn club_view(
+    page: &mut Page,
+    exe: &Exe,
+    world: &World,
+    club: u8,
+    money: bool,
+) -> Option<()> {
     let image = world.save_bytes();
     let record = club_record(image, club);
     let index = usize::from(club) - 1;
@@ -360,9 +378,9 @@ pub(crate) fn club_view(page: &mut Page, exe: &Exe, world: &World, club: u8) -> 
     right(page, 16, 53, &text(exe, 0x8A0C + 16 * word)?, ink);
     right(page, 18, 53, record[0x32].to_string().as_bytes(), ink);
     // [confirmed: `1B55:2EFA` 3075-3097] the money rows only for a human's club and the two the game record names
-    // (`+19h`, `+1Ah`)
+    // (`+19h`, `+1Ah`); [confirmed: `0006:0883`] the new game's browser asks for them for every club
     let state = &image[Region::State.offset()..];
-    if !(humans.contains(&club) || state[0x19] == club || state[0x1A] == club) {
+    if !(money || humans.contains(&club) || state[0x19] == club || state[0x1A] == club) {
         return Some(());
     }
     page.stored(exe, 0x2522)?;
@@ -916,6 +934,14 @@ pub fn fixtures(exe: &Exe, world: &World, week: u8, top: usize, cursor: usize) -
     }
     page.stored(exe, 0x1CFC)?;
     page.paint(cursor + 5, 19, 1, 0x70);
+    // [confirmed: `232A:0167`] the arrows light while there is a match before the bar and after it
+    let entry = top + cursor - 1;
+    if entry > 1 {
+        page.paint(23, 22, 1, 0x0E);
+    }
+    if entry < list.len() {
+        page.paint(23, 23, 1, 0x0E);
+    }
     Some(page)
 }
 
@@ -980,7 +1006,7 @@ pub fn viewer_menu(exe: &Exe, world: &World, game: &str, cursor: usize) -> Optio
     if club != 0 {
         page.stored(exe, 0x132E)?;
         page.stored(exe, 0x6346)?;
-        club_view(&mut page, exe, world, club)?;
+        club_view(&mut page, exe, world, club, false)?;
     } else {
         page.stored(exe, 0x5066)?;
         match state[0x18 + turn] {
@@ -1052,7 +1078,7 @@ pub fn main_menu(exe: &Exe, world: &World, game: &str, cursor: usize, view: u8) 
         match view {
             2 => staff_view(&mut page, exe, world, club)?,
             3 => team_view(&mut page, exe, world, club)?,
-            _ => club_view(&mut page, exe, world, club)?,
+            _ => club_view(&mut page, exe, world, club, false)?,
         }
         page.stored(exe, 0x132E)?;
     } else {

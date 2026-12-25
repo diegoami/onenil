@@ -1,88 +1,31 @@
 {
- "what": "forced substitution in T661's match; engine values given before any run of the original",
- "engine": "task/T252-sell-release 695832fc plus a temporary declaration hook (not committed)",
- "start_image_sha256": "aa118b459585056b0c104fc2fa00d35805d02387d405adf654a307c31687b3fd",
- "script": "records/T252/after-goal-sub-view-script.json, Watch match on",
- "declared": "poll 41819, draw 83000: p15+8 of id 2581 := 0, D6E2 := 1; case bench also exchanges squad words 14 and 18",
- "after_declaration": {
-  "notice": "side has no goalkeeper, press any key",
-  "notice_at_draw": 90202,
-  "minutes_left": 41,
-  "D6E0": 1,
-  "D6DE": 0
- },
- "fork_no_key_and_fork_escape": {
-  "both_cases": "the team screen opens after the notice either way (Escape does the same as no key) and waits; no further draws",
-  "draws": 90202,
-  "eleven_at_the_screen": [
-   2582,
-   2583,
-   2592,
-   2584,
-   2585,
-   2586,
-   2587,
-   2588,
-   2589,
-   2590,
-   2581
-  ]
- },
- "fork_change": {
-  "bench": {
-   "keys": "Space, Down x10, Return, Down x3, Return, Escape, then Return (play)",
-   "eleven_after": [
-    2598,
-    2583,
-    2592,
-    2582,
-    2584,
-    2585,
-    2586,
-    2587,
-    2588,
-    2589,
-    2590
-   ],
-   "bench_after": [
-    2591,
-    2593,
-    2581,
-    2595,
-    2596,
-    2597,
-    2594
-   ],
-   "D6E0_at_the_screen": 1,
-   "D6DE": 0
+  "what": "forced substitution in T661's match; engine values given before any run of the original",
+  "engine": "task/T252-sell-release 695832fc plus a temporary declaration hook (not committed)",
+  "start_image_sha256": "aa118b459585056b0c104fc2fa00d35805d02387d405adf654a307c31687b3fd",
+  "script": "records/T252/after-goal-sub-view-script.json, Watch match on",
+  "declared": "poll 41819, draw 83000: p15+8 of id 2581 := 0, D6E2 := 1; case bench also exchanges squad words 14 and 18",
+  "after_declaration": {"notice": "side has no goalkeeper, press any key", "notice_at_draw": 90202, "minutes_left": 41, "D6E0": 1, "D6DE": 0},
+  "fork_no_key_and_fork_escape": {
+    "both_cases": "the team screen opens after the notice either way (Escape does the same as no key) and waits; no further draws",
+    "draws": 90202,
+    "eleven_at_the_screen": [2582, 2583, 2592, 2584, 2585, 2586, 2587, 2588, 2589, 2590, 2581]
   },
-  "none": {
-   "keys": "Space, Down x10, Return, Down x2 (place 13; place 12 is unfit), Return, Escape, then Return (play)",
-   "eleven_at_the_screen_after": [
-    2582,
-    2583,
-    2592,
-    2584,
-    2585,
-    2586,
-    2587,
-    2588,
-    2589,
-    2590,
-    2593
-   ],
-   "bench_after": [
-    2591,
-    2581,
-    2594,
-    2595,
-    2596,
-    2597,
-    2598
-   ],
-   "outcome": "play is refused with the no-goalkeeper message and the screen waits on; the match cannot be finished this way",
-   "draws": 90202
+  "fork_change": {
+    "bench": {
+      "keys": "Space, Down x10, Return, Down x3, Return, Escape, then Return (play)",
+      "eleven_after": [2598, 2583, 2592, 2582, 2584, 2585, 2586, 2587, 2588, 2589, 2590],
+      "bench_after": [2591, 2593, 2581, 2595, 2596, 2597, 2594],
+      "D6E0_at_the_screen": 1, "D6DE": 0,
+      "week_draws": 189826,
+      "week_after_sha256": "eb01d9e306801b42f90084afab19a851f88edcd088662cb67b3ae9eefe312f44",
+      "score": [0, 2]
+    },
+    "none": {
+      "keys": "Space, Down x10, Return, Down x2 (place 13; place 12 is unfit), Return, Escape, then Return (play)",
+      "eleven_at_the_screen_after": [2582, 2583, 2592, 2584, 2585, 2586, 2587, 2588, 2589, 2590, 2593],
+      "bench_after": [2591, 2581, 2594, 2595, 2596, 2597, 2598],
+      "outcome": "play is refused with the no-goalkeeper message and the screen waits on; the match cannot be finished this way",
+      "draws": 90202
+    }
   }
- },
- "left_out": "the week's end of the bench case: not compared yet"
 }

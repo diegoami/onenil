@@ -4,6 +4,7 @@
 //! read from the player's own `1-0.EXE`.
 use onenil_campaign::exe::Exe;
 use onenil_desktop::match_view::{draw, Line, View};
+use sha2::{Digest, Sha256};
 use std::path::PathBuf;
 
 /// The record's players are squad places of the event's side: side 1 is the managed club, side 0 the rivals.
@@ -132,6 +133,117 @@ fn every_printed_cell_is_the_originals() {
         check(&view, state, &[]);
     }
     assert!(compared > 1000, "{compared} cells");
+}
+
+/// [confirmed: `records/T250/view-r0001.json`, `tools/t250_view_record.py`] the whole screens, stored cells and blanks
+/// included, and the result screen's; the views are built as above, the competition label from archaeology's record.
+#[test]
+fn the_whole_screens_are_the_originals() {
+    let (Some(path), Some(root)) = (
+        Exe::find_cached(),
+        std::env::var_os("ONENIL_RESEARCH").map(PathBuf::from),
+    ) else {
+        eprintln!("skipped: no 1-0.EXE or no ONENIL_RESEARCH");
+        return;
+    };
+    let exe = Exe::load(&path).unwrap();
+    let read = |path: PathBuf| -> serde_json::Value {
+        serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
+    };
+    let board = read(root.join("runs/T643/board-r0001.json"));
+    let ours = read(PathBuf::from(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../records/T250/view-r0001.json"
+    )));
+    let mut differ = Vec::new();
+    let mut compared = 0;
+    for (number, case) in ours["cases"].as_array().unwrap().iter().enumerate() {
+        let (screen, name) = (
+            case["screen"].as_str().unwrap(),
+            case["name"].as_str().unwrap(),
+        );
+        let step = case["step"].as_u64().unwrap() as usize;
+        let Some(view) = view_of(&board, screen, name, step) else {
+            continue;
+        };
+        let page = match screen {
+            "result" => onenil_desktop::match_view::result(&exe, &view),
+            _ => draw(&exe, &view),
+        }
+        .unwrap();
+        let cells: Vec<u8> = page.0.iter().flat_map(|c| [c.0, c.1]).collect();
+        if let Some(dir) = std::env::var_os("ONENIL_T200_PAGES") {
+            std::fs::write(std::path::Path::new(&dir).join(format!("{number}.bin")), &cells).unwrap();
+        }
+        let digest: String = Sha256::digest(&cells)[..8]
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        compared += 1;
+        if Some(digest.as_str()) != case["digest"].as_str() {
+            differ.push(format!("{number}: {screen} {name} {step}"));
+        }
+    }
+    assert!(differ.is_empty(), "{differ:#?}");
+    assert!(compared >= 28, "{compared}");
+}
+
+/// The view a case of the record stands for, when this test builds it.
+fn view_of(board: &serde_json::Value, screen: &str, name: &str, step: usize) -> Option<View> {
+    let label = |state: &serde_json::Value| -> Vec<u8> {
+        let mut cells: Vec<(u64, u8)> = state["cells"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|c| c[0] == 1 && c[1].as_u64() >= Some(42))
+            .map(|c| (c[1].as_u64().unwrap(), c[2].as_u64().unwrap() as u8))
+            .collect();
+        cells.sort_unstable();
+        cells.into_iter().map(|c| c.1).collect()
+    };
+    let states = &board["states"];
+    let mut view = base();
+    view.competition = label(&states[0]);
+    match screen {
+        "board" | "result" if name == "kick-off" => (),
+        "board" | "result" => {
+            let cup = &states[1];
+            view.competition = label(cup);
+            view.score = [2, 13];
+            view.attendance = 1_234_567;
+            view.colours = [cup_colour(cup, 4)?, cup_colour(cup, 2)?];
+        }
+        "clock" => {
+            view.clock = Some(match name {
+                "a value of three digits" => 100,
+                value => value.parse().ok()?,
+            })
+        }
+        "talk" => {
+            let said: &[(u8, u64, u64, u8)] = match name {
+                "three lines, then a fourth" => {
+                    &[(59, 0, 0, 1), (49, 9, 0, 1), (2, 9, 0, 1), (8, 8, 7, 1)]
+                }
+                "a goal, both sides and the second name" => {
+                    &[(10, 3, 4, 0), (17, 4, 0, 0), (38, 4, 0, 0)]
+                }
+                "half time" => &[(48, 2, 0, 1), (64, 0, 0, 1)],
+                _ => return None,
+            };
+            view.lines = said[..=step]
+                .iter()
+                .map(|&(code, first, second, side)| Line {
+                    code,
+                    first: self::name(first, side),
+                    second: self::name(second, side),
+                    side,
+                })
+                .collect();
+        }
+        "line" => view.speed = name.strip_prefix("number ")?.parse().ok()?,
+        _ => return None,
+    }
+    Some(view)
 }
 
 /// The attribute the record prints a name in (row 4 is side 0's, row 2 side 1's).

@@ -58,10 +58,20 @@ pub struct WeekReport {
     /// [designed: T201] A cup week's screens (`01EF:4ACD`): the game as it stood when the week handler drew them, before
     /// the next round's draw (`4A8F`). Output only.
     pub cup_draw: Option<CupScreens>,
+    /// [designed: T201] The rounds drawn after those screens, each with its own page. Output only.
+    pub drawn: Option<DrawnRounds>,
 }
 
-/// [confirmed: F475 item 4] the week's cup screens: the week played, its class (`DS:A26A`: 3 the League Cup, 4 the FA Cup,
-/// 5 the European cups) and the game as `4ACD` saw it.
+/// [confirmed: F186 item 1, F198 item 2] the cups (kinds 3, 4, 6, 7, 8) whose next round was drawn in the week, each shown
+/// by `1B31(kind, 1)` with `DS:02D6` set, and the game as those pages saw it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DrawnRounds {
+    pub kinds: Vec<u8>,
+    pub save: Vec<u8>,
+}
+
+/// [confirmed: F475 item 4] the week handler's screens: the week played, its class (`DS:A26A`: 0 a league week, 3 the
+/// League Cup, 4 the FA Cup, 5 the European cups) and the game as `4ACD` saw it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CupScreens {
     pub week: u8,
@@ -190,6 +200,20 @@ pub mod ask {
 
     thread_local! {
         static ASKED: RefCell<Option<Answerer>> = const { RefCell::new(None) };
+    }
+
+    thread_local! {
+        static NEWS: RefCell<Vec<crate::TransferNews>> = const { RefCell::new(Vec::new()) };
+    }
+
+    /// [designed: T202] The transfer news of the week being played, once its market has run: the screen that stands under a
+    /// notice which writes its row 25 alone. Output only.
+    pub fn week_news() -> Vec<crate::TransferNews> {
+        NEWS.with(|n| n.borrow().clone())
+    }
+
+    pub(crate) fn set_week_news(news: &[crate::TransferNews]) {
+        NEWS.with(|n| *n.borrow_mut() = news.to_vec());
     }
 
     struct Restore(Option<Answerer>);

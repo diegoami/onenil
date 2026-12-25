@@ -255,10 +255,10 @@ pub fn resort(w: &mut GuestWorld) {
     }
 }
 
-/// [designed: T201] what `4ACD` draws after [`run`], when the week is a cup week: read only.
+/// [designed: T201] what `4ACD` draws after [`run`], in a league week (class 0) or a cup week (3 to 5): read only.
 pub fn cup_screens(world: &GuestWorld) -> Option<crate::CupScreens> {
     let week = world.u8(Region::State, 0);
-    let class = schedule_kind(world, week).filter(|class| (3..=5).contains(class))?;
+    let class = schedule_kind(world, week).filter(|class| matches!(class, 0 | 3..=5))?;
     Some(crate::CupScreens {
         week,
         class,
