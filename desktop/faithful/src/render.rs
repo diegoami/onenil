@@ -1645,13 +1645,7 @@ impl Renderer {
         if c.screen != Screen::WeekFixtures {
             return false;
         }
-        let (Some(world), Some(exe)) = (c.editor.campaign.world(), c.original.as_ref()) else {
-            return false;
-        };
-        let (cursor, top) = c.fixtures_at;
-        let week = world.week().wrapping_add(1);
-        let Some(page) = crate::original_screen::fixtures(&exe.exe, world, week, top, cursor)
-        else {
+        let (Some(exe), Some(page)) = (c.original.as_ref(), c.fixtures_page()) else {
             return false;
         };
         self.page(&page, &exe.colours);

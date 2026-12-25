@@ -918,6 +918,14 @@ pub fn fixtures(exe: &Exe, world: &World, week: u8, top: usize, cursor: usize) -
     }
     page.stored(exe, 0x1CFC)?;
     page.paint(cursor + 5, 19, 1, 0x70);
+    // [confirmed: `232A:0167`] the arrows light while there is a match before the bar and after it
+    let entry = top + cursor - 1;
+    if entry > 1 {
+        page.paint(23, 22, 1, 0x0E);
+    }
+    if entry < list.len() {
+        page.paint(23, 23, 1, 0x0E);
+    }
     Some(page)
 }
 

@@ -535,6 +535,13 @@ impl Controller {
         self.statistics = crate::statistics::Statistics::for_campaign(&self.editor.campaign);
         self.screen = Screen::Statistics;
     }
+    /// [designed:T200] The weekly fixtures of the next game week, as the original draws them.
+    pub fn fixtures_page(&self) -> Option<crate::original_screen::Page> {
+        let (world, exe) = (self.editor.campaign.world()?, self.original.as_ref()?);
+        let (cursor, top) = self.fixtures_at;
+        let week = world.week().wrapping_add(1);
+        crate::original_screen::fixtures(&exe.exe, world, week, top, cursor)
+    }
     /// [designed:T200] The main menu as the original draws it, with the configuration box over it when that is open;
     /// `None` without a loaded world and the player's executable.
     pub fn main_page(&self) -> Option<crate::original_screen::Page> {

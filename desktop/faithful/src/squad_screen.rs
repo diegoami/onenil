@@ -856,6 +856,11 @@ impl SquadScreen {
         let mut page = original_screen::main_menu(&self.exe, &world, game, *menu, 3)?;
         page.stored(&self.exe, 0x176C)?;
         page.stored(&self.exe, 0x145E)?;
+        // [confirmed: `0AB9:96A5`, `1B55:3323`] the team's box is drawn again each time, over what the two stored blocks put
+        // in its columns
+        let turn = usize::from(world.save_bytes()[Region::State.offset() + 4]).clamp(1, 2);
+        let club = world.save_bytes()[Region::HumanClubs.offset() + turn - 1];
+        original_screen::team_view(&mut page, &self.exe, &world, club)?;
         page.paint(15 + self.cursor, 22, 33, 0x70);
         Some(page)
     }

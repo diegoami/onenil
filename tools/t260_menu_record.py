@@ -27,6 +27,10 @@ ESC, RETURN, UP, DOWN, INS, SPACE = 1, 2, 5, 6, 13, 32
 VIEWS = [INS, DOWN, DOWN, INS, DOWN, UP, UP, INS, UP, DOWN, DOWN, DOWN]
 # Game configuration, the seventeenth row: opened over the menu, a row moved, turned over and back, closed
 CONFIG = [DOWN] * 16 + [RETURN, DOWN, RETURN, RETURN, UP, ESC]
+# `T`: the team tactics over the menu, the rows and a few turned over and back
+TACTICS = [ord('t'), DOWN, DOWN, RETURN, DOWN, RETURN, RETURN, UP, UP, UP, UP, DOWN, ESC]
+# Weekly fixtures, the eleventh row: the bar walked, a match marked and unmarked, another marked, the ends
+FIXTURES = [DOWN] * 10 + [RETURN, DOWN, RETURN, DOWN, DOWN, RETURN, RETURN, UP, UP, UP, UP, 12, 11, 10, 9, ESC]
 
 
 def main():
@@ -40,7 +44,7 @@ def main():
     teams.MORE['clubs58'] = (0xD7CE, 0xEA00)
     visits = {}
     for state, dump in (('shipped', args.shipped), ('later', args.later)):
-        for name, keys in (('views', VIEWS), ('config', CONFIG)):
+        for name, keys in (('views', VIEWS), ('config', CONFIG), ('tactics', TACTICS), ('fixtures', FIXTURES)):
             machine, base, blank, patches = teams.setup(args.arch, dump)
             base = bytearray(base)
             base[0x0D90], base[0x00E0] = 3, 1
