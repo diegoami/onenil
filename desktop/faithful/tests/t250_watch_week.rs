@@ -8,12 +8,58 @@ use onenil_campaign::{
 use onenil_desktop::{
     controller::{Controller, Key, Screen},
     match_view::{draw, Style},
-    watched::{competition, Match, Playback, Shown, Step},
+    watched::{competition, Feed, Match, Playback, Shown, Step},
     week::{play_world_week_watching, with_watch_match},
 };
-use onenil_season::watch::{MatchSide, MatchStart};
+use onenil_season::watch::{At, Key as MatchKey, KeyPoint, MatchSide, MatchStart, Moment, Poll, Seen};
 use sha2::{Digest, Sha256};
 use std::sync::Arc;
+
+#[test]
+fn live_display_keys_update_the_view_and_reach_the_match() {
+    let feed = Arc::new(Feed::default());
+    let side = |club| MatchSide {
+        club,
+        name: format!("SIDE {club}"),
+        human: false,
+        kit: [1, 2],
+        squad: Vec::new(),
+    };
+    feed.take(Moment::Start(Box::new(MatchStart {
+        sides: [side(1), side(2)],
+        attendance: 0,
+    })));
+    feed.take(Moment::Seen(Seen::Turn {
+        tick: 0,
+        slot: 1,
+        actor: 1,
+        player: [0; 25],
+        ball: [0; 15],
+    }));
+    let mut controller = Controller::default();
+    controller.watched = Playback::live(Arc::clone(&feed), Vec::new());
+    controller.screen = Screen::Watched;
+    for (index, (key, expected_key, expected_style)) in [
+        (Key::Down, MatchKey::Down, Style::Letters),
+        (Key::Up, MatchKey::Up, Style::Game),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        controller.key(key);
+        assert_eq!(controller.watched.as_ref().unwrap().style, expected_style);
+        let point = KeyPoint {
+            n: index + 1,
+            poll: Poll {
+                tick: 0,
+                remaining: 90,
+                score: [0; 2],
+                at: At::Play,
+            },
+        };
+        assert_eq!(feed.key_point(point, None), Some(expected_key));
+    }
+}
 
 #[test]
 fn four_watched_weeks_keep_the_originals_images_and_their_matches() {

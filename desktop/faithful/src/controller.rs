@@ -1256,6 +1256,9 @@ impl Controller {
                         }
                         (_, Some(pressed)) => {
                             shown.press(pressed);
+                            if matches!(at, None | Some(At::Play)) && matches!(key, Key::Up | Key::Down) {
+                                shown.turn_view(key == Key::Down);
+                            }
                             if !waits && key == Key::Right {
                                 self.speed = self.speed.saturating_add(1).min(24);
                             } else if !waits && key == Key::Left {
