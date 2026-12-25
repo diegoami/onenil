@@ -192,6 +192,9 @@ impl Application {
         self.controller.new_game = Some(Box::new(crate::new_game::NewGame::new(
             exe, folder, &name, clocks,
         )));
+        if let Some(game) = self.controller.new_game.as_mut() {
+            game.remembered = self.controller.remembered;
+        }
         self.controller.screen = Screen::NewGame;
         self.controller.message.clear();
     }
@@ -290,7 +293,7 @@ impl Application {
         };
         match machine {
             Ok(machine) => {
-                let view = crate::player_panel::View::Details;
+                let view = self.controller.remembered.panel;
                 use crate::market_screen::MarketScreen;
                 let scout = std::mem::take(&mut self.controller.scout_requested);
                 let opened = if scout {
@@ -313,7 +316,7 @@ impl Application {
         let Some((machine, exe)) = self.managed() else {
             return;
         };
-        let (role, place) = self.controller.staff_at;
+        let (role, place) = self.controller.remembered.staff_at;
         match machine
             .map(|machine| crate::staff_screen::StaffScreen::open(machine, exe, role, place))
         {
@@ -331,8 +334,11 @@ impl Application {
         let Some((machine, exe)) = self.managed() else {
             return;
         };
-        let (cursor, panel) = self.controller.teams_at;
-        let view = self.controller.club_view;
+        let (cursor, panel) = (
+            self.controller.remembered.squad_bar,
+            self.controller.remembered.panel,
+        );
+        let view = self.controller.remembered.club_view;
         match machine {
             Ok(machine) => {
                 let open = if std::mem::take(&mut self.controller.fixture_list) {
@@ -354,10 +360,11 @@ impl Application {
             return;
         };
         let c = &self.controller;
-        let c_items = c.squad_items;
+        let c_items = c.remembered.squad_items;
+        let (panel, youth) = (c.remembered.panel, c.remembered.youth);
         let tactics = c.tactics_requested;
         let (row, menu, game) = (
-            c.tactics_row,
+            c.remembered.tactics_row,
             if c.menu == 0 { 1 } else { c.menu + 2 },
             c.game_name.clone(),
         );
@@ -373,6 +380,8 @@ impl Application {
         }) {
             Ok(mut squad) => {
                 (squad.item, squad.own_row) = items;
+                squad.view = panel;
+                (squad.youth_line, squad.weeks) = youth;
                 self.controller.squad_screen = Some(Box::new(squad));
                 self.controller.screen = Screen::Squad;
                 self.controller.message.clear();
@@ -385,19 +394,21 @@ impl Application {
     fn take_squad(&mut self) {
         if self.controller.screen != Screen::Market {
             if let Some(market) = self.controller.market_screen.take() {
+                self.controller.remembered.panel = market.view;
                 self.give_back(market.machine);
             }
         }
         if self.controller.screen != Screen::Hiring {
             if let Some(staff) = self.controller.staff_screen.take() {
-                self.controller.staff_at = (staff.role, staff.place);
+                self.controller.remembered.staff_at = (staff.role, staff.place);
                 self.give_back(staff.machine);
             }
         }
         if self.controller.screen != Screen::Teams {
             if let Some(teams) = self.controller.teams_screen.take() {
-                self.controller.teams_at = (teams.cursor, teams.panel);
-                self.controller.club_view = teams.view;
+                self.controller.remembered.squad_bar = teams.cursor;
+                self.controller.remembered.panel = teams.panel;
+                self.controller.remembered.club_view = teams.view;
                 self.give_back(teams.machine);
             }
         }
@@ -409,10 +420,12 @@ impl Application {
         };
         if squad.mode == crate::squad_screen::Mode::Tactics {
             // [confirmed: F639 §4] the row is kept and the middle view is the team
-            self.controller.tactics_row = squad.cursor;
-            self.controller.club_view = 3;
+            self.controller.remembered.tactics_row = squad.cursor;
+            self.controller.remembered.club_view = 3;
         }
-        self.controller.squad_items = (squad.item, squad.own_row);
+        self.controller.remembered.squad_items = (squad.item, squad.own_row);
+        self.controller.remembered.panel = squad.view;
+        self.controller.remembered.youth = (squad.youth_line, squad.weeks);
         self.give_back(squad.machine);
     }
 
@@ -461,6 +474,10 @@ impl Application {
             self.controller.startup_new_requested = false;
             // [confirmed: W002, F236] N goes on to the new game's prompts
             self.begin_new_game();
+        }
+        // [designed:T260] the new game's browser reads and leaves the same cells as the game's screens
+        if let Some(game) = self.controller.new_game.as_ref() {
+            self.controller.remembered = game.remembered;
         }
         self.take_new_game();
         if std::mem::take(&mut self.controller.market_requested) {
@@ -1175,7 +1192,7 @@ impl Application {
             "game_name":c.game_name,
             "load_entries":c.load_entries,
             "load_index":c.load_index,
-            "club_view":c.club_view,
+            "club_view":c.remembered.club_view,
             "menus":[c.menu,c.preparation_menu,c.option],
             "speed":c.speed,
             "close_requested":c.close_requested,

@@ -883,7 +883,7 @@ impl Renderer {
         ];
         let x = 55;
         for (i, label) in items.iter().enumerate() {
-            let selected = i == c.configuration_menu;
+            let selected = i == c.remembered.configuration_menu;
             let (fg, bg) = if selected {
                 (GROUND, TEXT)
             } else {
@@ -1489,7 +1489,7 @@ impl Renderer {
         // the original's menu row: 1 is PLAY NEXT GAME, 2 the second manager's, 3 Players
         let row = if c.menu == 0 { 1 } else { c.menu + 2 };
         let Some(page) =
-            crate::original_screen::main_menu(&exe.exe, world, &c.game_name, row, c.club_view)
+            crate::original_screen::main_menu(&exe.exe, world, &c.game_name, row, c.remembered.club_view)
         else {
             return false;
         };
@@ -1508,11 +1508,11 @@ impl Renderer {
             return false;
         };
         let Some(mut page) =
-            crate::original_screen::main_menu(&exe.exe, world, &c.game_name, 17, c.club_view)
+            crate::original_screen::main_menu(&exe.exe, world, &c.game_name, 17, c.remembered.club_view)
         else {
             return false;
         };
-        let row = c.configuration_menu + 1;
+        let row = c.remembered.configuration_menu + 1;
         if crate::original_screen::configuration(&mut page, &exe.exe, world, row).is_none() {
             return false;
         }

@@ -7,7 +7,7 @@
 //! so the browser shows a game built with a club not yet chosen, and the answers build it again with the same clocks.
 use crate::controller::Key;
 use crate::original_screen::{self as screen, Page};
-use crate::{player_panel::View, teams_screen};
+use crate::{remembered::Remembered, teams_screen};
 use onenil_campaign::{
     exe::Exe,
     guest::{GuestWorld, Region},
@@ -388,8 +388,8 @@ pub struct NewGame {
     manager_default: String,
     pub made: Option<Made>,
     pub message: String,
-    /// The squad's bar (`DS:037E`) and the panel's page (`DS:9A2A`), kept from one opening to the next.
-    squad_bar: (usize, View),
+    /// The program's remembered cells, which the browser and its squad read and leave.
+    pub remembered: Remembered,
 }
 
 impl NewGame {
@@ -397,7 +397,7 @@ impl NewGame {
     pub fn new(exe: Arc<Exe>, folder: &Path, name: &str, clocks: ((u8, u8), (u8, u8))) -> Self {
         Self {
             exe,
-            squad_bar: (1, View::Details),
+            remembered: Remembered::default(),
             files: league_files(folder),
             clocks,
             stage: Stage::GameName(Editor::new(name, GAME_NAME)),
@@ -484,7 +484,10 @@ impl NewGame {
                 Key::Enter => match self.build(1, None, 0) {
                     Ok(world) => {
                         self.preview = Some(world);
-                        Stage::Club(Browser::default())
+                        Stage::Club(Browser {
+                            view: self.remembered.club_view,
+                            ..Browser::default()
+                        })
                     }
                     Err(e) => {
                         self.message = e;
@@ -512,6 +515,7 @@ impl NewGame {
                 Key::Space => Stage::Squad(browser),
                 _ => {
                     browser.key(key);
+                    self.remembered.club_view = browser.view;
                     Stage::Club(browser)
                 }
             },
@@ -519,8 +523,8 @@ impl NewGame {
             Stage::Squad(browser) => match key {
                 Key::Escape | Key::Enter => Stage::Club(browser),
                 _ => {
-                    let (cursor, panel) = &mut self.squad_bar;
-                    teams_screen::bar_key(cursor, panel, key);
+                    let cells = &mut self.remembered;
+                    teams_screen::bar_key(&mut cells.squad_bar, &mut cells.panel, key);
                     Stage::Squad(browser)
                 }
             },
@@ -687,7 +691,8 @@ impl NewGame {
         let players: Vec<usize> = (0..20)
             .map(|k| usize::from(guest.u16(Region::Clubs62, at + 2 * k)))
             .collect();
-        teams_screen::squad_view(page, &self.exe, &guest, &players, self.squad_bar, false)
+        let at = (self.remembered.squad_bar, self.remembered.panel);
+        teams_screen::squad_view(page, &self.exe, &guest, &players, at, false)
     }
 
     /// [confirmed: F646] the browser: sixteen clubs, the box about the club under the bar, its eleven and substitutes.

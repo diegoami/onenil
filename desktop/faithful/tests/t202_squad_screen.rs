@@ -289,7 +289,7 @@ fn the_tactics_flip_the_clubs_byte_and_keep_their_row() {
     assert_eq!(page.at(23, 22).1, 0x70);
     app.key(Key::Escape);
     assert_eq!(
-        (app.controller.screen, app.controller.club_view),
+        (app.controller.screen, app.controller.remembered.club_view),
         (Screen::Main, 3)
     );
     let after = app

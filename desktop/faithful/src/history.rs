@@ -346,7 +346,7 @@ impl Controller {
                 world,
                 &self.game_name,
                 1,
-                self.club_view,
+                self.remembered.club_view,
             )
         };
         let page = match self.season {
