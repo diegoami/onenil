@@ -9,7 +9,7 @@ From the shipped save the window plays a week at a time, past the rollover with 
 (`--watch`); with `--reload-at N` it saves after week N, closes the window and goes on from the saved file in a new one.
 With `--new-game` it starts instead at the opening question, answers N, types a game's name, takes the choices of
 archaeology's set A (ENGLAND 1994/95, Arsenal, the default manager, ENGLAND) under its declared clocks, and plays on.
-`--clocks H:M,H:M` and `--club-down N` (the bar N rows down the browser's first page) make another new game, with Watch
+`--clocks H:M,H:M` and `--club N` (the club's number in the league file) make another new game, with Watch
 match off or on; no expected image exists for one, so it passes by reaching its last week.
 Each box of a week is answered with the headless week's reply (owner O10-O13). After every week the game is saved with F7
 and the file's digest is set beside the expected image of that week where there is one: the original's (`records/T182` and
@@ -41,13 +41,25 @@ p.add_argument('--work', type=Path, help='keep the game and the weeks played her
 p.add_argument('--resume', action='store_true', help='go on from the last week in --work')
 p.add_argument('--new-game', action='store_true', help='start from the opening question instead of the shipped save')
 p.add_argument('--clocks', help="a new game of its own: the program's start and the builder's seeding, H:M,H:M")
-p.add_argument('--club-down', type=int, help='a new game of its own: rows down from the top of the browser')
+p.add_argument('--club', type=int, help="a new game of its own: the club's number, one of the browser's eighty")
 a = p.parse_args()
-assert (a.clocks is None) == (a.club_down is None), '--clocks and --club-down go together'
+assert (a.clocks is None) == (a.club is None), '--clocks and --club go together'
 assert a.clocks is None or a.new_game, '--clocks is for --new-game'
-assert a.club_down is None or 0 <= a.club_down <= 15, 'a page holds sixteen clubs'
 OWN = a.clocks is not None
 CLOCKS = a.clocks or '12:29,10:00'
+
+
+def browser_keys(club):
+    """The keys that put the bar on a club: the browser lists the league file's block of 176 clubs at offset 3110, in
+    five pages of sixteen, and a new game opens on the second."""
+    order = (a.originals / 'One-Nil96' / 'ENGL-95.DAT').read_bytes()[3110:3286]
+    place = order.index(club)
+    assert place < 80, f'the browser does not reach club {club}'
+    return ['Right'] * ((place // 16 - 1) % 5) + ['Down'] * (place % 16)
+
+
+# set A's club, Arsenal, is the twelfth of the page the browser opens on
+CLUB_KEYS = browser_keys(a.club) if OWN else ['Down'] * 11
 assert not a.record.exists(), 'a record is never overwritten'
 assert not a.resume or a.work, '--resume needs --work'
 # a record named for one Watch setting is not made under the other
@@ -350,7 +362,7 @@ def play_week(session, week):
 
 
 def start_new_game(session):
-    """The prompts with a typed game name and set A's choices, or the club `--club-down` names."""
+    """The prompts with a typed game name and set A's choices, or the club `--club` names."""
     stage = lambda name: session.wait(lambda s: (s.get('new_game') or '').startswith(name), name)
     session.key('n')
     stage('GameName')
@@ -362,10 +374,9 @@ def start_new_game(session):
     session.key('Return')
     stage('Players')
     session.key('Return')
-    # the browser opens on the page of the league's first sixteen; Arsenal is its twelfth
     stage('Club')
-    for _ in range(a.club_down if OWN else 11):
-        session.key('Down')
+    for key in CLUB_KEYS:
+        session.key(key)
     session.key('Return')
     stage('ManagerName')
     session.key('Return')
@@ -383,7 +394,7 @@ with tempfile.TemporaryDirectory(prefix='onenil-t204-') as scratch:
     producer = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
     run = dict(producer=producer, watch=a.watch, new_game=a.new_game, reload_at=a.reload_at)
     if OWN:
-        run.update(clocks=a.clocks, club_down=a.club_down)
+        run.update(clocks=a.clocks, club=a.club)
     done = []
     if a.resume:
         head, *done = [json.loads(line) for line in progress.read_text().splitlines()]
@@ -455,7 +466,7 @@ with tempfile.TemporaryDirectory(prefix='onenil-t204-') as scratch:
         a.record.write_text(json.dumps(dict(
             task='T204', compared=compared, producer=producer,
             display='Xvfb, XTest keys', watch=a.watch, new_game=a.new_game, reload_at=a.reload_at,
-            clocks=a.clocks, club_down=a.club_down,
+            clocks=a.clocks, club=a.club,
             source_save_sha256=None if a.new_game else source_sha, differing=differing, weeks=weeks, steps=steps,
             keys=len(keys)), indent=1) + '\n')
     print('differing', differing, 'compared', compared)
