@@ -121,7 +121,7 @@ pub fn run(
 
 /// [designed: F544] Where archaeology's harness has the program loaded (`24BC` at 11,487, `0AB9` at 4,828,
 /// `DS:D7C4` 24,776): the machine of the season takes the same.
-const LOAD_BASE: u16 = 0x0823;
+pub(crate) const LOAD_BASE: u16 = 0x0823;
 
 fn run_at(
     world: &mut GuestWorld,
