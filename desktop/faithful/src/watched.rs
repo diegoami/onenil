@@ -495,6 +495,26 @@ pub fn competition(exe: &Exe, before: &World, club: u8) -> Vec<u8> {
         .unwrap_or_default()
 }
 
+/// [confirmed: listings `1998:0273`, `022B`, `039A`] in a cup tie's second leg, the first leg's score byte of side 1's
+/// club: a cup week of kind 6 (weeks 12 and 22) or a European one of kinds 7 and 8, its first leg in the week `022B`
+/// names.
+pub fn first_leg(before: &World, club: u8) -> Option<u8> {
+    let week = before.week().saturating_add(1);
+    let at = 174 * usize::from(club.checked_sub(1)?) + 3 * usize::from(week - 1);
+    let kind = *before.save_bytes().get(Region::Clubs174.offset() + at)?;
+    let first = match week {
+        12 => 10,
+        22 => 20,
+        33 => 27,
+        43 => 39,
+        53 => 48,
+        _ => return None,
+    };
+    let second = (kind == 6 && week <= 22) || matches!(kind, 7 | 8);
+    let score = Region::Clubs58.offset() + 58 * usize::from(club - 1) + first - 1;
+    before.save_bytes().get(score).copied().filter(|_| second)
+}
+
 /// [designed: T253] A week being played while its match is watched: what it has told, and how far it may run. The week's
 /// thread tells and waits here; the window reads and lets it on. Nothing here reaches the week but the waiting.
 #[derive(Debug)]
@@ -710,6 +730,8 @@ pub struct Playback {
     pub style: Style,
     /// The save's view byte as the display keys step it, 0 to 4 (`Style::VIEWS`).
     view: u8,
+    /// The save the week started from.
+    before: Option<Arc<World>>,
     pub shown: Shown,
     /// How many of the match's statistics screens have been passed.
     passed: usize,
@@ -733,6 +755,17 @@ pub enum Shown {
 impl Playback {
     pub fn new(matches: Arc<Vec<Match>>, labels: Vec<(Vec<u8>, i32)>) -> Option<Self> {
         (!matches.is_empty()).then(|| Self::of(Matches::Done(matches), labels))
+    }
+    /// What the matches take from the save the week starts from: the view byte and the calendar with its first legs.
+    pub fn start_from(&mut self, before: &World) {
+        self.start_view(
+            before
+                .save_bytes()
+                .get(Region::Clubs46.offset() + 0x17)
+                .copied()
+                .unwrap_or(0),
+        );
+        self.before = Some(Arc::new(before.clone()));
     }
     /// [confirmed: F670] the view byte of the save the week starts from (`[DS:DCC0] + 0x17`). [designed: owner,
     /// 2026-11-08] 0, the shipped save's running figure, shows as numbers until a display key is pressed.
@@ -760,6 +793,7 @@ impl Playback {
             at: 0,
             style: Style::default(),
             view: 0,
+            before: None,
             shown: Shown::Play,
             passed: 0,
             skipping: false,
@@ -954,7 +988,18 @@ impl Playback {
                 // match's first has it, and the first itself when it is half time's
                 let half = of.statistics.first();
                 let half = half.filter(|_| of.statistics.len() > 1 || of.end.is_none());
-                crate::match_view::statistics(exe, &view, table, half.map(|s| s.goals), &of.start)
+                let leg = self
+                    .before
+                    .as_ref()
+                    .and_then(|before| first_leg(before, of.start.sides[1].club));
+                crate::match_view::statistics(
+                    exe,
+                    &view,
+                    table,
+                    half.map(|s| s.goals),
+                    &of.start,
+                    leg,
+                )
             }),
         }
     }

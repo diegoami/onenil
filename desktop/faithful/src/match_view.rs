@@ -169,13 +169,14 @@ pub fn result(exe: &Exe, view: &View) -> Option<Page> {
 const MINUTE: u8 = 4;
 
 /// [confirmed: F383, F635 §4, the listing `1998:045C`-`080x`] the statistics screen of half time or full time over the
-/// view. Not drawn: the second leg's line (`039A`), whose first-leg score the telling does not carry.
+/// view.
 pub fn statistics(
     exe: &Exe,
     view: &View,
     table: &Statistics,
     half: Option<[u8; 2]>,
     start: &MatchStart,
+    first_leg: Option<u8>,
 ) -> Option<Page> {
     let mut page = draw(exe, view)?;
     // the prompt ("press any key"), then the screen
@@ -203,6 +204,18 @@ pub fn statistics(
             page.stored(exe, 0x1B10)?;
             right(&mut page, 6, 14, second.to_string().as_bytes(), 7);
             page.print(6, 16, first.to_string().as_bytes(), 7);
+        }
+        // [confirmed: `039A`, `1B55:1542`] a second leg's line: the first leg's score, side 1's goals first
+        if let Some(score) = first_leg {
+            page.stored(exe, 0x1CDC)?;
+            let (low, high) = (score & 0xF, score >> 4);
+            let ink = if low == high {
+                6
+            } else {
+                exe.ds(0x0FE0 + usize::from(low > high), 1)?[0]
+            };
+            right(&mut page, 6, 75, low.to_string().as_bytes(), ink);
+            page.print(6, 77, high.to_string().as_bytes(), ink);
         }
         if table.man_of_match != 0 {
             page.stored(exe, 0x1B30)?;
