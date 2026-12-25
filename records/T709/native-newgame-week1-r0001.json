@@ -1,0 +1,12 @@
+{
+ "what": "week 1 of two new games with Watch match on; engine values given before the original's are read",
+ "engine": "task/T252-newgame-frame-word ec126ad3",
+ "new_game": "clocks (12, m) and (10, m), club 1 + m, default name and nationality, ENGL-95; image taken at the menu",
+ "played": "the week with no keys; the same from a fresh load of the image and from the generator the build left",
+ "provisional": "1AE2's unset word at the calls returning to 27CE, 2F4C, 48B1 and 49F3 is taken from what the engine's own stack holds (F544's writers), which no run has confirmed; 37BC, 37D1, 37FA and 1C00 likewise from the engine's stack",
+ "callers_met_unset": {"m1": ["1C00", "27CE", "37BC", "37D1", "37FA", "48B1", "49F3"], "m2": ["1C00", "27CE", "2F4C", "37BC", "37D1", "37FA"]},
+ "games": [
+  {"m": 1, "start_image_sha256": "09e25c46c432345e3d3a11d910fdb8f9c2c49999019a822de6b2aa23dba66f1f", "build_draws": 61507, "week_draws": 177340, "image_sha256": "0fddc8259271be53782a3c542bde4efd32d04b689987a95eaa3fb0c3d4e8335d", "score_byte": "0x40"},
+  {"m": 2, "start_image_sha256": "4ffbbadb0a05de1ad0d6c8c461734f2248393cc0503911e4fa047195b8546bfc", "build_draws": 61500, "week_draws": 194467, "image_sha256": "098b379b34cc25f844886b8f873e33b27b73896018c1e24acfe6eaa3aef66ecd", "score_byte": "0x30"}
+ ]
+}
