@@ -6,6 +6,32 @@ use crate::{Draw, Engine};
 use std::sync::{Arc, Mutex};
 
 /// [designed: T249] What a run shows while it runs. Every value is read without changing anything.
+/// [designed: T704] One of the human side's twenty places as the team screen shows it: the player's id (0 for an empty
+/// place), fitness `p15[8]`, status bits `p15[0x0B]` and position `p8[6]`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SquadPlace {
+    pub id: u16,
+    pub fitness: u8,
+    pub status: u8,
+    pub position: u8,
+}
+
+static SCREEN_SQUAD: Mutex<Vec<SquadPlace>> = Mutex::new(Vec::new());
+
+/// [designed: T704] The squad at the latest wait of a team screen that had a key source, for a player of scripted keys
+/// on another thread than the week's (one game at a time). Empty before the first.
+pub fn screen_squad() -> Vec<SquadPlace> {
+    SCREEN_SQUAD
+        .lock()
+        .map_or_else(|_| Vec::new(), |s| s.clone())
+}
+
+pub(super) fn see_squad(squad: Vec<SquadPlace>) {
+    if let Ok(mut seen) = SCREEN_SQUAD.lock() {
+        *seen = squad;
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Seen {
     /// The end of one tick (`0AB9:7B79`): the 22 scene records, the ball, the actor and the clock cells
