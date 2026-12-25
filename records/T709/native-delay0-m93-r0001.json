@@ -1,0 +1,15 @@
+{
+ "what": "new game m = 93's week 1 with the delay byte [DS:D7D2]+2 set to 0 in the start image and kept there, Watch on; engine values given before the original's are read",
+ "engine": "task/T252-newgame-frame-word 3e887a5d; the way-A entries run on through the sweep's survey (the game refuses them at delay 0)",
+ "start_image_sha256": "b22384a546076fad79bf376a288a6303507e2a791e880f00dfd0c0e85da2a40b",
+ "start_image": "Drive oracle/T709/newgame-m93-delay0.1-0: newgame-m93 with that one byte changed",
+ "numbering": "match_entry counts the unwritten entries from kick-off, from 1; the original's log also holds 12 before kick-off, so add 12; draw is the week's draw number",
+ "way_A_entries": [
+  {"match_entry": 275, "draw": 15349, "word": "010B", "slot": "3E4E"},
+  {"match_entry": 1967, "draw": 107261, "word": "000B", "slot": "3E48"},
+  {"match_entry": 2833, "draw": 165397, "word": "000B", "slot": "3E48"}
+ ],
+ "week_draws": 183699,
+ "image_sha256": "2e3e3c7d9360889ab1fa220ad0a2935b2d3ed40878346e7f9f52017b389dec45",
+ "score_byte": "0x30"
+}
