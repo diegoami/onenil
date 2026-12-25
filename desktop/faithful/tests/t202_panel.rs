@@ -59,6 +59,16 @@ fn dump() {
     let (Some(dir), Some((_, world))) = (std::env::var_os("ONENIL_T202_DUMP"), shipped()) else {
         return;
     };
+    // [designed:T260] a later state is dumped from the save `ONENIL_T202_SAVE` names, under the same league
+    let world = match std::env::var_os("ONENIL_T202_SAVE") {
+        Some(save) => {
+            let exe = Exe::find_cached().unwrap();
+            let league = exe.parent().unwrap().join("ENGL-95.DAT");
+            let later = World::load(save, league).unwrap();
+            GuestWorld::load(later.save_bytes().to_vec(), later.league.clone()).unwrap()
+        }
+        None => world,
+    };
     let dir = std::path::PathBuf::from(dir);
     for (name, bytes) in [
         ("state", world.region(Region::State)),

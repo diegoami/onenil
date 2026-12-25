@@ -316,10 +316,12 @@ fn left_panel(page: &mut Page, exe: &Exe, world: &World, turn: usize, club: u8) 
     club_name(page, exe, world, opponent, 13, 3)?;
     let record = club_record(image, opponent);
     let manager = u16::from_le_bytes([record[0x28], record[0x29]]);
-    page.print(15, 3, &pool_name(image, manager), 0x03);
-    page.print(17, 3, &league_text(world, record[0x37]), 0x03);
+    // [confirmed: the routine run, `t260_menu.rs`; `1B55:0F3B`] the lines below take the colour the name was printed in
+    let ink = page.at(13, 3).1;
+    page.print(15, 3, &pool_name(image, manager), ink);
+    page.print(17, 3, &league_text(world, record[0x37]), ink);
     if (record[0x37] as i8) < 5 {
-        right(page, 18, 17, record[0x36].to_string().as_bytes(), 0x03);
+        right(page, 18, 17, record[0x36].to_string().as_bytes(), ink);
     }
     let word = text(exe, 0xA244 + 8 * usize::from(venue & 0xF))?;
     right(page, 22, 17, &word, 0x05);

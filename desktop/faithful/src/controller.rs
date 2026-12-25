@@ -535,6 +535,27 @@ impl Controller {
         self.statistics = crate::statistics::Statistics::for_campaign(&self.editor.campaign);
         self.screen = Screen::Statistics;
     }
+    /// [designed:T200] The main menu as the original draws it, with the configuration box over it when that is open;
+    /// `None` without a loaded world and the player's executable.
+    pub fn main_page(&self) -> Option<crate::original_screen::Page> {
+        let (Some(world), Some(exe)) = (self.editor.campaign.world(), self.original.as_ref()) else {
+            return None;
+        };
+        // the original's menu row: 1 is PLAY NEXT GAME, 2 the second manager's, 3 Players
+        let row = match self.screen {
+            Screen::Configuration => 17,
+            _ if self.menu == 0 => 1,
+            _ => self.menu + 2,
+        };
+        let view = self.remembered.club_view;
+        let mut page =
+            crate::original_screen::main_menu(&exe.exe, world, &self.game_name, row, view)?;
+        if self.screen == Screen::Configuration {
+            let row = self.remembered.configuration_menu + 1;
+            crate::original_screen::configuration(&mut page, &exe.exe, world, row)?;
+        }
+        Some(page)
+    }
     /// [designed:T260] A loaded world with the player's executable has the original's configuration box.
     pub fn original_configuration(&self) -> bool {
         self.original.is_some() && self.editor.campaign.world().is_some()
