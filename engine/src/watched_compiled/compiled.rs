@@ -688,7 +688,7 @@ impl Cpu {
     /// Where that is a value the path has just computed, the generated routines keep a stack and have stored the same
     /// word, so it is read as it stands: the second call of a pair finds the first one's `v`; [confirmed: T709, runs of
     /// the original] `3663`'s four calls find its record's offset, the call before's `v`, result and `v`, and `1BD6` the
-    /// draw it has just made. Four callers of F544 have the original's word written for them. Any other caller stops the
+    /// draw it has just made. Three callers of F544 have the original's word written for them. Any other caller stops the
     /// run by name.
     fn unset_word(&mut self) -> Result<(), String> {
         let at = self.r[5].wrapping_sub(4);
@@ -699,8 +699,9 @@ impl Cpu {
             0xDC71 => self.load_base.wrapping_add(0x24BC), // `DBC6`, first: `push cs` of `0D3F`
             0x41F8 => self.load_base.wrapping_add(0x0AB9), // `4180`, second: `push cs` of `1F3C`
             0x14FF => self.load_base.wrapping_add(0x58A5), // `1455`, first: the club table's segment
-            0x41A7 => 15968, // `4180`, first: a stack offset, fixed by the call depth
             0x150C | 0xDC7D | 0x37BC | 0x37D1 | 0x37E5 | 0x37FA | 0x1C00 => return Ok(()),
+            // `4180`, first: a stack address, which the engine's stack holds (its base is the original's)
+            0x41A7 => return Ok(()),
             // the sweep goes on past a caller it counted; the game never does
             _ if surveying => return Ok(()),
             _ => {
@@ -1575,7 +1576,7 @@ mod unset_word_tests {
             (0xDC71u16, Some(0x2CDFu16)),
             (0x14FF, Some(0x60C8)),
             (0x41F8, Some(0x12DC)),
-            (0x41A7, Some(15968)),
+            (0x41A7, None),
             (0xDC7D, None),
             (0x150C, None),
             (0x1C00, None),

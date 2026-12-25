@@ -399,9 +399,11 @@ pub fn run_observed(
     c.r[9] = c.code_base.wrapping_add(0x0AB9);
     c.r[11] = 0;
     c.r[10] = 0xB000;
-    c.r[5] = 0xFE00;
-    c.r[4] = 0xFDF4;
-    c.stack_bounds = Some((0xBEDF4, 0xBFE0A));
+    // [derived: F544, T709] the stack stands where the original's does in archaeology's harness, so that an address in it
+    // that is left unset and read is the original's: `41A7` then finds 3E60h of itself
+    c.r[5] = 0x3EB0;
+    c.r[4] = 0x3EA4;
+    c.stack_bounds = Some((0xB2EA4, 0xB3EBA));
     c.watch_trace = Some(vec![]);
     c.track_events = observer.is_some();
     c.observer = observer;
