@@ -11,8 +11,8 @@ use crate::week_boxes;
 use onenil_campaign::exe::Exe;
 use onenil_campaign::guest::{GuestWorld, Region};
 use onenil_season::ask::{Question, Reply};
-use onenil_season::TransferNews;
 use onenil_season::week::human_contracts::Offer;
+use onenil_season::TransferNews;
 use std::sync::mpsc::{Receiver, Sender};
 use std::sync::Arc;
 
@@ -119,7 +119,10 @@ pub fn asked(question: &Question, world: &GuestWorld) -> Asked {
             vec!["The work on your stadium is finished.   Press ESC".into()]
         }
         Question::Statement { manager, .. } => {
-            vec![format!("{}: the week's statement. Press a key.", human(*manager))]
+            vec![format!(
+                "{}: the week's statement. Press a key.",
+                human(*manager)
+            )]
         }
     };
     Asked {
@@ -239,11 +242,7 @@ impl Drawn {
                 let under = self
                     .debt
                     .clone()
-                    .or_else(|| {
-                        (news.is_empty())
-                            .then(|| self.offer.clone())
-                            .flatten()
-                    })
+                    .or_else(|| (news.is_empty()).then(|| self.offer.clone()).flatten())
                     .or_else(|| {
                         (!news.is_empty() || club != 0)
                             .then(|| under(exe, question, world, news))

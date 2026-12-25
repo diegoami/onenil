@@ -235,15 +235,7 @@ fn a_second_legs_line_is_the_originals() {
         .iter()
         .find(|s| s["name"] == name)
         .unwrap();
-    let page = statistics(
-        &exe,
-        &view,
-        &table(state),
-        Some([0, 0]),
-        &start,
-        Some(0x31),
-    )
-    .unwrap();
+    let page = statistics(&exe, &view, &table(state), Some([0, 0]), &start, Some(0x31)).unwrap();
     let cells: Vec<u8> = page.0[5 * 80..].iter().flat_map(|c| [c.0, c.1]).collect();
     let digest: String = Sha256::digest(&cells)[..8]
         .iter()

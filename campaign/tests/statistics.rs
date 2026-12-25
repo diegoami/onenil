@@ -155,7 +155,9 @@ fn the_decoded_walk_reproduces_the_recorded_team_statistics() {
         .iter()
         .map(|(club, row)| OrderRow {
             club: club.clone(),
-            pts: u8::from(row.home[0]) * 2 + u8::from(row.home[1]) + u8::from(row.away[0]) * 2
+            pts: u8::from(row.home[0]) * 2
+                + u8::from(row.home[1])
+                + u8::from(row.away[0]) * 2
                 + u8::from(row.away[1]),
             goals_for: row.goals_for,
             goals_against: row.goals_against,
@@ -164,7 +166,10 @@ fn the_decoded_walk_reproduces_the_recorded_team_statistics() {
         .collect();
     let order = league_table::order_division(&order_rows);
     let derived: Vec<&str> = order.iter().map(|(club, _)| *club).collect();
-    assert_eq!(derived, WITNESSED_ORDER, "the decoded order differs from the witnessed table");
+    assert_eq!(
+        derived, WITNESSED_ORDER,
+        "the decoded order differs from the witnessed table"
+    );
     // The walk in that order reproduces the recorded panel exactly.
     let ordered: Vec<(String, Row)> = order
         .iter()
@@ -349,7 +354,11 @@ fn the_form_rows_follow_the_originals_fixture_order() {
         .iter()
         .map(|row| (row.stat.clone(), row.club.clone(), row.count))
         .collect();
-    assert_eq!(rows_as_tuples(&got), want, "the form rows differ from the screen's");
+    assert_eq!(
+        rows_as_tuples(&got),
+        want,
+        "the form rows differ from the screen's"
+    );
 }
 
 #[test]
@@ -379,11 +388,17 @@ fn the_club_id_order_would_give_manchester_utd_the_unbeaten_row() {
     let earlier: Vec<Fixture> = rounds[..3].concat();
     let mut ordered = form_round_order(&rounds[3], &ROUND_3_TABLE, |club| club == HUMAN);
     let liverpool = ordered.iter().position(|f| f.0 == "Liverpool").unwrap();
-    let united = ordered.iter().position(|f| f.0 == "Manchester Utd").unwrap();
+    let united = ordered
+        .iter()
+        .position(|f| f.0 == "Manchester Utd")
+        .unwrap();
     let fixture = ordered.remove(united);
     ordered.insert(liverpool, fixture);
     let got = form_statistics(&earlier, &ordered);
-    let unbeaten = got.iter().find(|row| row.stat == "Games without defeat").unwrap();
+    let unbeaten = got
+        .iter()
+        .find(|row| row.stat == "Games without defeat")
+        .unwrap();
     assert_eq!(unbeaten.club, "Manchester Utd");
     assert_eq!(unbeaten.count, 4);
 }

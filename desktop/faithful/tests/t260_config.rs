@@ -74,8 +74,13 @@ fn the_configuration_box_is_the_originals_screen_at_every_key() {
         {
             let mut page = Page::default();
             let world = controller.editor.campaign.world().unwrap();
-            configuration(&mut page, &exe, world, controller.remembered.configuration_menu + 1)
-                .expect("a page");
+            configuration(
+                &mut page,
+                &exe,
+                world,
+                controller.remembered.configuration_menu + 1,
+            )
+            .expect("a page");
             let got: String = Sha256::digest(cells(&page))[..8]
                 .iter()
                 .map(|b| format!("{b:02x}"))

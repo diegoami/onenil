@@ -52,7 +52,12 @@ pub fn draw(page: &mut Page, exe: &Exe, row: Row, manager: (u8, &[u8])) -> Optio
             page.stored(exe, 0x331E)?;
             let count = i32::from(count);
             page.print(25, 16, grouped(count * 1000).as_bytes(), 0x0B);
-            page.print(25, 42, grouped(count * onenil_season::week::stadium::PRICE).as_bytes(), 0x0B);
+            page.print(
+                25,
+                42,
+                grouped(count * onenil_season::week::stadium::PRICE).as_bytes(),
+                0x0B,
+            );
         }
         Row::Bought => message(page, "Ok...improvements will take a few months"),
     }

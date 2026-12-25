@@ -63,10 +63,7 @@ fn statistics_opens_the_w043_prerequisite_and_seasonal_reports_the_refusal() {
     c.key(Key::Enter);
     assert_eq!(c.screen, Screen::Statistics);
     assert!(c.statistics_locked);
-    assert_eq!(
-        onenil_desktop::statistics::PREREQUISITE,
-        STATISTICS_REFUSAL
-    );
+    assert_eq!(onenil_desktop::statistics::PREREQUISITE, STATISTICS_REFUSAL);
     c.key(Key::Space);
     assert_eq!(c.screen, Screen::Main);
     assert_eq!(c.menu, 11);
@@ -189,10 +186,7 @@ fn a_played_week_refuses_the_entry() {
     c.key(Key::Enter);
     assert_eq!(c.screen, Screen::Statistics);
     assert!(c.statistics_locked);
-    assert_eq!(
-        onenil_desktop::statistics::PREREQUISITE,
-        STATISTICS_REFUSAL
-    );
+    assert_eq!(onenil_desktop::statistics::PREREQUISITE, STATISTICS_REFUSAL);
     c.key(Key::Space);
     c.menu = 13;
     c.key(Key::Enter);

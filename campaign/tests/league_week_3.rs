@@ -26,7 +26,7 @@ fn week29_played() -> Campaign {
         103,
         0,
         "Chelsea",
-    &[],
+        &[],
     )
     .expect("the witnessed week-28 values complete the week");
     c.apply_league_week_processing()
@@ -46,7 +46,7 @@ fn week29_played() -> Campaign {
         102,
         1,
         "Wimbledon",
-    &[],
+        &[],
     )
     .expect("the witnessed week-29 values complete the week");
     c

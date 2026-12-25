@@ -749,15 +749,15 @@ impl Application {
             let mut drawn = crate::asking::Drawn::default();
             let answerer: crate::week::Answerer = Box::new(move |question, world| {
                 let mut asked = crate::asking::asked(question, world);
-                asked.page = exe
-                    .as_ref()
-                    .and_then(|exe| crate::asking::Drawn::screen(
+                asked.page = exe.as_ref().and_then(|exe| {
+                    crate::asking::Drawn::screen(
                         &mut drawn,
                         exe,
                         question,
                         world,
                         &onenil_season::ask::week_news(),
-                    ));
+                    )
+                });
                 asked.source = exe
                     .clone()
                     .map(|exe| (exe, std::sync::Arc::new(world.clone())));

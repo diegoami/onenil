@@ -221,9 +221,7 @@ impl Campaign {
             // admits the League Cup Round 1: the campaign's fourth fixture,
             // the witnessed cup week that opens the statistics (F133). The
             // fourth LEAGUE week stays unwitnessed.
-            if crate::league_campaign::is_week3_played_context(self)
-                && self.cup_played.is_none()
-            {
+            if crate::league_campaign::is_week3_played_context(self) && self.cup_played.is_none() {
                 let digest = format!("{:x}", Sha256::digest(self.encode()?));
                 return Ok(MatchTicket {
                     campaign: self.clone(),

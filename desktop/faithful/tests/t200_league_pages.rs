@@ -76,7 +76,10 @@ fn dump() {
             ("offsets", guest.league_region(LeagueRegion::NameOffsets)),
             ("clubnames", guest.league_region(LeagueRegion::ClubNames)),
             ("countries", guest.league_region(LeagueRegion::ClubBlockA)),
-            ("divisions", guest.league_region(LeagueRegion::DivisionNames)),
+            (
+                "divisions",
+                guest.league_region(LeagueRegion::DivisionNames),
+            ),
         ] {
             std::fs::write(into.join(name), bytes).unwrap();
         }
@@ -85,11 +88,9 @@ fn dump() {
 
 /// Every third club of the five leagues ticked to be watched (`+0x3A`), as the recorder ticks them.
 fn with_ticks(world: &World) -> World {
-    let mut guest = onenil_campaign::guest::GuestWorld::load(
-        world.save_bytes().to_vec(),
-        world.league.clone(),
-    )
-    .unwrap();
+    let mut guest =
+        onenil_campaign::guest::GuestWorld::load(world.save_bytes().to_vec(), world.league.clone())
+            .unwrap();
     for club in (1..81).step_by(3) {
         guest.set_u8(Region::Clubs62, 62 * (club - 1) + 0x3A, 1);
     }
@@ -166,7 +167,11 @@ fn the_pages_are_the_originals_cell_for_cell() {
         let page = shown(&exe, &world, case);
         if let (Some(dir), Some(page)) = (std::env::var_os("ONENIL_T200_PAGES"), page.as_ref()) {
             let cells: Vec<u8> = page.0.iter().flat_map(|c| [c.0, c.1]).collect();
-            std::fs::write(std::path::Path::new(&dir).join(format!("{number}.bin")), cells).unwrap();
+            std::fs::write(
+                std::path::Path::new(&dir).join(format!("{number}.bin")),
+                cells,
+            )
+            .unwrap();
         }
         if page.map(|p| digest(&p)).as_deref() != case["digest"].as_str() {
             differ.push(format!(

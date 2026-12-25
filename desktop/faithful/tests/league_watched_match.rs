@@ -265,9 +265,21 @@ fn the_watched_route_plays_to_the_real_boundaries_and_commits_once() {
     assert_eq!(
         played.scorers,
         vec![
-            onenil_campaign::MatchGoal { name: "G Le Saux".into(), minute: 56, club: 130 },
-            onenil_campaign::MatchGoal { name: "S Howey".into(), minute: 79, club: 122 },
-            onenil_campaign::MatchGoal { name: "#2436".into(), minute: 83, club: 122 },
+            onenil_campaign::MatchGoal {
+                name: "G Le Saux".into(),
+                minute: 56,
+                club: 130
+            },
+            onenil_campaign::MatchGoal {
+                name: "S Howey".into(),
+                minute: 79,
+                club: 122
+            },
+            onenil_campaign::MatchGoal {
+                name: "#2436".into(),
+                minute: 83,
+                club: 122
+            },
         ]
     );
     // The following Chelsea fixture and the week stay untouched.

@@ -79,12 +79,7 @@ pub fn draw(
 
 /// [confirmed: `1B55:44DC`] a player's surname alone, at most ten letters, as the screens' messages name him.
 pub(crate) fn surname_alone(world: &GuestWorld, id: usize) -> String {
-    world
-        .league()
-        .surname(id as u16)
-        .chars()
-        .take(10)
-        .collect()
+    world.league().surname(id as u16).chars().take(10).collect()
 }
 
 /// [confirmed: F215, `1B55:478C`] the frame and the 22 bars.

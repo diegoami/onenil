@@ -57,7 +57,11 @@ fn season(world: &mut GuestWorld, seed: usize, week: u8) {
                 order[16 * d + (row * seed) % 16]
             };
             world.set_u8(Region::State, 0x2F + 4 * d + row, club);
-            world.set_u8(Region::State, 0x43 + 4 * d + row, (row + d + seed % 9) as u8);
+            world.set_u8(
+                Region::State,
+                0x43 + 4 * d + row,
+                (row + d + seed % 9) as u8,
+            );
         }
     }
 }
@@ -179,10 +183,7 @@ fn the_window_opens_the_originals_page_and_steps_the_divisions() {
     let mut c = window(20);
     let own = c.statistics_division;
     assert!(c.screen == Screen::Statistics && !c.statistics_locked);
-    assert_eq!(
-        own,
-        statistics::opening(c.editor.campaign.world().unwrap())
-    );
+    assert_eq!(own, statistics::opening(c.editor.campaign.world().unwrap()));
     for (key, expected) in [
         (Key::End, 5),
         (Key::Enter, 1),

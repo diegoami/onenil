@@ -16,25 +16,24 @@ fn controller_with_statistics(locked: bool) -> Controller {
     if !locked {
         // the campaign's fourth played fixture recorded: the witnessed cup
         // week (archaeology T143's cup-week-r0001.json)
-        c.editor.campaign.cup_played =
-            Some(onenil_campaign::CupPlayed {
-                score: [3, 0],
-                scorers: vec![
-                    onenil_campaign::CupScorer {
-                        name: "T Gale".into(),
-                        minute: 5,
-                    },
-                    onenil_campaign::CupScorer {
-                        name: "M Atkins".into(),
-                        minute: 13,
-                    },
-                    onenil_campaign::CupScorer {
-                        name: "T Sherwood".into(),
-                        minute: 47,
-                    },
-                ],
-                attendance: 27_912,
-            });
+        c.editor.campaign.cup_played = Some(onenil_campaign::CupPlayed {
+            score: [3, 0],
+            scorers: vec![
+                onenil_campaign::CupScorer {
+                    name: "T Gale".into(),
+                    minute: 5,
+                },
+                onenil_campaign::CupScorer {
+                    name: "M Atkins".into(),
+                    minute: 13,
+                },
+                onenil_campaign::CupScorer {
+                    name: "T Sherwood".into(),
+                    minute: 47,
+                },
+            ],
+            attendance: 27_912,
+        });
     }
     c.menu = 11;
     c.key(Key::Enter);

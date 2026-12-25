@@ -296,9 +296,7 @@ fn log(world: &World) -> (usize, usize) {
     let state = &image[Region::State.offset()..];
     let base = Region::Dce2.offset() + LOG * usize::from(state[4].clamp(1, 2) - 1);
     let count = (1..=500)
-        .filter(|&i| {
-            image[base + ENTRY * i + 15] != 0 || image[base + ENTRY * i + 16] != 0
-        })
+        .filter(|&i| image[base + ENTRY * i + 15] != 0 || image[base + ENTRY * i + 16] != 0)
         .last()
         .unwrap_or(0);
     (base, count)
@@ -312,7 +310,12 @@ fn places(world: &World) -> Vec<u8> {
     let mut order = world.table_order().to_vec();
     // the league file's country byte of each of the 176 clubs (`[DS:D7B6]`)
     let countries = &world.league.bytes()[2_934..3_110];
-    let country = |club: u8| countries.get(usize::from(club).wrapping_sub(1)).copied().unwrap_or(0);
+    let country = |club: u8| {
+        countries
+            .get(usize::from(club).wrapping_sub(1))
+            .copied()
+            .unwrap_or(0)
+    };
     let home = image[Region::HeaderByte.offset()];
     for i in 79..order.len() {
         if country(order[i]) != home {
@@ -448,7 +451,11 @@ pub fn history_page(exe: &Exe, world: &World, top: usize) -> Option<Page> {
         let ink = exe.ds(0x12 + sold, 1)?[0];
         let word = |at: usize| u32::from(u16::from_le_bytes([e[at], e[at + 1]]));
         let season = start + word(15);
-        let label = format!("{}/{:02}", season.wrapping_sub(2), (season.wrapping_sub(1)) % 100);
+        let label = format!(
+            "{}/{:02}",
+            season.wrapping_sub(2),
+            (season.wrapping_sub(1)) % 100
+        );
         page.print(row, 2, label.as_bytes(), ink);
         page.print(row, 16, e[17].to_string().as_bytes(), ink);
         page.print(row, 19, &text(exe, 4 + 7 * sold)?, ink);
@@ -492,7 +499,9 @@ fn ratio(of: u32, over: u32) -> String {
 /// [confirmed: `01EF:49EE`, `06E8:1E98`, `0203`; F679 section 3, F232] the team histories: the division's clubs with the
 /// bar, and the barred club's record.
 pub fn team_page(exe: &Exe, world: &World, first: usize, bar: usize) -> Option<Page> {
-    if !(1..=65).contains(&first) || !(1..=16).contains(&bar) || !crate::original_screen::whole_league(world)
+    if !(1..=65).contains(&first)
+        || !(1..=16).contains(&bar)
+        || !crate::original_screen::whole_league(world)
     {
         return None;
     }
@@ -577,8 +586,7 @@ pub fn team_page(exe: &Exe, world: &World, first: usize, bar: usize) -> Option<P
 /// [confirmed: F232 items 4 to 6, `06E8:1E98`] the three best players, with the squad offered to the records first; the
 /// records themselves stay as they were.
 fn best_rows(page: &mut Page, exe: &Exe, world: &World, club: u8) -> Option<()> {
-    let mut offered =
-        GuestWorld::load(world.save_bytes().to_vec(), world.league.clone()).ok()?;
+    let mut offered = GuestWorld::load(world.save_bytes().to_vec(), world.league.clone()).ok()?;
     let words = |world: &GuestWorld, region: Region, at: usize| -> [u16; 20] {
         std::array::from_fn(|k| world.u16(region, at + 2 * k))
     };

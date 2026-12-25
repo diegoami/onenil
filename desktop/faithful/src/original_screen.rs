@@ -525,7 +525,9 @@ pub(crate) fn team_view(page: &mut Page, exe: &Exe, world: &World, club: u8) -> 
 /// only shown for league weeks.)
 /// [designed:T260] The club under the fixtures' cursor line `entry` (from 1): the home club of that row (F228).
 pub fn fixture_club(exe: &Exe, world: &World, week: u8, entry: usize) -> Option<u8> {
-    week_list(exe, world, week)?.get(entry.checked_sub(1)?).copied()
+    week_list(exe, world, week)?
+        .get(entry.checked_sub(1)?)
+        .copied()
 }
 
 fn week_list(exe: &Exe, world: &World, week: u8) -> Option<Vec<u8>> {

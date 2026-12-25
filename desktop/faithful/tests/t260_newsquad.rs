@@ -24,7 +24,13 @@ fn shipped() -> Option<(Arc<Exe>, GuestWorld)> {
 fn key(code: u64, cursor: &mut usize, panel: &mut View) -> bool {
     match code {
         1 | 2 => return true,
-        5 | 9 | 11 => *cursor = if code == 5 { (*cursor + 18) % 20 + 1 } else { 1 },
+        5 | 9 | 11 => {
+            *cursor = if code == 5 {
+                (*cursor + 18) % 20 + 1
+            } else {
+                1
+            }
+        }
         6 => *cursor = *cursor % 20 + 1,
         10 | 12 => *cursor = 20,
         13 => *panel = panel.other(),
@@ -76,7 +82,11 @@ fn the_new_games_squad_is_the_originals_screen_at_every_key() {
             }
             let code = code.as_u64().unwrap();
             let left = key(code, &mut cursor, &mut panel);
-            assert_eq!(left, i + 1 == visit["keys"].as_array().unwrap().len(), "{name} at {i}");
+            assert_eq!(
+                left,
+                i + 1 == visit["keys"].as_array().unwrap().len(),
+                "{name} at {i}"
+            );
         }
     }
     assert!(wrong.is_empty(), "{wrong:?}");

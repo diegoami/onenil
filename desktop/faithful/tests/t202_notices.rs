@@ -165,12 +165,18 @@ fn week_58s_question_stands_over_the_weeks_last_page() {
         refused: false,
     };
     let offered = onenil_desktop::week_boxes::draw(&exe, &world, &offer, &held).unwrap();
-    assert_eq!(ask(&mut drawn, &question, &[]).0[..above], offered.0[..above]);
+    assert_eq!(
+        ask(&mut drawn, &question, &[]).0[..above],
+        offered.0[..above]
+    );
     // the news is copied over any offer's page
     assert_eq!(
         ask(&mut drawn, &question, &news).0[..above],
         transfers.0[..above]
     );
     let debt = ask(&mut drawn, &Question::Debt { manager: 1 }, &news);
-    assert_eq!(ask(&mut drawn, &question, &news).0[..above], debt.0[..above]);
+    assert_eq!(
+        ask(&mut drawn, &question, &news).0[..above],
+        debt.0[..above]
+    );
 }

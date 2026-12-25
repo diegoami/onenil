@@ -175,7 +175,11 @@ fn the_whole_screens_are_the_originals() {
         .unwrap();
         let cells: Vec<u8> = page.0.iter().flat_map(|c| [c.0, c.1]).collect();
         if let Some(dir) = std::env::var_os("ONENIL_T200_PAGES") {
-            std::fs::write(std::path::Path::new(&dir).join(format!("{number}.bin")), &cells).unwrap();
+            std::fs::write(
+                std::path::Path::new(&dir).join(format!("{number}.bin")),
+                &cells,
+            )
+            .unwrap();
         }
         let digest: String = Sha256::digest(&cells)[..8]
             .iter()
