@@ -202,6 +202,11 @@ pub(crate) fn message_line(page: &mut Page, message: &str) {
     }
 }
 
+/// The row 25's message alone, for the checks against the original.
+pub fn message_over(page: &mut Page, message: &str) {
+    message_line(page, message);
+}
+
 /// [confirmed: `232A:0283`, `030C`] `text` ending on a column.
 pub(crate) fn right(page: &mut Page, row: usize, end: usize, text: &[u8], attribute: u8) {
     page.print(row, (end + 1).saturating_sub(text.len()), text, attribute);

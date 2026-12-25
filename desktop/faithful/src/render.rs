@@ -1622,6 +1622,31 @@ impl Renderer {
         self.page(&page, &exe.colours);
         true
     }
+    /// [designed:T200] The statistics, as the original draws them; a locked screen is its row 25 over the menu.
+    fn original_statistics(&mut self, c: &Controller) -> bool {
+        if c.screen != Screen::Statistics {
+            return false;
+        }
+        let (Some(world), Some(exe)) = (c.editor.campaign.world(), c.original.as_ref()) else {
+            return false;
+        };
+        let page = if c.statistics_locked {
+            let row = c.menu + 2;
+            crate::original_screen::main_menu(&exe.exe, world, &c.game_name, row, c.club_view)
+                .zip(crate::statistics::notice(&exe.exe))
+                .map(|(mut page, notice)| {
+                    crate::original_screen::message_over(&mut page, &notice);
+                    page
+                })
+        } else {
+            crate::statistics::page(&exe.exe, world, c.statistics_division)
+        };
+        let Some(page) = page else {
+            return false;
+        };
+        self.page(&page, &exe.colours);
+        true
+    }
     /// [designed:T200] The league table, as the original draws it.
     fn original_table(&mut self, c: &Controller) -> bool {
         if c.screen != Screen::LeagueTables {
@@ -1742,6 +1767,7 @@ impl Renderer {
         if self.original_watched(c)
             || self.original_fixtures(c)
             || self.original_table(c)
+            || self.original_statistics(c)
             || self.original_statement(c)
             || self.original_cups(c)
             || self.original_draw(c)

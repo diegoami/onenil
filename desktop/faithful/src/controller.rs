@@ -268,6 +268,8 @@ pub struct Controller {
     pub staff: crate::staff::Browser,
     pub other_teams: crate::other_teams::Browser,
     pub statistics: crate::statistics::Statistics,
+    /// [designed:T200] The division (1 to 5) of the original's statistics page.
+    pub statistics_division: usize,
     /// [confirmed:T54 W043] The Statistics prerequisite: before the
     /// campaign's fourth played fixture the menu slot shows the witnessed
     /// message and any key dismisses it.
@@ -361,6 +363,7 @@ impl Default for Controller {
             staff: crate::staff::Browser::new(),
             other_teams: crate::other_teams::Browser::new(),
             statistics: crate::statistics::Statistics::new(),
+            statistics_division: 1,
             statistics_locked: true,
             team_history: crate::team_history::Browser::new(),
             notice: false,
@@ -539,6 +542,13 @@ impl Controller {
         self.screen = Screen::Players;
     }
     pub(crate) fn open_statistics(&mut self) {
+        if let (Some(world), Some(_)) = (self.editor.campaign.world(), self.original.as_ref()) {
+            // [confirmed: F679 section 1] the original's page, locked by the week byte
+            self.statistics_locked = crate::statistics::locked(world);
+            self.statistics_division = crate::statistics::opening(world);
+            self.screen = Screen::Statistics;
+            return;
+        }
         self.statistics_locked = match self.editor.campaign.world() {
             Some(world) => world.played_fixture_count(self.editor.campaign.club.id as u8) < 4,
             None => self.editor.campaign.cup_played.is_none(),
@@ -1602,6 +1612,11 @@ impl Controller {
                 if self.statistics_locked {
                     self.statistics_locked = false;
                     self.screen = Screen::Main;
+                } else if self.original_configuration() {
+                    match crate::statistics::turned(self.statistics_division, key) {
+                        Some(division) => self.statistics_division = division,
+                        None => self.screen = Screen::Main,
+                    }
                 } else {
                     match self.statistics.key(key) {
                         crate::other_teams::Action::Leave => self.screen = Screen::Main,

@@ -297,3 +297,146 @@ impl Statistics {
         }
     }
 }
+
+// --- the original's own page (T200) ----------------------------------------------------------------------------------------
+
+use crate::original_screen::{club_name, right, Page};
+use onenil_campaign::{exe::Exe, guest::Region, world::World};
+
+/// [confirmed: F679 section 1, `01EF:1D88`] the screen opens from the week byte 9.
+pub fn locked(world: &World) -> bool {
+    world.week() < 9
+}
+
+/// The notice of a locked screen (`01EF:1D50`, with the routine's own ending).
+pub fn notice(exe: &Exe) -> Option<String> {
+    let at = 0x01EF0 + 0x1D50;
+    let image = exe.image();
+    let length = usize::from(*image.get(at)?);
+    let message: String = image
+        .get(at + 1..at + 1 + length)?
+        .iter()
+        .map(|&c| char::from(c))
+        .collect();
+    Some(format!("{message} : hit any key"))
+}
+
+/// [confirmed: listing `01EF:1DCD`-`1DFD`; F679] the division the screen opens on: the human's club's, the first without
+/// a club.
+pub fn opening(world: &World) -> usize {
+    let club = world.managed_club();
+    if club == 0 {
+        1
+    } else {
+        usize::from(world.division(club)) + 1
+    }
+}
+
+/// [confirmed: F679 section 1] the division after `key`, wrapping; `None` when the key leaves.
+pub fn turned(division: usize, key: crate::controller::Key) -> Option<usize> {
+    use crate::controller::Key;
+    Some(match key {
+        Key::Escape => return None,
+        Key::Enter | Key::Down | Key::Right => division % 5 + 1,
+        Key::Up | Key::Left => (division + 3) % 5 + 1,
+        Key::Home | Key::PageUp => 1,
+        Key::End | Key::PageDown => 5,
+        _ => division,
+    })
+}
+
+/// [confirmed: `01EF:1D7A`, `1C5B`, `19B7`, `198E`; F679, F147, F153] one division's page: twenty scorers on the left,
+/// the eight team extremes and the four form rows on the right.
+pub fn page(exe: &Exe, world: &World, division: usize) -> Option<Page> {
+    if !(1..=5).contains(&division) || !crate::original_screen::whole_league(world) {
+        return None;
+    }
+    let image = world.save_bytes();
+    let level = division - 1;
+    let first = 16 * level + 1;
+    let mut screen = Page::default();
+    screen.stored(exe, 0x3376)?;
+    screen.stored(exe, 0x6322)?;
+    let colour = exe.ds(0xA23C + level, 1)?[0];
+    // the league file's names are counted from 0, as the levels are
+    let name: Vec<u8> = world
+        .league
+        .division_name(level as u8)
+        .chars()
+        .map(|c| c as u8)
+        .collect();
+    screen.print(1, 41, &name, colour);
+    let (_, scorers) = world.top_scorers(first);
+    for (&player, row) in scorers.iter().zip(4..) {
+        let position = usize::from(world.current_position(player));
+        let glyph = exe.ds(0x8716 + position, 1)?;
+        // [confirmed: `232A:041B` then `039D`, `0283`] the name and the goals are printed in the glyph's colour
+        let colour = exe.ds(0x8708 + position, 1)?[0];
+        screen.print(row, 4, glyph, colour);
+        let surname: Vec<u8> = world.surname(player).chars().map(|c| c as u8).collect();
+        screen.print(row, 6, &surname, colour);
+        right(&mut screen, row, 36, world.count(player).to_string().as_bytes(), colour);
+        club_name(&mut screen, exe, world, world.club_of(player), row, 18)?;
+    }
+    team_rows(&mut screen, exe, world, first)?;
+    let state = &image[Region::State.offset()..];
+    for row in 1..=4 {
+        let at = 0x2F + 4 * level + row;
+        let club = state[at];
+        if club == 0 {
+            continue;
+        }
+        let colour = club_name(&mut screen, exe, world, club, 16 + row, 62)?;
+        let count = state[0x43 + 4 * level + row].to_string();
+        right(&mut screen, 16 + row, 80, count.as_bytes(), colour);
+    }
+    Some(screen)
+}
+
+/// The eight extremes over the sixteen places from `first`, strict, the first met keeping a tie (`19B7`).
+fn team_rows(screen: &mut Page, exe: &Exe, world: &World, first: usize) -> Option<()> {
+    let image = world.save_bytes();
+    let order = world.table_order();
+    // value and club of: best and worst attack, best and worst defence, home wins and defeats, away wins and defeats
+    let mut best = [(0u16, 0u8); 8];
+    best[1].0 = 0xFF;
+    best[2].0 = 0xFF;
+    for &club in order.get(first - 1..first + 15)? {
+        if club == 0 {
+            continue;
+        }
+        let at = Region::Clubs12.offset() + 12 * (usize::from(club) - 1);
+        let record = image.get(at..at + 12)?;
+        let goals_for = u16::from_le_bytes([record[8], record[9]]);
+        let against = u16::from_le_bytes([record[10], record[11]]);
+        let values = [
+            goals_for,
+            goals_for,
+            against,
+            against,
+            u16::from(record[2]),
+            u16::from(record[6]),
+            u16::from(record[3]),
+            u16::from(record[7]),
+        ];
+        for (category, (&value, held)) in values.iter().zip(best.iter_mut()).enumerate() {
+            let better = if category == 1 || category == 2 {
+                value < held.0
+            } else {
+                value > held.0
+            };
+            if better {
+                *held = (value, club);
+            }
+        }
+    }
+    for (row, &(value, club)) in (6..).zip(best.iter()) {
+        if club == 0 {
+            continue;
+        }
+        let colour = club_name(screen, exe, world, club, row, 62)?;
+        let value = value.to_string();
+        right(screen, row, 80, value.as_bytes(), colour);
+    }
+    Some(())
+}
