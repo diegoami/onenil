@@ -79,6 +79,7 @@ fn dump() {
         ("clubs46", world.region(Region::Clubs46)),
         ("dcdc", world.region(Region::Dcdc)),
         ("money", world.region(Region::Managers)),
+        ("seed", world.region(Region::Seed)),
         ("blockA", world.league_region(LeagueRegion::ClubBlockA)),
         ("d936", world.region(Region::D936)),
         ("d9e6", world.region(Region::D9e6)),
