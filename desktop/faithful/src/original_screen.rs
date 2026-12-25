@@ -52,8 +52,13 @@ impl Page {
     /// [confirmed: listing `24BC:0000`] a stored screen at `DS:at`: the first cell (a word, 1-based), the rows, the cells
     /// of a row; `0xFF a` sets the attribute, `0 n` repeats the last cell `n` times.
     pub(crate) fn stored(&mut self, exe: &Exe, at: usize) -> Option<()> {
-        let head = exe.ds(at, 4)?;
+        let head = exe.ds(at, 2)?;
         let first = usize::from(u16::from_le_bytes([head[0], head[1]])).checked_sub(1)?;
+        self.stored_at(exe, at, first)
+    }
+    /// The same screen from the cell `first` (from 0), for a screen the original moves about.
+    pub(crate) fn stored_at(&mut self, exe: &Exe, at: usize, first: usize) -> Option<()> {
+        let head = exe.ds(at, 4)?;
         let (rows, width) = (usize::from(head[2]), usize::from(head[3]));
         let mut p = at + 4;
         let mut next = || {

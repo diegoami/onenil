@@ -270,6 +270,8 @@ pub struct Controller {
     pub statistics: crate::statistics::Statistics,
     /// [designed:T200] The division (1 to 5) of the original's statistics page.
     pub statistics_division: usize,
+    /// [designed:T200] The original's history screens while they are open.
+    pub histories: Option<crate::team_history::Histories>,
     /// [confirmed:T54 W043] The Statistics prerequisite: before the
     /// campaign's fourth played fixture the menu slot shows the witnessed
     /// message and any key dismisses it.
@@ -364,6 +366,7 @@ impl Default for Controller {
             other_teams: crate::other_teams::Browser::new(),
             statistics: crate::statistics::Statistics::new(),
             statistics_division: 1,
+            histories: None,
             statistics_locked: true,
             team_history: crate::team_history::Browser::new(),
             notice: false,
@@ -555,6 +558,28 @@ impl Controller {
         };
         self.statistics = crate::statistics::Statistics::for_campaign(&self.editor.campaign);
         self.screen = Screen::Statistics;
+    }
+    /// [confirmed: F679 sections 2 and 3] a key at the history list or the team histories.
+    fn histories_key(&mut self, key: Key) {
+        let (Some(screens), Some(world), Some(original)) = (
+            self.histories.as_mut(),
+            self.editor.campaign.world(),
+            self.original.as_ref(),
+        ) else {
+            return;
+        };
+        // the first place of the last division (`DS:0002`)
+        let last = original.exe.ds(2, 1).map_or(65, |b| usize::from(b[0]));
+        match screens.key(world, last, key) {
+            crate::team_history::Turned::Stays => self.message.clear(),
+            crate::team_history::Turned::Leaves => {
+                self.histories = None;
+                self.screen = Screen::Main;
+            }
+            crate::team_history::Turned::Squad => {
+                self.message = "The club's squad from here is not in the window yet.".into();
+            }
+        }
     }
     /// [designed:T260] A loaded world with the player's executable has the original's configuration box.
     pub fn original_configuration(&self) -> bool {
@@ -1444,6 +1469,11 @@ impl Controller {
                         self.tactics_requested = true;
                     }
                 }
+                // [confirmed: F679 section 2] a loaded original game has the original's lists
+                Key::Enter if self.menu == 12 && self.original_configuration() => {
+                    self.histories = Some(crate::team_history::Histories::default());
+                    self.screen = Screen::TeamHistory;
+                }
                 Key::Enter if self.editor.campaign.is_original_world() && self.menu == 13 => {
                     self.open_history()
                 }
@@ -1643,6 +1673,7 @@ impl Controller {
             },
             // [confirmed:T53 W044] The recorded transfer-history page and the
             // three recorded team panels; unrecorded directions clamp.
+            Screen::TeamHistory if self.histories.is_some() => self.histories_key(key),
             Screen::TeamHistory => match self.team_history.key(key) {
                 crate::team_history::Action::Leave => self.screen = Screen::Main,
                 crate::team_history::Action::None => (),

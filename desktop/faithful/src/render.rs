@@ -1647,6 +1647,27 @@ impl Renderer {
         self.page(&page, &exe.colours);
         true
     }
+    /// [designed:T200] The player history list and the team histories, as the original draws them.
+    fn original_histories(&mut self, c: &Controller) -> bool {
+        if c.screen != Screen::TeamHistory {
+            return false;
+        }
+        let (Some(screens), Some(world), Some(exe)) = (
+            c.histories.as_ref(),
+            c.editor.campaign.world(),
+            c.original.as_ref(),
+        ) else {
+            return false;
+        };
+        let Some(page) = screens.page(&exe.exe, world) else {
+            return false;
+        };
+        self.page(&page, &exe.colours);
+        if !c.message.is_empty() {
+            self.text(0, 24, &c.message, exe.colours[14], exe.colours[0], 80);
+        }
+        true
+    }
     /// [designed:T200] The league table, as the original draws it.
     fn original_table(&mut self, c: &Controller) -> bool {
         if c.screen != Screen::LeagueTables {
@@ -1768,6 +1789,7 @@ impl Renderer {
             || self.original_fixtures(c)
             || self.original_table(c)
             || self.original_statistics(c)
+            || self.original_histories(c)
             || self.original_statement(c)
             || self.original_cups(c)
             || self.original_draw(c)

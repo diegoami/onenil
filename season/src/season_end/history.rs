@@ -242,7 +242,7 @@ fn best_player(w: &mut GuestWorld, id: u16, club: u8) {
 }
 
 /// `06E8:1D4F(list, club)`: `6447` for each of the 20 slots that is not empty.
-fn squad_records(w: &mut GuestWorld, words: [u16; 20], club: u8) {
+pub fn squad_records(w: &mut GuestWorld, words: [u16; 20], club: u8) {
     if club == 0 {
         return;
     }
