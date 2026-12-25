@@ -169,6 +169,9 @@ impl Application {
         folder: &std::path::Path,
         clocks: Clocks,
     ) {
+        // [designed:T260] a new game is a fresh program: the cells at their start values
+        self.controller.remembered = Default::default();
+        self.controller.menu = 0;
         let loaded = Exe::load(exe).and_then(|loaded| {
             let palette =
                 std::fs::read(exe.with_file_name("1-0.PAL")).map_err(|e| e.to_string())?;
@@ -271,6 +274,11 @@ impl Application {
                 world.save_bytes().to_vec(),
             ),
         };
+        let cells = self.controller.remembered;
+        let machine = machine.map(|mut machine| {
+            cells.put(&mut machine);
+            machine
+        });
         Some((machine, exe))
     }
 
@@ -334,10 +342,7 @@ impl Application {
         let Some((machine, exe)) = self.managed() else {
             return;
         };
-        let (cursor, panel) = (
-            self.controller.remembered.squad_bar,
-            self.controller.remembered.panel,
-        );
+        let panel = self.controller.remembered.panel;
         let view = self.controller.remembered.club_view;
         match machine {
             Ok(machine) => {
@@ -346,6 +351,8 @@ impl Application {
                 } else {
                     crate::teams_screen::TeamsScreen::open
                 };
+                // [confirmed: `0AB9:AD43`] the browser's squad has the own squad's bar, `DS:037E`
+                let cursor = usize::from(machine.u8(crate::squad_screen::BAR)).clamp(1, 20);
                 let teams = open(machine, exe, view, cursor, panel);
                 self.controller.teams_screen = Some(Box::new(teams));
                 self.controller.screen = Screen::Teams;
@@ -394,19 +401,21 @@ impl Application {
     fn take_squad(&mut self) {
         if self.controller.screen != Screen::Market {
             if let Some(market) = self.controller.market_screen.take() {
+                self.controller.remembered.take(&market.machine);
                 self.controller.remembered.panel = market.view;
                 self.give_back(market.machine);
             }
         }
         if self.controller.screen != Screen::Hiring {
             if let Some(staff) = self.controller.staff_screen.take() {
+                self.controller.remembered.take(&staff.machine);
                 self.controller.remembered.staff_at = (staff.role, staff.place);
                 self.give_back(staff.machine);
             }
         }
         if self.controller.screen != Screen::Teams {
             if let Some(teams) = self.controller.teams_screen.take() {
-                self.controller.remembered.squad_bar = teams.cursor;
+                self.controller.remembered.take(&teams.machine);
                 self.controller.remembered.panel = teams.panel;
                 self.controller.remembered.club_view = teams.view;
                 self.give_back(teams.machine);
@@ -418,6 +427,7 @@ impl Application {
         let Some(squad) = self.controller.squad_screen.take() else {
             return;
         };
+        self.controller.remembered.take(&squad.machine);
         if squad.mode == crate::squad_screen::Mode::Tactics {
             // [confirmed: F639 §4] the row is kept and the middle view is the team
             self.controller.remembered.tactics_row = squad.cursor;
@@ -429,10 +439,11 @@ impl Application {
         self.give_back(squad.machine);
     }
 
-    fn give_back(&mut self, machine: onenil_season::machine::Machine) {
+    fn give_back(&mut self, mut machine: onenil_season::machine::Machine) {
         if self.controller.editor.campaign.world().is_none() {
             return;
         }
+        self.controller.remembered.put(&mut machine);
         // the machine's league: a youth hired abroad took his country there, in memory only (F668)
         let played = onenil_campaign::world::World::new(
             machine.world.to_save_bytes(),
@@ -649,6 +660,9 @@ impl Application {
                 // Editor validates the complete candidate before replacing live state.
                 self.cancel_workers();
                 self.carried = None;
+                // [confirmed: the run on `DS:037E`, F700] the original loads only as it starts: every cell begins again
+                self.controller.remembered = Default::default();
+                self.controller.menu = 0;
                 Self::take_watch_match(&mut self.controller);
                 self.controller.job_id += 1;
                 self.controller.game_name = game_name(&path);
@@ -684,7 +698,12 @@ impl Application {
         let Some(world) = self.controller.editor.campaign.world() else {
             return;
         };
-        let (world, carried) = (world.clone(), self.carried.clone());
+        let world = world.clone();
+        // [designed:T260] the week's machine holds the remembered cells: its team screen reads the bar and the panel
+        let carried = match self.managed() {
+            Some((Ok(machine), _)) => Some(machine),
+            _ => self.carried.clone(),
+        };
         self.controller.message = "Playing the week ...".into();
         let answers = std::mem::take(&mut self.controller.week_answers);
         let game = self.controller.game_name.clone();
@@ -940,6 +959,7 @@ impl Application {
                     }
                 }
                 self.controller.editor.campaign = campaign;
+                self.controller.remembered.take(&machine);
                 self.carried = Some(machine);
                 let world = self.controller.editor.campaign.world();
                 let week = world.map(|w| w.week());

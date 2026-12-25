@@ -148,3 +148,111 @@ fn the_tactics_the_configuration_and_the_youth_rows_stand() {
     assert_eq!(app.controller.squad_screen.as_ref().unwrap().youth_line, 3);
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+/// [confirmed: F700, the run on `DS:037E`] the squad's bar is one cell: the own list on 5, another club's squad three
+/// rows on to 8, and the own list opens on 8.
+#[test]
+fn one_bar_serves_every_clubs_squad() {
+    let (mut app, dir) = start!("onebar");
+    visit(
+        &mut app,
+        1,
+        &[Key::Down, Key::Down, Key::Down, Key::Down, Key::Escape],
+    );
+    assert_eq!(app.controller.remembered.squad_bar, 5);
+    visit(
+        &mut app,
+        14,
+        &[Key::Right, Key::Space, Key::Down, Key::Down, Key::Down],
+    );
+    assert_eq!(app.controller.teams_screen.as_ref().unwrap().cursor, 8);
+    for key in [Key::Escape, Key::Escape] {
+        app.key(key);
+    }
+    visit(&mut app, 1, &[]);
+    assert_eq!(app.controller.squad_screen.as_ref().unwrap().cursor, 8);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// [confirmed: the runs] the staff's bar stands through a change of role and a second visit; `Space` sets the main menu's
+/// row to Players; a week leaves the row where it stood.
+#[test]
+fn the_staffs_bar_survives_the_role_and_the_menus_row_a_week() {
+    let (mut app, dir) = start!("staffbar");
+    visit(
+        &mut app,
+        5,
+        &[Key::Down, Key::Down, Key::Down, Key::Right, Key::Escape],
+    );
+    visit(&mut app, 5, &[]);
+    let staff = app.controller.staff_screen.as_ref().unwrap();
+    assert_eq!((staff.role, staff.place.row), (2, 4));
+    app.key(Key::Escape);
+    app.key(Key::Space);
+    assert_eq!(app.controller.menu, 1);
+    app.key(Key::Escape);
+    // Watch match off, then a week
+    visit(&mut app, 15, &[Key::Enter, Key::Escape]);
+    app.controller.menu = 0;
+    app.key(Key::Enter);
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    while app.week_playing() {
+        assert!(std::time::Instant::now() < end);
+        std::thread::sleep(std::time::Duration::from_millis(1));
+        app.update();
+        match app.controller.screen {
+            Screen::TeamScreen => app.key(Key::Enter),
+            Screen::Asked => app.key(Key::Escape),
+            _ => {}
+        }
+    }
+    app.update();
+    assert_eq!(app.controller.menu, 0, "the row the week was begun from");
+    let cells = app.controller.remembered;
+    assert_eq!((cells.staff_at.0, cells.staff_at.1.row), (2, 4));
+    assert_eq!(cells.configuration_menu, 0);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// The cells away from their starts.
+fn moved(app: &mut Application) {
+    app.key(Key::Insert);
+    visit(app, 1, &[Key::Down, Key::Down, Key::Insert, Key::Escape]);
+    visit(app, 5, &[Key::Right, Key::Down, Key::Escape]);
+    assert_ne!(app.controller.remembered, Default::default());
+}
+
+#[test]
+fn a_loaded_game_begins_every_cell_again() {
+    let (mut app, dir) = start!("load");
+    moved(&mut app);
+    app.key(Key::F9);
+    assert_eq!(
+        app.controller.screen,
+        Screen::Main,
+        "{}",
+        app.controller.message
+    );
+    assert_eq!(app.controller.remembered, Default::default());
+    assert_eq!(app.controller.menu, 0);
+    // and the screen opened next starts there, not from the machine of before the load
+    visit(&mut app, 1, &[]);
+    let squad = app.controller.squad_screen.as_ref().unwrap();
+    assert_eq!((squad.cursor, squad.view), (1, View::Skills));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn a_new_game_begins_every_cell_again() {
+    let (mut app, dir) = start!("new");
+    moved(&mut app);
+    let exe = Exe::find_cached().unwrap();
+    app.start_new_game(&exe, exe.parent().unwrap(), ((12, 29), (10, 0)));
+    assert!(
+        app.controller.new_game.is_some(),
+        "{}",
+        app.controller.message
+    );
+    assert_eq!(app.controller.remembered, Default::default());
+    std::fs::remove_dir_all(dir).unwrap();
+}

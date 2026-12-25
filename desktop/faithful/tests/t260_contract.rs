@@ -6,7 +6,7 @@ use onenil_desktop::{
     market_screen::MarketScreen,
     original_screen::{character, Page},
     player_panel::View,
-    squad_screen::{self, SquadScreen},
+    squad_screen::SquadScreen,
 };
 use onenil_season::machine::Machine;
 use sha2::{Digest, Sha256};
@@ -61,14 +61,6 @@ impl Screen {
             Screen::Market(m) => m.page(),
         }
     }
-    /// The Players screen's message and end screen are not yet held still as the market's are: `squad_screen.rs` is
-    /// another lane's until its bar (`DS:037E`) is on `main`. Those reads are not compared until then.
-    fn waits(&self) -> bool {
-        matches!(self, Screen::Squad(s) if matches!(
-            s.mode,
-            squad_screen::Mode::Answered { .. } | squad_screen::Mode::End { .. }
-        ))
-    }
     fn key(&mut self, key: Key) {
         match self {
             Screen::Squad(s) => s.key(key).map(drop),
@@ -114,10 +106,6 @@ fn the_contract_pages_are_the_originals_at_every_key() {
             .zip(visit["screens"].as_array().unwrap())
             .enumerate()
         {
-            if screen.waits() {
-                screen.key(key(code.as_u64().unwrap()));
-                continue;
-            }
             let page = screen.page().expect("a page");
             let cells: Vec<u8> = page.0.iter().flat_map(|&(c, at)| [c, at]).collect();
             let got: String = Sha256::digest(&cells)[..8]

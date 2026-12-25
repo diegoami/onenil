@@ -84,6 +84,9 @@ pub struct Contracting {
     pub dialog: Dialog,
 }
 
+/// The squad bar's cell, `DS:037E`, the squad page's before the match too.
+pub(crate) const BAR: usize = 0x37E;
+
 #[derive(Clone)]
 pub struct SquadScreen {
     pub machine: Machine,
@@ -98,6 +101,8 @@ pub struct SquadScreen {
     pub view: View,
     /// The player screen stands under the question or screen in hand.
     on_player: bool,
+    /// The pick the player screen was opened over, taken up again when it is left.
+    held: Option<(List, usize)>,
     /// [confirmed: F462] the list in view: the club's squad or the manager's own (`Left` and `Right`).
     pub list: List,
     /// The youth hire's position (1 to 14, `DS:12E0`) and length (1 to 4, `DS:0BE8`).
@@ -116,15 +121,18 @@ impl SquadScreen {
     /// Opening it puts the first eleven in order (`1B55:7777`).
     pub fn open(mut machine: Machine, exe: Arc<Exe>) -> Result<Self, String> {
         squad::enter(&mut machine.world).map_err(stopped)?;
+        // [confirmed: `232A:0EC4`, `0AB9:CCB2`] the bar is where it was left (the program starts it at the first row)
+        let cursor = usize::from(machine.u8(BAR)).clamp(1, PLACES);
         Ok(Self {
             machine,
             exe,
-            cursor: 1,
+            cursor,
             mode: Mode::List,
             message: String::new(),
             contract: None,
             view: View::default(),
             on_player: false,
+            held: None,
             list: List::Club,
             youth_line: 1,
             weeks: 1,
@@ -146,6 +154,7 @@ impl SquadScreen {
             contract: None,
             view: View::default(),
             on_player: false,
+            held: None,
             list: List::Club,
             youth_line: 1,
             weeks: 1,
@@ -204,6 +213,8 @@ impl SquadScreen {
     fn back(&mut self) {
         self.mode = if self.on_player {
             Mode::Player
+        } else if let Some((list, row)) = self.held.take() {
+            Mode::Picked(list, row)
         } else {
             Mode::List
         };
@@ -357,11 +368,23 @@ impl SquadScreen {
                     self.back();
                 }
                 Key::Escape => self.back(),
+                // [confirmed: the routine run, `t260_squad.rs`] the player screen, the pick standing under it
+                Key::Space if self.player_at(self.cursor) != 0 => {
+                    self.held = Some((list, from));
+                    self.open_player();
+                }
                 _ => self.move_bar(key),
             },
             Mode::List => return self.list_key(key),
         }
         Ok(false)
+    }
+
+    fn open_player(&mut self) {
+        self.on_player = true;
+        self.view = View::Details;
+        self.mode = Mode::Player;
+        self.message.clear();
     }
 
     fn list_key(&mut self, key: Key) -> Result<bool, String> {
@@ -392,12 +415,7 @@ impl SquadScreen {
             }
             Key::Char('n' | 'N') if !empty => self.open_contract(row)?,
             Key::Char('t' | 'T') if !empty => self.own_tactics(),
-            Key::Space if !empty => {
-                self.on_player = true;
-                self.view = View::Details;
-                self.mode = Mode::Player;
-                self.message.clear();
-            }
+            Key::Space if !empty => self.open_player(),
             // [confirmed: F462 item 3] the manager's own list comes into view whatever follows
             Key::Char('h' | 'H') => {
                 self.list = List::Own;
@@ -475,6 +493,8 @@ impl SquadScreen {
             }
             (_, Some(offer)) => {
                 let dialog = self.dialog(&after, id, offer);
+                // [confirmed: `0AB9:C0F5`] the panel turns to the details as the screen opens
+                self.view = View::Details;
                 // the screen's opening has drawn: the game keeps those draws whatever is answered
                 self.machine = after;
                 self.contract = Some(Box::new(Contracting {
@@ -662,7 +682,8 @@ impl SquadScreen {
         Ok(())
     }
 
-    /// [confirmed: F254] the cursor moves over the twenty rows; Left and Right do nothing. [designed] the ends stop.
+    /// [confirmed: F254, the listing `232A:0EC4`] the cursor moves over the twenty rows and round the ends; Left and
+    /// Right do nothing. It is kept in `DS:037E` for the next screen.
     fn move_bar(&mut self, key: Key) {
         self.cursor = match key {
             // [confirmed: the routine run, `t260_squad.rs`] the bar goes round the ends
@@ -672,6 +693,7 @@ impl SquadScreen {
             Key::End | Key::PageDown => PLACES,
             _ => self.cursor,
         };
+        self.machine.set_u8(BAR, self.cursor as u8);
     }
 
     fn wages(&self) -> Result<WageTables, String> {
@@ -714,12 +736,19 @@ impl SquadScreen {
             return self.tactics_page();
         }
         let mut page = Page::default();
+        // [confirmed: the routine run, `t260_contract.rs`] from a confirmation's message to the screen's end the page is
+        // the game's as the terms were asked, though they are posted already
+        let held = matches!(self.mode, Mode::Answered { .. } | Mode::End { .. });
+        let world = match &self.contract {
+            Some(contract) if held => &contract.before.world,
+            _ => &self.machine.world,
+        };
         let shown: Vec<usize> = (1..=PLACES).map(|row| self.player_at(row)).collect();
-        list_column(&mut page, &self.exe, &self.machine.world, &shown)?;
+        list_column(&mut page, &self.exe, world, &shown)?;
         page.stored(&self.exe, 0x22AC)?;
         // [confirmed: F254] the panel of the player under the bar
         let under = self.player_at(self.cursor);
-        player_panel::draw(&mut page, &self.exe, &self.machine.world, under, self.view)?;
+        player_panel::draw(&mut page, &self.exe, world, under, self.view)?;
         page.stored(&self.exe, 0x4924)?;
         // [confirmed: F462 item 3] `←→-reserves` over the club's list, `←→-first team` over the manager's
         page.stored(
@@ -738,7 +767,7 @@ impl SquadScreen {
             return Some(page);
         }
         if self.mode == Mode::OwnTactics {
-            player_panel::draw(&mut page, &self.exe, &self.machine.world, under, self.view)?;
+            player_panel::draw(&mut page, &self.exe, world, under, self.view)?;
             page.stored(&self.exe, 0x176C)?;
             page.stored(&self.exe, 0x145E)?;
             page.paint(13 + self.own_row, 2, 35, 0x70);
@@ -760,14 +789,18 @@ impl SquadScreen {
             player_screen::draw(
                 &mut page,
                 &self.exe,
-                &self.machine.world,
+                world,
                 under,
                 self.view,
                 self.item,
             )?;
         }
         if let Some(contract) = &self.contract {
-            let (offer, field) = contract.dialog.contract()?;
+            // the message and the end screen stand over the terms as they were confirmed, on the fifth field
+            let (offer, field) = match (held, contract.offers.last()) {
+                (true, Some(offer)) => (offer, 5),
+                _ => contract.dialog.contract()?,
+            };
             let end = match self.mode {
                 Mode::End { agreed } => Some(agreed),
                 _ => None,
@@ -775,7 +808,7 @@ impl SquadScreen {
             contract_screen::draw(
                 &mut page,
                 &self.exe,
-                &self.machine.world,
+                world,
                 self.player_at(contract.row),
                 self.view,
                 offer,
@@ -783,7 +816,12 @@ impl SquadScreen {
                 end,
             )?;
         }
-        original_screen::message_line(&mut page, &self.message);
+        if matches!(self.mode, Mode::End { .. }) {
+            // [confirmed: `0AB9:C068`] the stored `press any key`
+            page.stored(&self.exe, 0x4EDA)?;
+        } else {
+            original_screen::message_line(&mut page, &self.message);
+        }
         Some(page)
     }
 }

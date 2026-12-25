@@ -546,3 +546,52 @@ fn the_squads_keys_act_on_the_managers_own_list() {
     assert_eq!(listed(&app), (List::Own, 0), "{}", squad(&app).2);
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+/// [confirmed: the listings `232A:0EC4` (the bar over twenty rows, round the ends), `0AB9:CCB2` (`DS:037E` back to 1 only
+/// in a match); archaeology T704, week 3] The squad's bar stays where it was left, and `Down` from row 20 is row 1. The
+/// original's script lists place 7 with fourteen `Down`s from the row a swap left, 13.
+#[test]
+fn the_squad_bar_stays_where_it_was_left_and_goes_round() {
+    let Some((mut app, dir)) = shipped("bar") else {
+        eprintln!("skipped: no originals");
+        return;
+    };
+    let bar = |app: &Application| app.controller.squad_screen.as_ref().expect("open").cursor;
+    app.key(Key::Space);
+    for _ in 0..12 {
+        app.key(Key::Down);
+    }
+    app.key(Key::Escape);
+    app.key(Key::Space);
+    assert_eq!(bar(&app), 13, "kept between the screens");
+    for _ in 0..14 {
+        app.key(Key::Down);
+    }
+    assert_eq!(bar(&app), 7, "round the end");
+    for _ in 0..7 {
+        app.key(Key::Up);
+    }
+    assert_eq!(bar(&app), 20, "round the other");
+    // [confirmed: `0AB9:AD43`] the squad behind the club browser has the same bar
+    app.key(Key::Escape);
+    app.controller.menu = 14;
+    for key in [Key::Enter, Key::Space, Key::Down, Key::Down, Key::Down] {
+        app.key(key);
+    }
+    assert_eq!(
+        app.controller.teams_screen.as_ref().expect("open").cursor,
+        3
+    );
+    app.key(Key::Escape);
+    app.key(Key::Escape);
+    assert_eq!(
+        app.controller.screen,
+        Screen::Main,
+        "{}",
+        app.controller.message
+    );
+    app.controller.menu = 1;
+    app.key(Key::Space);
+    assert_eq!(bar(&app), 3, "moved by the other club's squad");
+    std::fs::remove_dir_all(dir).unwrap();
+}
