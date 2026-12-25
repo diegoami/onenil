@@ -83,6 +83,11 @@ impl GameRng {
         Self::at(ENGINE_SEED)
     }
 
+    /// SPIKE (local only)
+    pub fn count(&self) -> u64 {
+        self.draws
+    }
+
     /// Record every following draw.
     pub fn attach_trace(&mut self) {
         self.trace.get_or_insert_with(Vec::new);

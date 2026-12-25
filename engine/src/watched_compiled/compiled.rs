@@ -551,6 +551,33 @@ impl Cpu {
         if self.inner_sites && self.pc == (0x0AB9, 0x1B34) {
             self.unset_word()?;
         }
+        if self.inner_sites {
+            cov_hit(self.pc);
+        }
+        // SPIKE (local only): the actor at each tick
+        if self.inner_sites && self.pc == (0x0AB9, 0x7C73) {
+            let actor = self.peek(self.r[11], 0xD09F, 8)?;
+            let ds = self.r[11];
+            thread_local!(static ON: std::cell::RefCell<[u16; 23]> = const { std::cell::RefCell::new([0; 23]) });
+            let mut now = [0u16; 23];
+            for i in 1..23u16 {
+                now[usize::from(i)] = self.peek(ds, 0xCCEF + 25 * i + 0xE, 16)?;
+            }
+            let drawn = self.draws.len();
+            ON.with(|o| {
+                let mut o = o.borrow_mut();
+                for i in 1..23 {
+                    if o[i] != 0 && o[i] != now[i] {
+                        eprintln!("SUB {i} {} {} {drawn}", o[i], now[i]);
+                    }
+                }
+                *o = now;
+            });
+            eprintln!("TICK {actor} {} {drawn}", now[usize::from(actor).min(22)]);
+        }
+        if self.inner_sites && self.pc.0 == 0x0AB9 && matches!(self.pc.1, 0x2CCD | 0x2D4B | 0x53D7 | 0x215D | 0x2EBD | 0x3EFE | 0x6DC0 | 0x21CD | 0x3CFD) {
+            self.shot_log()?;
+        }
         if self.fuel == 0 {
             return Err("compiled procedure budget exhausted".into());
         }
@@ -562,6 +589,8 @@ impl Cpu {
     /// a segment register or another frame's local the engine's own stack would hold its own value, so the original's
     /// is written here for those callers (by return address). Any other caller stops the run by name.
     fn unset_word(&mut self) -> Result<(), String> {
+        // SPIKE (local only): every time the branch is taken
+        eprintln!("BRANCH {:04X}", self.frames.last().map_or(0, |f| f.1));
         let value = match self.frames.last().map(|f| f.1) {
             Some(0xDC71) => self.load_base.wrapping_add(0x24BC), // `DBC6`, first: `push cs` of `0D3F`
             Some(0x41F8) => self.load_base.wrapping_add(0x0AB9), // `4180`, second: `push cs` of `1F3C`
@@ -578,6 +607,48 @@ impl Cpu {
             }
         };
         self.write(self.r[10], self.r[5].wrapping_sub(4), 16, value)
+    }
+    /// SPIKE (local only): one line per shooting event, to the file `SHOTLOG` names.
+    fn shot_log(&mut self) -> Result<(), String> {
+        use std::io::Write;
+        let Ok(path) = std::env::var("SHOTLOG") else { return Ok(()) };
+        let ds = self.r[11];
+        let pc = self.pc.1;
+        let rd = |c: &Cpu, o: u16, w: u8| c.peek(ds, o, w);
+        let actor = rd(self, 0xD09F, 8)?;
+        // the record: the routine's argument where it has one, else the actor's
+        let index = match pc {
+            0x2CCD | 0x215D => {
+                let off = self.peek(self.r[10], self.r[4].wrapping_add(4), 16)?;
+                off.wrapping_sub(0xCCEF) / 25
+            }
+            0x2D4B | 0x21CD => {
+                let off = self.peek(self.r[10], self.r[5].wrapping_add(6), 16)?;
+                off.wrapping_sub(0xCCEF) / 25
+            }
+            _ => actor,
+        };
+        let kind = if pc == 0x2CCD { self.peek(self.r[10], self.r[4].wrapping_add(8), 16)? } else { 0 };
+        let al = self.r[0] & 255;
+        let player = rd(self, 0xCCEF + 25 * index + 0xE, 16)?;
+        let side = u16::from(index < 12);
+        let club = rd(self, 0xD6E4 + 2 * side, 8)?;
+        let human = club == rd(self, 0xDCBA, 8)? || club == rd(self, 0xDCBB, 8)?;
+        let slot = index.wrapping_sub(rd(self, 0x0D56 + side, 8)?);
+        let (p8o, p8s) = self.far(ds, 0xD7BA)?;
+        let pos = self.peek(p8s, p8o.wrapping_add(8 * player).wrapping_add(6), 8)?;
+        let first = self.peek(p8s, p8o.wrapping_add(8 * player).wrapping_add(7), 8)?;
+        let gate = rd(self, 0xD6DD, 8)?;
+        let (p15o, p15s) = self.far(ds, 0xD7BE)?;
+        let form = self.peek(p15s, p15o.wrapping_add(15 * player).wrapping_add(6), 8)?;
+        let (cfo, cfs) = self.far(ds, 0xD7D2)?;
+        let week = self.peek(cfs, cfo, 8)?;
+        let flag = rd(self, 0xD0A1, 8)?;
+        let drawn = self.draws.len();
+        let chain = self.frames.iter().map(|f| format!("{:04X}", f.1)).collect::<Vec<_>>().join(",");
+        let line = format!("{pc:04X} week {week} clubs {} {} side {side} human {} rec {index} slot {slot} player {player} pos {pos} form {form} type {kind} al {al} actor {actor} flag {flag} first {first} gate {gate} draw {drawn} chain {chain}\n",
+            rd(self, 0xD6E4, 8)?, rd(self, 0xD6E6, 8)?, u8::from(human));
+        std::fs::OpenOptions::new().create(true).append(true).open(path).and_then(|mut f| f.write_all(line.as_bytes())).map_err(|e| e.to_string())
     }
     pub fn push(&mut self, v: u16) -> Result<(), String> {
         self.r[4] = self.r[4].wrapping_sub(2);
@@ -1435,4 +1506,22 @@ mod unset_word_tests {
             }
         }
     }
+}
+
+// SPIKE (local only): every listing address executed, appended once to the file `COVLOG` names.
+fn cov_hit(pc: (u16, u16)) {
+    use std::cell::RefCell;
+    use std::io::Write;
+    thread_local!(static SEEN: RefCell<(std::collections::HashSet<u32>, Option<std::fs::File>)> = RefCell::new((Default::default(), None)));
+    SEEN.with(|s| {
+        let mut s = s.borrow_mut();
+        if s.0.insert((u32::from(pc.0) << 16) | u32::from(pc.1)) {
+            if s.1.is_none() {
+                s.1 = std::env::var("COVLOG").ok().and_then(|p| std::fs::OpenOptions::new().create(true).append(true).open(p).ok());
+            }
+            if let Some(f) = &mut s.1 {
+                let _ = writeln!(f, "{:04X}:{:04X}", pc.0, pc.1);
+            }
+        }
+    });
 }

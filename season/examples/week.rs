@@ -53,6 +53,7 @@ fn main() {
     rng.attach_trace();
     for n in 1..=weeks {
         println!("W {n}");
+        eprintln!("W {n}");
         let result = machine.advance(&mut rng, &inputs);
         for d in rng.take_trace().unwrap_or_default() {
             println!("D {} {} {} {}", d.index, d.n, d.value, d.site);

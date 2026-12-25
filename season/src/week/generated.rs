@@ -157,6 +157,9 @@ fn run_at(
         // [confirmed: F423] the byte `DS:D0C0` names is byte 0x17 of the block `DCC0`
         mode: (0xDCC0, 0x17),
     };
+    // SPIKE (local only)
+    eprintln!("START {}", rng.count());
+    eprintln!("RUN {} clubs {} {} humans {} {}", stopped(routine).0, ds[0xD6E4], ds[0xD6E6], ds[0xDCBA], ds[0xDCBB]);
     let draws = native::run(routine, ds, &mut blocks, &cells).map_err(|e| {
         // the stop names only the routine: say what refused
         eprintln!("{}: {e}", stopped(routine).0);
