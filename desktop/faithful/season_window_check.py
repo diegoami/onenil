@@ -213,7 +213,7 @@ def set_watch(session, on):
 # question is answered N, a notice or a trial is left with Escape
 ANSWERS = {'Contract': 'Return', 'Offer': 'n', 'Job': 'n', 'TenWeeks': 'n', 'KeepYouth': 'n', 'SaveSeason': 'n',
            'Trial': 'Escape', 'Debt': 'Escape', 'Retiring': 'Escape', 'Retired': 'Escape', 'Dismissed': 'Escape',
-           'AssistantLeaves': 'Escape', 'MonthAward': 'Escape'}
+           'AssistantLeaves': 'Escape', 'MonthAward': 'Escape', 'Statement': 'Escape', 'StadiumReady': 'Escape'}
 
 
 # [designed: owner O15] the exchanges the watched career declares where the line-up O8 leaves is still refused
