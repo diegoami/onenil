@@ -691,7 +691,8 @@ impl Cpu {
     /// Where that is a value the path has just computed, the generated routines keep a stack and have stored the same
     /// word, so it is read as it stands: the second call of a pair finds the first one's `v`; [confirmed: T709, runs of
     /// the original] `3663`'s four calls find its record's offset, the call before's `v`, result and `v`, and `1BD6` the
-    /// draw it has just made. Three callers of F544 have the original's word written for them. Any other caller stops the
+    /// draw it has just made; [derived: F701] `47F1`'s and `54E2`'s calls likewise. Three callers of F544 have the original's
+    /// word written for them. Any other caller stops the
     /// run by name.
     fn unset_word(&mut self) -> Result<(), String> {
         let at = self.r[5].wrapping_sub(4);
@@ -705,6 +706,10 @@ impl Cpu {
             0x150C | 0xDC7D | 0x37BC | 0x37D1 | 0x37E5 | 0x37FA | 0x1C00 => return Ok(()),
             // `4180`, first: a stack address, which the engine's stack holds (its base is the original's)
             0x41A7 => return Ok(()),
+            // [derived: archaeology F701, the listing; no run of the original has shown these yet] `47F1`'s returns: the
+            // scene index `1E9F` gave (`4877`, `48B1`), a saved `BP` (`4889`, `48C3`), the number 3 (`49A5`), the draw
+            // at `49D2` (`49F3`); `54E2`'s: a saved `BP` (`55CE`). Each is what the path left on the stack
+            0x4877 | 0x48B1 | 0x4889 | 0x48C3 | 0x49A5 | 0x49F3 | 0x55CE => return Ok(()),
             // the sweep goes on past a caller it counted; the game never does
             _ if surveying => return Ok(()),
             _ => {
@@ -1564,10 +1569,8 @@ mod unset_word_tests {
 
     #[test]
     fn a_caller_with_no_checked_word_stops_the_run_with_its_return_address() {
-        // `2625`, `2BC6`, `2EFE`, `47F1`, `54E2`, `8256` (F544's callers no recorded run checks)
-        for ret in [
-            0x27CE, 0x2BDF, 0x2F4C, 0x48B1, 0x48C3, 0x49F3, 0x55CE, 0x8300,
-        ] {
+        // `2625`, `2BC6`, `2EFE` (their words are older than the routine), `47F1`'s data segment, `8256`
+        for ret in [0x27CE, 0x2BDF, 0x2F4C, 0x497A, 0x82DA, 0x8302] {
             let e = at(ret).1.unwrap_err();
             assert!(e.contains(&format!("{ret:04X}")), "{e}");
         }
@@ -1583,6 +1586,13 @@ mod unset_word_tests {
             (0xDC7D, None),
             (0x150C, None),
             (0x1C00, None),
+            (0x4877, None),
+            (0x48B1, None),
+            (0x4889, None),
+            (0x48C3, None),
+            (0x49A5, None),
+            (0x49F3, None),
+            (0x55CE, None),
             (0x37BC, None),
             (0x37D1, None),
             (0x37E5, None),
