@@ -83,6 +83,19 @@ fn dump() {
     }
 }
 
+/// Every third club of the five leagues ticked to be watched (`+0x3A`), as the recorder ticks them.
+fn with_ticks(world: &World) -> World {
+    let mut guest = onenil_campaign::guest::GuestWorld::load(
+        world.save_bytes().to_vec(),
+        world.league.clone(),
+    )
+    .unwrap();
+    for club in (1..81).step_by(3) {
+        guest.set_u8(Region::Clubs62, 62 * (club - 1) + 0x3A, 1);
+    }
+    World::new(guest.to_save_bytes(), world.league.clone()).unwrap()
+}
+
 /// The page one case shows.
 fn shown(exe: &Exe, world: &World, case: &serde_json::Value) -> Option<Page> {
     let page = case["page"].as_u64().unwrap() as usize;
@@ -126,18 +139,31 @@ fn the_pages_are_the_originals_cell_for_cell() {
         eprintln!("skipped: no originals (.cache)");
         return;
     };
-    let record: serde_json::Value = serde_json::from_slice(
-        &std::fs::read(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../records/T200/league-r0001.json"
-        ))
-        .unwrap(),
-    )
-    .unwrap();
+    let read = |name: &str| -> serde_json::Value {
+        let path = format!("{}/../../records/T200/{name}", env!("CARGO_MANIFEST_DIR"));
+        serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
+    };
+    // the second record: the fixtures with every third club ticked to be watched
+    let (plain, ticks) = (read("league-r0001.json"), read("ticks-r0001.json"));
+    let cases = plain["cases"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|case| (case, false))
+        .chain(
+            ticks["cases"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|case| (case, true)),
+        );
     let mut differ = Vec::new();
-    for (number, case) in record["cases"].as_array().unwrap().iter().enumerate() {
-        let world = &all[case["after"].as_u64().unwrap() as usize];
-        let page = shown(&exe, world, case);
+    for (number, (case, ticked)) in cases.enumerate() {
+        let mut world = all[case["after"].as_u64().unwrap() as usize].clone();
+        if ticked {
+            world = with_ticks(&world);
+        }
+        let page = shown(&exe, &world, case);
         if let (Some(dir), Some(page)) = (std::env::var_os("ONENIL_T200_PAGES"), page.as_ref()) {
             let cells: Vec<u8> = page.0.iter().flat_map(|c| [c.0, c.1]).collect();
             std::fs::write(std::path::Path::new(&dir).join(format!("{number}.bin")), cells).unwrap();

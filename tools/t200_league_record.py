@@ -31,6 +31,7 @@ def main():
     args.add_argument('--arch', type=Path, required=True)
     args.add_argument('--dump', type=Path, required=True)
     args.add_argument('record', type=Path)
+    args.add_argument('--ticks', action='store_true', help='only the fixtures, every third club ticked to be watched')
     args.add_argument('--pages', type=Path, help='also keep the screens, outside git')
     args = args.parse_args()
     assert not args.record.exists(), 'a record is never overwritten'
@@ -49,6 +50,13 @@ def main():
         after = int(folder.name[1:])
         regions = {name: (folder / name).read_bytes() for name in NAMES}
         week = regions['state'][0]
+        if args.ticks:
+            if after not in (2, 9):
+                continue
+            clubs = bytearray(regions['clubs62'])
+            for c in range(1, 81, 3):
+                clubs[62 * (c - 1) + 0x3A] = 1
+            regions['clubs62'] = bytes(clubs)
         ds = bytearray(base)
         ds[0xD7D6:0xD7D6 + len(regions['tableorder'])] = regions['tableorder']
         ds[0xDCE6:0xDCE6 + 112] = regions['divisions'][:112]
@@ -73,15 +81,15 @@ def main():
             rows.append({'screen': screen, 'page': page, 'after': after, 'keys': keys,
                          'digest': hashlib.sha256(shot).hexdigest()[:16]})
 
-        for page in range(1, 6):
+        for page in range(0 if args.ticks else 1, 0 if args.ticks else 6):
             steps = [RIGHT] * ((page - own) % 5)
             run('table', page, '01EF:4743', [1], steps)
             if league_week:
                 run('results', page, '01EF:3EE3', [week, 0], steps)
-        if league_week:
+        if league_week and not args.ticks:
             run('table of the week', own, '01EF:4743', [0], [])
             run('results of the week', own, '01EF:3EE3', [week, 1], [])
-        if after in (0, 2, 5, 9):
+        if args.ticks or after in (0, 2, 5, 9):
             for keys in ([], [DOWN], [DOWN] * 17, [PGDN], [PGDN, PGDN], [END], [END, UP], [END, PGUP], [PGDN, HOME]):
                 run('fixtures', 0, '1B55:42D7', [week + 1], keys)
     commit = subprocess.check_output(['git', '-C', str(args.arch), 'rev-parse', 'HEAD'], text=True).strip()
