@@ -434,10 +434,17 @@ pub fn run_observed(
     c.r[10] = 0xB000;
     // [derived: F544, T709] the stack stands where the original's does in archaeology's harness, so that an address in it
     // that is left unset and read is the original's: `41A7` then finds 3E60h of itself
-    let lower = if routine == Routine::SecondHalf { 6 } else { 0 };
-    c.r[5] = 0x3EB0 - lower;
-    c.r[4] = 0x3EA4 - lower;
-    c.stack_bounds = Some((0xB2EA4 - usize::from(lower), 0xB3EBA));
+    // [derived: archaeology T268] against the first half's, `SP` at `7C3F`'s entry is 6 lower in the second half and 4
+    // higher in both halves of extra time (measured with Watch off; a watched extra time was not run). Extra time enters
+    // here at `7E73`/`7EBE`, whose own frame puts `7C3F` 4 below the first half's, so its base is 8 higher
+    let base: u16 = match routine {
+        Routine::SecondHalf => 0x3EA4 - 6,
+        Routine::ExtraFirst | Routine::ExtraSecond => 0x3EA4 + 8,
+        _ => 0x3EA4,
+    };
+    c.r[5] = base + 12;
+    c.r[4] = base;
+    c.stack_bounds = Some((0xB0000 + usize::from(base) - 0x1000, 0xB3EC4));
     c.watch_trace = Some(vec![]);
     c.track_events = observer.is_some();
     c.observer = observer;
