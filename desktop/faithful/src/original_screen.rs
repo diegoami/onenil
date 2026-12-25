@@ -52,8 +52,13 @@ impl Page {
     /// [confirmed: listing `24BC:0000`] a stored screen at `DS:at`: the first cell (a word, 1-based), the rows, the cells
     /// of a row; `0xFF a` sets the attribute, `0 n` repeats the last cell `n` times.
     pub(crate) fn stored(&mut self, exe: &Exe, at: usize) -> Option<()> {
-        let head = exe.ds(at, 4)?;
+        let head = exe.ds(at, 2)?;
         let first = usize::from(u16::from_le_bytes([head[0], head[1]])).checked_sub(1)?;
+        self.stored_at(exe, at, first)
+    }
+    /// The same screen from the cell `first` (from 0), for a screen the original moves about.
+    pub(crate) fn stored_at(&mut self, exe: &Exe, at: usize, first: usize) -> Option<()> {
+        let head = exe.ds(at, 4)?;
         let (rows, width) = (usize::from(head[2]), usize::from(head[3]));
         let mut p = at + 4;
         let mut next = || {
@@ -200,6 +205,11 @@ pub(crate) fn message_line(page: &mut Page, message: &str) {
             page.paint(25, at + open + 3, 1, 0x87);
         }
     }
+}
+
+/// The row 25's message alone, for the checks against the original.
+pub fn message_over(page: &mut Page, message: &str) {
+    message_line(page, message);
 }
 
 /// [confirmed: `232A:0283`, `030C`] `text` ending on a column.
@@ -916,6 +926,14 @@ pub fn fixtures(exe: &Exe, world: &World, week: u8, top: usize, cursor: usize) -
     }
     page.stored(exe, 0x1CFC)?;
     page.paint(cursor + 5, 19, 1, 0x70);
+    // [confirmed: `232A:0167`] the arrows light while there is a match before the bar and after it
+    let entry = top + cursor - 1;
+    if entry > 1 {
+        page.paint(23, 22, 1, 0x0E);
+    }
+    if entry < list.len() {
+        page.paint(23, 23, 1, 0x0E);
+    }
     Some(page)
 }
 

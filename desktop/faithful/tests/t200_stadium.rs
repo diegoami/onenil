@@ -6,6 +6,7 @@ use onenil_campaign::{exe::Exe, guest::GuestWorld, guest::Region};
 use onenil_desktop::cashflow::{self, Row};
 use onenil_desktop::original_screen::{statement_page, Statement};
 use onenil_season::week::{blank_world, finance::overdraft_facility};
+use sha2::{Digest, Sha256};
 use std::{path::PathBuf, sync::Arc};
 
 /// `states.FIELDS`: the finance record's fields, name, offset, whether a word.
@@ -139,6 +140,14 @@ fn every_printed_cell_and_every_byte_left_are_the_originals() {
     let record: serde_json::Value =
         serde_json::from_slice(&std::fs::read(root.join("runs/T648/screens-r0001.json")).unwrap())
             .unwrap();
+    let whole: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../records/T200/statement-r0001.json"
+        ))
+        .unwrap(),
+    )
+    .unwrap();
     let (mut states, mut compared) = (0, 0);
     for (name, state) in record["states"].as_object().unwrap() {
         let spec = &state["world"];
@@ -171,6 +180,7 @@ fn every_printed_cell_and_every_byte_left_are_the_originals() {
             },
         )
         .unwrap();
+        let mut reads = 0;
         let mut row: Option<Row> = None;
         let mut leftscreen = false;
         for read_ in state["reads"].as_array().unwrap() {
@@ -182,6 +192,18 @@ fn every_printed_cell_and_every_byte_left_are_the_originals() {
             if let Some(row) = row {
                 cashflow::draw(&mut page, &exe, row, (b'J', b"JO INVENT")).unwrap();
             }
+            // the whole screen, stored cells and blanks included (`records/T200/statement-r0001.json`)
+            let cells: Vec<u8> = page.0.iter().flat_map(|c| [c.0, c.1]).collect();
+            let digest: String = Sha256::digest(&cells)[..8]
+                .iter()
+                .map(|b| format!("{b:02x}"))
+                .collect();
+            assert_eq!(
+                Some(digest.as_str()),
+                whole["states"][name.as_str()][reads].as_str(),
+                "{name}: the whole screen at read {reads}"
+            );
+            reads += 1;
             let screen = read_["screen"].as_u64().unwrap() as usize;
             for cell in record["screens"][screen]["cells"].as_array().unwrap() {
                 let [r, c, code, attribute] =
