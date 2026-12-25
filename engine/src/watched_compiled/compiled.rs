@@ -685,11 +685,6 @@ impl Cpu {
         self.fuel -= 1;
         Ok(())
     }
-    /// The delay byte `[DS:D7D2]+2` (0 to 30, `Left` and `Right`).
-    fn delay(&mut self) -> Result<u16, String> {
-        let (offset, segment) = self.far(self.r[11], 0xD7D2)?;
-        self.read(segment, offset.wrapping_add(2), 8)
-    }
     /// [confirmed: F544] `1AE2` is about to add 0x20 to `[BP-4]`, which nothing of its own has set: it holds what the
     /// path to the call last stored there, told apart by the return address.
     ///
@@ -713,10 +708,9 @@ impl Cpu {
             0x14FF => self.load_base.wrapping_add(0x58A5), // `1455`, first: the club table's segment
             0x150C | 0xDC7D | 0x37BC | 0x37D1 | 0x37E5 | 0x37FA | 0x1C00 => return Ok(()),
             // [confirmed: F701, runs of the original] `2625`, `2EFE` and `2BC6`: what the path left, which the engine's
-            // stack holds. `2BC6`'s way A reads the mouse poll's `BP` (see `sound_delay`); [designed] at delay 0, where no
-            // run has been compared, it is refused
-            0x27CE | 0x2F4C => return Ok(()),
-            0x2BDF if self.delay()? != 0 => return Ok(()),
+            // stack holds. `2BC6`'s way A reads the mouse poll's `BP`, which the delay writes (see `sound_delay`); at delay 0
+            // there is no poll and the older word stands, as in the original's first such entry of a run at delay 0
+            0x27CE | 0x2BDF | 0x2F4C => return Ok(()),
             // `4180`, first: a stack address, which the engine's stack holds (its base is the original's)
             0x41A7 => return Ok(()),
             // [derived: archaeology F701, the listing; runs have since shown `48B1`, `48C3` and `49F3`] `47F1`'s returns: the
@@ -1593,18 +1587,18 @@ mod unset_word_tests {
 
     #[test]
     fn a_caller_with_no_checked_word_stops_the_run_with_its_return_address() {
-        // `2BC6` at delay 0, `47F1`'s data segment, `8256`
-        for ret in [0x2BDF, 0x497A, 0x82DA, 0x8302] {
+        // `47F1`'s data segment, `8256`
+        for ret in [0x497A, 0x82DA, 0x8302] {
             let e = at(ret).1.unwrap_err();
             assert!(e.contains(&format!("{ret:04X}")), "{e}");
         }
     }
 
-    /// [confirmed: F701] `4180`'s second call: with `DS:CF54` not 0 the draw's result stands; `2BC6` runs on where the
-    /// mouse is polled.
+    /// [confirmed: F701] `4180`'s second call: with `DS:CF54` not 0 the draw's result stands; `2BC6` reads what stands
+    /// there, the mouse poll's `BP` or an older word.
     #[test]
     fn the_word_left_by_the_path_stands_where_nothing_wrote_over_it() {
-        for (ret, delay, keeper) in [(0x41F8, 0, 1), (0x2BDF, 7, 0)] {
+        for (ret, delay, keeper) in [(0x41F8, 0, 1), (0x2BDF, 0, 0), (0x2BDF, 7, 0)] {
             let (mut c, r) = at_with(ret, delay, keeper);
             r.unwrap();
             assert_eq!(c.read(0x5000, 0x8000 - 4, 16).unwrap(), 0x1234, "{ret:04X}");
@@ -1623,6 +1617,7 @@ mod unset_word_tests {
             (0x1C00, None),
             (0x27CE, None),
             (0x2F4C, None),
+            (0x2BDF, None),
             (0x4877, None),
             (0x48B1, None),
             (0x4889, None),
