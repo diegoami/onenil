@@ -67,7 +67,6 @@ fn the_kick_orders_screen_is_the_originals_at_every_wait() {
     )
     .unwrap();
     let ours = seen.lock().unwrap().clone();
-    // written after the run, so that the recorder can ask for the machine's memory before there is a record
     let record: serde_json::Value = serde_json::from_slice(
         &std::fs::read(concat!(
             env!("CARGO_MANIFEST_DIR"),

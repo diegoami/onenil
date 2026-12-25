@@ -78,30 +78,6 @@ fn poll(c: &mut Cpu, at: At) -> Result<Option<Key>, String> {
         return Ok(None);
     };
     let ds = c.r[11];
-    // [designed: T204] for the recorder of the kick order's screen (`tools/t204_order_record.py`): with
-    // `ONENIL_ORDER_DUMP=<file>` the machine's memory and data segment are written out at the first wait there
-    if at == At::Order {
-        if let Some(path) = std::env::var_os("ONENIL_ORDER_DUMP") {
-            if !std::path::Path::new(&path).exists() {
-                // the stack segment and the caller's frame of `7EF0` (its `[bp+4]`), found by its return to `84CE`
-                let ss = c.r[10];
-                let mut bp = c.r[5];
-                for _ in 0..16 {
-                    if c.peek(ss, bp.wrapping_add(2), 16)? as u16 == 0x84CE {
-                        break;
-                    }
-                    bp = c.peek(ss, bp, 16)? as u16;
-                }
-                let caller = c.peek(ss, bp.wrapping_add(4), 16)? as u16;
-                let mut dump = Vec::new();
-                for word in [ds, ss, caller] {
-                    dump.extend_from_slice(&word.to_le_bytes());
-                }
-                dump.extend_from_slice(&c.e.image);
-                std::fs::write(&path, dump).map_err(|e| e.to_string())?;
-            }
-        }
-    }
     let poll = Poll {
         tick: c.watch_tick,
         remaining: c.peek(ds, 0xD0AE, 16)?,

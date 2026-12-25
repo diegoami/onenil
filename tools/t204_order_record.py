@@ -1,10 +1,15 @@
 """[designed: T204] The kick order's screen before a shoot-out, as the original draws it, on a shoot-out of the engine's
 own play.
 
-The engine writes out its machine's memory at the screen's first wait (`ONENIL_ORDER_DUMP=<file>`, run by
-`season/tests/t204_order_screen.rs`); `0AB9:7EF0` then runs as machine code from archaeology's committed listings (its T643
-harness, nothing stubbed) on that memory, with the frame its caller keeps (the side the human is) made up, and the screen
-is taken at every key read. The record holds digests only: no original byte. The dump stays out of git.
+The engine carries no switch for it (a player's program shouldn't dump the game's memory). The dump was made once with a
+local patch, not committed, in `engine/src/watched_compiled/projections.rs`'s `poll`, at the first `At::Order`: walk the
+saved `BP` chain from `c.r[5]` in `c.r[10]` until the word at `bp + 2` is `0x84CE`, then write the words `c.r[11]` (the
+data segment), `c.r[10]` (the stack segment) and the word at `bp + 4` (the caller's frame) and after them the 1 MB of
+`c.e.image`. The match is the one `season/tests/t204_order_screen.rs` plays.
+
+`0AB9:7EF0` then runs as machine code from archaeology's committed listings (its T643 harness, nothing stubbed) on that
+memory, with the engine's caller's frame, and the screen is taken at every key the routine asks of the human. The record
+holds digests only: no original byte. The dump stays out of git.
 
     python3 tools/t204_order_record.py --arch <archaeology checkout> --dump <file> records/T204/order-r0001.json
 """

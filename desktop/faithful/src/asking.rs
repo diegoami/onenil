@@ -11,6 +11,7 @@ use crate::week_boxes;
 use onenil_campaign::exe::Exe;
 use onenil_campaign::guest::{GuestWorld, Region};
 use onenil_season::ask::{Question, Reply};
+use onenil_season::TransferNews;
 use onenil_season::week::human_contracts::Offer;
 use std::sync::mpsc::{Receiver, Sender};
 use std::sync::Arc;
@@ -154,8 +155,63 @@ pub fn dismissed_page(exe: &Exe) -> Option<Page> {
     Some(page)
 }
 
+/// Row 25 of `row` over `under`; the row alone when there is no screen to keep.
+fn with_row_25(under: Option<Page>, row: Page) -> Page {
+    let Some(mut page) = under else {
+        return row;
+    };
+    let start = 24 * crate::original_screen::COLUMNS;
+    page.0[start..].copy_from_slice(&row.0[start..]);
+    page
+}
+
 /// The original's box for `question`, when it is drawn. [designed] The rows the original leaves as they were are blank.
 pub fn page(exe: &Exe, question: &Question, world: &GuestWorld) -> Option<Page> {
+    page_over(exe, question, world, &onenil_season::ask::week_news())
+}
+
+/// [confirmed: F648 §4, F649; listing `01EF:4E0F`-`4E46`] the screen the week had last shown, under a notice which writes
+/// its row 25 alone: for the debt notice the week's transfer news, else the manager's statement; for the assistant's line
+/// the managers of the month, whose week it is.
+fn under(
+    exe: &Exe,
+    question: &Question,
+    world: &GuestWorld,
+    news: &[TransferNews],
+) -> Option<Page> {
+    let shown = |manager: u8| {
+        let mut bytes = world.to_save_bytes();
+        bytes[Region::State.offset() + 4] = manager;
+        onenil_campaign::world::World::new(bytes, world.league().clone()).ok()
+    };
+    match question {
+        Question::Debt { manager } if news.is_empty() => {
+            crate::original_screen::statement(exe, &shown(*manager)?)
+        }
+        Question::Debt { manager } => {
+            crate::original_screen::transfer_news(exe, &shown(*manager)?, news)
+        }
+        Question::AssistantLeaves { .. } => {
+            let held = week_boxes::Held {
+                view: View::Details,
+                offer: None,
+                field: 1,
+                wage: 0,
+                refused: false,
+            };
+            week_boxes::draw(exe, world, &Question::MonthAward, &held)
+        }
+        _ => None,
+    }
+}
+
+/// [`page`] with the week's transfer news given.
+pub fn page_over(
+    exe: &Exe,
+    question: &Question,
+    world: &GuestWorld,
+    news: &[TransferNews],
+) -> Option<Page> {
     let bytes = |text: String| text.chars().map(|c| c as u8).collect::<Vec<u8>>();
     let club = |id: u8| world.league().club_name(id);
     match question {
@@ -171,9 +227,13 @@ pub fn page(exe: &Exe, question: &Question, world: &GuestWorld) -> Option<Page> 
         Question::Debt { manager } => {
             let at = usize::from((*manager).clamp(1, 2)) - 1;
             let held = world.u8(Region::HumanClubs, at).max(1);
-            debt_page(exe, &bytes(club(held)))
+            let row = debt_page(exe, &bytes(club(held)))?;
+            Some(with_row_25(under(exe, question, world, news), row))
         }
-        Question::AssistantLeaves { from, to } => Some(assistant_page(&club(*from), &club(*to))),
+        Question::AssistantLeaves { from, to } => Some(with_row_25(
+            under(exe, question, world, news),
+            assistant_page(&club(*from), &club(*to)),
+        )),
         Question::Dismissed { .. } => dismissed_page(exe),
         Question::StadiumReady { manager } => {
             let id = usize::from(world.u16(Region::State, 3 + 2 * usize::from(*manager)));
