@@ -1,0 +1,7 @@
+{
+ "what": "new game m = 176, week 1 Watch on, with the second half's stack 6 bytes lower (archaeology's m = 93 log); engine values given before the original's are read",
+ "engine": "task/T252-newgame-frame-word bdeec63f with the second half's stack at B000:3E9E (experiment)",
+ "supersedes": "native-newgame-week1-r0002.json for m = 176",
+ "provisional": "2BDF's and 2F4C's words are what the engine's stack holds; m = 93 shows 2BDF's can be wrong",
+ "games": [{"m": 176, "week_draws": 201240, "image_sha256": "337399095c99d1b7da86540cfda06357af18be252d826c53c7ecdd5b5b58a685", "score_byte": "0x10"}]
+}
