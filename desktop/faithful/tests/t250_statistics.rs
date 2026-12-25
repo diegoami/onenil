@@ -7,6 +7,7 @@ use onenil_desktop::{
     watched::{Match, Playback, Shown, Statistics, Step},
 };
 use onenil_season::watch::{MatchPlayer, MatchSide, MatchStart};
+use sha2::{Digest, Sha256};
 use std::{path::PathBuf, sync::Arc};
 
 /// The made-up sides: side 0 the rivals (ids from 21), side 1 the managed club (ids from 1).
@@ -91,9 +92,39 @@ fn every_printed_cell_of_the_statistics_is_the_originals() {
         names: [b"NOWHERE CITY".to_vec(), b"MADE UP TOWN".to_vec()],
         ..View::default()
     };
+    let whole: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../records/T250/statistics-r0001.json"
+        ))
+        .unwrap(),
+    )
+    .unwrap();
+    let mut differ = Vec::new();
     let mut compared = 0;
     for state in record["states"].as_array().unwrap() {
         let page = statistics(&exe, &view, &table(state), Some([0, 0]), &start).unwrap();
+        // rows 6 to 25 whole, stored cells and blanks included (the rows above are the match view's)
+        if state["capture"] == 0 {
+            // the state of variant 1 (the screen that does not wait) keeps the match's row 25, which is not compared
+            let end = if state["name"].as_str().unwrap().contains("variant 1") {
+                24
+            } else {
+                25
+            };
+            let cells: Vec<u8> = page.0[5 * 80..end * 80]
+                .iter()
+                .flat_map(|c| [c.0, c.1])
+                .collect();
+            let digest: String = Sha256::digest(&cells)[..8]
+                .iter()
+                .map(|b| format!("{b:02x}"))
+                .collect();
+            let name = state["name"].as_str().unwrap();
+            if Some(digest.as_str()) != whole["states"][name][0].as_str() {
+                differ.push(name.to_string());
+            }
+        }
         for cell in state["cells"].as_array().unwrap() {
             let [row, column, code, attribute] =
                 [0, 1, 2, 3].map(|i| cell[i].as_u64().unwrap() as usize);
@@ -106,6 +137,7 @@ fn every_printed_cell_of_the_statistics_is_the_originals() {
             compared += 1;
         }
     }
+    assert!(differ.is_empty(), "{}: {differ:?}", differ.len());
     assert!(compared > 400, "{compared} cells");
 }
 
