@@ -1,0 +1,45 @@
+diff --git a/engine/src/watched_compiled/compiled.rs b/engine/src/watched_compiled/compiled.rs
+index 6bf51927..5b2156f2 100644
+--- a/engine/src/watched_compiled/compiled.rs
++++ b/engine/src/watched_compiled/compiled.rs
+@@ -699,6 +699,22 @@ impl Cpu {
+         let ret = self.frames.last().map_or(0, |f| f.1);
+         // [designed: T252] a sweep's count of the callers, with what the engine's stack holds
+         let surveying = crate::watched_compiled::survey::count(ret, self.read(self.r[10], at, 16)?);
++        // EXPERIMENT (way A): 2BC6 reached through 5D4D's call finds a saved BP, the slot + 34
++        if ret == 0x2BDF && std::env::var_os("WAYA").is_some() && self.call_chain().iter().any(|p| p.1 == 0x5D50) {
++            self.write(self.r[10], at, 16, at.wrapping_add(34))?;
++        }
++        // EXPERIMENT: every unwritten entry, for tools/t709_compare.py
++        if surveying && std::env::var_os("ENTRIES").is_some() {
++            let word = match ret {
++                0xDC71 => self.load_base.wrapping_add(0x24BC),
++                0x41F8 => self.load_base.wrapping_add(0x0AB9),
++                0x14FF => self.load_base.wrapping_add(0x58A5),
++                _ => self.read(self.r[10], at, 16)?,
++            };
++            let n = PRIOR.with(|p| p.get()) + self.draws.len();
++            let chain: Vec<String> = self.call_chain().iter().map(|p| format!("{:04X}", p.1)).collect();
++            eprintln!("E {ret:04X} {n} {word} {at:04X} {}", chain.join(","));
++        }
+         let value = match ret {
+             0xDC71 => self.load_base.wrapping_add(0x24BC), // `DBC6`, first: `push cs` of `0D3F`
+             0x41F8 => self.load_base.wrapping_add(0x0AB9), // `4180`, second: `push cs` of `1F3C`
+@@ -1606,3 +1622,5 @@ mod unset_word_tests {
+         }
+     }
+ }
++
++thread_local! { pub(super) static PRIOR: std::cell::Cell<usize> = const { std::cell::Cell::new(0) }; }
+diff --git a/engine/src/watched_compiled/native.rs b/engine/src/watched_compiled/native.rs
+index 5ff2d025..1f2a5778 100644
+--- a/engine/src/watched_compiled/native.rs
++++ b/engine/src/watched_compiled/native.rs
+@@ -525,6 +525,7 @@ pub fn run_observed(
+         let n = b.bytes.len();
+         b.bytes.copy_from_slice(&c.e.image[a..a + n]);
+     }
++    super::compiled::PRIOR.with(|p| p.set(p.get() + c.draws.len()));
+     Ok(std::mem::take(&mut c.draws))
+ }
+ 
