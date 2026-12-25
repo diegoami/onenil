@@ -143,6 +143,13 @@ fn sort(list: &mut [u8], key: &dyn Fn(u8) -> u8, lo: usize, hi: usize) {
     }
 }
 
+/// [confirmed: F277 item 5, `0006:0112`] the points for a win (`DS:DCE0`, the league's byte, saved): 2 when it is 3,
+/// else 3.
+pub(crate) fn swap_win_points(world: &mut GuestWorld) {
+    let points = if world.u8(Region::Dce0, 0) == 3 { 2 } else { 3 };
+    world.set_u8(Region::Dce0, 0, points);
+}
+
 impl TeamsScreen {
     /// [confirmed: `0006:0685`] it opens on the page of the manager's own club, without one on the second page.
     pub fn open(machine: Machine, exe: Arc<Exe>, view: u8, cursor: usize, panel: View) -> Self {
@@ -289,6 +296,8 @@ impl TeamsScreen {
         }
         match key {
             Key::Escape => return Ok(true),
+            // [confirmed: F277 item 5, `0006:0A2B`] in every mode of the browser; nothing on the screen changes
+            Key::Tab => swap_win_points(&mut self.machine.world),
             Key::PageUp => self.row = 1,
             Key::PageDown => self.row = 16,
             Key::Up => self.row = (self.row + 14) % 16 + 1,
@@ -357,7 +366,11 @@ impl TeamsScreen {
                     }
                 }
             }
-            _ => bar_key(&mut self.cursor, &mut self.panel, key),
+            _ => {
+                bar_key(&mut self.cursor, &mut self.panel, key);
+                self.machine
+                    .set_u8(crate::squad_screen::BAR, self.cursor as u8);
+            }
         }
     }
 
@@ -378,7 +391,14 @@ impl TeamsScreen {
     fn squad(&self, page: &mut Page) -> Option<()> {
         let players: Vec<usize> = (1..=20).map(|row| usize::from(self.player(row))).collect();
         let at = (self.cursor, self.panel);
-        squad_view(page, &self.exe, &self.machine.world, &players, at, self.buys())
+        squad_view(
+            page,
+            &self.exe,
+            &self.machine.world,
+            &players,
+            at,
+            self.buys(),
+        )
     }
 
     /// [confirmed: `01EF:49EE`, `1B55:345A`, `0AB9:9FD0`] the division's sixteen clubs, the middle panel and the squad of
@@ -407,7 +427,7 @@ impl TeamsScreen {
         page.stored(exe, 0x132E)?;
         page.stored(exe, 0x6346)?;
         match self.view {
-            1 => original_screen::club_view(page, exe, &world, club)?,
+            1 => original_screen::club_view(page, exe, &world, club, false)?,
             2 => original_screen::staff_view(page, exe, &world, club)?,
             _ => original_screen::team_view(page, exe, &world, club)?,
         }

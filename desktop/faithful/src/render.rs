@@ -883,7 +883,7 @@ impl Renderer {
         ];
         let x = 55;
         for (i, label) in items.iter().enumerate() {
-            let selected = i == c.configuration_menu;
+            let selected = i == c.remembered.configuration_menu;
             let (fg, bg) = if selected {
                 (GROUND, TEXT)
             } else {
@@ -1483,14 +1483,7 @@ impl Renderer {
         if c.screen != Screen::Main {
             return false;
         }
-        let (Some(world), Some(exe)) = (c.editor.campaign.world(), c.original.as_ref()) else {
-            return false;
-        };
-        // the original's menu row: 1 is PLAY NEXT GAME, 2 the second manager's, 3 Players
-        let row = if c.menu == 0 { 1 } else { c.menu + 2 };
-        let Some(page) =
-            crate::original_screen::main_menu(&exe.exe, world, &c.game_name, row, c.club_view)
-        else {
+        let (Some(exe), Some(page)) = (c.original.as_ref(), c.main_page()) else {
             return false;
         };
         self.page(&page, &exe.colours);
@@ -1504,18 +1497,9 @@ impl Renderer {
         if c.screen != Screen::Configuration {
             return false;
         }
-        let (Some(world), Some(exe)) = (c.editor.campaign.world(), c.original.as_ref()) else {
+        let (Some(exe), Some(page)) = (c.original.as_ref(), c.main_page()) else {
             return false;
         };
-        let Some(mut page) =
-            crate::original_screen::main_menu(&exe.exe, world, &c.game_name, 17, c.club_view)
-        else {
-            return false;
-        };
-        let row = c.configuration_menu + 1;
-        if crate::original_screen::configuration(&mut page, &exe.exe, world, row).is_none() {
-            return false;
-        }
         self.page(&page, &exe.colours);
         if !c.message.is_empty() {
             self.text(0, 24, &c.message, exe.colours[14], exe.colours[0], 80);
@@ -1634,8 +1618,7 @@ impl Renderer {
             return false;
         };
         let page = if c.statistics_locked {
-            let row = c.menu + 2;
-            crate::original_screen::main_menu(&exe.exe, world, &c.game_name, row, c.club_view)
+            c.main_page()
                 .zip(crate::statistics::notice(&exe.exe))
                 .map(|(mut page, notice)| {
                     crate::original_screen::message_over(&mut page, &notice);
@@ -1707,13 +1690,7 @@ impl Renderer {
         if c.screen != Screen::WeekFixtures {
             return false;
         }
-        let (Some(world), Some(exe)) = (c.editor.campaign.world(), c.original.as_ref()) else {
-            return false;
-        };
-        let (cursor, top) = c.fixtures_at;
-        let week = world.week().wrapping_add(1);
-        let Some(page) = crate::original_screen::fixtures(&exe.exe, world, week, top, cursor)
-        else {
+        let (Some(exe), Some(page)) = (c.original.as_ref(), c.fixtures_page()) else {
             return false;
         };
         self.page(&page, &exe.colours);

@@ -75,6 +75,8 @@ pub enum Key {
     Space,
     Insert,
     Delete,
+    /// [confirmed: F277, F646] in a club browser (`0006:07A1`): the points for a win.
+    Tab,
     /// [designed:T209] A character typed into a name.
     Char(char),
     Backspace,
@@ -189,9 +191,6 @@ pub struct Controller {
     pub squad_requested: bool,
     /// [designed:T202] the request is for the team's tactics, and the row they were left on (`DS:0BEE`)
     pub tactics_requested: bool,
-    pub tactics_row: usize,
-    /// [designed:T202] the player screen's item (`DS:0CD4`) and his tactic in hand (`DS:0C74`)
-    pub squad_items: (usize, usize),
     pub squad_screen: Option<Box<crate::squad_screen::SquadScreen>>,
     pub market_requested: bool,
     /// [designed:T260] the request is for the scout
@@ -200,11 +199,9 @@ pub struct Controller {
     pub staff_requested: bool,
     /// [designed:T250] the request is for this club's squad, from its team histories
     pub squad_of: Option<u8>,
-    pub staff_at: (usize, crate::market_screen::Place),
     pub staff_screen: Option<Box<crate::staff_screen::StaffScreen>>,
     /// [designed:T260] the other teams' browser, and the squad's bar and panel as last left (`DS:037E`, `9A2A`)
     pub teams_requested: bool,
-    pub teams_at: (usize, crate::player_panel::View),
     pub teams_screen: Option<Box<crate::teams_screen::TeamsScreen>>,
     pub market_screen: Option<Box<crate::market_screen::MarketScreen>>,
     pub load_requested: bool,
@@ -245,6 +242,8 @@ pub struct Controller {
     pub watch_match: bool,
     /// [designed:T200, rule 17] The player's own executable, for the screens drawn from it.
     pub original: Option<Original>,
+    /// [designed:T260] What the screens remember between visits.
+    pub remembered: crate::remembered::Remembered,
     /// [designed:T260] The club whose watch mark Return on the fixtures turns, until the application has done it.
     pub watch_mark: Option<u8>,
     /// [designed:T260] The browser asked for is the Fixture list, not Other teams.
@@ -255,9 +254,6 @@ pub struct Controller {
     pub results_league: u8,
     /// [designed:T200] The lines of the last week's transfer news.
     pub news: Vec<onenil_season::TransferNews>,
-    /// [designed:T200] The main screen's middle view (`DS:0D90`): 1 the club, 2 its staff, 3 its team.
-    pub club_view: u8,
-    pub configuration_menu: usize,
     /// [confirmed:T49/T102] The league quick board at its real boundary.
     pub quick: Option<crate::quick::Board>,
     pub quick_requested: bool,
@@ -318,17 +314,13 @@ impl Default for Controller {
             new_game: None,
             squad_requested: false,
             tactics_requested: false,
-            tactics_row: 1,
-            squad_items: (1, 1),
             squad_screen: None,
             market_requested: false,
             scout_requested: false,
             staff_requested: false,
             squad_of: None,
-            staff_at: (1, crate::market_screen::Place::default()),
             staff_screen: None,
             teams_requested: false,
-            teams_at: (1, crate::player_panel::View::Details),
             teams_screen: None,
             market_screen: None,
             load_requested: false,
@@ -358,10 +350,9 @@ impl Default for Controller {
             news: Vec::new(),
             results_league: 1,
             watch_mark: None,
+            remembered: Default::default(),
             fixture_list: false,
             fixtures_at: (1, 1),
-            club_view: 1,
-            configuration_menu: 0,
             quick: None,
             quick_requested: false,
             quick_resume_requested: false,
@@ -566,6 +557,34 @@ impl Controller {
         self.statistics = crate::statistics::Statistics::for_campaign(&self.editor.campaign);
         self.screen = Screen::Statistics;
     }
+    /// [designed:T200] The weekly fixtures of the next game week, as the original draws them.
+    pub fn fixtures_page(&self) -> Option<crate::original_screen::Page> {
+        let (world, exe) = (self.editor.campaign.world()?, self.original.as_ref()?);
+        let (cursor, top) = self.fixtures_at;
+        let week = world.week().wrapping_add(1);
+        crate::original_screen::fixtures(&exe.exe, world, week, top, cursor)
+    }
+    /// [designed:T200] The main menu as the original draws it, with the configuration box over it when that is open;
+    /// `None` without a loaded world and the player's executable.
+    pub fn main_page(&self) -> Option<crate::original_screen::Page> {
+        let (Some(world), Some(exe)) = (self.editor.campaign.world(), self.original.as_ref()) else {
+            return None;
+        };
+        // the original's menu row: 1 is PLAY NEXT GAME, 2 the second manager's, 3 Players
+        let row = match self.screen {
+            Screen::Configuration => 17,
+            _ if self.menu == 0 => 1,
+            _ => self.menu + 2,
+        };
+        let view = self.remembered.club_view;
+        let mut page =
+            crate::original_screen::main_menu(&exe.exe, world, &self.game_name, row, view)?;
+        if self.screen == Screen::Configuration {
+            let row = self.remembered.configuration_menu + 1;
+            crate::original_screen::configuration(&mut page, &exe.exe, world, row)?;
+        }
+        Some(page)
+    }
     /// [confirmed: F679 sections 2 and 3] a key at the history list or the team histories.
     fn histories_key(&mut self, key: Key) {
         let (Some(screens), Some(world), Some(original)) = (
@@ -601,16 +620,16 @@ impl Controller {
     /// on Continue leaves. `configuration_menu` is the row from 0 and stays between visits (`DS:0020`).
     fn configuration_key(&mut self, key: Key) {
         match key {
-            Key::Down | Key::Right => self.configuration_menu = (self.configuration_menu + 1) % 6,
-            Key::Up | Key::Left => self.configuration_menu = (self.configuration_menu + 5) % 6,
-            Key::Home | Key::PageUp => self.configuration_menu = 0,
-            Key::End | Key::PageDown => self.configuration_menu = 5,
-            Key::Enter if self.configuration_menu == 5 => self.screen = Screen::Main,
+            Key::Down | Key::Right => self.remembered.configuration_menu = (self.remembered.configuration_menu + 1) % 6,
+            Key::Up | Key::Left => self.remembered.configuration_menu = (self.remembered.configuration_menu + 5) % 6,
+            Key::Home | Key::PageUp => self.remembered.configuration_menu = 0,
+            Key::End | Key::PageDown => self.remembered.configuration_menu = 5,
+            Key::Enter if self.remembered.configuration_menu == 5 => self.screen = Screen::Main,
             Key::Enter => {
                 let Some(world) = self.editor.campaign.world() else {
                     return;
                 };
-                match crate::week::with_setting_turned(world, self.configuration_menu + 1)
+                match crate::week::with_setting_turned(world, self.remembered.configuration_menu + 1)
                     .and_then(onenil_campaign::Campaign::from_world)
                 {
                     Ok(campaign) => self.editor.campaign = campaign,
@@ -1406,7 +1425,7 @@ impl Controller {
                 }
                 // [confirmed: F253] Insert steps the main screen's middle view.
                 Key::Insert if self.editor.campaign.is_original_world() => {
-                    self.club_view = crate::original_screen::next_view(self.club_view);
+                    self.remembered.club_view = crate::original_screen::next_view(self.remembered.club_view);
                 }
                 // [confirmed: archaeology F623] without a club the original takes neither Players (row 3) nor the space bar, and
                 // says nothing; here the refusal is said.
@@ -1548,7 +1567,7 @@ impl Controller {
                 Key::Enter if self.menu == 15 => {
                     // [designed:T260] the original's box keeps its row between visits
                     if !self.original_configuration() {
-                        self.configuration_menu = 0;
+                        self.remembered.configuration_menu = 0;
                     }
                     self.screen = Screen::Configuration;
                 }
@@ -1792,9 +1811,9 @@ impl Controller {
             },
             Screen::Configuration if self.original_configuration() => self.configuration_key(key),
             Screen::Configuration => match key {
-                Key::Up => self.configuration_menu = self.configuration_menu.saturating_sub(1),
-                Key::Down => self.configuration_menu = (self.configuration_menu + 1).min(5),
-                Key::Enter if self.configuration_menu == 0 => {
+                Key::Up => self.remembered.configuration_menu = self.remembered.configuration_menu.saturating_sub(1),
+                Key::Down => self.remembered.configuration_menu = (self.remembered.configuration_menu + 1).min(5),
+                Key::Enter if self.remembered.configuration_menu == 0 => {
                     self.watch_match = !self.watch_match;
                 }
                 Key::Enter => self.message = "Only Watch match changes in this build.".into(),

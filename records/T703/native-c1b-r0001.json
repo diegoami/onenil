@@ -1,0 +1,197 @@
+{
+ "what": "c1 played on past its week 54 to 55 with keys scripted for this run only (neither O8 nor O15); engine values given before the original's are read",
+ "engine": "origin/main",
+ "start_image_sha256": "acb69695601f26680f0a1b7490b1ea0e5e4e66142500065dbde9245fe4f71531",
+ "call_7_keys": "O8's exchanges by keys (places 10 and 13, then 11 and 14); PLAY GAME refused (too many centre backs); any key, Space, Down to place 3, r (2292: position 2 to 3), Escape, Return",
+ "weeks": [
+  {
+   "call": 1,
+   "season": 2,
+   "week_before": 48,
+   "week_after": 49,
+   "draws": 15640,
+   "image_sha256": "d1660bb0d06e7cc880c22b71c9b887195ef2a69333d14bd3710f8d22ce827ea6",
+   "questions": [
+    "Job"
+   ]
+  },
+  {
+   "call": 2,
+   "season": 2,
+   "week_before": 49,
+   "week_after": 50,
+   "draws": 21049,
+   "image_sha256": "1b15c0025c54202d9b6b5cbe35d49fd2964dcb44a4ab8ee4c3a5b23e7284f95b",
+   "questions": []
+  },
+  {
+   "call": 3,
+   "season": 2,
+   "week_before": 50,
+   "week_after": 51,
+   "draws": 6480,
+   "image_sha256": "5092ccbc88a2e777a0b3281fc572b861f53fd1a6d8ce42c2d56a2975ec6d2668",
+   "questions": [
+    "TenWeeks"
+   ]
+  },
+  {
+   "call": 4,
+   "season": 2,
+   "week_before": 51,
+   "week_after": 52,
+   "draws": 21388,
+   "image_sha256": "89466f60f72be81367db93000e106e4940fef7f82fed305f7154fb071832234c",
+   "questions": [
+    "TenWeeks"
+   ]
+  },
+  {
+   "call": 5,
+   "season": 2,
+   "week_before": 52,
+   "week_after": 53,
+   "draws": 1364,
+   "image_sha256": "2e1b66fd9ca088fc4e529700eee41cb528e73a2c0c4bc07a2679271ef9a11217",
+   "questions": [
+    "MonthAward"
+   ]
+  },
+  {
+   "call": 6,
+   "season": 2,
+   "week_before": 53,
+   "week_after": 54,
+   "draws": 21116,
+   "image_sha256": "e58dee603f6f27f41f902939662281a06363e034d17207b43654244db2851173",
+   "questions": []
+  },
+  {
+   "call": 7,
+   "season": 2,
+   "week_before": 54,
+   "week_after": 55,
+   "draws": 21134,
+   "image_sha256": "c445396073e7adaa6c070ebd710711a3bbd2fbfda5826f073a82db52fabb696a",
+   "questions": []
+  },
+  {
+   "call": 8,
+   "season": 2,
+   "week_before": 55,
+   "week_after": 56,
+   "draws": 20938,
+   "image_sha256": "377a3662941e0494f3bdcedd8f8f3f0ae6eb37335f3c4d86d56092b3de642941",
+   "questions": []
+  },
+  {
+   "call": 9,
+   "season": 2,
+   "week_before": 56,
+   "week_after": 57,
+   "draws": 9159,
+   "image_sha256": "e3333caf7332d3fa226ee905fe89a38a4b3be745680de5433f956d1f9922da0b",
+   "questions": [
+    "MonthAward"
+   ]
+  },
+  {
+   "call": 10,
+   "season": 2,
+   "week_before": 57,
+   "week_after": 0,
+   "draws": 9269,
+   "image_sha256": "4f17043553e9c0a2b58355666a7cf96103fa41e83cb40863d38760d099a9758e",
+   "questions": [
+    "SaveSeason",
+    "Retiring",
+    "Retired"
+   ]
+  },
+  {
+   "call": 11,
+   "season": 3,
+   "week_before": 0,
+   "week_after": 1,
+   "draws": 22750,
+   "image_sha256": "09abf26044a8b0d1addd9eff42e475091a5c49af89e3598fc506a5733b82d851",
+   "questions": []
+  },
+  {
+   "call": 12,
+   "season": 3,
+   "week_before": 1,
+   "week_after": 2,
+   "draws": 22417,
+   "image_sha256": "98bfb916083ff57ac24fcc2ed2a557af5c4653d0ea5eff7950ad699b125a47a4",
+   "questions": []
+  },
+  {
+   "call": 13,
+   "season": 3,
+   "week_before": 2,
+   "week_after": 3,
+   "draws": 22761,
+   "image_sha256": "62cd286169abddaf7885d8498af9c0313a4099fb6a8ba26d532fcacc9c7d01fb",
+   "questions": [
+    "Contract"
+   ]
+  },
+  {
+   "call": 14,
+   "season": 3,
+   "week_before": 3,
+   "week_after": 4,
+   "draws": 22653,
+   "image_sha256": "e676bb8d5f3bbe37e69bef665b2506ff624097b9306bc06d26077236819e9e41",
+   "questions": [
+    "Contract"
+   ]
+  },
+  {
+   "call": 15,
+   "season": 3,
+   "week_before": 4,
+   "week_after": 5,
+   "draws": 21646,
+   "image_sha256": "8fec6d14bd9a9c2400406068265047f74d7825b2cf98397a034afc41571b2348",
+   "questions": []
+  },
+  {
+   "call": 16,
+   "season": 3,
+   "week_before": 5,
+   "week_after": 6,
+   "draws": 21619,
+   "image_sha256": "b25c754c657620787e851ec7809b2309a8f5737bfa9fc40f7d3587afdc88c7af",
+   "questions": []
+  },
+  {
+   "call": 17,
+   "season": 3,
+   "week_before": 6,
+   "week_after": 7,
+   "draws": 21291,
+   "image_sha256": "ecd3c7416f2448afdbfc5ec0d5b14ab0edad61919c4043ec8e325fc8a16ae554",
+   "questions": [
+    "TenWeeks"
+   ]
+  },
+  {
+   "call": 18,
+   "season": 3,
+   "week_before": 7,
+   "week_after": 8,
+   "draws": 18426,
+   "image_sha256": "7460a954c18f291392e329009de64744bec0424a419c650558cf52ff53cb3df9",
+   "questions": []
+  }
+ ],
+ "stopped": {
+  "call": 19,
+  "season": 3,
+  "week_before": 8,
+  "why": "a second refusal: an ineligible player in the eleven and no eligible player in slots 11 to 19 (O8 cannot repair it); week 10 is not reached"
+ },
+ "correction": "made after the comparison: call 10 (week 57 to 0) counted in the season it ends, 2; every other value as first committed"
+}

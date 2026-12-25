@@ -35,6 +35,8 @@ BOXES = ([SPACE, INS, INS, DOWN, DOWN, UP, ESC, DOWN, SPACE, ESC]
          + [DOWN] * 8 + [ord('s'), SPACE, ord('u'), SPACE, ord('n'), SPACE, ESC]
          + [RIGHT, DOWN, LEFT, ord('h'), DOWN, DOWN, UP, END, HOME, ESC, ESC])
 PICK = [DOWN, RETURN, DOWN, DOWN, INS, DOWN, ESC, RETURN, END, RETURN, HOME, RETURN, DOWN, RETURN, ESC]
+# Space with a player picked up: the player screen, out of it, and the pick as it was left
+PICKED = [DOWN, RETURN, DOWN, SPACE, INS, ESC, DOWN, RETURN, ESC]
 
 
 def marked(dump, into):
@@ -63,7 +65,7 @@ def main():
     teams.MORE['clubs58'] = (0xD7CE, 0xEA00)
     machine, base, blank, patches = teams.setup(args.arch, marked(args.dump, args.work))
     visits = {}
-    for name, keys in (('walk', WALK), ('boxes', BOXES), ('pick', PICK)):
+    for name, keys in (('walk', WALK), ('boxes', BOXES), ('pick', PICK), ('picked', PICKED)):
         done = machine.run('0AB9:CBF0', [1], base, blank, keys, patches=patches, max_steps=800_000_000)
         shots = done['shots']
         visits[name] = {'keys': keys[:len(shots)], 'returned': done['returned'],

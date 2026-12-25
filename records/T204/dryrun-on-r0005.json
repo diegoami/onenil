@@ -1,0 +1,721 @@
+{
+ "task": "T204",
+ "compared": {
+  "original": {
+   "rows": 9,
+   "equal": 9
+  },
+  "native": {
+   "rows": 49,
+   "equal": 49
+  }
+ },
+ "producer": "5bcbb09d888acb0dee30c613e04232b3ce7239a0",
+ "display": "Xvfb, XTest keys",
+ "watch": true,
+ "new_game": false,
+ "reload_at": null,
+ "source_save_sha256": "6ef61bcf78af17a78cbbdc50b68839be169552464b4f2ee9eec5ea9b3740bc36",
+ "differing": [],
+ "weeks": [
+  {
+   "week": 1,
+   "screens": [
+    "TeamScreen",
+    "Watched",
+    "WeekNews"
+   ],
+   "sha256": "f3aa2e4f076891fca47ca686664502a0f69ed79bdd67de0910bf0ed932225e29",
+   "expected_sha256": "f3aa2e4f076891fca47ca686664502a0f69ed79bdd67de0910bf0ed932225e29",
+   "expected_from": "original"
+  },
+  {
+   "week": 2,
+   "screens": [
+    "TeamScreen",
+    "Watched",
+    "WeekNews"
+   ],
+   "sha256": "c0c3a6a336e4cc8c53f947fff6f4058a0fd3e37b3977fa9a1fc5863f154c4e7e",
+   "expected_sha256": "c0c3a6a336e4cc8c53f947fff6f4058a0fd3e37b3977fa9a1fc5863f154c4e7e",
+   "expected_from": "original"
+  },
+  {
+   "week": 3,
+   "screens": [
+    "TeamScreen",
+    "Watched",
+    "WeekNews"
+   ],
+   "sha256": "cc464890dc1e5c50f1ed101a09ea695505069b9d7f22ae8d1e18e28b202f8ad6",
+   "expected_sha256": "cc464890dc1e5c50f1ed101a09ea695505069b9d7f22ae8d1e18e28b202f8ad6",
+   "expected_from": "original"
+  },
+  {
+   "week": 4,
+   "screens": [
+    "TeamScreen",
+    "Watched",
+    "Asked:Offer",
+    "WeekNews"
+   ],
+   "sha256": "7cc8b1ba31e50ff2996258e0cb524e5ef5499f1b0611f786621de209f1dc777f",
+   "expected_sha256": "7cc8b1ba31e50ff2996258e0cb524e5ef5499f1b0611f786621de209f1dc777f",
+   "expected_from": "original"
+  },
+  {
+   "week": 5,
+   "screens": [
+    "TeamScreen",
+    "Watched",
+    "Asked:Contract",
+    "Asked:Offer",
+    "WeekNews"
+   ],
+   "sha256": "859e2bd167ee2abc7e7267add5d8155bd62ec276b76c9676f87ebc93ccdd72ec",
+   "expected_sha256": "859e2bd167ee2abc7e7267add5d8155bd62ec276b76c9676f87ebc93ccdd72ec",
+   "expected_from": "original"
+  },
+  {
+   "week": 6,
+   "screens": [
+    "TeamScreen",
+    "Watched",
+    "WeekNews",
+    "refused: Blackburn R has an ineligible player in the first team : hit any key"
+   ],
+   "sha256": "e38d6ea5f16261160ddc471e16fca63cbb8040cebc3e0f664aeb9c8b85cdbc85",
+   "expected_sha256": "e38d6ea5f16261160ddc471e16fca63cbb8040cebc3e0f664aeb9c8b85cdbc85",
+   "expected_from": "original"
+  },
+  {
+   "week": 7,
+   "screens": [
+    "TeamScreen",
+    "Watched",
+    "Asked:Offer",
+    "WeekNews"
+   ],
+   "sha256": "4312b769f35ae822891332d594dccec2c09548a02e1095b232e88183e70c840a",
+   "expected_sha256": "4312b769f35ae822891332d594dccec2c09548a02e1095b232e88183e70c840a",
+   "expected_from": "original"
+  },
+  {
+   "week": 8,
+   "screens": [
+    "TeamScreen",
+    "Watched",
+    "CupDraw",
+    "WeekNews"
+   ],
+   "sha256": "a462a2459e7f90e937c3d3de79cf6d0864c7e4986587c40780547b6384e3157a",
+   "expected_sha256": "a462a2459e7f90e937c3d3de79cf6d0864c7e4986587c40780547b6384e3157a",
+   "expected_from": "original"
+  },
+  {
+   "week": 9,
+   "screens": [
+    "TeamScreen",
+    "Watched",
+    "Asked:Offer",
+    "Asked:MonthAward",
+    "WeekNews"
+   ],
+   "sha256": "5eda439f2f2f447466cf7e9924ee565d647e63df366bb63dc0b23c7fb7d576f0",
+   "expected_sha256": "5eda439f2f2f447466cf7e9924ee565d647e63df366bb63dc0b23c7fb7d576f0",
+   "expected_from": "original"
+  },
+  {
+   "week": 10,
+   "screens": [
+    "TeamScreen",
+    "Watched",
+    "CupDraw",
+    "WeekNews"
+   ],
+   "sha256": "e674360ca8f8a0b1d9b2ac75187a50021fbc8c29a446ccc3ecd63abacde33db9",
+   "expected_sha256": "e674360ca8f8a0b1d9b2ac75187a50021fbc8c29a446ccc3ecd63abacde33db9",
+   "expected_from": "native"
+  },
+  {
+   "week": 11,
+   "screens": [
+    "TeamScreen",
+    "Watched",
+    "Asked:Offer",
+    "WeekNews",
+    "refused: Blackburn R has an ineligible player in the first team : hit any key"
+   ],
+   "sha256": "6eaf9b03551e6f410c3ee2f862b040ff2df1b4b5102a84beab8433d645d972ee",
+   "expected_sha256": "6eaf9b03551e6f410c3ee2f862b040ff2df1b4b5102a84beab8433d645d972ee",
+   "expected_from": "native"
+  },
+  {
+   "week": 12,
+   "screens": [
+    "TeamScreen",
+    "Watched",
+    "Asked:Offer",
+    "CupDraw",
+    "WeekNews",
+    "refused: Blackburn R has an ineligible player in the first team : hit any key"
+   ],
+   "sha256": "4f007d1f9fe7275860ba102cf9581141e125975ccf2bb9c1c3dacb186dfc4782",
+   "expected_sha256": "4f007d1f9fe7275860ba102cf9581141e125975ccf2bb9c1c3dacb186dfc4782",
+   "expected_from": "native"
+  },
+  {
+   "week": 13,
+   "screens": [
+    "TeamScreen",
+    "Watched",
+    "WeekNews"
+   ],
+   "sha256": "3a0cfe25b516f2cb06b98daa0fba31b9aae19ea1ff5e7d003eeb051709b90c53",
+   "expected_sha256": "3a0cfe25b516f2cb06b98daa0fba31b9aae19ea1ff5e7d003eeb051709b90c53",
+   "expected_from": "native"
+  },
+  {
+   "week": 14,
+   "screens": [
+    "TeamScreen",
+    "Watched",
+    "Asked:Offer",
+    "CupDraw",
+    "WeekNews"
+   ],
+   "sha256": "1768b40b2467f74abe17607b129f39cc5c147f20050fc940047593adbebf5fdb",
+   "expected_sha256": "1768b40b2467f74abe17607b129f39cc5c147f20050fc940047593adbebf5fdb",
+   "expected_from": "native"
+  },
+  {
+   "week": 15,
+   "screens": [
+    "TeamScreen",
+    "Watched",
+    "Asked:TenWeeks",
+    "Asked:Offer",
+    "refused: Blackburn R has an ineligible player in the first team : hit any key"
+   ],
+   "sha256": "7fefdd4ab5a822c8bae9305629aafe7b5223cbc64388cd78faa28e742685a2c1",
+   "expected_sha256": "7fefdd4ab5a822c8bae9305629aafe7b5223cbc64388cd78faa28e742685a2c1",
+   "expected_from": "native"
+  },
+  {
+   "week": 16,
+   "screens": [
+    "TeamScreen",
+    "Watched",
+    "Asked:Offer",
+    "WeekNews"
+   ],
+   "sha256": "6761b8b30a0587a0de04546c7d5f498fe9992c3ce8255b3a4cc16327ee8ffde9",
+   "expected_sha256": "6761b8b30a0587a0de04546c7d5f498fe9992c3ce8255b3a4cc16327ee8ffde9",
+   "expected_from": "native"
+  },
+  {
+   "week": 17,
+   "screens": [
+    "TeamScreen",
+    "Watched",
+    "Asked:TenWeeks",
+    "WeekNews"
+   ],
+   "sha256": "22d62bc84bae39175948c1d962c6d16a329ac33b178231e7c91bc7adc8334340",
+   "expected_sha256": "22d62bc84bae39175948c1d962c6d16a329ac33b178231e7c91bc7adc8334340",
+   "expected_from": "native"
+  },
+  {
+   "week": 18,
+   "screens": [
+    "TeamScreen",
+    "Watched",
+    "Asked:MonthAward",
+    "CupDraw",
+    "WeekNews",
+    "refused: Blackburn R has an ineligible player in the first team : hit any key"
+   ],
+   "sha256": "6a48d5ab3fb4d9dbf37a69d157d00bb79059fab04f517d1c76427f0dab5a8dcc",
+   "expected_sha256": "6a48d5ab3fb4d9dbf37a69d157d00bb79059fab04f517d1c76427f0dab5a8dcc",
+   "expected_from": "native"
+  },
+  {
+   "week": 19,
+   "screens": [
+    "TeamScreen",
+    "Watched",
+    "refused: Blackburn R has an ineligible player in the first team : hit any key"
+   ],
+   "sha256": "965d5c782db946e9453ecb3b84f6f76f2e4b235996388a9d6fafc42143ad1d8d",
+   "expected_sha256": "965d5c782db946e9453ecb3b84f6f76f2e4b235996388a9d6fafc42143ad1d8d",
+   "expected_from": "native"
+  },
+  {
+   "week": 20,
+   "screens": [
+    "TeamScreen",
+    "Watched",
+    "CupDraw",
+    "WeekNews"
+   ],
+   "sha256": "2c88a9f51bcdf9dc6229e3f37e48f01c472a0aa2147e59383fdb60fb60499de5",
+   "expected_sha256": "2c88a9f51bcdf9dc6229e3f37e48f01c472a0aa2147e59383fdb60fb60499de5",
+   "expected_from": "native"
+  },
+  {
+   "week": 21,
+   "screens": [
+    "TeamScreen",
+    "Watched",
+    "WeekNews",
+    "refused: Blackburn R has an ineligible player in the first team : hit any key"
+   ],
+   "sha256": "392ed82fc4d5626799a64dbca3431743f6bdea7579c827d07f3ac7754cc4e6d4",
+   "expected_sha256": "392ed82fc4d5626799a64dbca3431743f6bdea7579c827d07f3ac7754cc4e6d4",
+   "expected_from": "native"
+  },
+  {
+   "week": 22,
+   "screens": [
+    "TeamScreen",
+    "Watched",
+    "CupDraw",
+    "WeekNews"
+   ],
+   "sha256": "410d488a6dfee9b884d6ce92be78ad4dc376952b95aa7d7aca405f087ec911df",
+   "expected_sha256": "410d488a6dfee9b884d6ce92be78ad4dc376952b95aa7d7aca405f087ec911df",
+   "expected_from": "native"
+  },
+  {
+   "week": 23,
+   "screens": [
+    "TeamScreen",
+    "Watched",
+    "CupDraw",
+    "WeekNews",
+    "refused: Blackburn R has an ineligible player in the first team : hit any key"
+   ],
+   "sha256": "f921f3cde24f4d2cb01aedf266391798f4573518356e175b4068a0cbba6db61b",
+   "expected_sha256": "f921f3cde24f4d2cb01aedf266391798f4573518356e175b4068a0cbba6db61b",
+   "expected_from": "native"
+  },
+  {
+   "week": 24,
+   "screens": [
+    "TeamScreen",
+    "Watched",
+    "Asked:Offer",
+    "WeekNews",
+    "refused: Blackburn R has an ineligible player in the first team : hit any key"
+   ],
+   "sha256": "91838096d5879666670c9dd59b3fb0219de2891b64794866d2b40550585e6ef9",
+   "expected_sha256": "91838096d5879666670c9dd59b3fb0219de2891b64794866d2b40550585e6ef9",
+   "expected_from": "native"
+  },
+  {
+   "week": 25,
+   "screens": [
+    "TeamScreen",
+    "Watched",
+    "Asked:Contract",
+    "Asked:MonthAward",
+    "CupDraw",
+    "WeekNews",
+    "refused: Blackburn R has an ineligible player in the first team : hit any key"
+   ],
+   "sha256": "4744812d1fdbf531bab6a4e4d830f4f1ef26bc8476c00c8cea0586f12fe7b339",
+   "expected_sha256": "4744812d1fdbf531bab6a4e4d830f4f1ef26bc8476c00c8cea0586f12fe7b339",
+   "expected_from": "native"
+  },
+  {
+   "week": 26,
+   "screens": [
+    "TeamScreen",
+    "Watched",
+    "WeekNews",
+    "refused: Blackburn R has an ineligible player in the first team : hit any key"
+   ],
+   "sha256": "2ecdfe1a63ab3465f0619c59e7e1754b168512bb0c8715b37269c3d59cc5c83f",
+   "expected_sha256": "2ecdfe1a63ab3465f0619c59e7e1754b168512bb0c8715b37269c3d59cc5c83f",
+   "expected_from": "native"
+  },
+  {
+   "week": 27,
+   "screens": [
+    "Asked:Contract",
+    "Asked:Offer",
+    "CupDraw",
+    "WeekNews"
+   ],
+   "sha256": "5c150ccb12d2bf7395e9defaf1c8543b5c5803ba9e97e3f817a6249af3716dd7",
+   "expected_sha256": "5c150ccb12d2bf7395e9defaf1c8543b5c5803ba9e97e3f817a6249af3716dd7",
+   "expected_from": "native"
+  },
+  {
+   "week": 28,
+   "screens": [
+    "TeamScreen",
+    "Watched",
+    "WeekNews",
+    "refused: Blackburn R has an ineligible player in the first team : hit any key"
+   ],
+   "sha256": "652cee6eff29efae2d9afac1e98a75fcffaad3183b084ba21e2b41b4ddc96237",
+   "expected_sha256": "652cee6eff29efae2d9afac1e98a75fcffaad3183b084ba21e2b41b4ddc96237",
+   "expected_from": "native"
+  },
+  {
+   "week": 29,
+   "screens": [
+    "TeamScreen",
+    "Watched",
+    "CupDraw",
+    "WeekNews",
+    "refused: Blackburn R has an ineligible player in the first team : hit any key"
+   ],
+   "sha256": "ab69c895fa81333f4b966be06a47376a773888d2cee9d2eeb5654dfef8d4be43",
+   "expected_sha256": "ab69c895fa81333f4b966be06a47376a773888d2cee9d2eeb5654dfef8d4be43",
+   "expected_from": "native"
+  },
+  {
+   "week": 30,
+   "screens": [
+    "TeamScreen",
+    "Watched",
+    "WeekNews"
+   ],
+   "sha256": "8d11953db0176d5a4dfe858c2d42b5aa2a790d0b980db14a15cc09ee5a5a6cea",
+   "expected_sha256": "8d11953db0176d5a4dfe858c2d42b5aa2a790d0b980db14a15cc09ee5a5a6cea",
+   "expected_from": "native"
+  },
+  {
+   "week": 31,
+   "screens": [
+    "Asked:MonthAward",
+    "CupDraw",
+    "WeekNews"
+   ],
+   "sha256": "1ab9294202b06a1dbcc6101919930b7b7754f08e1df9d25cf32c85b466ab4bf6",
+   "expected_sha256": "1ab9294202b06a1dbcc6101919930b7b7754f08e1df9d25cf32c85b466ab4bf6",
+   "expected_from": "native"
+  },
+  {
+   "week": 32,
+   "screens": [
+    "TeamScreen",
+    "Watched",
+    "Asked:Offer",
+    "WeekNews"
+   ],
+   "sha256": "8ddde0da534a5537c444a07c03730041d5350ebf7213f1d95c1b16ebc7e1899b",
+   "expected_sha256": "8ddde0da534a5537c444a07c03730041d5350ebf7213f1d95c1b16ebc7e1899b",
+   "expected_from": "native"
+  },
+  {
+   "week": 33,
+   "screens": [
+    "Asked:Offer",
+    "CupDraw",
+    "WeekNews"
+   ],
+   "sha256": "474e7b3b8a754e513df992e58650630a8f91b5b8c720a54352cf6720e064817e",
+   "expected_sha256": "474e7b3b8a754e513df992e58650630a8f91b5b8c720a54352cf6720e064817e",
+   "expected_from": "native"
+  },
+  {
+   "week": 34,
+   "screens": [
+    "TeamScreen",
+    "Watched",
+    "WeekNews",
+    "refused: Blackburn R has an ineligible player in the first team : hit any key"
+   ],
+   "sha256": "e8288c65d9fd199468e750ffa8c59563dcc79bbaaede16af15453ff24aa484c4",
+   "expected_sha256": "e8288c65d9fd199468e750ffa8c59563dcc79bbaaede16af15453ff24aa484c4",
+   "expected_from": "native"
+  },
+  {
+   "week": 35,
+   "screens": [
+    "TeamScreen",
+    "Watched",
+    "Asked:TenWeeks",
+    "CupDraw",
+    "WeekNews",
+    "refused: Blackburn R has an ineligible player in the first team : hit any key"
+   ],
+   "sha256": "03b9f7af51e53fd655ee7d0ffede417efbb3b4366d1d610819743cecf21dbf0b",
+   "expected_sha256": "03b9f7af51e53fd655ee7d0ffede417efbb3b4366d1d610819743cecf21dbf0b",
+   "expected_from": "native"
+  },
+  {
+   "week": 36,
+   "screens": [
+    "TeamScreen",
+    "Watched",
+    "WeekNews"
+   ],
+   "sha256": "7e0fdb087c5c98565f6d28487895d7dc4c6629aa781054c3bd2099ad6956fba4",
+   "expected_sha256": "7e0fdb087c5c98565f6d28487895d7dc4c6629aa781054c3bd2099ad6956fba4",
+   "expected_from": "native"
+  },
+  {
+   "week": 37,
+   "screens": [
+    "Watched",
+    "Asked:MonthAward",
+    "CupDraw",
+    "WeekNews"
+   ],
+   "sha256": "927f8cf4f51205eebe53ef0696d3cc92b2671bd7d2bb91840f2d5b7975376335",
+   "expected_sha256": "927f8cf4f51205eebe53ef0696d3cc92b2671bd7d2bb91840f2d5b7975376335",
+   "expected_from": "native"
+  },
+  {
+   "week": 38,
+   "screens": [
+    "TeamScreen",
+    "Watched",
+    "Asked:Offer",
+    "WeekNews"
+   ],
+   "sha256": "4ceefd63f5522f2197b96a2aad54b193ef031f0727c35d1d792de289291637a4",
+   "expected_sha256": "4ceefd63f5522f2197b96a2aad54b193ef031f0727c35d1d792de289291637a4",
+   "expected_from": "native"
+  },
+  {
+   "week": 39,
+   "screens": [
+    "CupDraw"
+   ],
+   "sha256": "ab81b18fdb9dc58170ebd66bb31100d0c2847aec48a782ed22cc32ce7ef844b0",
+   "expected_sha256": "ab81b18fdb9dc58170ebd66bb31100d0c2847aec48a782ed22cc32ce7ef844b0",
+   "expected_from": "native"
+  },
+  {
+   "week": 40,
+   "screens": [
+    "TeamScreen",
+    "Watched",
+    "Asked:Offer",
+    "WeekNews"
+   ],
+   "sha256": "886644682238300aa07e4d0ce8cd3e54e465348a31490633323c2e5291d658a2",
+   "expected_sha256": "886644682238300aa07e4d0ce8cd3e54e465348a31490633323c2e5291d658a2",
+   "expected_from": "native"
+  },
+  {
+   "week": 41,
+   "screens": [
+    "TeamScreen",
+    "Watched",
+    "CupDraw",
+    "WeekNews",
+    "refused: Blackburn R has an ineligible player in the first team : hit any key"
+   ],
+   "sha256": "07578d61d7e0378836e4f9576713c7f5f56443a41481728b592b6584e30cdea9",
+   "expected_sha256": "07578d61d7e0378836e4f9576713c7f5f56443a41481728b592b6584e30cdea9",
+   "expected_from": "native"
+  },
+  {
+   "week": 42,
+   "screens": [
+    "TeamScreen",
+    "Watched",
+    "WeekNews"
+   ],
+   "sha256": "f51c82b842de59011bde56c44cedbe22a21145e2d4820bce7e78c2ab9cc3cd73",
+   "expected_sha256": "f51c82b842de59011bde56c44cedbe22a21145e2d4820bce7e78c2ab9cc3cd73",
+   "expected_from": "native"
+  },
+  {
+   "week": 43,
+   "screens": [
+    "Asked:Offer",
+    "Asked:Job",
+    "Asked:MonthAward",
+    "CupDraw",
+    "WeekNews"
+   ],
+   "sha256": "2e050b974d9576a19359db180c16eec7ecceebe65c2005e40e8a01d89cd435c6",
+   "expected_sha256": "2e050b974d9576a19359db180c16eec7ecceebe65c2005e40e8a01d89cd435c6",
+   "expected_from": "native"
+  },
+  {
+   "week": 44,
+   "screens": [
+    "TeamScreen",
+    "Watched",
+    "Asked:Offer",
+    "WeekNews",
+    "refused: Blackburn R has an ineligible player in the first team : hit any key"
+   ],
+   "sha256": "a40ae47c7c64b9a524eea181fa0ae599896c8cfce960694676a42de856928e88",
+   "expected_sha256": "a40ae47c7c64b9a524eea181fa0ae599896c8cfce960694676a42de856928e88",
+   "expected_from": "native"
+  },
+  {
+   "week": 45,
+   "screens": [
+    "TeamScreen",
+    "Watched",
+    "Asked:Contract",
+    "refused: Blackburn R has an ineligible player in the first team : hit any key"
+   ],
+   "sha256": "3f7f0a9def0fa517c43240079b941b4c3154734c69ba6e51f1159367b44cbbf8",
+   "expected_sha256": "3f7f0a9def0fa517c43240079b941b4c3154734c69ba6e51f1159367b44cbbf8",
+   "expected_from": "native"
+  },
+  {
+   "week": 46,
+   "screens": [
+    "CupDraw",
+    "WeekNews"
+   ],
+   "sha256": "94cc8e4798e5c9bfb6318f9abeb4330e79dd1bf932553e8660cf1f8c51e6caa4",
+   "expected_sha256": "94cc8e4798e5c9bfb6318f9abeb4330e79dd1bf932553e8660cf1f8c51e6caa4",
+   "expected_from": "native"
+  },
+  {
+   "week": 47,
+   "screens": [
+    "TeamScreen",
+    "Watched",
+    "WeekNews"
+   ],
+   "sha256": "abf6b84a13ba9802c0f3c0b11d40f3c6af8facb472725068c01d35e856637ffb",
+   "expected_sha256": "abf6b84a13ba9802c0f3c0b11d40f3c6af8facb472725068c01d35e856637ffb",
+   "expected_from": "native"
+  },
+  {
+   "week": 48,
+   "screens": [
+    "Asked:MonthAward",
+    "CupDraw",
+    "WeekNews"
+   ],
+   "sha256": "68d46c4547ef88c42ee3e5ddebff8c5963d4035cb3a5b504e53abf15596b4765",
+   "expected_sha256": "68d46c4547ef88c42ee3e5ddebff8c5963d4035cb3a5b504e53abf15596b4765",
+   "expected_from": "native"
+  },
+  {
+   "week": 49,
+   "screens": [
+    "TeamScreen",
+    "Watched",
+    "WeekNews",
+    "refused: Blackburn R has an ineligible player in the first team : hit any key"
+   ],
+   "sha256": "e1fbcf56c83164cb3b3fd830b0765c7c608ccffe5157f11a1fe2290e8ee163d5",
+   "expected_sha256": "e1fbcf56c83164cb3b3fd830b0765c7c608ccffe5157f11a1fe2290e8ee163d5",
+   "expected_from": "native"
+  },
+  {
+   "week": 50,
+   "screens": [
+    "TeamScreen",
+    "Watched",
+    "refused: Blackburn R has an ineligible player in the first team : hit any key"
+   ],
+   "sha256": "c3b78d51e3a7b8a6779df233adb9d04a82b6a9faaa1ad1304b4b2cdcd2e1dfd9",
+   "expected_sha256": "c3b78d51e3a7b8a6779df233adb9d04a82b6a9faaa1ad1304b4b2cdcd2e1dfd9",
+   "expected_from": "native"
+  },
+  {
+   "week": 51,
+   "screens": [
+    "Watched",
+    "CupDraw",
+    "WeekNews"
+   ],
+   "sha256": "545f16fe4b3c966d53a8220d81e3170ac35fbd386006104512dd35fd7b245f24",
+   "expected_sha256": "545f16fe4b3c966d53a8220d81e3170ac35fbd386006104512dd35fd7b245f24",
+   "expected_from": "native"
+  },
+  {
+   "week": 52,
+   "screens": [
+    "TeamScreen",
+    "Watched",
+    "WeekNews",
+    "refused: Blackburn R has an ineligible player in the first team : hit any key"
+   ],
+   "sha256": "bf6642fff025587b530501f1b3d671e5f25efc166eec4f3300ce467738e7bf85",
+   "expected_sha256": "bf6642fff025587b530501f1b3d671e5f25efc166eec4f3300ce467738e7bf85",
+   "expected_from": "native"
+  },
+  {
+   "week": 53,
+   "screens": [
+    "Asked:TenWeeks",
+    "Asked:Offer",
+    "Asked:MonthAward",
+    "CupDraw"
+   ],
+   "sha256": "697e8398b8cc99da169980ed8a2ef9d5585d25a8298fb356df7fb76e3e2b129f",
+   "expected_sha256": "697e8398b8cc99da169980ed8a2ef9d5585d25a8298fb356df7fb76e3e2b129f",
+   "expected_from": "native"
+  },
+  {
+   "week": 54,
+   "screens": [
+    "TeamScreen",
+    "Watched",
+    "WeekNews"
+   ],
+   "sha256": "3f553ba03f31a4ba7919528bc27372469e5a6f2e4277ebedc906100c83608ec7",
+   "expected_sha256": "3f553ba03f31a4ba7919528bc27372469e5a6f2e4277ebedc906100c83608ec7",
+   "expected_from": "native"
+  },
+  {
+   "week": 55,
+   "screens": [
+    "TeamScreen",
+    "Watched",
+    "refused: Blackburn R has an ineligible player in the first team : hit any key"
+   ],
+   "sha256": "ce9d9eda6e502975fda0bd4dd6a3327481760ebf4778f1c658b83319974a3b5f",
+   "expected_sha256": "ce9d9eda6e502975fda0bd4dd6a3327481760ebf4778f1c658b83319974a3b5f",
+   "expected_from": "native"
+  },
+  {
+   "week": 56,
+   "screens": [
+    "TeamScreen",
+    "Watched",
+    "Asked:Offer",
+    "WeekNews"
+   ],
+   "sha256": "d9a3e1b9b4516953f9597d65c3c97b026b9e0f6bab4003beb5ddd89ab5dc50e3",
+   "expected_sha256": "d9a3e1b9b4516953f9597d65c3c97b026b9e0f6bab4003beb5ddd89ab5dc50e3",
+   "expected_from": "native"
+  },
+  {
+   "week": 57,
+   "screens": [
+    "Watched",
+    "Asked:Offer",
+    "Asked:MonthAward",
+    "CupDraw",
+    "WeekNews"
+   ],
+   "sha256": "8257ae51c9f36fd318127dc5bb08f84e1ecf68d1fa712ef0e1ae4d07551bb598",
+   "expected_sha256": "8257ae51c9f36fd318127dc5bb08f84e1ecf68d1fa712ef0e1ae4d07551bb598",
+   "expected_from": "native"
+  },
+  {
+   "week": 58,
+   "screens": [
+    "Season",
+    "Asked:Offer",
+    "Asked:Retired",
+    "Asked:Retiring",
+    "WeekNews"
+   ],
+   "sha256": "c6410f1e41c9d69377a00ceb22070ef0e292cbfbe3daf8903842340fa288bf99",
+   "expected_sha256": "c6410f1e41c9d69377a00ceb22070ef0e292cbfbe3daf8903842340fa288bf99",
+   "expected_from": "native"
+  }
+ ],
+ "steps": [],
+ "keys": 1631
+}

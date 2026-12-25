@@ -669,18 +669,30 @@ impl MarketScreen {
     /// The bid's screen, its contract and its message over whatever the page holds.
     pub fn bid_alone(&self, page: &mut Page) -> Option<()> {
         self.overlay(page)?;
-        self.message_line(page);
-        Some(())
+        self.foot(page)
+    }
+
+    /// [confirmed: the routine run, `t260_contract.rs`] from a confirmation's message to the screen's end nothing under it
+    /// is drawn again: the page is the game's as the terms were asked, though they are posted already.
+    fn shown(&self) -> &GuestWorld {
+        match (&self.contract, self.mode) {
+            (Some(contract), Mode::Answered { .. } | Mode::End { .. }) => &contract.before.world,
+            _ => &self.machine.world,
+        }
     }
 
     fn overlay(&self, page: &mut Page) -> Option<()> {
-        let world = &self.machine.world;
+        let world = self.shown();
         let Some(bidding) = &self.bidding else {
             return Some(());
         };
         match &self.contract {
             Some(contract) => {
-                let (offer, field) = contract.dialog.contract()?;
+                // the message and the end screen stand over the terms as they were confirmed, on the fifth field
+                let (offer, field) = match (self.mode, contract.offers.last()) {
+                    (Mode::Answered { .. } | Mode::End { .. }, Some(offer)) => (offer, 5),
+                    _ => contract.dialog.contract()?,
+                };
                 let end = match self.mode {
                     Mode::End { agreed } => Some(agreed),
                     _ => None,
@@ -712,9 +724,19 @@ impl MarketScreen {
         original_screen::message_line(page, &self.message);
     }
 
+    /// The row 25: the message, or on the contract's end screen the stored `press any key` (`0AB9:C068`, `DS:4EDA`).
+    fn foot(&self, page: &mut Page) -> Option<()> {
+        if matches!(self.mode, Mode::End { .. }) {
+            page.stored(&self.exe, 0x4EDA)
+        } else {
+            self.message_line(page);
+            Some(())
+        }
+    }
+
     pub fn page(&self) -> Option<Page> {
         let mut page = Page::default();
-        let world = &self.machine.world;
+        let world = self.shown();
         if matches!(self.mode, Mode::Conditions | Mode::Nobody | Mode::NoScout) {
             if self.mode != Mode::NoScout {
                 scout_screen::draw(&mut page, &self.exe, world, self.cell)?;
@@ -732,7 +754,7 @@ impl MarketScreen {
             self.view,
         )?;
         self.overlay(&mut page)?;
-        self.message_line(&mut page);
+        self.foot(&mut page)?;
         Some(page)
     }
 }

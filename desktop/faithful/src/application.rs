@@ -161,8 +161,13 @@ impl Application {
             .map_or(0, |d| d.as_secs());
         // [designed] the clock is read in UTC: it only seeds the generator
         let clock = (((seconds / 3600) % 24) as u8, ((seconds / 60) % 60) as u8);
+        // [designed:T204] a check declares the two clocks, so that its new game can be set beside a run of the original
+        let clocks = std::env::var("ONENIL_NEW_GAME_CLOCKS")
+            .ok()
+            .and_then(|text| declared_clocks(&text))
+            .unwrap_or((clock, clock));
         let folder = path.parent().map(PathBuf::from).unwrap_or_default();
-        self.start_new_game(&path, &folder, (clock, clock));
+        self.start_new_game(&path, &folder, clocks);
     }
 
     /// [designed:T209] [`Application::begin_new_game`] with the files and the clocks given.
@@ -172,6 +177,9 @@ impl Application {
         folder: &std::path::Path,
         clocks: Clocks,
     ) {
+        // [designed:T260] a new game is a fresh program: the cells at their start values
+        self.controller.remembered = Default::default();
+        self.controller.menu = 0;
         let loaded = Exe::load(exe).and_then(|loaded| {
             let palette =
                 std::fs::read(exe.with_file_name("1-0.PAL")).map_err(|e| e.to_string())?;
@@ -191,10 +199,14 @@ impl Application {
             exe: exe.clone(),
             colours,
         });
-        let name = game_name(&self.save_path);
+        // [confirmed: the run from the program's entry, `t260_newgame.rs`] the prompt opens with the program's own name
+        let name = "Save1".to_owned();
         self.controller.new_game = Some(Box::new(crate::new_game::NewGame::new(
             exe, folder, &name, clocks,
         )));
+        if let Some(game) = self.controller.new_game.as_mut() {
+            game.remembered = self.controller.remembered;
+        }
         self.controller.screen = Screen::NewGame;
         self.controller.message.clear();
     }
@@ -271,6 +283,11 @@ impl Application {
                 world.save_bytes().to_vec(),
             ),
         };
+        let cells = self.controller.remembered;
+        let machine = machine.map(|mut machine| {
+            cells.put(&mut machine);
+            machine
+        });
         Some((machine, exe))
     }
 
@@ -293,7 +310,7 @@ impl Application {
         };
         match machine {
             Ok(machine) => {
-                let view = crate::player_panel::View::Details;
+                let view = self.controller.remembered.panel;
                 use crate::market_screen::MarketScreen;
                 let scout = std::mem::take(&mut self.controller.scout_requested);
                 let opened = if scout {
@@ -316,7 +333,7 @@ impl Application {
         let Some((machine, exe)) = self.managed() else {
             return;
         };
-        let (role, place) = self.controller.staff_at;
+        let (role, place) = self.controller.remembered.staff_at;
         match machine
             .map(|machine| crate::staff_screen::StaffScreen::open(machine, exe, role, place))
         {
@@ -334,8 +351,8 @@ impl Application {
         let Some((machine, exe)) = self.managed() else {
             return;
         };
-        let (cursor, panel) = self.controller.teams_at;
-        let view = self.controller.club_view;
+        let panel = self.controller.remembered.panel;
+        let view = self.controller.remembered.club_view;
         match machine {
             Ok(machine) => {
                 let open = if std::mem::take(&mut self.controller.fixture_list) {
@@ -343,6 +360,8 @@ impl Application {
                 } else {
                     crate::teams_screen::TeamsScreen::open
                 };
+                // [confirmed: `0AB9:AD43`] the browser's squad has the own squad's bar, `DS:037E`
+                let cursor = usize::from(machine.u8(crate::squad_screen::BAR)).clamp(1, 20);
                 let teams = open(machine, exe, view, cursor, panel);
                 self.controller.teams_screen = Some(Box::new(teams));
                 self.controller.screen = Screen::Teams;
@@ -357,9 +376,11 @@ impl Application {
         let Some((machine, exe)) = self.managed() else {
             return;
         };
-        let (cursor, panel) = self.controller.teams_at;
-        let view = self.controller.club_view;
+        let panel = self.controller.remembered.panel;
+        let view = self.controller.remembered.club_view;
         match machine.map(|machine| {
+            // [confirmed: `0AB9:AD43`] the squad has the own squad's bar, `DS:037E`
+            let cursor = usize::from(machine.u8(crate::squad_screen::BAR)).clamp(1, 20);
             crate::teams_screen::TeamsScreen::open_club(machine, exe, view, cursor, panel, club)
         }) {
             Ok(Some(teams)) => {
@@ -377,10 +398,11 @@ impl Application {
             return;
         };
         let c = &self.controller;
-        let c_items = c.squad_items;
+        let c_items = c.remembered.squad_items;
+        let (panel, youth) = (c.remembered.panel, c.remembered.youth);
         let tactics = c.tactics_requested;
         let (row, menu, game) = (
-            c.tactics_row,
+            c.remembered.tactics_row,
             if c.menu == 0 { 1 } else { c.menu + 2 },
             c.game_name.clone(),
         );
@@ -396,6 +418,8 @@ impl Application {
         }) {
             Ok(mut squad) => {
                 (squad.item, squad.own_row) = items;
+                squad.view = panel;
+                (squad.youth_line, squad.weeks) = youth;
                 self.controller.squad_screen = Some(Box::new(squad));
                 self.controller.screen = Screen::Squad;
                 self.controller.message.clear();
@@ -408,19 +432,23 @@ impl Application {
     fn take_squad(&mut self) {
         if self.controller.screen != Screen::Market {
             if let Some(market) = self.controller.market_screen.take() {
+                self.controller.remembered.take(&market.machine);
+                self.controller.remembered.panel = market.view;
                 self.give_back(market.machine);
             }
         }
         if self.controller.screen != Screen::Hiring {
             if let Some(staff) = self.controller.staff_screen.take() {
-                self.controller.staff_at = (staff.role, staff.place);
+                self.controller.remembered.take(&staff.machine);
+                self.controller.remembered.staff_at = (staff.role, staff.place);
                 self.give_back(staff.machine);
             }
         }
         if self.controller.screen != Screen::Teams {
             if let Some(teams) = self.controller.teams_screen.take() {
-                self.controller.teams_at = (teams.cursor, teams.panel);
-                self.controller.club_view = teams.view;
+                self.controller.remembered.take(&teams.machine);
+                self.controller.remembered.panel = teams.panel;
+                self.controller.remembered.club_view = teams.view;
                 self.give_back(teams.machine);
             }
         }
@@ -430,19 +458,23 @@ impl Application {
         let Some(squad) = self.controller.squad_screen.take() else {
             return;
         };
+        self.controller.remembered.take(&squad.machine);
         if squad.mode == crate::squad_screen::Mode::Tactics {
             // [confirmed: F639 §4] the row is kept and the middle view is the team
-            self.controller.tactics_row = squad.cursor;
-            self.controller.club_view = 3;
+            self.controller.remembered.tactics_row = squad.cursor;
+            self.controller.remembered.club_view = 3;
         }
-        self.controller.squad_items = (squad.item, squad.own_row);
+        self.controller.remembered.squad_items = (squad.item, squad.own_row);
+        self.controller.remembered.panel = squad.view;
+        self.controller.remembered.youth = (squad.youth_line, squad.weeks);
         self.give_back(squad.machine);
     }
 
-    fn give_back(&mut self, machine: onenil_season::machine::Machine) {
+    fn give_back(&mut self, mut machine: onenil_season::machine::Machine) {
         if self.controller.editor.campaign.world().is_none() {
             return;
         }
+        self.controller.remembered.put(&mut machine);
         // the machine's league: a youth hired abroad took his country there, in memory only (F668)
         let played = onenil_campaign::world::World::new(
             machine.world.to_save_bytes(),
@@ -484,6 +516,10 @@ impl Application {
             self.controller.startup_new_requested = false;
             // [confirmed: W002, F236] N goes on to the new game's prompts
             self.begin_new_game();
+        }
+        // [designed:T260] the new game's browser reads and leaves the same cells as the game's screens
+        if let Some(game) = self.controller.new_game.as_ref() {
+            self.controller.remembered = game.remembered;
         }
         self.take_new_game();
         if std::mem::take(&mut self.controller.market_requested) {
@@ -658,6 +694,9 @@ impl Application {
                 // Editor validates the complete candidate before replacing live state.
                 self.cancel_workers();
                 self.carried = None;
+                // [confirmed: the run on `DS:037E`, F700] the original loads only as it starts: every cell begins again
+                self.controller.remembered = Default::default();
+                self.controller.menu = 0;
                 Self::take_watch_match(&mut self.controller);
                 self.controller.job_id += 1;
                 self.controller.game_name = game_name(&path);
@@ -693,7 +732,12 @@ impl Application {
         let Some(world) = self.controller.editor.campaign.world() else {
             return;
         };
-        let (world, carried) = (world.clone(), self.carried.clone());
+        let world = world.clone();
+        // [designed:T260] the week's machine holds the remembered cells: its team screen reads the bar and the panel
+        let carried = match self.managed() {
+            Some((Ok(machine), _)) => Some(machine),
+            _ => self.carried.clone(),
+        };
         self.controller.message = "Playing the week ...".into();
         let game = self.controller.game_name.clone();
         // [designed:T202] with the player's screens the week's questions are asked; without them it is the headless week
@@ -969,6 +1013,7 @@ impl Application {
                     }
                 }
                 self.controller.editor.campaign = campaign;
+                self.controller.remembered.take(&machine);
                 self.carried = Some(machine);
                 let world = self.controller.editor.campaign.world();
                 let week = world.map(|w| w.week());
@@ -1200,6 +1245,8 @@ impl Application {
             .map(|(at, _, n)| format!("{at:?} {n}"));
         serde_json::json!({
             "wait":wait,
+            "team":c.team.as_ref().filter(|_|c.screen == Screen::TeamScreen),
+            "asked":c.asked.as_ref().filter(|_|c.screen == Screen::Asked).map(|d|format!("{:?}",d.asked.question).split([' ','{','(']).next().unwrap_or_default().to_owned()),
             "staff_screen":c.staff_screen.as_ref().map(|s|format!("{} {} {:?} {:?} {}",s.revision,s.role,s.place,s.mode,s.message)),
             "teams_screen":c.teams_screen.as_ref().map(|t|format!("{} {} {} {}",t.revision,t.top,t.row,t.message)),
             "market_screen":c.market_screen.as_ref().map(|m|format!("{} {:?} {:?} {}",m.revision,m.place,m.mode,m.message)),
@@ -1221,7 +1268,7 @@ impl Application {
             "game_name":c.game_name,
             "load_entries":c.load_entries,
             "load_index":c.load_index,
-            "club_view":c.club_view,
+            "club_view":c.remembered.club_view,
             "menus":[c.menu,c.preparation_menu,c.option],
             "speed":c.speed,
             "close_requested":c.close_requested,
@@ -1255,6 +1302,16 @@ impl Application {
             "message":c.message,
         })
     }
+}
+
+/// `12:29,10:00`: the program's start and the new game, each as hour and minute.
+fn declared_clocks(text: &str) -> Option<Clocks> {
+    let clock = |part: &str| {
+        let (hour, minute) = part.split_once(':')?;
+        Some((hour.parse().ok()?, minute.parse().ok()?))
+    };
+    let (start, new_game) = text.split_once(',')?;
+    Some((clock(start)?, clock(new_game)?))
 }
 
 fn game_name(path: &std::path::Path) -> String {

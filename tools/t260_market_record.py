@@ -78,6 +78,9 @@ def main():
     visits = {}
     for name, keys in (('shipped', BID), ('unwilling', GATE), ('full', GATE), ('enough', GATE), ('young', BID), ('poor', BID), ('low', LOW)):
         machine, base, blank, patches = teams.setup(args.arch, changed(args.dump, args.work / name, name, player))
+        # the generator takes up where the save left it (`[DS:DE84]`): the contract's length is drawn
+        seed = (args.dump / 'seed').read_bytes()
+        blank = dict(blank, seed=seed + blank['seed'][len(seed):])
         done = machine.run('01EF:0EA4', [], base, blank, keys, patches=patches, max_steps=800_000_000)
         shots = done['shots']
         visits[name] = {'keys': keys[:len(shots)], 'returned': done['returned'],
