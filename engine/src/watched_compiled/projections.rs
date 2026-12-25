@@ -39,7 +39,21 @@ pub(super) fn delay_wait(c: &mut Cpu) -> Result<(), String> {
     }
     c.ret(true, 2)
 }
+/// [designed: owner, 2026-12-25, O16] The game takes a mouse to be present, as in every run of the original it is
+/// compared with.
+const MOUSE_PRESENT: bool = true;
+
+/// `1998:00D6`, the delay. [confirmed: archaeology T709, the writer of the word `2BC6`'s way A reads] With the delay byte
+/// `[DS:D7D2]+2` above 0 it polls the mouse (`0AB9:0C58` .. `24BC:098F` .. `0259`), and `0259`'s `ENTER` leaves `098F`'s
+/// `BP` on the stack. `1AE2` later reads that word unset, so this one word of the poll is written here, where the poll
+/// stands; at delay 0 there is no poll and whatever was there before shows through.
 pub(super) fn sound_delay(c: &mut Cpu) -> Result<(), String> {
+    let (offset, segment) = c.far(c.r[11], 0xD7D2)?;
+    if MOUSE_PRESENT && c.read(segment, offset.wrapping_add(2), 8)? != 0 {
+        // against `SP` as this routine is entered: the slot and the `BP` saved in it
+        let (sp, ss) = (c.r[4], c.r[10]);
+        c.write(ss, sp.wrapping_sub(0x36), 16, sp.wrapping_sub(0x14))?;
+    }
     sound_request(c, false)
 }
 pub(super) fn sound_burst(c: &mut Cpu) -> Result<(), String> {
@@ -1136,5 +1150,35 @@ mod delay_tests {
         )
         .unwrap();
         assert_eq!((c.r[4], c.r[9]), (sp, 0x0AB9));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The delay called with `delay` in `[DS:D7D2]+2`: the word at the mouse poll's place, `SP` - 0x36.
+    fn polled(delay: u16) -> u16 {
+        let mut c = Cpu::new(crate::role_scores::image(Default::default()));
+        c.inner_sites = true;
+        c.flat_memory = true;
+        c.r[10] = 0x5000;
+        c.r[5] = 0x8000;
+        c.r[4] = 0x7000;
+        c.known = vec![true; c.e.image.len()];
+        c.write(c.r[11], 0xD7D2, 16, 0).unwrap();
+        c.write(c.r[11], 0xD7D4, 16, 0x4000).unwrap();
+        c.write(0x4000, 2, 8, delay).unwrap();
+        c.write(0x5000, 0x7000 - 0x36, 16, 0x1234).unwrap();
+        sound_delay(&mut c).unwrap();
+        c.read(0x5000, 0x7000 - 0x36, 16).unwrap()
+    }
+
+    /// [confirmed: archaeology T709] with a delay the poll leaves a `BP` 0x22 above its slot; [designed: O16] the mouse
+    /// is present; at delay 0 there is no poll.
+    #[test]
+    fn the_delay_leaves_the_mouse_polls_word_unless_it_is_zero() {
+        assert_eq!(polled(7), 0x7000 - 0x14);
+        assert_eq!(polled(0), 0x1234);
     }
 }
