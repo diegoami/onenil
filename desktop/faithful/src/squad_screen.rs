@@ -84,6 +84,9 @@ pub struct Contracting {
     pub dialog: Dialog,
 }
 
+/// The squad bar's cell, `DS:037E`, the squad page's before the match too.
+const BAR: usize = 0x37E;
+
 #[derive(Clone)]
 pub struct SquadScreen {
     pub machine: Machine,
@@ -116,10 +119,12 @@ impl SquadScreen {
     /// Opening it puts the first eleven in order (`1B55:7777`).
     pub fn open(mut machine: Machine, exe: Arc<Exe>) -> Result<Self, String> {
         squad::enter(&mut machine.world).map_err(stopped)?;
+        // [confirmed: `232A:0EC4`, `0AB9:CCB2`] the bar is where it was left (the program starts it at the first row)
+        let cursor = usize::from(machine.u8(BAR)).clamp(1, PLACES);
         Ok(Self {
             machine,
             exe,
-            cursor: 1,
+            cursor,
             mode: Mode::List,
             message: String::new(),
             contract: None,
@@ -662,16 +667,17 @@ impl SquadScreen {
         Ok(())
     }
 
-    /// [confirmed: F254] the cursor moves over the twenty rows; Left and Right do nothing. [designed] the ends stop.
+    /// [confirmed: F254, the listing `232A:0EC4`] the cursor moves over the twenty rows and round the ends; Left and
+    /// Right do nothing. It is kept in `DS:037E` for the next screen.
     fn move_bar(&mut self, key: Key) {
         self.cursor = match key {
-            // [confirmed: the routine run, `t260_squad.rs`] the bar goes round the ends
             Key::Up => (self.cursor + PLACES - 2) % PLACES + 1,
             Key::Down => self.cursor % PLACES + 1,
             Key::Home | Key::PageUp => 1,
             Key::End | Key::PageDown => PLACES,
             _ => self.cursor,
         };
+        self.machine.set_u8(BAR, self.cursor as u8);
     }
 
     fn wages(&self) -> Result<WageTables, String> {
