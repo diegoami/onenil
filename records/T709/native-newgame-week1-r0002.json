@@ -1,0 +1,45 @@
+{
+ "what": "week 1 of new games with Watch match on; engine values given before the original's are read",
+ "engine": "task/T252-newgame-frame-word ffa6e3751a0edb7bdbe2d6f2ada6b0c9778bb164",
+ "stack": "the engine's stack at the original's base: 48C3 finds 3E52h, 2F4C's leftover 3E5Eh",
+ "provisional": "the unconfirmed callers listed per game are taken from the engine's stack",
+ "games": [
+  {
+   "m": 6,
+   "start_image_sha256": "28d77eea3c81b263cd2d711f5be3aed9e78c6a886a8436321af3021a8782394e",
+   "week_draws": 192623,
+   "image_sha256": "bc17363918679d34e6434e8d0f922d3eb2068c495e067f247577e99429fc8f7e",
+   "score_byte": "0x30",
+   "unconfirmed_callers_met": [
+    "27CE",
+    "2BDF",
+    "48B1",
+    "48C3",
+    "49F3"
+   ]
+  },
+  {
+   "m": 93,
+   "start_image_sha256": "21d827b741a93d224626c602f8b081f0bdbf6541d26b84691cd9b513a3d02e69",
+   "week_draws": 183699,
+   "image_sha256": "b2ece7af6dcf053175a1d285ae33af3636fa15d58d361f3bec5dc6f919f7327b",
+   "score_byte": "0x30",
+   "unconfirmed_callers_met": [
+    "27CE",
+    "2BDF",
+    "48B1"
+   ]
+  },
+  {
+   "m": 176,
+   "start_image_sha256": "03d0b5c76075aecfb84f3f925289aa5b44d9cbc6723b26cd69399fd2561bd016",
+   "week_draws": 202811,
+   "image_sha256": "72980a1bd2727e626d124b515c60a023900ce86e684be6232f365e51529eab1c",
+   "score_byte": "0x10",
+   "unconfirmed_callers_met": [
+    "2BDF",
+    "2F4C"
+   ]
+  }
+ ]
+}
