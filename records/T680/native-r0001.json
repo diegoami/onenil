@@ -1,0 +1,762 @@
+{
+ "schema": "onenil/t680-native/1",
+ "stored": "before reading the original's values",
+ "code": "5aff7c9f3c65a2457ecead099ca527d41920e165",
+ "start": {
+  "save": "league8",
+  "poll": 1331,
+  "tick": 61,
+  "draws_into_week": 1447,
+  "match_draws_at_fork": 1188
+ },
+ "note": [
+  "Esc at the poll, then the listed keys at the screen waits; no other screen waited.",
+  "first_differing_draw.after_fork counts the draws after the fork that agree with \"none\"; the next one is the first that differs.",
+  "words_14h lists records 1..22 with a non-zero word +14h; places are [id, role +6] for places 1..20."
+ ],
+ "forks": {
+  "none": {
+   "keys": [],
+   "draws_fork_to_result": 164012,
+   "first_differing_draw": null,
+   "score": [
+    1,
+    1
+   ],
+   "p15_11_of_2582_at_end": 0,
+   "words_14h_next_tick": {},
+   "words_14h_at_end": {},
+   "places_next_tick": [
+    [
+     2581,
+     0
+    ],
+    [
+     2582,
+     2
+    ],
+    [
+     2583,
+     2
+    ],
+    [
+     2584,
+     3
+    ],
+    [
+     2594,
+     5
+    ],
+    [
+     2586,
+     5
+    ],
+    [
+     2587,
+     6
+    ],
+    [
+     2588,
+     10
+    ],
+    [
+     2589,
+     11
+    ],
+    [
+     2593,
+     12
+    ],
+    [
+     2596,
+     13
+    ],
+    [
+     2592,
+     2
+    ],
+    [
+     2585,
+     4
+    ],
+    [
+     2591,
+     13
+    ],
+    [
+     2595,
+     2
+    ],
+    [
+     0,
+     14
+    ],
+    [
+     2597,
+     4
+    ],
+    [
+     2598,
+     0
+    ],
+    [
+     0,
+     14
+    ],
+    [
+     0,
+     14
+    ]
+   ]
+  },
+  "looked": {
+   "keys": [
+    "Space",
+    "Esc",
+    "Return"
+   ],
+   "draws_fork_to_result": 164012,
+   "first_differing_draw": null,
+   "score": [
+    1,
+    1
+   ],
+   "p15_11_of_2582_at_end": 0,
+   "words_14h_next_tick": {},
+   "words_14h_at_end": {},
+   "places_next_tick": [
+    [
+     2581,
+     0
+    ],
+    [
+     2582,
+     2
+    ],
+    [
+     2583,
+     2
+    ],
+    [
+     2584,
+     3
+    ],
+    [
+     2594,
+     5
+    ],
+    [
+     2586,
+     5
+    ],
+    [
+     2587,
+     6
+    ],
+    [
+     2588,
+     10
+    ],
+    [
+     2589,
+     11
+    ],
+    [
+     2593,
+     12
+    ],
+    [
+     2596,
+     13
+    ],
+    [
+     2592,
+     2
+    ],
+    [
+     2585,
+     4
+    ],
+    [
+     2591,
+     13
+    ],
+    [
+     2595,
+     2
+    ],
+    [
+     0,
+     14
+    ],
+    [
+     2597,
+     4
+    ],
+    [
+     2598,
+     0
+    ],
+    [
+     0,
+     14
+    ],
+    [
+     0,
+     14
+    ]
+   ]
+  },
+  "mark-once": {
+   "keys": [
+    "Space",
+    "Down",
+    "t",
+    "Down",
+    "Down",
+    "Down",
+    "Down",
+    "Return",
+    "Esc",
+    "Esc",
+    "Return"
+   ],
+   "draws_fork_to_result": 164012,
+   "first_differing_draw": null,
+   "score": [
+    1,
+    1
+   ],
+   "p15_11_of_2582_at_end": 64,
+   "words_14h_next_tick": {},
+   "words_14h_at_end": {},
+   "places_next_tick": [
+    [
+     2581,
+     0
+    ],
+    [
+     2582,
+     2
+    ],
+    [
+     2583,
+     2
+    ],
+    [
+     2584,
+     3
+    ],
+    [
+     2594,
+     5
+    ],
+    [
+     2586,
+     5
+    ],
+    [
+     2587,
+     6
+    ],
+    [
+     2588,
+     10
+    ],
+    [
+     2589,
+     11
+    ],
+    [
+     2593,
+     12
+    ],
+    [
+     2596,
+     13
+    ],
+    [
+     2592,
+     2
+    ],
+    [
+     2585,
+     4
+    ],
+    [
+     2591,
+     13
+    ],
+    [
+     2595,
+     2
+    ],
+    [
+     0,
+     14
+    ],
+    [
+     2597,
+     4
+    ],
+    [
+     2598,
+     0
+    ],
+    [
+     0,
+     14
+    ],
+    [
+     0,
+     14
+    ]
+   ]
+  },
+  "mark-twice": {
+   "keys": [
+    "Space",
+    "Down",
+    "t",
+    "Down",
+    "Down",
+    "Down",
+    "Down",
+    "Return",
+    "Return",
+    "Esc",
+    "Esc",
+    "Return"
+   ],
+   "draws_fork_to_result": 165776,
+   "first_differing_draw": {
+    "after_fork": 12107,
+    "this": {
+     "site": "0AB9:380B",
+     "n": 1,
+     "value": 1
+    },
+    "none": {
+     "site": "0AB9:7217",
+     "n": 2,
+     "value": 2
+    }
+   },
+   "score": [
+    1,
+    1
+   ],
+   "p15_11_of_2582_at_end": 64,
+   "words_14h_next_tick": {
+    "2": 2203
+   },
+   "words_14h_at_end": {
+    "2": 2203
+   },
+   "places_next_tick": [
+    [
+     2581,
+     0
+    ],
+    [
+     2582,
+     2
+    ],
+    [
+     2583,
+     2
+    ],
+    [
+     2584,
+     3
+    ],
+    [
+     2594,
+     5
+    ],
+    [
+     2586,
+     5
+    ],
+    [
+     2587,
+     6
+    ],
+    [
+     2588,
+     10
+    ],
+    [
+     2589,
+     11
+    ],
+    [
+     2593,
+     12
+    ],
+    [
+     2596,
+     13
+    ],
+    [
+     2592,
+     2
+    ],
+    [
+     2585,
+     4
+    ],
+    [
+     2591,
+     13
+    ],
+    [
+     2595,
+     2
+    ],
+    [
+     0,
+     14
+    ],
+    [
+     2597,
+     4
+    ],
+    [
+     2598,
+     0
+    ],
+    [
+     0,
+     14
+    ],
+    [
+     0,
+     14
+    ]
+   ]
+  },
+  "c-place5": {
+   "keys": [
+    "Space",
+    "Down",
+    "Down",
+    "Down",
+    "Down",
+    "c",
+    "Esc",
+    "Return"
+   ],
+   "draws_fork_to_result": 164012,
+   "first_differing_draw": null,
+   "score": [
+    1,
+    1
+   ],
+   "p15_11_of_2582_at_end": 0,
+   "words_14h_next_tick": {},
+   "words_14h_at_end": {},
+   "places_next_tick": [
+    [
+     2581,
+     0
+    ],
+    [
+     2582,
+     2
+    ],
+    [
+     2583,
+     2
+    ],
+    [
+     2584,
+     3
+    ],
+    [
+     2594,
+     5
+    ],
+    [
+     2586,
+     5
+    ],
+    [
+     2587,
+     6
+    ],
+    [
+     2588,
+     10
+    ],
+    [
+     2589,
+     11
+    ],
+    [
+     2593,
+     12
+    ],
+    [
+     2596,
+     13
+    ],
+    [
+     2592,
+     2
+    ],
+    [
+     2585,
+     4
+    ],
+    [
+     2591,
+     13
+    ],
+    [
+     2595,
+     2
+    ],
+    [
+     0,
+     14
+    ],
+    [
+     2597,
+     4
+    ],
+    [
+     2598,
+     0
+    ],
+    [
+     0,
+     14
+    ],
+    [
+     0,
+     14
+    ]
+   ]
+  },
+  "r-place5": {
+   "keys": [
+    "Space",
+    "Down",
+    "Down",
+    "Down",
+    "Down",
+    "r",
+    "Esc",
+    "Return"
+   ],
+   "draws_fork_to_result": 171187,
+   "first_differing_draw": {
+    "after_fork": 14,
+    "this": {
+     "site": "0AB9:1E95",
+     "n": 2,
+     "value": 2
+    },
+    "none": {
+     "site": "0AB9:1E95",
+     "n": 8,
+     "value": 8
+    }
+   },
+   "score": [
+    0,
+    1
+   ],
+   "p15_11_of_2582_at_end": 0,
+   "words_14h_next_tick": {},
+   "words_14h_at_end": {},
+   "places_next_tick": [
+    [
+     2581,
+     0
+    ],
+    [
+     2582,
+     2
+    ],
+    [
+     2583,
+     2
+    ],
+    [
+     2584,
+     3
+    ],
+    [
+     2586,
+     5
+    ],
+    [
+     2594,
+     6
+    ],
+    [
+     2587,
+     6
+    ],
+    [
+     2588,
+     10
+    ],
+    [
+     2589,
+     11
+    ],
+    [
+     2593,
+     12
+    ],
+    [
+     2596,
+     13
+    ],
+    [
+     2592,
+     2
+    ],
+    [
+     2585,
+     4
+    ],
+    [
+     2591,
+     13
+    ],
+    [
+     2595,
+     2
+    ],
+    [
+     0,
+     14
+    ],
+    [
+     2597,
+     4
+    ],
+    [
+     2598,
+     0
+    ],
+    [
+     0,
+     14
+    ],
+    [
+     0,
+     14
+    ]
+   ]
+  },
+  "r-c-place5": {
+   "keys": [
+    "Space",
+    "Down",
+    "Down",
+    "Down",
+    "Down",
+    "r",
+    "c",
+    "Esc",
+    "Return"
+   ],
+   "draws_fork_to_result": 164012,
+   "first_differing_draw": null,
+   "score": [
+    1,
+    1
+   ],
+   "p15_11_of_2582_at_end": 0,
+   "words_14h_next_tick": {},
+   "words_14h_at_end": {},
+   "places_next_tick": [
+    [
+     2581,
+     0
+    ],
+    [
+     2582,
+     2
+    ],
+    [
+     2583,
+     2
+    ],
+    [
+     2584,
+     3
+    ],
+    [
+     2594,
+     5
+    ],
+    [
+     2586,
+     5
+    ],
+    [
+     2587,
+     6
+    ],
+    [
+     2588,
+     10
+    ],
+    [
+     2589,
+     11
+    ],
+    [
+     2593,
+     12
+    ],
+    [
+     2596,
+     13
+    ],
+    [
+     2592,
+     2
+    ],
+    [
+     2585,
+     4
+    ],
+    [
+     2591,
+     13
+    ],
+    [
+     2595,
+     2
+    ],
+    [
+     0,
+     14
+    ],
+    [
+     2597,
+     4
+    ],
+    [
+     2598,
+     0
+    ],
+    [
+     0,
+     14
+    ],
+    [
+     0,
+     14
+    ]
+   ]
+  }
+ }
+}

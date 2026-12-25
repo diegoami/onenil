@@ -202,6 +202,20 @@ pub mod ask {
         static ASKED: RefCell<Option<Answerer>> = const { RefCell::new(None) };
     }
 
+    thread_local! {
+        static NEWS: RefCell<Vec<crate::TransferNews>> = const { RefCell::new(Vec::new()) };
+    }
+
+    /// [designed: T202] The transfer news of the week being played, once its market has run: the screen that stands under a
+    /// notice which writes its row 25 alone. Output only.
+    pub fn week_news() -> Vec<crate::TransferNews> {
+        NEWS.with(|n| n.borrow().clone())
+    }
+
+    pub(crate) fn set_week_news(news: &[crate::TransferNews]) {
+        NEWS.with(|n| *n.borrow_mut() = news.to_vec());
+    }
+
     struct Restore(Option<Answerer>);
     impl Drop for Restore {
         fn drop(&mut self) {

@@ -8,6 +8,7 @@ use onenil_campaign::{
     world::{League, World, SAVE_SIZE},
 };
 use onenil_desktop::cups::{draw_screen, next_page, page, second_page, week_screens, Drawn};
+use sha2::Digest;
 use std::path::PathBuf;
 
 fn league() -> League {
@@ -136,6 +137,15 @@ fn every_printed_cell_of_the_pages_is_the_originals() {
         return;
     };
     let exe = Exe::load(&path).unwrap();
+    let whole: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../records/T201/cups-r0001.json"
+        ))
+        .unwrap(),
+    )
+    .unwrap();
+    let mut differ = Vec::new();
     let mut compared = 0;
     let mut pages = std::collections::BTreeSet::new();
     for screen in [
@@ -156,6 +166,7 @@ fn every_printed_cell_of_the_pages_is_the_originals() {
             serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
         let mut shown = None;
         let mut at = 1;
+        let mut number = 0;
         for state in record["states"].as_array().unwrap() {
             // a state's inputs stand on its first screen, which is page 1; the keys lead on from there
             if state["capture"] == 0 {
@@ -164,6 +175,23 @@ fn every_printed_cell_of_the_pages_is_the_originals() {
             }
             let world = shown.as_ref().unwrap();
             let drawn = page(&exe, world, at).unwrap();
+            // the whole screen, stored cells and blanks included (`records/T201/cups-r0001.json`)
+            let cells: Vec<u8> = drawn.0.iter().flat_map(|c| [c.0, c.1]).collect();
+            if let Some(dir) = std::env::var_os("ONENIL_T200_PAGES") {
+                std::fs::write(
+                    std::path::Path::new(&dir).join(format!("{screen}-{number}.bin")),
+                    &cells,
+                )
+                .unwrap();
+            }
+            let digest: String = sha2::Sha256::digest(&cells)[..8]
+                .iter()
+                .map(|b| format!("{b:02x}"))
+                .collect();
+            if Some(digest.as_str()) != whole["screens"][screen][number].as_str() {
+                differ.push(format!("{screen}-{number}"));
+            }
+            number += 1;
             for cell in state["cells"].as_array().unwrap() {
                 let [row, column, code, attribute] =
                     [0, 1, 2, 3].map(|i| cell[i].as_u64().unwrap() as usize);
@@ -186,6 +214,7 @@ fn every_printed_cell_of_the_pages_is_the_originals() {
         }
     }
     assert_eq!(pages.len(), 11, "{pages:?}");
+    assert!(differ.is_empty(), "{}: {differ:?}", differ.len());
     assert!(compared > 40_000, "{compared} cells");
 }
 
@@ -238,6 +267,15 @@ fn every_printed_cell_of_the_draw_screens_is_the_originals() {
         return;
     };
     let exe = Exe::load(&path).unwrap();
+    let whole: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../records/T201/cups-r0001.json"
+        ))
+        .unwrap(),
+    )
+    .unwrap();
+    let mut differ = Vec::new();
     let mut compared = 0;
     for (screen, drawn) in [
         ("league-draw", Drawn::Round { kind: 3, week: 8 }),
@@ -249,11 +287,35 @@ fn every_printed_cell_of_the_draw_screens_is_the_originals() {
         let record: serde_json::Value =
             serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
         let mut shown = None;
-        for state in record["states"].as_array().unwrap() {
+        let mut drawn = drawn;
+        for (number, state) in record["states"].as_array().unwrap().iter().enumerate() {
             if state["capture"] == 0 {
                 shown = Some(world(&state["inputs"]));
+                // [confirmed: F644 §4] with `DS:02D6` set the page asks as a draw: the week's own `Drawn` page
+                if screen == "round-draw" {
+                    drawn = if state["inputs"]["draw"] == 1 {
+                        Drawn::Drawn { page: 2 }
+                    } else {
+                        Drawn::Rounds { page: 2 }
+                    };
+                }
             }
             let page = draw_screen(&exe, shown.as_ref().unwrap(), drawn).unwrap();
+            let cells: Vec<u8> = page.0.iter().flat_map(|c| [c.0, c.1]).collect();
+            if let Some(dir) = std::env::var_os("ONENIL_T200_PAGES") {
+                std::fs::write(
+                    std::path::Path::new(&dir).join(format!("{screen}-{number}.bin")),
+                    &cells,
+                )
+                .unwrap();
+            }
+            let digest: String = sha2::Sha256::digest(&cells)[..8]
+                .iter()
+                .map(|b| format!("{b:02x}"))
+                .collect();
+            if Some(digest.as_str()) != whole["screens"][screen][number].as_str() {
+                differ.push(format!("{screen}-{number}"));
+            }
             for cell in state["cells"].as_array().unwrap() {
                 let [row, column, code, attribute] =
                     [0, 1, 2, 3].map(|i| cell[i].as_u64().unwrap() as usize);
@@ -270,6 +332,7 @@ fn every_printed_cell_of_the_draw_screens_is_the_originals() {
             }
         }
     }
+    assert!(differ.is_empty(), "{}: {differ:?}", differ.len());
     assert!(compared > 5_000, "{compared} cells");
 }
 

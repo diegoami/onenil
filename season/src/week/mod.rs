@@ -230,6 +230,7 @@ pub fn advance_with(
     hooks: &mut dyn matchday::Hooks,
 ) -> Result<WeekReport, Unported> {
     let mut report = WeekReport::default();
+    crate::ask::set_week_news(&[]);
     let week = step1_week(world)?;
     report.week = week;
     report.steps_run.push(1);
@@ -248,6 +249,7 @@ pub fn advance_with(
     finance::run(world, rng, inputs)?;
     squad_pass::run(world, rng, inputs)?;
     report.news = market::run_with(world, rng, inputs, hooks.best_players())?;
+    crate::ask::set_week_news(&report.news);
     managers::run(world, rng, inputs)?;
     duty::run(world, rng, inputs)?;
     // [confirmed: the listing `01EF:4E75`-`4EAD`] week 58 asks and saves before the board, and turns the season after it
