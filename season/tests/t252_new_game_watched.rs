@@ -145,3 +145,34 @@ fn week_one_of_five_new_games_is_the_originals() {
         );
     }
 }
+
+/// [confirmed: archaeology T709, the run of new game 93 at delay 0] With no mouse poll the older word stands where
+/// `2BC6`'s way A reads: the first such entry finds `010Bh`, and the week runs on.
+#[test]
+fn at_delay_zero_the_older_word_stands_where_2bc6_reads() {
+    let Some(root) = originals() else {
+        eprintln!("skipped: no One-Nil96 originals");
+        return;
+    };
+    let dir = root.join("One-Nil96");
+    let league = League::load(dir.join("ENGL-95.DAT")).unwrap();
+    let exe = Arc::new(Exe::load(dir.join("1-0.EXE")).unwrap());
+    let world = new_game::blank_world(league.clone()).unwrap();
+    let mut world = world.with_exe(exe.clone());
+    let mut rng = guest_rng();
+    let answers = new_game::Answers::with_clocks((12, 93), (10, 93), vec![94]);
+    new_game::build(&mut world, &mut rng, &answers).unwrap();
+    menu::return_to_menu(&mut world);
+    // the delay byte, `[DS:D7D2]+2`
+    world.set_u8(Region::State, 2, 0);
+    let mut machine = Machine::load(exe, league, world.to_save_bytes()).unwrap();
+    machine.world.set_u8(Region::State, 0xF2, 1);
+    survey::open();
+    machine.advance(&mut rng, &Inputs::default()).unwrap();
+    let held: Vec<u16> = survey::close()
+        .keys()
+        .filter(|(ret, _)| *ret == 0x2BDF)
+        .map(|&(_, word)| word)
+        .collect();
+    assert!(held.contains(&0x010B), "{held:04X?}");
+}
