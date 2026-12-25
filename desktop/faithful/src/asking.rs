@@ -198,9 +198,29 @@ pub fn page(exe: &Exe, question: &Question, world: &GuestWorld) -> Option<Page> 
     page_over(exe, question, world, &onenil_season::ask::week_news())
 }
 
+/// The screen the window shows for `question`: the box, and for week 58's question what the week last showed under it.
+pub fn on_screen(exe: &Exe, question: &Question, world: &GuestWorld) -> Option<Page> {
+    on_screen_over(exe, question, world, &onenil_season::ask::week_news())
+}
+
+/// [`on_screen`] with the week's transfer news given.
+pub fn on_screen_over(
+    exe: &Exe,
+    question: &Question,
+    world: &GuestWorld,
+    news: &[TransferNews],
+) -> Option<Page> {
+    let page = page_over(exe, question, world, news)?;
+    Some(match question {
+        Question::SaveSeason => with_row_25(under(exe, question, world, news), page),
+        _ => page,
+    })
+}
+
 /// [confirmed: F648 §4, F649; listing `01EF:4E0F`-`4E46`] the screen the week had last shown, under a notice which writes
 /// its row 25 alone: for the debt notice the week's transfer news, else the manager's statement; for the assistant's line
-/// the managers of the month, whose week it is.
+/// the managers of the month, whose week it is. [designed] Week 58's question stands over the same, the news else the
+/// statement of the manager of the turn: what the original has there (`01EF:4E7E`) is not read.
 fn under(
     exe: &Exe,
     question: &Question,
@@ -213,6 +233,14 @@ fn under(
         onenil_campaign::world::World::new(bytes, world.league().clone()).ok()
     };
     match question {
+        Question::SaveSeason => {
+            let manager = world.u8(Region::State, 4).clamp(1, 2);
+            if news.is_empty() {
+                crate::original_screen::statement(exe, &shown(manager)?)
+            } else {
+                crate::original_screen::transfer_news(exe, &shown(manager)?, news)
+            }
+        }
         Question::Debt { manager } if news.is_empty() => {
             crate::original_screen::statement(exe, &shown(*manager)?)
         }

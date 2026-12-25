@@ -750,7 +750,7 @@ impl Application {
                 let mut asked = crate::asking::asked(question, world);
                 asked.page = exe
                     .as_ref()
-                    .and_then(|exe| crate::asking::page(exe, question, world));
+                    .and_then(|exe| crate::asking::on_screen(exe, question, world));
                 asked.source = exe
                     .clone()
                     .map(|exe| (exe, std::sync::Arc::new(world.clone())));

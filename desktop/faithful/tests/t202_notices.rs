@@ -116,3 +116,24 @@ fn with_news_the_debt_notice_stands_over_the_news() {
     assert_eq!(page.0[..row], under.0[..row]);
     assert_eq!(page.0[row..], alone.0[row..]);
 }
+
+/// [designed] Week 58's question writes row 25 over what the week last showed, as the debt notice does: what the
+/// original has under it is not read.
+#[test]
+fn week_58s_question_stands_over_the_weeks_last_screen() {
+    let Some((exe, world, _)) = shipped() else {
+        eprintln!("skipped: no originals (.cache)");
+        return;
+    };
+    let page = asking::on_screen_over(&exe, &Question::SaveSeason, &world, &[]).unwrap();
+    let under = onenil_desktop::original_screen::statement(
+        &exe,
+        &World::new(world.to_save_bytes(), world.league().clone()).unwrap(),
+    )
+    .unwrap();
+    let row = 24 * 80;
+    assert_eq!(page.0[..row], under.0[..row]);
+    let mut alone = Page::default();
+    onenil_desktop::history::question_row(&mut alone);
+    assert_eq!(page.0[row..], alone.0[row..]);
+}
