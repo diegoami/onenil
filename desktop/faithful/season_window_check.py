@@ -326,7 +326,8 @@ def play_week(session, week):
         if screen == 'Main':
             if s['message'].startswith('Week played'):
                 break
-            assert not s['message'], f'week {week} was refused: {s["message"]}'
+            # a key still on its way to a match can overwrite the refusal on the menu, so the window's log is told too
+            assert not s['message'], f'week {week} was refused: {s["message"]} (log: {session.stderr.read_text()[-200:].strip()})'
             time.sleep(.1)
             continue
         label = f"{screen}:{s['asked']}" if s.get('asked') else screen
