@@ -161,8 +161,13 @@ impl Application {
             .map_or(0, |d| d.as_secs());
         // [designed] the clock is read in UTC: it only seeds the generator
         let clock = (((seconds / 3600) % 24) as u8, ((seconds / 60) % 60) as u8);
+        // [designed:T204] a check declares the two clocks, so that its new game can be set beside a run of the original
+        let clocks = std::env::var("ONENIL_NEW_GAME_CLOCKS")
+            .ok()
+            .and_then(|text| declared_clocks(&text))
+            .unwrap_or((clock, clock));
         let folder = path.parent().map(PathBuf::from).unwrap_or_default();
-        self.start_new_game(&path, &folder, (clock, clock));
+        self.start_new_game(&path, &folder, clocks);
     }
 
     /// [designed:T209] [`Application::begin_new_game`] with the files and the clocks given.
@@ -1210,6 +1215,8 @@ impl Application {
             .map(|(at, _, n)| format!("{at:?} {n}"));
         serde_json::json!({
             "wait":wait,
+            "team":c.team.as_ref().filter(|_|c.screen == Screen::TeamScreen),
+            "asked":c.asked.as_ref().filter(|_|c.screen == Screen::Asked).map(|d|format!("{:?}",d.asked.question).split([' ','{','(']).next().unwrap_or_default().to_owned()),
             "staff_screen":c.staff_screen.as_ref().map(|s|format!("{} {} {:?} {:?} {}",s.revision,s.role,s.place,s.mode,s.message)),
             "teams_screen":c.teams_screen.as_ref().map(|t|format!("{} {} {} {}",t.revision,t.top,t.row,t.message)),
             "market_screen":c.market_screen.as_ref().map(|m|format!("{} {:?} {:?} {}",m.revision,m.place,m.mode,m.message)),
@@ -1265,6 +1272,16 @@ impl Application {
             "message":c.message,
         })
     }
+}
+
+/// `12:29,10:00`: the program's start and the new game, each as hour and minute.
+fn declared_clocks(text: &str) -> Option<Clocks> {
+    let clock = |part: &str| {
+        let (hour, minute) = part.split_once(':')?;
+        Some((hour.parse().ok()?, minute.parse().ok()?))
+    };
+    let (start, new_game) = text.split_once(',')?;
+    Some((clock(start)?, clock(new_game)?))
 }
 
 fn game_name(path: &std::path::Path) -> String {
