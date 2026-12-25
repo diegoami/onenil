@@ -50,24 +50,28 @@ pub struct View {
 }
 
 /// [confirmed: F638 §6.2; F647: these give the same match] how an outfield player shows: as the game drew him (the
-/// running figure in the shipped save), by the way his side attacks, by `H` or `A`, or by number.
+/// running figure), by his position's letter, by the way his side attacks, by `H` or `A`, or by number.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Style {
     Game,
+    /// The position's letters, which the game draws itself.
+    Letters,
     Arrows,
     Sides,
-    /// [designed: owner, 2026-11-08] original-style numbers, the window's first choice.
+    /// [designed: owner, 2026-11-08] original-style numbers, shown where the save holds no choice.
     #[default]
     Numbers,
 }
 
 impl Style {
-    const ORDER: [Style; 4] = [Style::Numbers, Style::Game, Style::Arrows, Style::Sides];
-    /// The next style, `step` places on (4 - 1 places back).
-    pub fn turned(self, step: usize) -> Style {
-        let at = Self::ORDER.iter().position(|&s| s == self).unwrap_or(0);
-        Self::ORDER[(at + step) % Self::ORDER.len()]
-    }
+    /// [confirmed: F638 §6.2] the styles by the save's view byte (`[DS:DCC0] + 0x17`), 0 to 4.
+    pub const VIEWS: [Style; 5] = [
+        Style::Game,
+        Style::Letters,
+        Style::Arrows,
+        Style::Sides,
+        Style::Numbers,
+    ];
 }
 
 /// [confirmed: F638 §6.2, `02D7`] the character of an outfield figure in the style. Side 1 holds the slots below 12; the
@@ -76,7 +80,7 @@ fn character_of(exe: &Exe, view: &View, figure: &Figure) -> Option<u8> {
     let side = u8::from(figure.slot < 12);
     Some(match view.style {
         _ if figure.slot == 0 => figure.code,
-        Style::Game => figure.code,
+        Style::Game | Style::Letters => figure.code,
         // [designed: T253] a saved view with letters shows the letters
         _ if figure.code.is_ascii_uppercase() => figure.code,
         Style::Numbers => 0x2F + (figure.slot - 1) % 11,

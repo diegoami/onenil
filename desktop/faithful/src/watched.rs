@@ -708,6 +708,8 @@ pub struct Playback {
     pub which: usize,
     pub at: usize,
     pub style: Style,
+    /// The save's view byte as the display keys step it, 0 to 4 (`Style::VIEWS`).
+    view: u8,
     pub shown: Shown,
     /// How many of the match's statistics screens have been passed.
     passed: usize,
@@ -732,6 +734,20 @@ impl Playback {
     pub fn new(matches: Arc<Vec<Match>>, labels: Vec<(Vec<u8>, i32)>) -> Option<Self> {
         (!matches.is_empty()).then(|| Self::of(Matches::Done(matches), labels))
     }
+    /// [confirmed: F670] the view byte of the save the week starts from (`[DS:DCC0] + 0x17`). [designed: owner,
+    /// 2026-11-08] 0, the shipped save's running figure, shows as numbers until a display key is pressed.
+    pub fn start_view(&mut self, byte: u8) {
+        self.view = byte.min(4);
+        self.style = match self.view {
+            0 => Style::Numbers,
+            v => Style::VIEWS[usize::from(v)],
+        };
+    }
+    /// [confirmed: listing `0AB9:7979`-`799B`, `DS:A338`] a display key: Down one view on, Up one back, round the five.
+    pub fn turn_view(&mut self, down: bool) {
+        self.view = (self.view + if down { 1 } else { 4 }) % 5;
+        self.style = Style::VIEWS[usize::from(self.view)];
+    }
     /// [designed: T253] A week still being played, once its match has something to show.
     pub fn live(feed: Arc<Feed>, labels: Vec<(Vec<u8>, i32)>) -> Option<Self> {
         (feed.matches() > 0).then(|| Self::of(Matches::Live(feed), labels))
@@ -743,6 +759,7 @@ impl Playback {
             which: 0,
             at: 0,
             style: Style::default(),
+            view: 0,
             shown: Shown::Play,
             passed: 0,
             skipping: false,

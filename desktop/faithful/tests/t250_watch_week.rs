@@ -125,15 +125,33 @@ fn the_shown_matches_are_played_one_after_another() {
     };
     c.tick();
     assert_eq!(at(&c), (0, 1));
-    // the board's "display" keys step the four styles round; numbers is the first
+    // the board's "display" keys step the five views round from the save's (0, shown as numbers until a key)
     let style = |c: &Controller| c.watched.as_ref().unwrap().style;
     assert_eq!(style(&c), Style::Numbers);
-    for expected in [Style::Game, Style::Arrows, Style::Sides, Style::Numbers] {
+    for expected in [
+        Style::Letters,
+        Style::Arrows,
+        Style::Sides,
+        Style::Numbers,
+        Style::Game,
+    ] {
         c.key(Key::Down);
         assert_eq!(style(&c), expected);
     }
     c.key(Key::Up);
-    assert_eq!(style(&c), Style::Sides);
+    assert_eq!(style(&c), Style::Numbers);
+    // a save's own view is where a match starts
+    let shown = c.watched.as_mut().unwrap();
+    for (byte, expected) in [
+        (1, Style::Letters),
+        (2, Style::Arrows),
+        (3, Style::Sides),
+        (4, Style::Numbers),
+        (0, Style::Numbers),
+    ] {
+        shown.start_view(byte);
+        assert_eq!(shown.style, expected, "view {byte}");
+    }
     c.tick();
     c.tick();
     assert_eq!(at(&c), (0, 2));

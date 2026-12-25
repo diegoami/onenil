@@ -736,7 +736,10 @@ impl Application {
                     (competition, attendance)
                 })
                 .collect();
-            let shown = crate::watched::Playback::new(matches, labels);
+            let shown = crate::watched::Playback::new(matches, labels).map(|mut shown| {
+                shown.start_view(view_byte(&before));
+                shown
+            });
             // [confirmed: F475] the week handler's screens, over the game as it saw it
             let draws = cup.and_then(|cup| {
                 let then =
@@ -797,7 +800,10 @@ impl Application {
                 // the week tells as this runs: a match is taken up only with its words
                 && !labels.is_empty() =>
             {
-                if let Some(shown) = crate::watched::Playback::live(feed.clone(), labels) {
+                if let Some(mut shown) = crate::watched::Playback::live(feed.clone(), labels) {
+                    if let Some(world) = self.controller.editor.campaign.world() {
+                        shown.start_view(view_byte(world));
+                    }
                     self.controller.watched = Some(shown);
                     self.controller.match_shown = true;
                     self.controller.screen = Screen::Watched;
@@ -1250,4 +1256,13 @@ fn save_entry_name(path: &std::path::Path) -> String {
     } else {
         game_name(path)
     }
+}
+
+/// The save's view byte, `[DS:DCC0] + 0x17`.
+fn view_byte(world: &onenil_campaign::world::World) -> u8 {
+    world
+        .save_bytes()
+        .get(onenil_campaign::guest::Region::Clubs46.offset() + 0x17)
+        .copied()
+        .unwrap_or(0)
 }

@@ -1263,7 +1263,7 @@ impl Controller {
                 // [confirmed: F638 §6.2, the board's "display" keys; F647] how the players show
                 Key::Up | Key::Down => {
                     if let Some(shown) = self.watched.as_mut() {
-                        shown.style = shown.style.turned(if key == Key::Down { 1 } else { 3 });
+                        shown.turn_view(key == Key::Down);
                     }
                 }
                 Key::Enter | Key::Escape => {
