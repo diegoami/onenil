@@ -1596,7 +1596,7 @@ impl Renderer {
             let initial = world
                 .save_bytes()
                 .get(
-                    onenil_campaign::guest::Region::Initials.offset()
+                    onenil_campaign::guest::Region::Dcd4.offset()
                         + usize::from(world.manager_name_id()),
                 )
                 .copied()
