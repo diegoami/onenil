@@ -1,0 +1,12 @@
+{
+ "what": "week 1 of new games with Watch match on, with the depth per half and, as an experiment, 2BDF's word = its slot + 34 on way A (the call through 5D4D, chain holding 5D50), the engine's own word on way B",
+ "engine": "task/T252-newgame-frame-word 90d57c99 plus the experiment (not committed as code)",
+ "blind": "m = 1 and 2 given before the original's are read; m = 93 and 176 are after their logs (experiment, not blind); m = 6 as before",
+ "games": [
+  {"m": 1, "week_draws": 177340, "image_sha256": "0fddc8259271be53782a3c542bde4efd32d04b689987a95eaa3fb0c3d4e8335d", "score_byte": "0x40", "2BDF": []},
+  {"m": 2, "week_draws": 194467, "image_sha256": "098b379b34cc25f844886b8f873e33b27b73896018c1e24acfe6eaa3aef66ecd", "score_byte": "0x30", "2BDF": []},
+  {"m": 6, "week_draws": 192623, "image_sha256": "bc17363918679d34e6434e8d0f922d3eb2068c495e067f247577e99429fc8f7e", "score_byte": "0x30", "2BDF": ["B, word 00F1", "A, word 3E6A"]},
+  {"m": 93, "week_draws": 182705, "image_sha256": "c9e1ad47174de6b1c61105a9fca424031d484b8e16d41c6aa9f966b1d1d50982", "score_byte": "0x10", "2BDF": ["A, word 3E70"]},
+  {"m": 176, "week_draws": 201008, "image_sha256": "e795475ffc7f3ddf2dd4bddde3c0da28cc99934fa150d7a3be9b6087e86f657b", "score_byte": "0x10", "2BDF": ["A, word 3E70", "A, word 3E6A"]}
+ ]
+}
