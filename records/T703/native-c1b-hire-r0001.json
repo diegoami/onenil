@@ -1,0 +1,17 @@
+{
+ "what": "c1b's stop (season three, week 8 to 9) with a youth hired before the match, by planning's keys; engine values given before the original's are read",
+ "engine": "origin/main",
+ "start_image_sha256": "7460a954c18f291392e329009de64744bec0424a419c650558cf52ff53cb3df9",
+ "watch": 0,
+ "keys": "Return (PLAY GAME, refused), any key, then exactly: Space, H, Down, Down, Return, Return, Return, Left, Down x7, Return, Down, Return, Down x3, Return, Up x2, Return, Down x3, Return, Up x2, Return, Down x3, Return, Escape, Return",
+ "squad_bar_at_start": "place 1 (DS:037E = 1), as after loading the image. In a process continued from call 7 it is still place 3, and the same keys leave the team refused",
+ "played_by": ["the window's controller, from the image", "the season crate's key source, continued from call 106 with DS:037E set to 1 at call 19"],
+ "draws": 21491,
+ "draws_h": 51,
+ "draws_h_taken": "after Return on centre back, before the trial length box",
+ "image_sha256": "2f000c5c1b948f837316bc276960aa2688f279da1de3b911e9341a7f5657a180",
+ "score_byte_of_the_week": "0x40 (4-0; DS:D0C4 in the high digit, D0C5 in the low; Sheffield Utd listed first on the team screen)",
+ "youth_id": 3593,
+ "eleven_at_kick_off": [[2281,0],[2282,1],[3593,2],[2284,2],[2295,2],[2292,3],[2297,6],[2296,10],[2288,11],[2290,12],[2291,13]],
+ "boxes_after_the_match": ["Trial (3593, offered 55, demanded 57): Escape, the youth is released", "MonthAward: Escape"]
+}

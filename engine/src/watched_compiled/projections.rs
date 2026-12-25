@@ -72,12 +72,39 @@ pub(super) fn neutral_watch_input(c: &mut Cpu) -> Result<(), String> {
     c.ret(false, 0)
 }
 
+/// [designed: T704] The human side's places, read without changing anything.
+fn squad(c: &mut Cpu) -> Result<Vec<super::native::SquadPlace>, String> {
+    let ds = c.r[11];
+    let club = u16::from(c.peek(ds, 0xDCBA, 8)? as u8);
+    let (clubs, clubs_at) = c.far(ds, 0xD7C2)?;
+    let (players, players_at) = c.far(ds, 0xD7BE)?;
+    let (rows, rows_at) = c.far(ds, 0xD7BA)?;
+    let mut squad = Vec::new();
+    for k in 0..20 {
+        let place = clubs.wrapping_add(62 * club.wrapping_sub(1) + 2 * k);
+        let id = c.peek(clubs_at, place, 16)?;
+        let row = players.wrapping_add(15u16.wrapping_mul(id));
+        squad.push(super::native::SquadPlace {
+            id,
+            fitness: c.peek(players_at, row.wrapping_add(8), 8)? as u8,
+            status: c.peek(players_at, row.wrapping_add(11), 8)? as u8,
+            position: c.peek(rows_at, rows.wrapping_add(8u16.wrapping_mul(id) + 6), 8)? as u8,
+        });
+    }
+    Ok(squad)
+}
+
 /// The key the human gives at this poll, if any (no source: none).
 fn poll(c: &mut Cpu, at: At) -> Result<Option<Key>, String> {
     let Some(keys) = c.keys.clone() else {
         return Ok(None);
     };
     let ds = c.r[11];
+    if at == At::Screen {
+        if let Ok(squad) = squad(c) {
+            super::native::see_squad(squad);
+        }
+    }
     let poll = Poll {
         tick: c.watch_tick,
         remaining: c.peek(ds, 0xD0AE, 16)?,
