@@ -1,0 +1,13 @@
+{"schema":"onenil/t200-statistics/1","archaeology":"114aeef86b2aebdb69f66e9cd362afd330deb755","cases":[
+{"case":"locked","seed":3,"week":8,"division":0,"screen":"dbf60686b4ee6c92"},
+{"case":"division 1","seed":3,"week":20,"division":1,"screen":"77036e7192e8d736"},
+{"case":"division 2","seed":3,"week":20,"division":2,"screen":"1aadac6585917876"},
+{"case":"division 3","seed":3,"week":20,"division":3,"screen":"405ea1d540c86e34"},
+{"case":"division 4","seed":3,"week":20,"division":4,"screen":"26cb18fee5386555"},
+{"case":"division 5","seed":3,"week":20,"division":5,"screen":"77c34f8d83cdafd8"},
+{"case":"division 1","seed":8,"week":20,"division":1,"screen":"1d2fa706ace1ffb4"},
+{"case":"division 2","seed":8,"week":20,"division":2,"screen":"7dba194e48b0a18b"},
+{"case":"division 3","seed":8,"week":20,"division":3,"screen":"d5b9ead1b14fc4da"},
+{"case":"division 4","seed":8,"week":20,"division":4,"screen":"9e768dd4a9af0f43"},
+{"case":"division 5","seed":8,"week":20,"division":5,"screen":"53a73e66a5804e0b"}
+]}

@@ -1551,8 +1551,11 @@ impl Renderer {
         if c.screen != Screen::CupDraw {
             return false;
         }
-        let (Some(world), Some(&shown), Some(exe)) =
-            (c.drawn_world.as_ref(), c.draws.first(), c.original.as_ref())
+        let world = match c.draws.first() {
+            Some(crate::cups::Drawn::Drawn { .. }) => c.drawn_after.as_ref(),
+            _ => c.drawn_world.as_ref(),
+        };
+        let (Some(world), Some(&shown), Some(exe)) = (world, c.draws.first(), c.original.as_ref())
         else {
             return false;
         };
@@ -1604,6 +1607,51 @@ impl Renderer {
             }
         }
         self.page(&page, &exe.colours);
+        true
+    }
+    /// [designed:T200] The statistics, as the original draws them; a locked screen is its row 25 over the menu.
+    fn original_statistics(&mut self, c: &Controller) -> bool {
+        if c.screen != Screen::Statistics {
+            return false;
+        }
+        let (Some(world), Some(exe)) = (c.editor.campaign.world(), c.original.as_ref()) else {
+            return false;
+        };
+        let page = if c.statistics_locked {
+            c.main_page()
+                .zip(crate::statistics::notice(&exe.exe))
+                .map(|(mut page, notice)| {
+                    crate::original_screen::message_over(&mut page, &notice);
+                    page
+                })
+        } else {
+            crate::statistics::page(&exe.exe, world, c.statistics_division)
+        };
+        let Some(page) = page else {
+            return false;
+        };
+        self.page(&page, &exe.colours);
+        true
+    }
+    /// [designed:T200] The player history list and the team histories, as the original draws them.
+    fn original_histories(&mut self, c: &Controller) -> bool {
+        if c.screen != Screen::TeamHistory {
+            return false;
+        }
+        let (Some(screens), Some(world), Some(exe)) = (
+            c.histories.as_ref(),
+            c.editor.campaign.world(),
+            c.original.as_ref(),
+        ) else {
+            return false;
+        };
+        let Some(page) = screens.page(&exe.exe, world) else {
+            return false;
+        };
+        self.page(&page, &exe.colours);
+        if !c.message.is_empty() {
+            self.text(0, 24, &c.message, exe.colours[14], exe.colours[0], 80);
+        }
         true
     }
     /// [designed:T200] The league table, as the original draws it.
@@ -1720,6 +1768,8 @@ impl Renderer {
         if self.original_watched(c)
             || self.original_fixtures(c)
             || self.original_table(c)
+            || self.original_statistics(c)
+            || self.original_histories(c)
             || self.original_statement(c)
             || self.original_cups(c)
             || self.original_draw(c)

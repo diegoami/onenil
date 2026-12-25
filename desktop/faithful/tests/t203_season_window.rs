@@ -565,6 +565,38 @@ fn the_viewer_over_two_records() {
     app.key(Key::Escape);
     assert_eq!(app.controller.screen, Screen::Season);
     assert!(shown(&app) == one);
+    // [confirmed: F244] the second and third rows: the past season's cup results and fixture list, each left by Escape
+    // to the viewer's menu
+    app.key(Key::Down);
+    app.key(Key::Enter);
+    assert_eq!(app.controller.screen, Screen::CupResults);
+    app.key(Key::Escape);
+    assert_eq!(app.controller.screen, Screen::Season);
+    app.key(Key::Down);
+    app.key(Key::Enter);
+    assert_eq!(
+        app.controller.screen,
+        Screen::Teams,
+        "{}",
+        app.controller.message
+    );
+    app.key(Key::Escape);
+    assert_eq!(app.controller.screen, Screen::Season);
+    assert_eq!(live_world(&app)[144_577], 7, "still the past season");
+    app.key(Key::Home);
+    assert!(shown(&app) == one);
+    // the fifth row is the past season's player history and team pages, which come back to the menu
+    for _ in 0..4 {
+        app.key(Key::Down);
+    }
+    let fifth = shown(&app);
+    app.key(Key::Enter);
+    assert_eq!(app.controller.screen, Screen::TeamHistory);
+    app.key(Key::Enter);
+    assert!(app.controller.histories.unwrap().team.is_some());
+    app.key(Key::Escape);
+    assert_eq!(app.controller.screen, Screen::Season);
+    assert!(shown(&app) == fifth);
     app.key(Key::Escape);
     assert!(shown(&app) == list, "the list with its cursor");
     assert_eq!(live_world(&app), live, "the live game as it was");
@@ -574,6 +606,11 @@ fn the_viewer_over_two_records() {
     app.key(Key::Enter);
     let two = shown(&app);
     assert!(two != one, "another record, another season");
+    // the menu's bar stays where it was left
+    assert!(matches!(
+        app.controller.season,
+        Season::Viewer { row: 5, .. }
+    ));
     assert_eq!(live_world(&app)[144_577], 9);
     // the seventh row leaves as Escape does
     app.key(Key::End);
