@@ -352,6 +352,26 @@ impl Application {
         }
     }
 
+    /// [confirmed: F679 section 3] the squad of a club, from its team histories.
+    fn open_club(&mut self, club: u8) {
+        let Some((machine, exe)) = self.managed() else {
+            return;
+        };
+        let (cursor, panel) = self.controller.teams_at;
+        let view = self.controller.club_view;
+        match machine.map(|machine| {
+            crate::teams_screen::TeamsScreen::open_club(machine, exe, view, cursor, panel, club)
+        }) {
+            Ok(Some(teams)) => {
+                self.controller.teams_screen = Some(Box::new(teams));
+                self.controller.screen = Screen::Teams;
+                self.controller.message.clear();
+            }
+            Ok(None) => self.controller.message = "The club is not in the table.".into(),
+            Err(e) => self.controller.message = e,
+        }
+    }
+
     fn open_squad(&mut self) {
         let Some((machine, exe)) = self.managed() else {
             return;
@@ -468,6 +488,9 @@ impl Application {
         self.take_new_game();
         if std::mem::take(&mut self.controller.market_requested) {
             self.open_market();
+        }
+        if let Some(club) = self.controller.squad_of.take() {
+            self.open_club(club);
         }
         if std::mem::take(&mut self.controller.staff_requested) {
             self.open_staff();

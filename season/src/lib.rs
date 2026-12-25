@@ -145,6 +145,12 @@ pub mod ask {
         MonthAward,
         /// `1B55:2DB9` (F643) in the week's statement: the manager's stadium work is finished. Only Esc leaves it.
         StadiumReady { manager: u8 },
+        /// `06E8:0891` (F643): the manager's statement at the end of the weekly finance pass, or what its row 25 shows
+        /// after a key.
+        Statement {
+            manager: u8,
+            row: Option<crate::week::stadium::Row>,
+        },
     }
 
     /// What the contract screen's message says.
@@ -181,6 +187,7 @@ pub mod ask {
             match self {
                 Question::Trial { .. } => Reply::Leave,
                 Question::Contract { offer, .. } => Reply::Contract(offer.clone()),
+                Question::Statement { .. } => Reply::Key(crate::week::stadium::ESC),
                 Question::Debt { .. }
                 | Question::Retiring { .. }
                 | Question::Retired { .. }

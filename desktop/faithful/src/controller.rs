@@ -198,6 +198,8 @@ pub struct Controller {
     pub scout_requested: bool,
     /// [designed:T260] the staff browser, and its role and list place as last left (`DS:027F`, `027C`, `027E`)
     pub staff_requested: bool,
+    /// [designed:T250] the request is for this club's squad, from its team histories
+    pub squad_of: Option<u8>,
     pub staff_at: (usize, crate::market_screen::Place),
     pub staff_screen: Option<Box<crate::staff_screen::StaffScreen>>,
     /// [designed:T260] the other teams' browser, and the squad's bar and panel as last left (`DS:037E`, `9A2A`)
@@ -323,6 +325,7 @@ impl Default for Controller {
             market_requested: false,
             scout_requested: false,
             staff_requested: false,
+            squad_of: None,
             staff_at: (1, crate::market_screen::Place::default()),
             staff_screen: None,
             teams_requested: false,
@@ -583,7 +586,12 @@ impl Controller {
                 self.screen = Screen::Main;
             }
             crate::team_history::Turned::Squad => {
-                self.message = "The club's squad from here is not in the window yet.".into();
+                let world = self.editor.campaign.world();
+                let shown = self.histories.as_ref().and_then(|h| h.team);
+                self.squad_of = world.zip(shown).and_then(|(world, (first, bar))| {
+                    crate::team_history::team_club(world, first, bar)
+                });
+                self.message.clear();
             }
         }
     }
@@ -760,21 +768,7 @@ impl Controller {
     /// [confirmed: F643] a key at the statement or at its row 25: the stadium work counts down as the screen is left, and
     /// on Insert more seats are offered.
     fn statement_key(&mut self, key: Key) {
-        let code = match key {
-            Key::Escape => crate::cashflow::ESC,
-            Key::Enter => crate::cashflow::RETURN,
-            Key::Up => 5,
-            Key::Down => 6,
-            Key::Left => 7,
-            Key::Right => 8,
-            Key::Home => 9,
-            Key::End => 10,
-            Key::PageUp => 11,
-            Key::PageDown => 12,
-            Key::Insert => crate::cashflow::INSERT,
-            // any other key: the letters, the space
-            _ => b' ',
-        };
+        let code = crate::cashflow::code(key);
         let row = self.cashflow.as_ref().and_then(|shown| shown.row);
         let next = self.with_guest(|guest, m| match row {
             None => crate::cashflow::left(guest, m, code),
@@ -2191,9 +2185,14 @@ impl Controller {
             self.screen = Screen::Main;
             return;
         };
+        let back = if teams.from_history {
+            Screen::TeamHistory
+        } else {
+            Screen::Main
+        };
         match teams.key(key) {
             Ok(false) => {}
-            Ok(true) => self.screen = Screen::Main,
+            Ok(true) => self.screen = back,
             Err(e) => {
                 self.message = e;
                 self.screen = Screen::Main;

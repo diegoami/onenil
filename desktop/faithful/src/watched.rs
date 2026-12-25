@@ -1058,6 +1058,10 @@ impl Playback {
             }),
         }
     }
+    /// Whether the list of the match's events is open: its keys are the window's and bring no wait of the match.
+    pub fn listing(&self) -> bool {
+        self.events.newest.is_some()
+    }
     /// [confirmed: `0AB9:E1AB`] a key at the result: the list of the match's events is its own. The answer says whether
     /// the key was the list's.
     pub fn events_key(&mut self, key: Pressed) -> bool {

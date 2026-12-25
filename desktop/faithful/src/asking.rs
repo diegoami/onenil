@@ -118,6 +118,9 @@ pub fn asked(question: &Question, world: &GuestWorld) -> Asked {
         Question::StadiumReady { .. } => {
             vec!["The work on your stadium is finished.   Press ESC".into()]
         }
+        Question::Statement { manager, .. } => {
+            vec![format!("{}: the week's statement. Press a key.", human(*manager))]
+        }
     };
     Asked {
         question: question.clone(),
@@ -134,6 +137,31 @@ pub fn debt_page(exe: &Exe, club: &[u8]) -> Option<Page> {
     let dashes = exe.ds(0x0F10, 16)?;
     page.print(25, 1, dashes.get(1..1 + usize::from(dashes[0]))?, 9);
     page.print(25, 1, club, 0x0F);
+    Some(page)
+}
+
+/// The statement of the manager `manager` with row 25 as `row` leaves it.
+fn statement_at(
+    exe: &Exe,
+    world: &GuestWorld,
+    manager: u8,
+    row: Option<crate::cashflow::Row>,
+) -> Option<Page> {
+    let id = usize::from(world.u16(Region::State, 3 + 2 * usize::from(manager)));
+    let entry = 11 * id;
+    let length = usize::from(world.u8(Region::Names11, entry)).min(10);
+    let name: Vec<u8> = (1..=length)
+        .map(|k| world.u8(Region::Names11, entry + k))
+        .collect();
+    let mut bytes = world.to_save_bytes();
+    bytes[Region::State.offset() + 4] = manager;
+    let shown = onenil_campaign::world::World::new(bytes, world.league().clone()).ok()?;
+    let mut page = crate::original_screen::statement(exe, &shown)?;
+    if let Some(row) = row {
+        // the staff's initials (`DS:DCD4`), not the players'
+        let initial = world.u8(Region::Dcd4, id);
+        crate::cashflow::draw(&mut page, exe, row, (initial, &name))?;
+    }
     Some(page)
 }
 
@@ -236,28 +264,11 @@ pub fn page_over(
         )),
         Question::Dismissed { .. } => dismissed_page(exe),
         Question::StadiumReady { manager } => {
-            let id = usize::from(world.u16(Region::State, 3 + 2 * usize::from(*manager)));
-            let entry = 11 * id;
-            let length = usize::from(world.u8(Region::Names11, entry)).min(10);
-            let name: Vec<u8> = (1..=length)
-                .map(|k| world.u8(Region::Names11, entry + k))
-                .collect();
             // [confirmed: F643] the notice is row 25 of the statement the week showed (`06E8:0891`), as it was left
-            let mut guest_bytes = world.to_save_bytes();
-            guest_bytes[Region::State.offset() + 4] = *manager;
-            let shown =
-                onenil_campaign::world::World::new(guest_bytes, world.league().clone()).ok()?;
-            let mut page = crate::original_screen::statement(exe, &shown)?;
-            // the staff's initials (`DS:DCD4`), not the players'
-            let initial = world.u8(Region::Dcd4, id);
-            crate::cashflow::draw(
-                &mut page,
-                exe,
-                crate::cashflow::Row::Finished,
-                (initial, &name),
-            )?;
-            Some(page)
+            statement_at(exe, world, *manager, Some(crate::cashflow::Row::Finished))
         }
+        // [confirmed: F643] the week's statement, and what its row 25 shows after a key
+        Question::Statement { manager, row } => statement_at(exe, world, *manager, *row),
         _ => None,
     }
 }
@@ -464,6 +475,8 @@ impl Dialog {
                 _ => None,
             },
             // [confirmed: F648 §4, F643] only Esc closes the debt notice and the finished work's
+            // [confirmed: F643] the statement takes one key, and `INS` opens the stadium work; `F5`'s print is not built
+            Question::Statement { .. } => Some(Reply::Key(crate::cashflow::code(key))),
             Question::Debt { .. } | Question::StadiumReady { .. } => {
                 (key == Key::Escape).then_some(Reply::Key(0x1B))
             }

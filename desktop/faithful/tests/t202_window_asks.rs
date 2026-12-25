@@ -171,7 +171,14 @@ fn week(app: &mut Application, answer: Option<Key>) -> Vec<Question> {
         if app.controller.screen == Screen::TeamScreen {
             app.key(Key::Enter);
         }
-        if app.controller.screen == Screen::Asked {
+        // [confirmed: F643] the week's statement takes one key, every week
+        let statement = app.controller.asked.as_ref().is_some_and(|dialog| {
+            matches!(dialog.asked.question, Question::Statement { .. })
+        });
+        if app.controller.screen == Screen::Asked && statement {
+            drawn(app);
+            app.key(Key::Escape);
+        } else if app.controller.screen == Screen::Asked {
             drawn(app);
             asked.push(
                 app.controller
