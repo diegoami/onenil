@@ -1,0 +1,264 @@
+{
+ "note": "A dry run, not the acceptance record. It stopped at week 26: 0AB9:D29E, a refused line-up asks the player, which the window cannot answer yet.",
+ "task": "T204",
+ "producer": "a411e3766151700c85b2e0cb76dadb327ecb990c",
+ "display": "Xvfb, XTest keys",
+ "watch": true,
+ "new_game": false,
+ "reload_at": 30,
+ "source_save_sha256": "6ef61bcf78af17a78cbbdc50b68839be169552464b4f2ee9eec5ea9b3740bc36",
+ "differing": [],
+ "weeks": [
+  {
+   "week": 1,
+   "screens": [
+    "Watched",
+    "WeekNews"
+   ],
+   "sha256": "f3aa2e4f076891fca47ca686664502a0f69ed79bdd67de0910bf0ed932225e29",
+   "expected_sha256": "f3aa2e4f076891fca47ca686664502a0f69ed79bdd67de0910bf0ed932225e29"
+  },
+  {
+   "week": 2,
+   "screens": [
+    "Watched",
+    "WeekNews"
+   ],
+   "sha256": "c0c3a6a336e4cc8c53f947fff6f4058a0fd3e37b3977fa9a1fc5863f154c4e7e",
+   "expected_sha256": "c0c3a6a336e4cc8c53f947fff6f4058a0fd3e37b3977fa9a1fc5863f154c4e7e"
+  },
+  {
+   "week": 3,
+   "screens": [
+    "Watched",
+    "WeekNews"
+   ],
+   "sha256": "cc464890dc1e5c50f1ed101a09ea695505069b9d7f22ae8d1e18e28b202f8ad6",
+   "expected_sha256": "cc464890dc1e5c50f1ed101a09ea695505069b9d7f22ae8d1e18e28b202f8ad6"
+  },
+  {
+   "week": 4,
+   "screens": [
+    "Asked:Offer",
+    "Watched",
+    "WeekNews"
+   ],
+   "sha256": "7cc8b1ba31e50ff2996258e0cb524e5ef5499f1b0611f786621de209f1dc777f",
+   "expected_sha256": "7cc8b1ba31e50ff2996258e0cb524e5ef5499f1b0611f786621de209f1dc777f"
+  },
+  {
+   "week": 5,
+   "screens": [
+    "Asked:Contract",
+    "Asked:Offer",
+    "Watched",
+    "WeekNews"
+   ],
+   "sha256": "859e2bd167ee2abc7e7267add5d8155bd62ec276b76c9676f87ebc93ccdd72ec",
+   "expected_sha256": "859e2bd167ee2abc7e7267add5d8155bd62ec276b76c9676f87ebc93ccdd72ec"
+  },
+  {
+   "week": 6,
+   "screens": [
+    "Watched",
+    "WeekNews"
+   ],
+   "sha256": "e38d6ea5f16261160ddc471e16fca63cbb8040cebc3e0f664aeb9c8b85cdbc85",
+   "expected_sha256": "e38d6ea5f16261160ddc471e16fca63cbb8040cebc3e0f664aeb9c8b85cdbc85"
+  },
+  {
+   "week": 7,
+   "screens": [
+    "Asked:Offer",
+    "Watched",
+    "WeekNews"
+   ],
+   "sha256": "4312b769f35ae822891332d594dccec2c09548a02e1095b232e88183e70c840a",
+   "expected_sha256": "4312b769f35ae822891332d594dccec2c09548a02e1095b232e88183e70c840a"
+  },
+  {
+   "week": 8,
+   "screens": [
+    "Watched",
+    "CupDraw",
+    "WeekNews"
+   ],
+   "sha256": "a462a2459e7f90e937c3d3de79cf6d0864c7e4986587c40780547b6384e3157a",
+   "expected_sha256": "a462a2459e7f90e937c3d3de79cf6d0864c7e4986587c40780547b6384e3157a"
+  },
+  {
+   "week": 9,
+   "screens": [
+    "Asked:Offer",
+    "Asked:MonthAward",
+    "Watched",
+    "WeekNews"
+   ],
+   "sha256": "5eda439f2f2f447466cf7e9924ee565d647e63df366bb63dc0b23c7fb7d576f0",
+   "expected_sha256": "5eda439f2f2f447466cf7e9924ee565d647e63df366bb63dc0b23c7fb7d576f0"
+  },
+  {
+   "week": 10,
+   "screens": [
+    "Watched",
+    "CupDraw",
+    "WeekNews"
+   ],
+   "sha256": "e674360ca8f8a0b1d9b2ac75187a50021fbc8c29a446ccc3ecd63abacde33db9",
+   "expected_sha256": "e674360ca8f8a0b1d9b2ac75187a50021fbc8c29a446ccc3ecd63abacde33db9"
+  },
+  {
+   "week": 11,
+   "screens": [
+    "Asked:Offer",
+    "Watched",
+    "WeekNews"
+   ],
+   "sha256": "6eaf9b03551e6f410c3ee2f862b040ff2df1b4b5102a84beab8433d645d972ee",
+   "expected_sha256": "6eaf9b03551e6f410c3ee2f862b040ff2df1b4b5102a84beab8433d645d972ee"
+  },
+  {
+   "week": 12,
+   "screens": [
+    "Asked:Offer",
+    "Watched",
+    "CupDraw",
+    "WeekNews"
+   ],
+   "sha256": "4f007d1f9fe7275860ba102cf9581141e125975ccf2bb9c1c3dacb186dfc4782",
+   "expected_sha256": "4f007d1f9fe7275860ba102cf9581141e125975ccf2bb9c1c3dacb186dfc4782"
+  },
+  {
+   "week": 13,
+   "screens": [
+    "Watched",
+    "WeekNews"
+   ],
+   "sha256": "3a0cfe25b516f2cb06b98daa0fba31b9aae19ea1ff5e7d003eeb051709b90c53",
+   "expected_sha256": "3a0cfe25b516f2cb06b98daa0fba31b9aae19ea1ff5e7d003eeb051709b90c53"
+  },
+  {
+   "week": 14,
+   "screens": [
+    "Asked:Offer",
+    "Watched",
+    "CupDraw",
+    "WeekNews"
+   ],
+   "sha256": "1768b40b2467f74abe17607b129f39cc5c147f20050fc940047593adbebf5fdb",
+   "expected_sha256": "1768b40b2467f74abe17607b129f39cc5c147f20050fc940047593adbebf5fdb"
+  },
+  {
+   "week": 15,
+   "screens": [
+    "Asked:TenWeeks",
+    "Asked:Offer",
+    "Watched"
+   ],
+   "sha256": "7fefdd4ab5a822c8bae9305629aafe7b5223cbc64388cd78faa28e742685a2c1",
+   "expected_sha256": "7fefdd4ab5a822c8bae9305629aafe7b5223cbc64388cd78faa28e742685a2c1"
+  },
+  {
+   "week": 16,
+   "screens": [
+    "Asked:Offer",
+    "Watched",
+    "WeekNews"
+   ],
+   "sha256": "6761b8b30a0587a0de04546c7d5f498fe9992c3ce8255b3a4cc16327ee8ffde9",
+   "expected_sha256": "6761b8b30a0587a0de04546c7d5f498fe9992c3ce8255b3a4cc16327ee8ffde9"
+  },
+  {
+   "week": 17,
+   "screens": [
+    "Asked:TenWeeks",
+    "Watched",
+    "WeekNews"
+   ],
+   "sha256": "22d62bc84bae39175948c1d962c6d16a329ac33b178231e7c91bc7adc8334340",
+   "expected_sha256": "22d62bc84bae39175948c1d962c6d16a329ac33b178231e7c91bc7adc8334340"
+  },
+  {
+   "week": 18,
+   "screens": [
+    "Asked:MonthAward",
+    "Watched",
+    "CupDraw",
+    "WeekNews"
+   ],
+   "sha256": "6a48d5ab3fb4d9dbf37a69d157d00bb79059fab04f517d1c76427f0dab5a8dcc",
+   "expected_sha256": "6a48d5ab3fb4d9dbf37a69d157d00bb79059fab04f517d1c76427f0dab5a8dcc"
+  },
+  {
+   "week": 19,
+   "screens": [
+    "Watched"
+   ],
+   "sha256": "965d5c782db946e9453ecb3b84f6f76f2e4b235996388a9d6fafc42143ad1d8d",
+   "expected_sha256": "965d5c782db946e9453ecb3b84f6f76f2e4b235996388a9d6fafc42143ad1d8d"
+  },
+  {
+   "week": 20,
+   "screens": [
+    "Watched",
+    "CupDraw",
+    "WeekNews"
+   ],
+   "sha256": "2c88a9f51bcdf9dc6229e3f37e48f01c472a0aa2147e59383fdb60fb60499de5",
+   "expected_sha256": "2c88a9f51bcdf9dc6229e3f37e48f01c472a0aa2147e59383fdb60fb60499de5"
+  },
+  {
+   "week": 21,
+   "screens": [
+    "Watched",
+    "WeekNews"
+   ],
+   "sha256": "392ed82fc4d5626799a64dbca3431743f6bdea7579c827d07f3ac7754cc4e6d4",
+   "expected_sha256": "392ed82fc4d5626799a64dbca3431743f6bdea7579c827d07f3ac7754cc4e6d4"
+  },
+  {
+   "week": 22,
+   "screens": [
+    "Watched",
+    "CupDraw",
+    "WeekNews"
+   ],
+   "sha256": "410d488a6dfee9b884d6ce92be78ad4dc376952b95aa7d7aca405f087ec911df",
+   "expected_sha256": "410d488a6dfee9b884d6ce92be78ad4dc376952b95aa7d7aca405f087ec911df"
+  },
+  {
+   "week": 23,
+   "screens": [
+    "Watched",
+    "CupDraw",
+    "WeekNews"
+   ],
+   "sha256": "f921f3cde24f4d2cb01aedf266391798f4573518356e175b4068a0cbba6db61b",
+   "expected_sha256": "f921f3cde24f4d2cb01aedf266391798f4573518356e175b4068a0cbba6db61b"
+  },
+  {
+   "week": 24,
+   "screens": [
+    "Asked:Offer",
+    "Watched",
+    "WeekNews"
+   ],
+   "sha256": "91838096d5879666670c9dd59b3fb0219de2891b64794866d2b40550585e6ef9",
+   "expected_sha256": "91838096d5879666670c9dd59b3fb0219de2891b64794866d2b40550585e6ef9"
+  },
+  {
+   "week": 25,
+   "screens": [
+    "Asked:Contract",
+    "Asked:MonthAward",
+    "Watched",
+    "CupDraw",
+    "WeekNews"
+   ],
+   "sha256": "4744812d1fdbf531bab6a4e4d830f4f1ef26bc8476c00c8cea0586f12fe7b339",
+   "expected_sha256": "4744812d1fdbf531bab6a4e4d830f4f1ef26bc8476c00c8cea0586f12fe7b339"
+  }
+ ],
+ "steps": [],
+ "keys": 191
+}

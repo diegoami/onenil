@@ -1,0 +1,1422 @@
+{
+ "task": "T204",
+ "compared": {
+  "original": {
+   "rows": 121,
+   "equal": 121
+  },
+  "native": {
+   "rows": 0,
+   "equal": 0
+  }
+ },
+ "producer": "0d4f9b573771d067cbc9f124c75853511033343a",
+ "display": "Xvfb, XTest keys",
+ "watch": false,
+ "new_game": false,
+ "reload_at": 30,
+ "source_save_sha256": "6ef61bcf78af17a78cbbdc50b68839be169552464b4f2ee9eec5ea9b3740bc36",
+ "differing": [],
+ "weeks": [
+  {
+   "week": 1,
+   "screens": [
+    "TeamScreen",
+    "WeekNews"
+   ],
+   "sha256": "c453de8da5236edd9d4c2eca35d95e1f74f37ee2a3ee5f59415f3e38044a285b",
+   "expected_sha256": "c453de8da5236edd9d4c2eca35d95e1f74f37ee2a3ee5f59415f3e38044a285b",
+   "expected_from": "original",
+   "seconds": 1.0
+  },
+  {
+   "week": 2,
+   "screens": [
+    "TeamScreen",
+    "WeekNews"
+   ],
+   "sha256": "f087121f45374b3abdf1647351581b33be588ef0e99345b0ea423979068d4858",
+   "expected_sha256": "f087121f45374b3abdf1647351581b33be588ef0e99345b0ea423979068d4858",
+   "expected_from": "original",
+   "seconds": 1.0
+  },
+  {
+   "week": 3,
+   "screens": [
+    "TeamScreen",
+    "WeekNews"
+   ],
+   "sha256": "cff8e924e66d3157fb0f9c8caae2feb11bd204d43a49e3de33f96a2eb86618a6",
+   "expected_sha256": "cff8e924e66d3157fb0f9c8caae2feb11bd204d43a49e3de33f96a2eb86618a6",
+   "expected_from": "original",
+   "seconds": 1.0
+  },
+  {
+   "week": 4,
+   "screens": [
+    "TeamScreen",
+    "WeekNews"
+   ],
+   "sha256": "8d326ad475b8904aa153d994ee921b78f22317af1938960d3315c3f15864fbe7",
+   "expected_sha256": "8d326ad475b8904aa153d994ee921b78f22317af1938960d3315c3f15864fbe7",
+   "expected_from": "original",
+   "seconds": 1.0
+  },
+  {
+   "week": 5,
+   "screens": [
+    "TeamScreen",
+    "Asked:Contract",
+    "WeekNews"
+   ],
+   "sha256": "d17a7abbb72d6810dd4b23cb93b90419a9f47ecee5ce17e9830533c10d8bfd5d",
+   "expected_sha256": null,
+   "expected_from": null,
+   "seconds": 2.9
+  },
+  {
+   "week": 6,
+   "screens": [
+    "TeamScreen",
+    "Asked:Offer",
+    "WeekNews"
+   ],
+   "sha256": "9b14398a8990ec88d6b0d0a9b61f4f0a0afae4fb2889e672f75e9202bba2cdc6",
+   "expected_sha256": null,
+   "expected_from": null,
+   "seconds": 1.4
+  },
+  {
+   "week": 7,
+   "screens": [
+    "TeamScreen",
+    "WeekNews",
+    "refused: Blackburn R has an ineligible player in the first team : hit any key"
+   ],
+   "sha256": "aa118b459585056b0c104fc2fa00d35805d02387d405adf654a307c31687b3fd",
+   "expected_sha256": null,
+   "expected_from": null,
+   "seconds": 3.8
+  },
+  {
+   "week": 8,
+   "screens": [
+    "TeamScreen",
+    "CupDraw",
+    "WeekNews"
+   ],
+   "sha256": "4c7e4a874af1ecf038b0d95e9f4a26ad598a40256926f9cbafe12d447adc9534",
+   "expected_sha256": null,
+   "expected_from": null,
+   "seconds": 1.4
+  },
+  {
+   "week": 9,
+   "screens": [
+    "TeamScreen",
+    "Asked:MonthAward",
+    "WeekNews"
+   ],
+   "sha256": "dc3bb6bd9d053209f4ed4b50d7ed34ac532db7579d55fbbf16a2e7f0825a7d98",
+   "expected_sha256": null,
+   "expected_from": null,
+   "seconds": 1.4
+  },
+  {
+   "week": 10,
+   "screens": [
+    "TeamScreen",
+    "CupDraw",
+    "WeekNews",
+    "refused: Blackburn R has an ineligible player in the first team : hit any key"
+   ],
+   "sha256": "3d644a35c9d0d1003981149a803cd114a2fdb9a176e7243c656b0097c0238a55",
+   "expected_sha256": "3d644a35c9d0d1003981149a803cd114a2fdb9a176e7243c656b0097c0238a55",
+   "expected_from": "original",
+   "seconds": 3.4
+  },
+  {
+   "week": 11,
+   "screens": [
+    "TeamScreen",
+    "WeekNews"
+   ],
+   "sha256": "520402e3adc22936fa3762e74179a8abbe78444ae9b9559794714ef8ff0bad65",
+   "expected_sha256": "520402e3adc22936fa3762e74179a8abbe78444ae9b9559794714ef8ff0bad65",
+   "expected_from": "original",
+   "seconds": 1.0
+  },
+  {
+   "week": 12,
+   "screens": [
+    "TeamScreen",
+    "Asked:Offer",
+    "CupDraw",
+    "WeekNews",
+    "refused: Blackburn R has an ineligible player in the first team : hit any key"
+   ],
+   "sha256": "543ce08c25e03adb5b6cfcc85015669707ccc779ef73f646412eac8aada4b508",
+   "expected_sha256": "543ce08c25e03adb5b6cfcc85015669707ccc779ef73f646412eac8aada4b508",
+   "expected_from": "original",
+   "seconds": 3.8
+  },
+  {
+   "week": 13,
+   "screens": [
+    "TeamScreen",
+    "refused: Blackburn R has an ineligible player in the first team : hit any key"
+   ],
+   "sha256": "b4ad7958c3c2c9eeb0f18e53eb758d4d020a510bda7a5875bd1d51db4f50f0ca",
+   "expected_sha256": "b4ad7958c3c2c9eeb0f18e53eb758d4d020a510bda7a5875bd1d51db4f50f0ca",
+   "expected_from": "original",
+   "seconds": 4.9
+  },
+  {
+   "week": 14,
+   "screens": [
+    "TeamScreen",
+    "CupDraw",
+    "WeekNews"
+   ],
+   "sha256": "2e46acf572515b5bf48db68e06c2b18204222cc3430863d160e2d381d65142c7",
+   "expected_sha256": "2e46acf572515b5bf48db68e06c2b18204222cc3430863d160e2d381d65142c7",
+   "expected_from": "original",
+   "seconds": 1.4
+  },
+  {
+   "week": 15,
+   "screens": [
+    "TeamScreen",
+    "Asked:TenWeeks",
+    "WeekNews",
+    "refused: Blackburn R has an ineligible player in the first team : hit any key"
+   ],
+   "sha256": "ca61e9bf9a59c7e00f5f7a24a5df73979bf62d9f1bd599e978749d56bb28ca9f",
+   "expected_sha256": "ca61e9bf9a59c7e00f5f7a24a5df73979bf62d9f1bd599e978749d56bb28ca9f",
+   "expected_from": "original",
+   "seconds": 3.0
+  },
+  {
+   "week": 16,
+   "screens": [
+    "TeamScreen",
+    "WeekNews",
+    "refused: Blackburn R has an ineligible player in the first team : hit any key"
+   ],
+   "sha256": "63027d64f06922ba163bbc43f3fc15e69df0059d5fe3b9884002c59fb628a9c8",
+   "expected_sha256": "63027d64f06922ba163bbc43f3fc15e69df0059d5fe3b9884002c59fb628a9c8",
+   "expected_from": "original",
+   "seconds": 5.3
+  },
+  {
+   "week": 17,
+   "screens": [
+    "TeamScreen",
+    "Asked:TenWeeks",
+    "WeekNews",
+    "refused: Blackburn R has an ineligible player in the first team : hit any key"
+   ],
+   "sha256": "4f3c43a84d6a21f1761f5da61c58138ead3e2ce8a41cc3cfa9eee83f4e829f33",
+   "expected_sha256": "4f3c43a84d6a21f1761f5da61c58138ead3e2ce8a41cc3cfa9eee83f4e829f33",
+   "expected_from": "original",
+   "seconds": 3.0
+  },
+  {
+   "week": 18,
+   "screens": [
+    "TeamScreen",
+    "Asked:Offer",
+    "Asked:MonthAward",
+    "CupDraw",
+    "WeekNews",
+    "refused: Blackburn R has an ineligible player in the first team : hit any key"
+   ],
+   "sha256": "cc89ad45bc0279064bf3f8a351297c7a5a162ec9ac3b5b01a16c2392dd76ce98",
+   "expected_sha256": "cc89ad45bc0279064bf3f8a351297c7a5a162ec9ac3b5b01a16c2392dd76ce98",
+   "expected_from": "original",
+   "seconds": 3.4
+  },
+  {
+   "week": 19,
+   "screens": [
+    "TeamScreen",
+    "WeekNews",
+    "refused: Blackburn R has an ineligible player in the first team : hit any key"
+   ],
+   "sha256": "ce7474608a6fd3c707b8a28afa63fc8938af4cf2398bf970807054a0e49f627b",
+   "expected_sha256": "ce7474608a6fd3c707b8a28afa63fc8938af4cf2398bf970807054a0e49f627b",
+   "expected_from": "original",
+   "seconds": 2.5
+  },
+  {
+   "week": 20,
+   "screens": [
+    "CupDraw",
+    "WeekNews"
+   ],
+   "sha256": "fdacbdae7b646348879e884f97670f79011cee0fe37f48ad48893707acdbed45",
+   "expected_sha256": "fdacbdae7b646348879e884f97670f79011cee0fe37f48ad48893707acdbed45",
+   "expected_from": "original",
+   "seconds": 1.8
+  },
+  {
+   "week": 21,
+   "screens": [
+    "TeamScreen",
+    "WeekNews"
+   ],
+   "sha256": "575bfd6ddf1aa49cc21b45ab0e048558806f424829a424c6f50882d680bb0fc5",
+   "expected_sha256": "575bfd6ddf1aa49cc21b45ab0e048558806f424829a424c6f50882d680bb0fc5",
+   "expected_from": "original",
+   "seconds": 1.0
+  },
+  {
+   "week": 22,
+   "screens": [
+    "CupDraw",
+    "WeekNews"
+   ],
+   "sha256": "ab49b0fb4e5f9ccf5efcf82c6825bf8d9eaaf2d78b9e9721a3c7e03972c788fc",
+   "expected_sha256": "ab49b0fb4e5f9ccf5efcf82c6825bf8d9eaaf2d78b9e9721a3c7e03972c788fc",
+   "expected_from": "original",
+   "seconds": 1.8
+  },
+  {
+   "week": 23,
+   "screens": [
+    "TeamScreen",
+    "CupDraw",
+    "WeekNews",
+    "refused: Blackburn R has an ineligible player in the first team : hit any key"
+   ],
+   "sha256": "a9adb2a6e9021785ac7173f354524dacb6e63e55127903dd4d584410cdf211a8",
+   "expected_sha256": "a9adb2a6e9021785ac7173f354524dacb6e63e55127903dd4d584410cdf211a8",
+   "expected_from": "original",
+   "seconds": 2.9
+  },
+  {
+   "week": 24,
+   "screens": [
+    "TeamScreen",
+    "WeekNews"
+   ],
+   "sha256": "3b76ecec19a339f3686bf85dc833bfb0cfa2783e8312ad8b9d0039ea81109fd0",
+   "expected_sha256": "3b76ecec19a339f3686bf85dc833bfb0cfa2783e8312ad8b9d0039ea81109fd0",
+   "expected_from": "original",
+   "seconds": 1.0
+  },
+  {
+   "week": 25,
+   "screens": [
+    "TeamScreen",
+    "Asked:Contract",
+    "Asked:MonthAward",
+    "CupDraw",
+    "refused: Blackburn R has an ineligible player in the first team : hit any key"
+   ],
+   "sha256": "3799fa4141d2ad3eb6fdd8f441f518053c9252146a0a2d6d3c17621f63a81cac",
+   "expected_sha256": "3799fa4141d2ad3eb6fdd8f441f518053c9252146a0a2d6d3c17621f63a81cac",
+   "expected_from": "original",
+   "seconds": 4.5
+  },
+  {
+   "week": 26,
+   "screens": [
+    "TeamScreen",
+    "Asked:Offer",
+    "WeekNews",
+    "refused: Blackburn R has an ineligible player in the first team : hit any key"
+   ],
+   "sha256": "c199453dfa670e0f95b7318239a1a1f52a69c35e887c84f454fd4907c9f63e23",
+   "expected_sha256": "c199453dfa670e0f95b7318239a1a1f52a69c35e887c84f454fd4907c9f63e23",
+   "expected_from": "original",
+   "seconds": 5.6
+  },
+  {
+   "week": 27,
+   "screens": [
+    "Asked:Contract",
+    "CupDraw",
+    "WeekNews"
+   ],
+   "sha256": "7b699c03d36ebb389b15baa5b9ce8952b2ec03914bb7a49d25c6cdbbbfe9f08b",
+   "expected_sha256": "7b699c03d36ebb389b15baa5b9ce8952b2ec03914bb7a49d25c6cdbbbfe9f08b",
+   "expected_from": "original",
+   "seconds": 3.9
+  },
+  {
+   "week": 28,
+   "screens": [
+    "TeamScreen",
+    "WeekNews"
+   ],
+   "sha256": "c15ad9f0ddde31d6333191eca0befc5aa4e3605fc43b602254c6c4364a1dd670",
+   "expected_sha256": "c15ad9f0ddde31d6333191eca0befc5aa4e3605fc43b602254c6c4364a1dd670",
+   "expected_from": "original",
+   "seconds": 1.0
+  },
+  {
+   "week": 29,
+   "screens": [
+    "TeamScreen",
+    "CupDraw",
+    "WeekNews"
+   ],
+   "sha256": "0db0a71baad8714edd8f5ef9675c835b6dae760da54d43defa80b3a164aac330",
+   "expected_sha256": "0db0a71baad8714edd8f5ef9675c835b6dae760da54d43defa80b3a164aac330",
+   "expected_from": "original",
+   "seconds": 1.4
+  },
+  {
+   "week": 30,
+   "screens": [
+    "TeamScreen",
+    "refused: Blackburn R has an ineligible player in the first team : hit any key"
+   ],
+   "sha256": "a32cbb37863742963fec1ff45174663f499c650e5864dfa6ed42d04f058b6df8",
+   "expected_sha256": "a32cbb37863742963fec1ff45174663f499c650e5864dfa6ed42d04f058b6df8",
+   "expected_from": "original",
+   "seconds": 2.3
+  },
+  {
+   "week": 31,
+   "screens": [
+    "Asked:MonthAward",
+    "CupDraw",
+    "WeekNews"
+   ],
+   "sha256": "bc3bcd9761998e79a8d0a028a48dc1097cccdbfed320f81d8a220f0175e08ebf",
+   "expected_sha256": "bc3bcd9761998e79a8d0a028a48dc1097cccdbfed320f81d8a220f0175e08ebf",
+   "expected_from": "original",
+   "seconds": 1.4
+  },
+  {
+   "week": 32,
+   "screens": [
+    "TeamScreen",
+    "Asked:Offer",
+    "WeekNews"
+   ],
+   "sha256": "e4317b77cfe63a7c3d82e92023a59ec62062c43fcbeff403ad8a9d5e4eadcdd5",
+   "expected_sha256": "e4317b77cfe63a7c3d82e92023a59ec62062c43fcbeff403ad8a9d5e4eadcdd5",
+   "expected_from": "original",
+   "seconds": 1.4
+  },
+  {
+   "week": 33,
+   "screens": [
+    "CupDraw",
+    "WeekNews"
+   ],
+   "sha256": "2e580ed32cd7af45fcd0bd1f51a080eb1829f25d865bc25ba409ad4f2edce2dc",
+   "expected_sha256": "2e580ed32cd7af45fcd0bd1f51a080eb1829f25d865bc25ba409ad4f2edce2dc",
+   "expected_from": "original",
+   "seconds": 2.1
+  },
+  {
+   "week": 34,
+   "screens": [
+    "TeamScreen",
+    "refused: Blackburn R has an ineligible player in the first team : hit any key"
+   ],
+   "sha256": "cdf1616167050bae9a5b7e7badc47e86801231557fade1c8376cffdfcbad2136",
+   "expected_sha256": "cdf1616167050bae9a5b7e7badc47e86801231557fade1c8376cffdfcbad2136",
+   "expected_from": "original",
+   "seconds": 4.2
+  },
+  {
+   "week": 35,
+   "screens": [
+    "TeamScreen",
+    "Asked:TenWeeks",
+    "CupDraw"
+   ],
+   "sha256": "772467dba252a3d33923b118096fa2247b7390a6c3ccd477a9261655944148eb",
+   "expected_sha256": "772467dba252a3d33923b118096fa2247b7390a6c3ccd477a9261655944148eb",
+   "expected_from": "original",
+   "seconds": 1.4
+  },
+  {
+   "week": 36,
+   "screens": [
+    "TeamScreen",
+    "Asked:Offer"
+   ],
+   "sha256": "c69d5448112d2b353abef42e003702565286e85e2ded5058aed8c8ec7a5c4963",
+   "expected_sha256": "c69d5448112d2b353abef42e003702565286e85e2ded5058aed8c8ec7a5c4963",
+   "expected_from": "original",
+   "seconds": 1.0
+  },
+  {
+   "week": 37,
+   "screens": [
+    "Asked:MonthAward",
+    "CupDraw",
+    "WeekNews"
+   ],
+   "sha256": "c91531a7c7061a6c37fc53bf83a662452f8b6f0fcc1618027a0d082068e3e5f9",
+   "expected_sha256": "c91531a7c7061a6c37fc53bf83a662452f8b6f0fcc1618027a0d082068e3e5f9",
+   "expected_from": "original",
+   "seconds": 1.5
+  },
+  {
+   "week": 38,
+   "screens": [
+    "TeamScreen"
+   ],
+   "sha256": "13c2d4c9ef7b82b97ffea11f852ab26b8dc08c91a2882b0cdcd23d0e14673a64",
+   "expected_sha256": "13c2d4c9ef7b82b97ffea11f852ab26b8dc08c91a2882b0cdcd23d0e14673a64",
+   "expected_from": "original",
+   "seconds": 0.7
+  },
+  {
+   "week": 39,
+   "screens": [
+    "CupDraw",
+    "WeekNews"
+   ],
+   "sha256": "45ccee3bedec26e64f8c4fbbe81f0da67e706d045681b0c7b25ba8abc6e2b768",
+   "expected_sha256": "45ccee3bedec26e64f8c4fbbe81f0da67e706d045681b0c7b25ba8abc6e2b768",
+   "expected_from": "original",
+   "seconds": 2.1
+  },
+  {
+   "week": 40,
+   "screens": [
+    "TeamScreen",
+    "WeekNews"
+   ],
+   "sha256": "31285558000d9d80e5eef25a04890346c1991805f43eace784f4b9e4a7d7ce6b",
+   "expected_sha256": "31285558000d9d80e5eef25a04890346c1991805f43eace784f4b9e4a7d7ce6b",
+   "expected_from": "original",
+   "seconds": 1.0
+  },
+  {
+   "week": 41,
+   "screens": [
+    "TeamScreen",
+    "CupDraw",
+    "WeekNews",
+    "refused: Blackburn R has an ineligible player in the first team : hit any key"
+   ],
+   "sha256": "9ce709aefff44c7630331f4e3ad0431a84e9ab781f801a39170c0450793aaf8f",
+   "expected_sha256": "9ce709aefff44c7630331f4e3ad0431a84e9ab781f801a39170c0450793aaf8f",
+   "expected_from": "original",
+   "seconds": 6.3
+  },
+  {
+   "week": 42,
+   "screens": [
+    "TeamScreen",
+    "WeekNews",
+    "refused: Blackburn R has an ineligible player in the first team : hit any key"
+   ],
+   "sha256": "5657dc809afc1f4d5ec3d1a0e3f7df88949fbe3229c29a46a33e104f4b6d7a0e",
+   "expected_sha256": "5657dc809afc1f4d5ec3d1a0e3f7df88949fbe3229c29a46a33e104f4b6d7a0e",
+   "expected_from": "original",
+   "seconds": 5.3
+  },
+  {
+   "week": 43,
+   "screens": [
+    "Asked:MonthAward",
+    "CupDraw"
+   ],
+   "sha256": "cfcd615db2db8fc915bbc6e2040b003c56e8ece39764ae60c53de9219b5bdd97",
+   "expected_sha256": "cfcd615db2db8fc915bbc6e2040b003c56e8ece39764ae60c53de9219b5bdd97",
+   "expected_from": "original",
+   "seconds": 2.1
+  },
+  {
+   "week": 44,
+   "screens": [
+    "TeamScreen",
+    "WeekNews",
+    "refused: Blackburn R has an ineligible player in the first team : hit any key"
+   ],
+   "sha256": "66dba30bd16784c3e8f6044552a2ad2c65ad34919d10594efaab11dca789ce89",
+   "expected_sha256": "66dba30bd16784c3e8f6044552a2ad2c65ad34919d10594efaab11dca789ce89",
+   "expected_from": "original",
+   "seconds": 3.8
+  },
+  {
+   "week": 45,
+   "screens": [
+    "TeamScreen",
+    "Asked:Contract",
+    "WeekNews",
+    "refused: Blackburn R has an ineligible player in the first team : hit any key"
+   ],
+   "sha256": "f74b00f34e9b586816a41441858b3f0c21a6d81ad4301e6d0391acf8843dbf18",
+   "expected_sha256": "f74b00f34e9b586816a41441858b3f0c21a6d81ad4301e6d0391acf8843dbf18",
+   "expected_from": "original",
+   "seconds": 7.2
+  },
+  {
+   "week": 46,
+   "screens": [
+    "TeamScreen",
+    "CupDraw",
+    "WeekNews"
+   ],
+   "sha256": "18d34a7e8947dbc0d4c9688be7882ec0e202d074c152f2d29e882a501c28c8f6",
+   "expected_sha256": "18d34a7e8947dbc0d4c9688be7882ec0e202d074c152f2d29e882a501c28c8f6",
+   "expected_from": "original",
+   "seconds": 1.4
+  },
+  {
+   "week": 47,
+   "screens": [
+    "TeamScreen",
+    "WeekNews",
+    "refused: Blackburn R has an ineligible player in the first team : hit any key"
+   ],
+   "sha256": "e059d3948b56dc1abbb0e4f49cc0abd3f8ebf163ddb174ca3431dee10b11ddff",
+   "expected_sha256": "e059d3948b56dc1abbb0e4f49cc0abd3f8ebf163ddb174ca3431dee10b11ddff",
+   "expected_from": "original",
+   "seconds": 3.8
+  },
+  {
+   "week": 48,
+   "screens": [
+    "Asked:MonthAward",
+    "CupDraw",
+    "WeekNews"
+   ],
+   "sha256": "d5607259e668c9239174b2b5b70e49d92f55e3ae6dce25aeaf25d517b034bbe7",
+   "expected_sha256": "d5607259e668c9239174b2b5b70e49d92f55e3ae6dce25aeaf25d517b034bbe7",
+   "expected_from": "original",
+   "seconds": 2.5
+  },
+  {
+   "week": 49,
+   "screens": [
+    "TeamScreen",
+    "WeekNews",
+    "refused: Blackburn R has an ineligible player in the first team : hit any key"
+   ],
+   "sha256": "c94a019a2d51893ee7712730e264d36f9b515c4b2b7ded6022d01e44c8c33c4a",
+   "expected_sha256": "c94a019a2d51893ee7712730e264d36f9b515c4b2b7ded6022d01e44c8c33c4a",
+   "expected_from": "original",
+   "seconds": 3.6
+  },
+  {
+   "week": 50,
+   "screens": [
+    "TeamScreen",
+    "WeekNews",
+    "refused: Blackburn R has an ineligible player in the first team : hit any key"
+   ],
+   "sha256": "d95bda8387a0bda5a409b16dc1b0b6d9fbda7b97a8f9c6af000bca7289b8201a",
+   "expected_sha256": "d95bda8387a0bda5a409b16dc1b0b6d9fbda7b97a8f9c6af000bca7289b8201a",
+   "expected_from": "original",
+   "seconds": 2.5
+  },
+  {
+   "week": 51,
+   "screens": [
+    "TeamScreen",
+    "CupDraw",
+    "WeekNews",
+    "refused: Blackburn R has an ineligible player in the first team : hit any key"
+   ],
+   "sha256": "833d2f19f735ac8d91140457b54eba1d1421451974456ad0a8720f749983fbe1",
+   "expected_sha256": "833d2f19f735ac8d91140457b54eba1d1421451974456ad0a8720f749983fbe1",
+   "expected_from": "original",
+   "seconds": 2.9
+  },
+  {
+   "week": 52,
+   "screens": [
+    "TeamScreen",
+    "refused: Blackburn R has an ineligible player in the first team : hit any key"
+   ],
+   "sha256": "1604d941e74b9535d7b124132bdbe0c68a33c2ab3f87434fc954ea443828e942",
+   "expected_sha256": "1604d941e74b9535d7b124132bdbe0c68a33c2ab3f87434fc954ea443828e942",
+   "expected_from": "original",
+   "seconds": 2.3
+  },
+  {
+   "week": 53,
+   "screens": [
+    "Asked:TenWeeks",
+    "Asked:MonthAward",
+    "CupDraw",
+    "WeekNews"
+   ],
+   "sha256": "6eada1c9d52e2b299c06447a12d55113ebe404e8a2425b676977150103c0fe1c",
+   "expected_sha256": "6eada1c9d52e2b299c06447a12d55113ebe404e8a2425b676977150103c0fe1c",
+   "expected_from": "original",
+   "seconds": 2.5
+  },
+  {
+   "week": 54,
+   "screens": [
+    "TeamScreen",
+    "Asked:Offer",
+    "WeekNews",
+    "refused: Blackburn R has an ineligible player in the first team : hit any key"
+   ],
+   "sha256": "e82c56b547356bd7624c03a65caa12609ea3e305fd9d9f7e933c8c71431e3d6d",
+   "expected_sha256": "e82c56b547356bd7624c03a65caa12609ea3e305fd9d9f7e933c8c71431e3d6d",
+   "expected_from": "original",
+   "seconds": 2.9
+  },
+  {
+   "week": 55,
+   "screens": [
+    "TeamScreen",
+    "WeekNews",
+    "refused: Blackburn R has an ineligible player in the first team : hit any key"
+   ],
+   "sha256": "80d7fea056e032e269c1e46c2436becc0836e8a5eebf42d67060ef235a3f4664",
+   "expected_sha256": "80d7fea056e032e269c1e46c2436becc0836e8a5eebf42d67060ef235a3f4664",
+   "expected_from": "original",
+   "seconds": 5.3
+  },
+  {
+   "week": 56,
+   "screens": [
+    "TeamScreen",
+    "refused: Blackburn R has an ineligible player in the first team : hit any key"
+   ],
+   "sha256": "5499da5b49d48c982ad71caa08f7110671fcb7ef29140165cd22507802edeae6",
+   "expected_sha256": "5499da5b49d48c982ad71caa08f7110671fcb7ef29140165cd22507802edeae6",
+   "expected_from": "original",
+   "seconds": 2.3
+  },
+  {
+   "week": 57,
+   "screens": [
+    "Asked:MonthAward",
+    "CupDraw"
+   ],
+   "sha256": "fede5bad7cbd989178c2a2a1025aed451935814866d2aede0cc469f6e8812455",
+   "expected_sha256": "fede5bad7cbd989178c2a2a1025aed451935814866d2aede0cc469f6e8812455",
+   "expected_from": "original",
+   "seconds": 1.0
+  },
+  {
+   "week": 58,
+   "screens": [
+    "Season",
+    "Asked:Offer",
+    "Asked:Dismissed"
+   ],
+   "sha256": "8a08d8fba48fdd5dddfcf76e740c699e144111e461711390b20a6eef705fef3d",
+   "expected_sha256": "8a08d8fba48fdd5dddfcf76e740c699e144111e461711390b20a6eef705fef3d",
+   "expected_from": "original",
+   "seconds": 1.4
+  },
+  {
+   "week": 59,
+   "screens": [
+    "WeekNews"
+   ],
+   "sha256": "4ccdda3915030a3f11173c3fad41b81882e87eae8408f0cf74452402c721d19d",
+   "expected_sha256": "4ccdda3915030a3f11173c3fad41b81882e87eae8408f0cf74452402c721d19d",
+   "expected_from": "original",
+   "seconds": 0.7
+  },
+  {
+   "week": 60,
+   "screens": [
+    "Asked:Job",
+    "WeekNews"
+   ],
+   "sha256": "2c58a5cbba3c3b27bca89d399d443cd844276a9bec286844ac97a5b6c0590f6d",
+   "expected_sha256": "2c58a5cbba3c3b27bca89d399d443cd844276a9bec286844ac97a5b6c0590f6d",
+   "expected_from": "original",
+   "seconds": 1.0
+  },
+  {
+   "week": 61,
+   "screens": [
+    "WeekNews"
+   ],
+   "sha256": "176914cb26a4fe11793cffe03bd8b3f78aaa31a0f83f176500fb8145ccfba0f2",
+   "expected_sha256": "176914cb26a4fe11793cffe03bd8b3f78aaa31a0f83f176500fb8145ccfba0f2",
+   "expected_from": "original",
+   "seconds": 0.7
+  },
+  {
+   "week": 62,
+   "screens": [],
+   "sha256": "e67d1d27584cb3c06c928829927d566f76f9024957677500de9242c6878301b1",
+   "expected_sha256": "e67d1d27584cb3c06c928829927d566f76f9024957677500de9242c6878301b1",
+   "expected_from": "original",
+   "seconds": 0.3
+  },
+  {
+   "week": 63,
+   "screens": [
+    "WeekNews"
+   ],
+   "sha256": "64eecc756612fe882a6aee7a57a24bf6751dd92c4122f86d75583afe1385ac94",
+   "expected_sha256": "64eecc756612fe882a6aee7a57a24bf6751dd92c4122f86d75583afe1385ac94",
+   "expected_from": "original",
+   "seconds": 0.7
+  },
+  {
+   "week": 64,
+   "screens": [
+    "WeekNews"
+   ],
+   "sha256": "1b151cc0d31811d147b9d20e6ce12298d811c73491d8be06c0ac4e40f9432466",
+   "expected_sha256": "1b151cc0d31811d147b9d20e6ce12298d811c73491d8be06c0ac4e40f9432466",
+   "expected_from": "original",
+   "seconds": 0.7
+  },
+  {
+   "week": 65,
+   "screens": [
+    "WeekNews"
+   ],
+   "sha256": "47b88935813fc8cc0e21b37a9338c1ab8effc7145531acf7231de9f69624aff0",
+   "expected_sha256": "47b88935813fc8cc0e21b37a9338c1ab8effc7145531acf7231de9f69624aff0",
+   "expected_from": "original",
+   "seconds": 0.7
+  },
+  {
+   "week": 66,
+   "screens": [
+    "CupDraw"
+   ],
+   "sha256": "b4a7d10210f7f9a015c919bd457f25645f1ee15ba97479a6dd425ecc84fbba4c",
+   "expected_sha256": "b4a7d10210f7f9a015c919bd457f25645f1ee15ba97479a6dd425ecc84fbba4c",
+   "expected_from": "original",
+   "seconds": 0.7
+  },
+  {
+   "week": 67,
+   "screens": [
+    "Asked:MonthAward",
+    "WeekNews"
+   ],
+   "sha256": "56eecac7d8ac3c4bac9a59f1d24b66b748e9ac3c94043062db0e2749340c57ca",
+   "expected_sha256": "56eecac7d8ac3c4bac9a59f1d24b66b748e9ac3c94043062db0e2749340c57ca",
+   "expected_from": "original",
+   "seconds": 1.0
+  },
+  {
+   "week": 68,
+   "screens": [
+    "CupDraw"
+   ],
+   "sha256": "ba284a8b4f71058e75236fa11ba1f8d4c7119110c6a3258a912a2c55bcaa69da",
+   "expected_sha256": "ba284a8b4f71058e75236fa11ba1f8d4c7119110c6a3258a912a2c55bcaa69da",
+   "expected_from": "original",
+   "seconds": 1.4
+  },
+  {
+   "week": 69,
+   "screens": [
+    "WeekNews"
+   ],
+   "sha256": "ee29dd83aa876fcd667d1f13c072cfcf92ee54271aad9551e8dd1e5d3fd70348",
+   "expected_sha256": "ee29dd83aa876fcd667d1f13c072cfcf92ee54271aad9551e8dd1e5d3fd70348",
+   "expected_from": "original",
+   "seconds": 0.7
+  },
+  {
+   "week": 70,
+   "screens": [
+    "CupDraw"
+   ],
+   "sha256": "00fcc89bce9eb105578b6da4392457d3fe1b70e0c914be9946a9f6b721d43a6a",
+   "expected_sha256": "00fcc89bce9eb105578b6da4392457d3fe1b70e0c914be9946a9f6b721d43a6a",
+   "expected_from": "original",
+   "seconds": 1.4
+  },
+  {
+   "week": 71,
+   "screens": [
+    "WeekNews"
+   ],
+   "sha256": "e3f4411d90a315dc4ecb32790a7098c3dbd9d4d47d7659bd921e5cb18e1eacd2",
+   "expected_sha256": "e3f4411d90a315dc4ecb32790a7098c3dbd9d4d47d7659bd921e5cb18e1eacd2",
+   "expected_from": "original",
+   "seconds": 0.7
+  },
+  {
+   "week": 72,
+   "screens": [
+    "CupDraw",
+    "WeekNews"
+   ],
+   "sha256": "a530e59049f13c2399d1762f05592e1e7b85b28d929da9667ab6854c24c922b2",
+   "expected_sha256": "a530e59049f13c2399d1762f05592e1e7b85b28d929da9667ab6854c24c922b2",
+   "expected_from": "original",
+   "seconds": 1.0
+  },
+  {
+   "week": 73,
+   "screens": [],
+   "sha256": "d10b68e34fb8aa91de4efa96bd100f57891462343fbbe1c344f9b196c3012ff6",
+   "expected_sha256": "d10b68e34fb8aa91de4efa96bd100f57891462343fbbe1c344f9b196c3012ff6",
+   "expected_from": "original",
+   "seconds": 0.3
+  },
+  {
+   "week": 74,
+   "screens": [],
+   "sha256": "6c73cf65cf9ca9d40e3476accfd5ddceb774c14db2ae24f7fef714517c118419",
+   "expected_sha256": "6c73cf65cf9ca9d40e3476accfd5ddceb774c14db2ae24f7fef714517c118419",
+   "expected_from": "original",
+   "seconds": 0.3
+  },
+  {
+   "week": 75,
+   "screens": [
+    "WeekNews"
+   ],
+   "sha256": "309d8b00ed7e6f994d71889bd301521d6c40848533d52b63a2aa22f9c81db644",
+   "expected_sha256": "309d8b00ed7e6f994d71889bd301521d6c40848533d52b63a2aa22f9c81db644",
+   "expected_from": "original",
+   "seconds": 0.7
+  },
+  {
+   "week": 76,
+   "screens": [
+    "Asked:MonthAward",
+    "CupDraw",
+    "WeekNews"
+   ],
+   "sha256": "fe508edf7e995674b8bca365ef59b83ecae1598683b716727993529539b34cc1",
+   "expected_sha256": "fe508edf7e995674b8bca365ef59b83ecae1598683b716727993529539b34cc1",
+   "expected_from": "original",
+   "seconds": 1.4
+  },
+  {
+   "week": 77,
+   "screens": [],
+   "sha256": "b44ee91146f554a0427f9a85a1449a334e7c86519e16453d0f8faf19f9891d83",
+   "expected_sha256": "b44ee91146f554a0427f9a85a1449a334e7c86519e16453d0f8faf19f9891d83",
+   "expected_from": "original",
+   "seconds": 0.3
+  },
+  {
+   "week": 78,
+   "screens": [
+    "CupDraw",
+    "WeekNews"
+   ],
+   "sha256": "0977b7219fb093ebd9f785e0dd26ea22593b3644c3a22239188dc5d57e3931a7",
+   "expected_sha256": "0977b7219fb093ebd9f785e0dd26ea22593b3644c3a22239188dc5d57e3931a7",
+   "expected_from": "original",
+   "seconds": 1.8
+  },
+  {
+   "week": 79,
+   "screens": [
+    "WeekNews"
+   ],
+   "sha256": "293cd232646a759d0bd12eb978d92feb5fb86dfd9d7ea33eac6a21451e0baa68",
+   "expected_sha256": "293cd232646a759d0bd12eb978d92feb5fb86dfd9d7ea33eac6a21451e0baa68",
+   "expected_from": "original",
+   "seconds": 0.7
+  },
+  {
+   "week": 80,
+   "screens": [
+    "CupDraw",
+    "WeekNews"
+   ],
+   "sha256": "ab382b01f72110dfe5b9384fba7266ed215ab6670328568ebcb3190bf1f677aa",
+   "expected_sha256": "ab382b01f72110dfe5b9384fba7266ed215ab6670328568ebcb3190bf1f677aa",
+   "expected_from": "original",
+   "seconds": 1.8
+  },
+  {
+   "week": 81,
+   "screens": [
+    "Asked:Job",
+    "CupDraw",
+    "WeekNews"
+   ],
+   "sha256": "2a158f95b3c87c1cf2b7e12e5c37064757578e7a9f180cabbe1128a629892de2",
+   "expected_sha256": "2a158f95b3c87c1cf2b7e12e5c37064757578e7a9f180cabbe1128a629892de2",
+   "expected_from": "original",
+   "seconds": 1.4
+  },
+  {
+   "week": 82,
+   "screens": [
+    "WeekNews"
+   ],
+   "sha256": "a031f7a84c56610630b19d2db61e0cd8fe943db360264949943581c1d36af6a8",
+   "expected_sha256": "a031f7a84c56610630b19d2db61e0cd8fe943db360264949943581c1d36af6a8",
+   "expected_from": "original",
+   "seconds": 0.7
+  },
+  {
+   "week": 83,
+   "screens": [
+    "Asked:MonthAward",
+    "CupDraw"
+   ],
+   "sha256": "c72492573acd364a603024e525955893ea0790eed858bca4e03d05b9e75d6057",
+   "expected_sha256": "c72492573acd364a603024e525955893ea0790eed858bca4e03d05b9e75d6057",
+   "expected_from": "original",
+   "seconds": 1.0
+  },
+  {
+   "week": 84,
+   "screens": [],
+   "sha256": "0e6ed14567649038410bafb2d3d3164949b9f3926f0b6bc81360178aff414b49",
+   "expected_sha256": "0e6ed14567649038410bafb2d3d3164949b9f3926f0b6bc81360178aff414b49",
+   "expected_from": "original",
+   "seconds": 0.3
+  },
+  {
+   "week": 85,
+   "screens": [
+    "CupDraw"
+   ],
+   "sha256": "95a23bf6507ac92cc32cb9c0da52a4f769d5999fa58c6e142b66881745e9cf5e",
+   "expected_sha256": "95a23bf6507ac92cc32cb9c0da52a4f769d5999fa58c6e142b66881745e9cf5e",
+   "expected_from": "original",
+   "seconds": 1.8
+  },
+  {
+   "week": 86,
+   "screens": [
+    "WeekNews"
+   ],
+   "sha256": "210946d77c085f7d99d52d230d5ac17c4454c9d0c6558e9fc88b9c5a85992a9c",
+   "expected_sha256": "210946d77c085f7d99d52d230d5ac17c4454c9d0c6558e9fc88b9c5a85992a9c",
+   "expected_from": "original",
+   "seconds": 0.7
+  },
+  {
+   "week": 87,
+   "screens": [
+    "Asked:Job",
+    "CupDraw"
+   ],
+   "sha256": "b2df5cbe5b1b6ef673410f89788576ac405aee250eda9f1952bf94dcfd1af366",
+   "expected_sha256": "b2df5cbe5b1b6ef673410f89788576ac405aee250eda9f1952bf94dcfd1af366",
+   "expected_from": "original",
+   "seconds": 1.0
+  },
+  {
+   "week": 88,
+   "screens": [
+    "WeekNews"
+   ],
+   "sha256": "7d46d61151568278b6aa8151f66e1abfc3eea6ddc1bfa30b9a233237ffbebf82",
+   "expected_sha256": "7d46d61151568278b6aa8151f66e1abfc3eea6ddc1bfa30b9a233237ffbebf82",
+   "expected_from": "original",
+   "seconds": 0.7
+  },
+  {
+   "week": 89,
+   "screens": [
+    "Asked:MonthAward",
+    "CupDraw",
+    "WeekNews"
+   ],
+   "sha256": "d4705ee0a9f4349029952a21392306dc128253cbba175a852748de5aab396847",
+   "expected_sha256": "d4705ee0a9f4349029952a21392306dc128253cbba175a852748de5aab396847",
+   "expected_from": "original",
+   "seconds": 1.4
+  },
+  {
+   "week": 90,
+   "screens": [
+    "WeekNews"
+   ],
+   "sha256": "37e39b77991c1fc20996cf5b85894bfeb1133f7cbd73d2f237c5ca35c9598a57",
+   "expected_sha256": "37e39b77991c1fc20996cf5b85894bfeb1133f7cbd73d2f237c5ca35c9598a57",
+   "expected_from": "original",
+   "seconds": 0.7
+  },
+  {
+   "week": 91,
+   "screens": [
+    "CupDraw",
+    "WeekNews"
+   ],
+   "sha256": "212a7729c0f51b4b788b7960c5abb0391520f937f84bd8c9b07d3e4ef8b4fffa",
+   "expected_sha256": "212a7729c0f51b4b788b7960c5abb0391520f937f84bd8c9b07d3e4ef8b4fffa",
+   "expected_from": "original",
+   "seconds": 2.1
+  },
+  {
+   "week": 92,
+   "screens": [
+    "WeekNews"
+   ],
+   "sha256": "d90352d1ae5bfe38fe2775bb4a57343a543894fc89498e807d5aa68f353ba5d9",
+   "expected_sha256": "d90352d1ae5bfe38fe2775bb4a57343a543894fc89498e807d5aa68f353ba5d9",
+   "expected_from": "original",
+   "seconds": 0.7
+  },
+  {
+   "week": 93,
+   "screens": [
+    "CupDraw",
+    "WeekNews"
+   ],
+   "sha256": "85460929201ccebfb9fa04d8672e95bbca04e41f5447346bbc9400075714f2df",
+   "expected_sha256": "85460929201ccebfb9fa04d8672e95bbca04e41f5447346bbc9400075714f2df",
+   "expected_from": "original",
+   "seconds": 1.0
+  },
+  {
+   "week": 94,
+   "screens": [
+    "Asked:Job",
+    "WeekNews"
+   ],
+   "sha256": "a593436c41f724f6eeb8635a51344721ce7843cd51848846c7d8dfd18eae11d7",
+   "expected_sha256": "a593436c41f724f6eeb8635a51344721ce7843cd51848846c7d8dfd18eae11d7",
+   "expected_from": "original",
+   "seconds": 1.0
+  },
+  {
+   "week": 95,
+   "screens": [
+    "Asked:MonthAward",
+    "CupDraw",
+    "WeekNews"
+   ],
+   "sha256": "ff16588461b5d4076dd5eade3aa32fb845c59c9d4172f6552f693bfeaa7e6b33",
+   "expected_sha256": "ff16588461b5d4076dd5eade3aa32fb845c59c9d4172f6552f693bfeaa7e6b33",
+   "expected_from": "original",
+   "seconds": 1.4
+  },
+  {
+   "week": 96,
+   "screens": [
+    "WeekNews"
+   ],
+   "sha256": "df08def1f785ed240a8b7b27394bffd37d6428d780532d5f55dba5267acaef67",
+   "expected_sha256": "df08def1f785ed240a8b7b27394bffd37d6428d780532d5f55dba5267acaef67",
+   "expected_from": "original",
+   "seconds": 0.7
+  },
+  {
+   "week": 97,
+   "screens": [
+    "CupDraw",
+    "WeekNews"
+   ],
+   "sha256": "a7cc77dd344cb35e1dc3b67ec333adcf9318c6c21b6bf3a430675d2b3fca2417",
+   "expected_sha256": "a7cc77dd344cb35e1dc3b67ec333adcf9318c6c21b6bf3a430675d2b3fca2417",
+   "expected_from": "original",
+   "seconds": 2.1
+  },
+  {
+   "week": 98,
+   "screens": [
+    "WeekNews"
+   ],
+   "sha256": "2702a08902f0b840531dc2867e82d4c3de8f0a0d415d493964d36dba53479f71",
+   "expected_sha256": "2702a08902f0b840531dc2867e82d4c3de8f0a0d415d493964d36dba53479f71",
+   "expected_from": "original",
+   "seconds": 0.7
+  },
+  {
+   "week": 99,
+   "screens": [
+    "CupDraw",
+    "WeekNews"
+   ],
+   "sha256": "dfcef0f94291ea4ac9c245aa1672e86e5d8f2a6dfba2adbab727905c0fd96bcd",
+   "expected_sha256": "dfcef0f94291ea4ac9c245aa1672e86e5d8f2a6dfba2adbab727905c0fd96bcd",
+   "expected_from": "original",
+   "seconds": 1.0
+  },
+  {
+   "week": 100,
+   "screens": [
+    "WeekNews"
+   ],
+   "sha256": "9e81674681a2c0da64773b2d3602ff2fa57503a1d0794e14938f68b0f775a3eb",
+   "expected_sha256": "9e81674681a2c0da64773b2d3602ff2fa57503a1d0794e14938f68b0f775a3eb",
+   "expected_from": "original",
+   "seconds": 0.7
+  },
+  {
+   "week": 101,
+   "screens": [
+    "Asked:Job",
+    "Asked:MonthAward",
+    "CupDraw"
+   ],
+   "sha256": "97d4e384be1796826db418bfed85d25c8f6f4cbe0d38af68bc34c539bdffe926",
+   "expected_sha256": "97d4e384be1796826db418bfed85d25c8f6f4cbe0d38af68bc34c539bdffe926",
+   "expected_from": "original",
+   "seconds": 2.5
+  },
+  {
+   "week": 102,
+   "screens": [
+    "WeekNews"
+   ],
+   "sha256": "e623d3833a87e788663d5a734f9a85882839c1fcf0b4a05b54e09bbb5bd8d103",
+   "expected_sha256": "e623d3833a87e788663d5a734f9a85882839c1fcf0b4a05b54e09bbb5bd8d103",
+   "expected_from": "original",
+   "seconds": 0.7
+  },
+  {
+   "week": 103,
+   "screens": [],
+   "sha256": "c6c07e30d158c5db6256dfb9e70f8db35a294e75f750f50cc5a4eb9e4e96382c",
+   "expected_sha256": "c6c07e30d158c5db6256dfb9e70f8db35a294e75f750f50cc5a4eb9e4e96382c",
+   "expected_from": "original",
+   "seconds": 0.3
+  },
+  {
+   "week": 104,
+   "screens": [
+    "CupDraw",
+    "WeekNews"
+   ],
+   "sha256": "75f98af3ddca7762b0e3c5e6a9e33047644ed0e058143049fe9146c75969dab5",
+   "expected_sha256": "75f98af3ddca7762b0e3c5e6a9e33047644ed0e058143049fe9146c75969dab5",
+   "expected_from": "original",
+   "seconds": 1.0
+  },
+  {
+   "week": 105,
+   "screens": [],
+   "sha256": "a499db49d2710e4cbcd659a9d4fc57fadb7d527eec6daee1fe1448fd0fc22fd2",
+   "expected_sha256": "a499db49d2710e4cbcd659a9d4fc57fadb7d527eec6daee1fe1448fd0fc22fd2",
+   "expected_from": "original",
+   "seconds": 0.3
+  },
+  {
+   "week": 106,
+   "screens": [
+    "Asked:MonthAward",
+    "CupDraw"
+   ],
+   "sha256": "acb69695601f26680f0a1b7490b1ea0e5e4e66142500065dbde9245fe4f71531",
+   "expected_sha256": "acb69695601f26680f0a1b7490b1ea0e5e4e66142500065dbde9245fe4f71531",
+   "expected_from": "original",
+   "seconds": 2.1
+  },
+  {
+   "week": 107,
+   "screens": [
+    "Asked:Job"
+   ],
+   "sha256": "ee88c583a1465ffe030638729acba17b7ac81a58b7626302f4bd38a021422d51",
+   "expected_sha256": "ee88c583a1465ffe030638729acba17b7ac81a58b7626302f4bd38a021422d51",
+   "expected_from": "original",
+   "seconds": 0.7
+  },
+  {
+   "week": 108,
+   "screens": [
+    "WeekNews"
+   ],
+   "sha256": "386a7f156de382656d58e5679fb045f96a6e9adf6b61f8d1b98935553cac6b24",
+   "expected_sha256": "386a7f156de382656d58e5679fb045f96a6e9adf6b61f8d1b98935553cac6b24",
+   "expected_from": "original",
+   "seconds": 0.7
+  },
+  {
+   "week": 109,
+   "screens": [
+    "CupDraw",
+    "WeekNews"
+   ],
+   "sha256": "57fdbd89a9837d2430f7f0db87af2f6cfba21316c0c34c0d29808e0a8b084d12",
+   "expected_sha256": "57fdbd89a9837d2430f7f0db87af2f6cfba21316c0c34c0d29808e0a8b084d12",
+   "expected_from": "original",
+   "seconds": 1.0
+  },
+  {
+   "week": 110,
+   "screens": [
+    "Asked:Job",
+    "WeekNews"
+   ],
+   "sha256": "3afba9035389bb8b67f1b3085c4005a5072cce7b79544e625bd7cc41470a47ab",
+   "expected_sha256": "3afba9035389bb8b67f1b3085c4005a5072cce7b79544e625bd7cc41470a47ab",
+   "expected_from": "original",
+   "seconds": 1.0
+  },
+  {
+   "week": 111,
+   "screens": [
+    "Asked:MonthAward",
+    "CupDraw",
+    "WeekNews"
+   ],
+   "sha256": "8a87caa6c03c52127b57a28edb84d5085eb65532d5ea4b8a121a130a922e99fb",
+   "expected_sha256": "8a87caa6c03c52127b57a28edb84d5085eb65532d5ea4b8a121a130a922e99fb",
+   "expected_from": "original",
+   "seconds": 2.1
+  },
+  {
+   "week": 112,
+   "screens": [
+    "Asked:Job",
+    "WeekNews"
+   ],
+   "sha256": "edcc6b9dbcdd62a56eaeaedbcb0ea389f7834477a0c566eef7b56f1a3c2f0786",
+   "expected_sha256": "edcc6b9dbcdd62a56eaeaedbcb0ea389f7834477a0c566eef7b56f1a3c2f0786",
+   "expected_from": "original",
+   "seconds": 1.0
+  },
+  {
+   "week": 113,
+   "screens": [
+    "WeekNews"
+   ],
+   "sha256": "5eb1a62360eedd0dc42b703e0879b39d8438498c8a5e5261566c4423b6f246ab",
+   "expected_sha256": "5eb1a62360eedd0dc42b703e0879b39d8438498c8a5e5261566c4423b6f246ab",
+   "expected_from": "original",
+   "seconds": 0.7
+  },
+  {
+   "week": 114,
+   "screens": [
+    "WeekNews"
+   ],
+   "sha256": "ea510da9047698d12004f994177704440ffa10a75b649893e117abd9d19a2ccb",
+   "expected_sha256": "ea510da9047698d12004f994177704440ffa10a75b649893e117abd9d19a2ccb",
+   "expected_from": "original",
+   "seconds": 0.7
+  },
+  {
+   "week": 115,
+   "screens": [
+    "Asked:MonthAward",
+    "CupDraw",
+    "WeekNews"
+   ],
+   "sha256": "afa63caa9ac674ad5ba0dc0561d42aa3680c0c78a6246077bb232232c037d5fa",
+   "expected_sha256": "afa63caa9ac674ad5ba0dc0561d42aa3680c0c78a6246077bb232232c037d5fa",
+   "expected_from": "original",
+   "seconds": 1.7
+  },
+  {
+   "week": 116,
+   "screens": [
+    "Season",
+    "WeekNews"
+   ],
+   "sha256": "dfb483c9c909c1dad8501eb98d21bc2df472fbeb51eda5dc0e21216740726b75",
+   "expected_sha256": "dfb483c9c909c1dad8501eb98d21bc2df472fbeb51eda5dc0e21216740726b75",
+   "expected_from": "original",
+   "seconds": 1.0
+  },
+  {
+   "week": 117,
+   "screens": [
+    "WeekNews"
+   ],
+   "sha256": "b41675b7132d723ddfa0e7ce3ef2bde37bc0cf188db1339f1065e52bdb29eaee",
+   "expected_sha256": "b41675b7132d723ddfa0e7ce3ef2bde37bc0cf188db1339f1065e52bdb29eaee",
+   "expected_from": "original",
+   "seconds": 0.7
+  },
+  {
+   "week": 118,
+   "screens": [
+    "WeekNews"
+   ],
+   "sha256": "47c069edc6a6fd0ceb25950b242584ce679f07512ce70e12dabcf9ff55cc4de5",
+   "expected_sha256": "47c069edc6a6fd0ceb25950b242584ce679f07512ce70e12dabcf9ff55cc4de5",
+   "expected_from": "original",
+   "seconds": 0.7
+  },
+  {
+   "week": 119,
+   "screens": [
+    "WeekNews"
+   ],
+   "sha256": "8bc848cd10d8623933b6928139cd6fce623a755c652294c63db58da4e7fc3b44",
+   "expected_sha256": "8bc848cd10d8623933b6928139cd6fce623a755c652294c63db58da4e7fc3b44",
+   "expected_from": "original",
+   "seconds": 0.7
+  },
+  {
+   "week": 120,
+   "screens": [
+    "Asked:Job",
+    "WeekNews"
+   ],
+   "sha256": "d173149b6d86aa29efdd9cd8cce5b6422b1c7f8e74c1a4844dff0cdbfe28f9ea",
+   "expected_sha256": "d173149b6d86aa29efdd9cd8cce5b6422b1c7f8e74c1a4844dff0cdbfe28f9ea",
+   "expected_from": "original",
+   "seconds": 1.0
+  },
+  {
+   "week": 121,
+   "screens": [
+    "WeekNews"
+   ],
+   "sha256": "eca85cdecb1aac57f637e534e5f0b5b65b65cadd41a789b25c78f4a6e0eb367c",
+   "expected_sha256": "eca85cdecb1aac57f637e534e5f0b5b65b65cadd41a789b25c78f4a6e0eb367c",
+   "expected_from": "original",
+   "seconds": 0.7
+  },
+  {
+   "week": 122,
+   "screens": [
+    "Asked:Job"
+   ],
+   "sha256": "7bdabaad2ad1eb0fe96861107e67bf157bb88009d79a94e02dcd6364bcb050c3",
+   "expected_sha256": "7bdabaad2ad1eb0fe96861107e67bf157bb88009d79a94e02dcd6364bcb050c3",
+   "expected_from": "original",
+   "seconds": 0.7
+  },
+  {
+   "week": 123,
+   "screens": [
+    "WeekNews"
+   ],
+   "sha256": "9177e198a952d49670cb760d702280b81b86d37cfb97becbeed239b5605b94b6",
+   "expected_sha256": "9177e198a952d49670cb760d702280b81b86d37cfb97becbeed239b5605b94b6",
+   "expected_from": "original",
+   "seconds": 0.7
+  },
+  {
+   "week": 124,
+   "screens": [
+    "CupDraw",
+    "WeekNews"
+   ],
+   "sha256": "4947d3101597d46b8d33261ac3705d251f9813a0dd9e3cd0671d75612173ae66",
+   "expected_sha256": "4947d3101597d46b8d33261ac3705d251f9813a0dd9e3cd0671d75612173ae66",
+   "expected_from": "original",
+   "seconds": 1.0
+  },
+  {
+   "week": 125,
+   "screens": [
+    "Asked:Job",
+    "Asked:MonthAward",
+    "WeekNews"
+   ],
+   "sha256": "fa12be72311f81a11f61da896c6625a1b1f52278b76478d4b52f0b735228b537",
+   "expected_sha256": "fa12be72311f81a11f61da896c6625a1b1f52278b76478d4b52f0b735228b537",
+   "expected_from": "original",
+   "seconds": 1.4
+  },
+  {
+   "week": 126,
+   "screens": [
+    "CupDraw",
+    "WeekNews"
+   ],
+   "sha256": "0bd05f635c548479be0a5b38aea8b3cd4a1ae3b9b1fe66304372bedbd0706e02",
+   "expected_sha256": "0bd05f635c548479be0a5b38aea8b3cd4a1ae3b9b1fe66304372bedbd0706e02",
+   "expected_from": "original",
+   "seconds": 1.8
+  }
+ ],
+ "steps": [
+  {
+   "name": "reloaded",
+   "after_week": 30
+  }
+ ],
+ "keys": 958
+}
