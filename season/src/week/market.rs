@@ -356,7 +356,7 @@ pub fn run_with(
 
 /// [confirmed: F624, `1B55:724A`] a player row's colour: 6 without fitness (`p15[8]`), 5 with bit 7 or 5 of `p15[0xB]`, 4
 /// with bit 1, else the position's (`DS:8708`). Without an executable, the plain text's 7.
-fn row_colour(world: &GuestWorld, pid: usize) -> u8 {
+pub fn row_colour(world: &GuestWorld, pid: usize) -> u8 {
     let flags = world.u8(Region::Players15, p15(pid, 0xB));
     if world.u8(Region::Players15, p15(pid, 8)) == 0 {
         6
