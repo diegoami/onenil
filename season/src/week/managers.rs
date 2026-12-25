@@ -101,32 +101,54 @@ pub fn expectation(world: &GuestWorld, club: usize) -> Result<u16, Unported> {
     Ok(0x11_u16.wrapping_sub(skill).wrapping_add(add))
 }
 
-/// [designed] a byte of the range that no value can be given for here: a segment of the address DOS loaded the program at,
-/// state the keyboard, the mouse, DOS or the match code leaves, or the program's own strings (rule 17).
+/// [designed] a byte past the ids a game can give: not given here.
 const UNSETTLED: Unported = Unported("01EF:2A94 (a byte of the data segment that is not settled)");
 
-/// [confirmed: archaeology F629 (T634, branch `task/T634-dismissal-tail` `dd9f2d0b`, `proposed`), `runs/T634/check.py`] the
-/// byte `DS:DCB9 + id` as it stands after `291E`, by F629's map: the held clubs, the header bytes and the division names
-/// from the game's own blocks; the cells fixed after the program's start, the boot's zeros and the colour word `291E` leaves
-/// by value; the rest is a named stop.
-pub fn dismissal_byte(world: &GuestWorld, id: usize) -> Result<u8, Unported> {
+/// [confirmed: archaeology T712] the far pointers of the range, each by its first id and its segment less the address the
+/// program is loaded at; the segments are allocated once, as the program starts.
+const POINTERS: [(usize, u16); 11] = [
+    (3, 0x65E0),
+    (7, 0x664F),
+    (11, 0x6849),
+    (15, 0x6855),
+    (19, 0x6950),
+    (23, 0x6C00),
+    (27, 0x6C3F),
+    (35, 0x6C7E),
+    (41, 0x6C9B),
+    (163, 0x3C1C),
+    (167, 0x3D16),
+];
+
+/// [confirmed: archaeology F629 (T634), T712] the byte `DS:DCB9 + id` as it stands after `291E`, for every person id a
+/// game can give (the club chosen at its start, 1 to 176): the held clubs, the header, the division names from the game's
+/// own blocks, the far pointers, and the cells fixed by then. `flag` is `DS:DD56` (0 in a fresh program, 1 after a result
+/// screen). [designed] the segments are those of the one load base the game takes.
+pub fn dismissal_byte(world: &GuestWorld, id: usize, flag: u8) -> Result<u8, Unported> {
+    if let Some(&(first, segment)) = POINTERS
+        .iter()
+        .find(|&&(first, _)| (first..first + 4).contains(&id))
+    {
+        // the offset is 8, but 0 for `DCCC`, `DD5C` and `DD60`
+        let offset: u16 = if matches!(first, 19 | 163 | 167) {
+            0
+        } else {
+            8
+        };
+        let segment = crate::week::generated::LOAD_BASE.wrapping_add(segment);
+        let [a, b] = offset.to_le_bytes();
+        let [c, d] = segment.to_le_bytes();
+        return Ok([a, b, c, d][id - first]);
+    }
     Ok(match id {
         1 | 2 => world.u8(Region::HumanClubs, id - 1),
-        // the low (offset) half of the far pointers DCBC .. DCD4: 8, but 0 for DCCC
-        3..=30 => match (id - 3) % 4 {
-            0 if id == 19 => 0,
-            0 => 8,
-            1 => 0,
-            _ => return Err(UNSETTLED),
-        },
         31 => world.u8(Region::HeaderByte, 0),
         33 | 34 => world.u8(Region::HeaderYear, id - 33),
         39 => world.u8(Region::Dce0, 0),
         45..=156 => world.league_region(LeagueRegion::DivisionNames)[id - 45],
-        // the pointers DCDC and DCE2 (offset 8, 0), the screen buffers' offsets, the video segment B800
-        35 | 41 => 8,
-        36 | 42 => 0,
-        159..=161 | 163 | 164 | 167 | 168 | 353..=355 | 357..=359 | 361 | 362 => 0,
+        157 => flag,
+        // the screen buffers' offsets, the video segment B800
+        159..=161 | 353..=355 | 357..=359 | 361 | 362 => 0,
         162 | 356 | 360 => 0xB8,
         // the printers' colour word: `291E` prints the surname last, in a human's club's colour
         171 => 15,
@@ -149,13 +171,18 @@ pub fn dismissal_byte(world: &GuestWorld, id: usize) -> Result<u8, Unported> {
 /// [confirmed: F320 item 2.3, F629, `01EF:2A7F`-`2AAC`] `29CE(m)` with its dismissal: `291E` (`week::leave`), then the rating
 /// byte of the staff entry indexed by the byte at `DS:DCB9 +` the manager's person id becomes its half plus one. (The
 /// original indexes by the person id where the manager's slot was surely meant: reproduced.)
-pub fn board(world: &mut GuestWorld, rng: &mut GameRng, m: usize) -> Result<(), Unported> {
+pub fn board(
+    world: &mut GuestWorld,
+    rng: &mut GameRng,
+    m: usize,
+    flag: u8,
+) -> Result<(), Unported> {
     if !verdict(world, m)? {
         return Ok(());
     }
     crate::week::leave::leaving(world, rng, m)?;
     let manager = usize::from(world.u16(Region::State, 3 + 2 * m));
-    let at = 4 * usize::from(dismissal_byte(world, manager)?) + 2;
+    let at = 4 * usize::from(dismissal_byte(world, manager, flag)?) + 2;
     let class = world.u8(Region::Dcc8, at);
     world.set_u8(Region::Dcc8, at, (class >> 1).wrapping_add(1));
     Ok(())
