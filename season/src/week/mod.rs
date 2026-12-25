@@ -259,7 +259,7 @@ pub fn advance_with(
         said
     });
     for manager in 1..=2 {
-        managers::board(world, rng, manager)?;
+        managers::board(world, rng, manager, hooks.result_flag())?;
     }
     if let Some(said) = said {
         season_turn(world, rng, &said)?;

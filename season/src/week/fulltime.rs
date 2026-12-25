@@ -90,7 +90,7 @@ pub fn second_half(
     week: u8,
     decider: impl Fn(&GuestWorld, u8, u8) -> Result<bool, Unported>,
 ) -> Result<(), Unported> {
-    drive(world, ds, rng)?;
+    crate::week::match_play::drive_second(world, ds, rng)?;
     let score = [ds[0xD0C5], ds[0xD0C4]];
     ds[0xD086] = score[0];
     ds[0xD087] = score[1];
