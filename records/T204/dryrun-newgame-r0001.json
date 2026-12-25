@@ -1,0 +1,56 @@
+{
+ "note": "A dry run, not the acceptance record.",
+ "task": "T204",
+ "producer": "a411e3766151700c85b2e0cb76dadb327ecb990c",
+ "display": "Xvfb, XTest keys",
+ "watch": false,
+ "new_game": true,
+ "reload_at": null,
+ "source_save_sha256": null,
+ "differing": [],
+ "weeks": [
+  {
+   "week": 0,
+   "screens": [],
+   "sha256": "b23bfd1e72ff1c9d195582f26381caf6e40493710bef9395e39da9ad3f606bd9",
+   "expected_sha256": "b23bfd1e72ff1c9d195582f26381caf6e40493710bef9395e39da9ad3f606bd9"
+  },
+  {
+   "week": 1,
+   "screens": [
+    "Asked:Offer",
+    "WeekNews"
+   ],
+   "sha256": "e502e5b54a4eb8aebedad692bda2a05a4f447770a359bebc209301101c4b3480",
+   "expected_sha256": "e502e5b54a4eb8aebedad692bda2a05a4f447770a359bebc209301101c4b3480"
+  },
+  {
+   "week": 2,
+   "screens": [
+    "Asked:Contract",
+    "WeekNews"
+   ],
+   "sha256": "6fa552955566c2d9c1c5c30da21331c49acc333b2539080650d0d6cd77d5b589",
+   "expected_sha256": "6fa552955566c2d9c1c5c30da21331c49acc333b2539080650d0d6cd77d5b589"
+  },
+  {
+   "week": 3,
+   "screens": [
+    "WeekNews"
+   ],
+   "sha256": "030a77c932ba41860e2f2b3307b522a873c279f273e44e11cf3226b76927211e",
+   "expected_sha256": "030a77c932ba41860e2f2b3307b522a873c279f273e44e11cf3226b76927211e"
+  },
+  {
+   "week": 4,
+   "screens": [
+    "Asked:TenWeeks",
+    "WeekNews"
+   ],
+   "sha256": "d6b4cea16c7288933e45ac5c34c686a3d1e9270c98aeafd00efe0c5b1ab19eeb",
+   "expected_sha256": "d6b4cea16c7288933e45ac5c34c686a3d1e9270c98aeafd00efe0c5b1ab19eeb"
+  }
+ ],
+ "steps": [],
+ "keys": 51
+}
