@@ -167,6 +167,9 @@ fn run_at(
         native::run_observed(routine, ds, &mut blocks, &cells, observer, keys).map_err(|e| {
             // the stop names only the routine: say what refused
             eprintln!("{}: {e}", stopped(routine).0);
+            if e.starts_with(native::REFUSED_UNATTENDED) {
+                return Unported(native::REFUSED_UNATTENDED);
+            }
             stopped(routine)
         })?;
     for (b, &(_, r)) in blocks.iter().zip(&SAVED) {

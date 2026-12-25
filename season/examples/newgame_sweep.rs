@@ -9,12 +9,49 @@ use onenil_campaign::guest::Region;
 use onenil_campaign::world::League;
 use onenil_engine::watched_compiled::survey;
 use onenil_season::machine::Machine;
-use onenil_season::watch::{watch, Moment};
+use onenil_season::watch::{keys, watch, At, Key, Moment};
 use onenil_season::week::menu;
 use onenil_season::{guest_rng, new_game, Inputs};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::atomic::{AtomicU16, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
+
+/// [designed: T252] The human of the sweep: nothing anywhere but at a team screen in play, where a refused line-up (no
+/// goalkeeper after a forced change) is mended: `r` on the first place until the line goes, then `PLAY GAME`.
+fn appoint_a_goalkeeper() -> impl FnMut(onenil_season::watch::KeyPoint) -> Option<Key> + Send {
+    let mut queue = VecDeque::new();
+    let mut waits = 0;
+    move |point| {
+        if point.poll.at != At::Screen {
+            return None;
+        }
+        waits += 1;
+        if waits > 400 {
+            return None;
+        }
+        let page = onenil_season::watch::screen().unwrap_or_default();
+        let footer: String = page
+            .chunks(2)
+            .skip(24 * 80)
+            .map(|cell| char::from(cell[0]))
+            .collect();
+        if footer.contains("hit any key") || footer.contains("press any key") {
+            return Some(Key::Return);
+        }
+        if let Some(key) = queue.pop_front() {
+            return Some(key);
+        }
+        if footer.contains("INS-Change") {
+            // the menu: `PLAY GAME` first, and after a refusal the squad
+            if waits == 1 {
+                return Some(Key::Return);
+            }
+            queue.extend([Key::Home, Key::SmallR, Key::Esc, Key::Return]);
+            return Some(Key::Space);
+        }
+        Some(Key::Esc)
+    }
+}
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -76,7 +113,11 @@ fn main() {
                                     }
                                 }
                             },
-                            || machine.advance(&mut rng, &Inputs::default()),
+                            || {
+                                keys(appoint_a_goalkeeper(), || {
+                                    machine.advance(&mut rng, &Inputs::default())
+                                })
+                            },
                         );
                         for ((ret, held), times) in survey::close() {
                             let mut words = words.lock().unwrap();

@@ -58,6 +58,8 @@ pub(super) struct Cpu {
     pub keys: Option<Keys>,
     /// [designed: T252] The team screen was opened from a key point and reads its keys from `keys`.
     pub in_screen: bool,
+    /// [designed: T252] Times the stand-in for an absent human has pressed `PLAY GAME` in this run.
+    pub(super) play_pressed: u32,
     /// [designed: T252] Whether the human opened this half of extra time's team screen; `None` before it is asked.
     pub extra_screen: Option<bool>,
     /// [designed: T252] The rows a question or message was drawn over, and the pitch's row under a question, each put
@@ -113,6 +115,7 @@ impl Cpu {
             observer: None,
             keys: None,
             in_screen: false,
+            play_pressed: 0,
             extra_screen: None,
             asked_rows: Vec::new(),
             turn: None,

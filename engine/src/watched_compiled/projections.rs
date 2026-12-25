@@ -835,6 +835,14 @@ pub(super) fn continue_menu_key(c: &mut Cpu) -> Result<(), String> {
         } else {
             2
         };
+        if key == 2 {
+            // [designed: T252] a refused line-up sends `PLAY GAME` back for ever: with nobody to change it (no
+            // goalkeeper after a forced change, T694) the run stops and says what the screen waits for
+            c.play_pressed += 1;
+            if c.play_pressed > 12 {
+                return Err(super::native::REFUSED_UNATTENDED.into());
+            }
+        }
         (key, Some(current), "play_game")
     };
     c.pc = (0x24BC, 0x0C48);

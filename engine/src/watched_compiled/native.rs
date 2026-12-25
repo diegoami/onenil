@@ -5,6 +5,10 @@ use super::{compiled::Cpu, match_graph};
 use crate::{Draw, Engine};
 use std::sync::{Arc, Mutex};
 
+/// [designed: T252] The stop of a run nobody answers, at a line-up the team screen refuses.
+pub const REFUSED_UNATTENDED: &str =
+    "the team screen waits for a key: the line-up is refused (no goalkeeper, say)";
+
 /// [designed: T249] What a run shows while it runs. Every value is read without changing anything.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Seen {

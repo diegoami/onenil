@@ -2,6 +2,8 @@
 use onenil_campaign::exe::Exe;
 use onenil_campaign::guest::Region;
 use onenil_campaign::world::League;
+use onenil_engine::watched_compiled::native::REFUSED_UNATTENDED;
+use onenil_engine::watched_compiled::survey;
 use onenil_season::machine::Machine;
 use onenil_season::week::menu;
 use onenil_season::{guest_rng, new_game, Inputs};
@@ -38,5 +40,37 @@ fn week_one_of_a_new_game_is_watched_to_its_end() {
         machine.world.set_u8(Region::State, 0xF2, 1);
         let week = machine.advance(&mut rng, &Inputs::default());
         assert!(week.is_ok(), "m {m}: {:?}", week.err().map(|e| e.0));
+    }
+}
+
+/// [designed: T252, T694's case] A forced change that leaves no goalkeeper, with nobody at the keys: the run stops
+/// saying what the screen waits for. The game is reached over unchecked callers, so with the sweep's survey open.
+#[test]
+fn a_side_left_without_a_goalkeeper_stops_an_unattended_run_by_that_name() {
+    let Some(root) = originals() else {
+        eprintln!("skipped: no One-Nil96 originals");
+        return;
+    };
+    let dir = root.join("One-Nil96");
+    let league = League::load(dir.join("ENGL-95.DAT")).unwrap();
+    let exe = Arc::new(Exe::load(dir.join("1-0.EXE")).unwrap());
+    let world = new_game::blank_world(league.clone()).unwrap();
+    let mut world = world.with_exe(exe.clone());
+    let mut rng = guest_rng();
+    let answers = new_game::Answers::with_clocks((12, 3), (10, 3), vec![4]);
+    new_game::build(&mut world, &mut rng, &answers).unwrap();
+    menu::return_to_menu(&mut world);
+    let mut machine = Machine::load(exe, league, world.to_save_bytes()).unwrap();
+    machine.world.set_u8(Region::State, 0xF2, 1);
+    for week in 1..=12 {
+        survey::open();
+        let result = machine.advance(&mut rng, &Inputs::default()).map(|_| ());
+        survey::close();
+        if week < 12 {
+            result.unwrap_or_else(|e| panic!("week {week}: {}", e.0));
+            menu::return_to_menu(&mut machine.world);
+        } else {
+            assert_eq!(result.unwrap_err().0, REFUSED_UNATTENDED);
+        }
     }
 }
