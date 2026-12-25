@@ -682,46 +682,27 @@ impl Cpu {
         self.fuel -= 1;
         Ok(())
     }
-    /// [confirmed: F544] `1AE2` is about to add 0x20 to `[BP-4]`, which nothing of its own has set. F544's table gives
-    /// the word's writer for each caller (by return address).
+    /// [confirmed: F544] `1AE2` is about to add 0x20 to `[BP-4]`, which nothing of its own has set: it holds what the
+    /// path to the call last stored there, told apart by the return address.
     ///
-    /// Where the writer stores a value of the match (a record's offset, a draw, an index, a rating), the generated
-    /// routines keep a stack and have stored the same word, so it is read as it stands. Where it stores a segment, or an
-    /// address in the stack itself, the engine's own would differ, and the original's is written. A caller or a value
-    /// with no known writer stops the run by name.
+    /// Where that is a value the path has just computed, the generated routines keep a stack and have stored the same
+    /// word, so it is read as it stands: the second call of a pair finds the first one's `v`; [confirmed: T709, runs of
+    /// the original] `3663`'s four calls find its record's offset, the call before's `v`, result and `v`, and `1BD6` the
+    /// draw it has just made. Four callers of F544 have the original's word written for them. Any other caller stops the
+    /// run by name.
     fn unset_word(&mut self) -> Result<(), String> {
-        /// [derived: F544] what an address in the engine's stack exceeds the original's by: at the first call of `4180`
-        /// the engine holds 0xFDB0 where the original, in archaeology's harness, holds 15,968.
-        const STACK_SHIFT: u16 = 0xFDB0 - 15_968;
         let at = self.r[5].wrapping_sub(4);
         let ret = self.frames.last().map_or(0, |f| f.1);
+        // [designed: T252] a sweep's count of the callers, with what the engine's stack holds
+        let surveying = crate::watched_compiled::survey::count(ret, self.read(self.r[10], at, 16)?);
         let value = match ret {
             0xDC71 => self.load_base.wrapping_add(0x24BC), // `DBC6`, first: `push cs` of `0D3F`
             0x41F8 => self.load_base.wrapping_add(0x0AB9), // `4180`, second: `push cs` of `1F3C`
             0x14FF => self.load_base.wrapping_add(0x58A5), // `1455`, first: the club table's segment
-            0x41A7 => 15_968, // `4180`, first: a stack offset, fixed by the call depth
-            // the second call of a pair, and `3663`'s later calls: the `1AE2` before left it
-            0x150C | 0xDC7D | 0x37D1 | 0x37E5 | 0x37FA => return Ok(()),
-            // `1BD6`: the draw just made; `3663`, first: a scene record's offset
-            0x1C00 | 0x37BC => return Ok(()),
-            // `47F1`: a scene index, the draw's argument, the draw; `2BC6`: what the keeper's step left
-            0x4877 | 0x48B1 | 0x49A5 | 0x49F3 | 0x2BDF => return Ok(()),
-            // `47F1` and `54E2`: `0D01`'s frame
-            0x4889 | 0x48C3 | 0x55CE => self.read(self.r[10], at, 16)?.wrapping_sub(STACK_SHIFT),
-            // `2625` in play: two bytes of the match; with a dead ball (`D0B7`) no writer is known
-            0x27CE if self.read(self.r[11], 0xD0B7, 8)? == 0 => return Ok(()),
-            // `2EFE`: the half-time comparison's 0 or 1, or `9F6E`'s frame
-            0x2F4C => match self.read(self.r[10], at, 16)? {
-                0 | 1 => return Ok(()),
-                word if word >= 0xF000 => word.wrapping_sub(STACK_SHIFT),
-                word => {
-                    return Err(format!(
-                        "0AB9:1AE2 (the frame word) is unchecked for the call returning to 2F4C (it holds {word:04X})"
-                    ))
-                }
-            },
-            // [designed: T252] the sweep counts such a caller and goes on; the game never does
-            _ if crate::watched_compiled::survey::count(ret) => return Ok(()),
+            0x41A7 => 15968, // `4180`, first: a stack offset, fixed by the call depth
+            0x150C | 0xDC7D | 0x37BC | 0x37D1 | 0x37E5 | 0x37FA | 0x1C00 => return Ok(()),
+            // the sweep goes on past a caller it counted; the game never does
+            _ if surveying => return Ok(()),
             _ => {
                 return Err(format!(
                     "0AB9:1AE2 (the frame word) is unchecked for the call returning to {ret:04X}"
@@ -1564,11 +1545,6 @@ mod unset_word_tests {
     use super::*;
 
     fn at(ret: u16) -> (Cpu, Result<(), String>) {
-        at_holding(ret, 0, 0)
-    }
-
-    /// `1B34` reached from the call returning to `ret`, with `held` in the unset word and `dead` at `DS:D0B7`.
-    fn at_holding(ret: u16, held: u16, dead: u8) -> (Cpu, Result<(), String>) {
         let mut c = Cpu::new(crate::role_scores::image(Default::default()));
         c.inner_sites = true;
         c.flat_memory = true;
@@ -1576,8 +1552,6 @@ mod unset_word_tests {
         c.r[10] = 0x5000;
         c.r[5] = 0x8000;
         c.known = vec![true; c.e.image.len()];
-        c.write(0x5000, 0x8000 - 4, 16, held).unwrap();
-        c.write(c.r[11], 0xD0B7, 8, u16::from(dead)).unwrap();
         c.frames.push((0x0AB9, ret));
         c.pc = (0x0AB9, 0x1B34);
         let r = c.step();
@@ -1586,40 +1560,13 @@ mod unset_word_tests {
 
     #[test]
     fn a_caller_with_no_checked_word_stops_the_run_with_its_return_address() {
-        // `47F1`'s return in the data segment, `8256`, and addresses that are no call's return
-        for ret in [0x497A, 0x27CB, 0x55CB, 0x8300] {
+        // `2625`, `2BC6`, `2EFE`, `47F1`, `54E2`, `8256` (F544's callers no recorded run checks)
+        for ret in [
+            0x27CE, 0x2BDF, 0x2F4C, 0x48B1, 0x48C3, 0x49F3, 0x55CE, 0x8300,
+        ] {
             let e = at(ret).1.unwrap_err();
             assert!(e.contains(&format!("{ret:04X}")), "{e}");
         }
-    }
-
-    /// An address in the engine's stack is the original's less 0xBF50; a dead ball's `2625` has no known word.
-    #[test]
-    fn a_stack_address_is_written_as_the_originals_and_a_dead_balls_word_is_refused() {
-        for (ret, held, want) in [
-            (0x48C3u16, 0xFDA2u16, 0x3E52u16),
-            (0x2F4C, 0xFDAE, 0x3E5E),
-            (0x2F4C, 1, 1),
-        ] {
-            let (c, r) = at_holding(ret, held, 0);
-            r.unwrap();
-            assert_eq!(
-                c.e.image[0x5000 * 16 + 0x8000 - 4],
-                want.to_le_bytes()[0],
-                "{ret:04X}"
-            );
-            assert_eq!(
-                c.e.image[0x5000 * 16 + 0x8000 - 3],
-                want.to_le_bytes()[1],
-                "{ret:04X}"
-            );
-        }
-        assert!(at_holding(0x27CE, 0x1D, 0).1.is_ok());
-        assert!(at_holding(0x27CE, 0x1D, 1).1.unwrap_err().contains("27CE"));
-        assert!(at_holding(0x2F4C, 0x1234, 0)
-            .1
-            .unwrap_err()
-            .contains("2F4C"));
     }
 
     #[test]
@@ -1634,7 +1581,8 @@ mod unset_word_tests {
             (0x1C00, None),
             (0x37BC, None),
             (0x37D1, None),
-            (0x49F3, None),
+            (0x37E5, None),
+            (0x37FA, None),
         ] {
             let (mut c, r) = at(ret);
             r.unwrap();

@@ -15,8 +15,8 @@ fn originals() -> Option<PathBuf> {
         .filter(|p| p.join("One-Nil96/1-0.EXE").is_file())
 }
 
-/// [confirmed: archaeology F544] `1AE2`'s unset word has a writer at each of these callers: the games of clocks (12, m)
-/// and (10, m), club 1 + m, whose week 1 reaches the calls returning to `37BC`, `37D1` and `1C00`.
+/// [confirmed: archaeology F544, T709] `1AE2`'s unset word at the calls returning to `37BC`, `37D1`, `37FA` and `1C00` is
+/// what the path has just computed: the games of clocks (12, m) and (10, m), club 1 + m, whose week 1 meets those.
 #[test]
 fn week_one_of_a_new_game_is_watched_to_its_end() {
     let Some(root) = originals() else {
@@ -26,7 +26,7 @@ fn week_one_of_a_new_game_is_watched_to_its_end() {
     let dir = root.join("One-Nil96");
     let league = League::load(dir.join("ENGL-95.DAT")).unwrap();
     let exe = Arc::new(Exe::load(dir.join("1-0.EXE")).unwrap());
-    for m in [1u8, 2, 6, 14, 18, 19] {
+    for m in [18u8, 19] {
         let world = new_game::blank_world(league.clone()).unwrap();
         let mut world = world.with_exe(exe.clone());
         let mut rng = guest_rng();

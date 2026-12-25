@@ -48,29 +48,33 @@ mod cells;
 #[allow(unused_mut, unreachable_code, unused_imports)]
 mod prepared_graph;
 mod projections;
-/// [designed: T252] For the new-game sweep only: with a survey open on this thread, a caller of `1AE2` whose frame word is
-/// unchecked is counted and the run goes on with what the engine's stack holds, so that one game lists every such caller.
+/// [designed: T252] For the new-game sweep only: with a survey open on this thread, every call of `1AE2` that adds to its
+/// unset word is counted with what the engine's stack holds there, and a caller the game would stop at goes on with it,
+/// so that one game lists every caller it meets.
 pub mod survey {
     use std::cell::RefCell;
     use std::collections::BTreeMap;
 
+    /// Times by (the return address, the word held).
+    pub type Seen = BTreeMap<(u16, u16), usize>;
+
     thread_local! {
-        static SEEN: RefCell<Option<BTreeMap<u16, usize>>> = const { RefCell::new(None) };
+        static SEEN: RefCell<Option<Seen>> = const { RefCell::new(None) };
     }
 
     pub fn open() {
-        SEEN.with(|s| *s.borrow_mut() = Some(BTreeMap::new()));
+        SEEN.with(|s| *s.borrow_mut() = Some(Seen::new()));
     }
 
-    pub fn close() -> BTreeMap<u16, usize> {
+    pub fn close() -> Seen {
         SEEN.with(|s| s.borrow_mut().take()).unwrap_or_default()
     }
 
-    pub(super) fn count(ret: u16) -> bool {
+    pub(super) fn count(ret: u16, held: u16) -> bool {
         SEEN.with(|s| {
             s.borrow_mut()
                 .as_mut()
-                .map(|seen| *seen.entry(ret).or_insert(0) += 1)
+                .map(|seen| *seen.entry((ret, held)).or_insert(0) += 1)
                 .is_some()
         })
     }

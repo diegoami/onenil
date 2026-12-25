@@ -2,17 +2,18 @@
 //!
 //!     newgame_sweep <league> <1-0.EXE> <first m> <last m> <weeks> [--survey]
 //!
-//! Game `m` has the clocks (12, m) and (10, m) and the club 1 + m % 176. Each plays `weeks` weeks, or to the season's end,
-//! or to its first refusal. With `--survey` an unchecked `1AE2` frame word is counted and the game goes on, so the callers
-//! a game reaches after the first are listed too (what the run computes after one is not the original's).
+//! Game `m` has the clocks (12, m) and (10, m) and the club 1 + m % 176. Each plays `weeks` weeks, over as many seasons as
+//! that is, or to its first refusal. With `--survey` every `1AE2` unset word is counted per caller, per 100 watched
+//! matches, and a caller the game would stop at goes on (what the run computes after one is not the original's).
 use onenil_campaign::guest::Region;
 use onenil_campaign::world::League;
 use onenil_engine::watched_compiled::survey;
 use onenil_season::machine::Machine;
+use onenil_season::watch::{watch, Moment};
 use onenil_season::week::menu;
 use onenil_season::{guest_rng, new_game, Inputs};
-use std::collections::BTreeMap;
-use std::sync::atomic::{AtomicU16, Ordering};
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::atomic::{AtomicU16, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 fn main() {
@@ -27,6 +28,10 @@ fn main() {
     // what stopped or was counted: the games, and the times
     let found: Mutex<BTreeMap<String, (Vec<String>, usize)>> = Mutex::default();
     let played = Mutex::new((0usize, 0usize));
+    let matches = Arc::new(AtomicUsize::new(0));
+    // per caller: the games, the times, and the words the engine's stack held
+    type Words = (BTreeSet<u16>, usize, BTreeSet<u16>);
+    let words: Mutex<BTreeMap<u16, Words>> = Mutex::default();
     let threads = std::thread::available_parallelism().map_or(1, |n| n.get());
     std::thread::scope(|scope| {
         for _ in 0..threads {
@@ -59,17 +64,26 @@ fn main() {
                         Machine::load(exe.clone(), league.clone(), image).expect("a machine");
                     machine.world.set_u8(Region::State, 0xF2, 1);
                     for week in 1..=weeks {
-                        let before = machine.world.u8(Region::State, 0);
                         if surveying {
                             survey::open();
                         }
-                        let result = machine.advance(&mut rng, &Inputs::default());
-                        for (ret, times) in survey::close() {
-                            note(
-                                format!("surveyed: 1AE2 word, return {ret:04X}"),
-                                week,
-                                times,
-                            );
+                        let watched = matches.clone();
+                        let result = watch(
+                            move |moment| {
+                                if let Moment::Start(start) = moment {
+                                    if start.sides.iter().any(|side| side.human) {
+                                        watched.fetch_add(1, Ordering::Relaxed);
+                                    }
+                                }
+                            },
+                            || machine.advance(&mut rng, &Inputs::default()),
+                        );
+                        for ((ret, held), times) in survey::close() {
+                            let mut words = words.lock().unwrap();
+                            let row = words.entry(ret).or_default();
+                            row.0.insert(m);
+                            row.1 += times;
+                            row.2.insert(held);
                         }
                         played.lock().unwrap().1 += 1;
                         if let Err(stop) = result {
@@ -77,9 +91,6 @@ fn main() {
                             break;
                         }
                         menu::return_to_menu(&mut machine.world);
-                        if machine.world.u8(Region::State, 0) < before {
-                            break;
-                        }
                     }
                 }));
                 if run.is_err() {
@@ -90,7 +101,18 @@ fn main() {
         }
     });
     let (games, total) = *played.lock().unwrap();
-    println!("games {games}, weeks run {total}, survey {surveying}");
+    let matches = matches.load(Ordering::Relaxed);
+    println!("games {games}, weeks run {total}, watched matches {matches}, survey {surveying}");
+    for (ret, (at, times, held)) in words.lock().unwrap().iter() {
+        let shown: Vec<String> = held.iter().take(6).map(|w| format!("{w:04X}")).collect();
+        println!(
+            "1AE2 unset, return {ret:04X}: {} games, {times} times, {:.1} per 100 watched matches; the engine holds {} values: {}",
+            at.len(),
+            100.0 * *times as f64 / matches.max(1) as f64,
+            held.len(),
+            shown.join(" ")
+        );
+    }
     for (what, (at, times)) in found.lock().unwrap().iter() {
         let shown: Vec<&str> = at.iter().take(8).map(String::as_str).collect();
         println!(
