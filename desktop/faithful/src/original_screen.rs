@@ -329,7 +329,13 @@ fn left_panel(page: &mut Page, exe: &Exe, world: &World, turn: usize, club: u8) 
 }
 
 /// [confirmed: F227, F532, `1B55:2EFA`] the middle box, view 1: the club and its cash and overdraft.
-pub(crate) fn club_view(page: &mut Page, exe: &Exe, world: &World, club: u8) -> Option<()> {
+pub(crate) fn club_view(
+    page: &mut Page,
+    exe: &Exe,
+    world: &World,
+    club: u8,
+    money: bool,
+) -> Option<()> {
     let image = world.save_bytes();
     let record = club_record(image, club);
     let index = usize::from(club) - 1;
@@ -362,9 +368,9 @@ pub(crate) fn club_view(page: &mut Page, exe: &Exe, world: &World, club: u8) -> 
     right(page, 16, 53, &text(exe, 0x8A0C + 16 * word)?, ink);
     right(page, 18, 53, record[0x32].to_string().as_bytes(), ink);
     // [confirmed: `1B55:2EFA` 3075-3097] the money rows only for a human's club and the two the game record names
-    // (`+19h`, `+1Ah`)
+    // (`+19h`, `+1Ah`); [confirmed: `0006:0883`] the new game's browser asks for them for every club
     let state = &image[Region::State.offset()..];
-    if !(humans.contains(&club) || state[0x19] == club || state[0x1A] == club) {
+    if !(money || humans.contains(&club) || state[0x19] == club || state[0x1A] == club) {
         return Some(());
     }
     page.stored(exe, 0x2522)?;
@@ -990,7 +996,7 @@ pub fn viewer_menu(exe: &Exe, world: &World, game: &str, cursor: usize) -> Optio
     if club != 0 {
         page.stored(exe, 0x132E)?;
         page.stored(exe, 0x6346)?;
-        club_view(&mut page, exe, world, club)?;
+        club_view(&mut page, exe, world, club, false)?;
     } else {
         page.stored(exe, 0x5066)?;
         match state[0x18 + turn] {
@@ -1062,7 +1068,7 @@ pub fn main_menu(exe: &Exe, world: &World, game: &str, cursor: usize, view: u8) 
         match view {
             2 => staff_view(&mut page, exe, world, club)?,
             3 => team_view(&mut page, exe, world, club)?,
-            _ => club_view(&mut page, exe, world, club)?,
+            _ => club_view(&mut page, exe, world, club, false)?,
         }
         page.stored(exe, 0x132E)?;
     } else {

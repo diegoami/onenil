@@ -191,7 +191,8 @@ impl Application {
             exe: exe.clone(),
             colours,
         });
-        let name = game_name(&self.save_path);
+        // [confirmed: the run from the program's entry, `t260_newgame.rs`] the prompt opens with the program's own name
+        let name = "Save1".to_owned();
         self.controller.new_game = Some(Box::new(crate::new_game::NewGame::new(
             exe, folder, &name, clocks,
         )));

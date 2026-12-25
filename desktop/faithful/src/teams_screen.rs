@@ -393,7 +393,7 @@ impl TeamsScreen {
         page.stored(exe, 0x132E)?;
         page.stored(exe, 0x6346)?;
         match self.view {
-            1 => original_screen::club_view(page, exe, &world, club)?,
+            1 => original_screen::club_view(page, exe, &world, club, false)?,
             2 => original_screen::staff_view(page, exe, &world, club)?,
             _ => original_screen::team_view(page, exe, &world, club)?,
         }

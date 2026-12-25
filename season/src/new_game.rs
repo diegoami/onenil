@@ -333,6 +333,17 @@ pub fn load_pairs(world: &mut GuestWorld) {
 /// (`Unported("start seed (A11)")`), `Randomize` (`26C9:181A`), the club browser (`0006:07A1`, when `answers.clubs` lacks the
 /// manager's club), and the base rating `0` the league file may hold, where the original reads the unwritten byte `DS:D78F` ([`players`]).
 pub fn build(world: &mut GuestWorld, rng: &mut GameRng, answers: &Answers) -> Result<(), Unported> {
+    build_before_managers(world, rng, answers)?;
+    managers(world, answers)
+}
+
+/// The same build as far as `0006:0B57`, where the club browser stands (F318: every draw is made by then and nothing the
+/// managers answer has been applied): the game the browser shows. The answers' clubs are not read.
+pub fn build_before_managers(
+    world: &mut GuestWorld,
+    rng: &mut GameRng,
+    answers: &Answers,
+) -> Result<(), Unported> {
     let start = answers.start_seed.ok_or(Unported("start seed (A11)"))?;
     let randomize = answers.randomize_seed.ok_or(Unported(RANDOMIZE))?;
     // [designed: T240] a league file cut inside R20 passes the machine's load; it is refused here
@@ -366,8 +377,7 @@ pub fn build(world: &mut GuestWorld, rng: &mut GameRng, answers: &Answers) -> Re
     }
     let mut clubs = Clubs::new(world, rng)?;
     clubs.blend()?;
-    clubs.links()?;
-    managers(world, answers)
+    clubs.links()
 }
 
 /// `Randomize` (`26C9:181A`): the DOS clock, an outside input.

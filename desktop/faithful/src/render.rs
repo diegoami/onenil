@@ -1483,10 +1483,7 @@ impl Renderer {
         if c.screen != Screen::Main {
             return false;
         }
-        let (Some(world), Some(exe)) = (c.editor.campaign.world(), c.original.as_ref()) else {
-            return false;
-        };
-        let Some(page) = c.main_page() else {
+        let (Some(exe), Some(page)) = (c.original.as_ref(), c.main_page()) else {
             return false;
         };
         self.page(&page, &exe.colours);

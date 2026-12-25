@@ -415,6 +415,17 @@ impl NewGame {
         matches!(self.stage, Stage::GameName(_) | Stage::ManagerName { .. })
     }
 
+    /// The game the club browser shows: built as far as the browser stands, no club taken yet.
+    fn browsed(&self) -> Result<World, String> {
+        let league = self.league.clone().ok_or("no league file")?;
+        let guest = new_game::blank_world(league.clone()).map_err(|e| format!("{e:?}"))?;
+        let mut guest = guest.with_exe(self.exe.clone());
+        let answers = new_game::Answers::with_clocks(self.clocks.0, self.clocks.1, Vec::new());
+        new_game::build_before_managers(&mut guest, &mut guest_rng(), &answers)
+            .map_err(|stop| format!("The new game stopped at {}.", stop.0))?;
+        World::new(guest.to_save_bytes(), league)
+    }
+
     fn build(&self, club: u8, name: Option<String>, nationality: u8) -> Result<World, String> {
         let league = self.league.clone().ok_or("no league file")?;
         let guest = new_game::blank_world(league.clone()).map_err(|e| format!("{e:?}"))?;
@@ -481,7 +492,7 @@ impl NewGame {
                     self.message = ONE_PLAYER_ONLY.into();
                     Stage::Players { two }
                 }
-                Key::Enter => match self.build(1, None, 0) {
+                Key::Enter => match self.browsed() {
                     Ok(world) => {
                         self.preview = Some(world);
                         Stage::Club(Browser {
@@ -628,6 +639,8 @@ impl NewGame {
             }
             Stage::Seasons { top, bar } => {
                 page.stored(exe, 0x6AE8)?;
+                // [confirmed: the run from the entry, `t260_newgame.rs`] the name's prompt leaves its row cleared
+                page.print(25, 1, &[b' '; 80], 0x10);
                 page.stored(exe, 0x8238)?;
                 for (k, file) in self.files.iter().skip(top - 1).take(9).enumerate() {
                     let country = screen::text(exe, 0x9A2C + 16 * usize::from(file.country))?;
@@ -638,6 +651,7 @@ impl NewGame {
             }
             Stage::Players { two } => {
                 page.stored(exe, 0x6AE8)?;
+                page.print(25, 1, &[b' '; 80], 0x10);
                 for row in 14..=25 {
                     page.print(row, 26, &[b' '; 38], 0x10);
                 }
@@ -706,8 +720,11 @@ impl NewGame {
             |club: u8| &image[Region::Clubs62.offset() + 62 * (usize::from(club) - 1)..][..62];
         let first = self.club_at(browser.page);
         if first != 0 {
-            let division = world.league.division_name(record(first)[0x37]);
-            page.print(3, 3, division.as_bytes(), 0x0E);
+            let level = record(first)[0x37];
+            let division = world.league.division_name(level);
+            // [confirmed: the run from the entry] the division's name takes its level's colour, as the other browsers'
+            let ink = exe.ds(0xA23C + usize::from(level), 1)?[0];
+            page.print(3, 3, division.as_bytes(), ink);
         }
         for k in 0..16 {
             let listed = self.club_at(browser.page + k);
@@ -722,7 +739,7 @@ impl NewGame {
             return Some(());
         }
         match browser.view {
-            1 => screen::club_view(page, exe, world, club)?,
+            1 => screen::club_view(page, exe, world, club, true)?,
             2 => screen::staff_view(page, exe, world, club)?,
             _ => screen::team_view(page, exe, world, club)?,
         }
