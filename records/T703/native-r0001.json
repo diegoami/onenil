@@ -1,0 +1,211 @@
+{
+ "what": "accepting a job; engine values given before archaeology's runs are read",
+ "engine": "origin/main 38d633e4",
+ "setting": "Watch match off; O8; yes to the first job question, every later question its headless reply",
+ "runs": {
+  "c1": {
+   "start_image_sha256": "acb69695601f26680f0a1b7490b1ea0e5e4e66142500065dbde9245fe4f71531",
+   "yes_writes": {
+    "club": "the manager, without a club, now holds club 115",
+    "club_record": "the club's staff word names the manager (person 130), its human flag is set; its former manager is let go",
+    "manager_record": "the staff entry of person 130 names club 115",
+    "board": "a new expectation, its counter at 0, dated the week after",
+    "money": "the manager block's club value (+82, four bytes) becomes 245600; the block's other running figures are cleared",
+    "squad": "each of the new squad's byte +6 of the 15-byte row is halved (at least 1)"
+   },
+   "weeks": [
+    {
+     "call": 1,
+     "season": 2,
+     "week_before": 48,
+     "week_after": 49,
+     "draws": 15640,
+     "image_sha256": "d1660bb0d06e7cc880c22b71c9b887195ef2a69333d14bd3710f8d22ce827ea6",
+     "questions": [
+      "Job"
+     ]
+    },
+    {
+     "call": 2,
+     "season": 2,
+     "week_before": 49,
+     "week_after": 50,
+     "draws": 21049,
+     "image_sha256": "1b15c0025c54202d9b6b5cbe35d49fd2964dcb44a4ab8ee4c3a5b23e7284f95b",
+     "questions": []
+    },
+    {
+     "call": 3,
+     "season": 2,
+     "week_before": 50,
+     "week_after": 51,
+     "draws": 6480,
+     "image_sha256": "5092ccbc88a2e777a0b3281fc572b861f53fd1a6d8ce42c2d56a2975ec6d2668",
+     "questions": [
+      "TenWeeks"
+     ]
+    },
+    {
+     "call": 4,
+     "season": 2,
+     "week_before": 51,
+     "week_after": 52,
+     "draws": 21388,
+     "image_sha256": "89466f60f72be81367db93000e106e4940fef7f82fed305f7154fb071832234c",
+     "questions": [
+      "TenWeeks"
+     ]
+    },
+    {
+     "call": 5,
+     "season": 2,
+     "week_before": 52,
+     "week_after": 53,
+     "draws": 1364,
+     "image_sha256": "2e1b66fd9ca088fc4e529700eee41cb528e73a2c0c4bc07a2679271ef9a11217",
+     "questions": [
+      "MonthAward"
+     ]
+    },
+    {
+     "call": 6,
+     "season": 2,
+     "week_before": 53,
+     "week_after": 54,
+     "draws": 21116,
+     "image_sha256": "e58dee603f6f27f41f902939662281a06363e034d17207b43654244db2851173",
+     "questions": []
+    }
+   ],
+   "stopped": {
+    "call": 7,
+    "week_before": 54,
+    "routine": "0AB9:D29E",
+    "why": "after O8 the eleven has four players at position 2; no pick declared, nothing played past it"
+   }
+  },
+  "c2": {
+   "start_image_sha256": "4ccdda3915030a3f11173c3fad41b81882e87eae8408f0cf74452402c721d19d",
+   "yes_writes": {
+    "club": "the manager, without a club, now holds club 121",
+    "club_record": "the club's staff word names the manager (person 130), its human flag is set; its former manager is let go",
+    "manager_record": "the staff entry of person 130 names club 121",
+    "board": "a new expectation, its counter at 0, dated the week after",
+    "money": "the manager block's club value (+82, four bytes) becomes 238400; the block's other running figures are cleared",
+    "squad": "each of the new squad's byte +6 of the 15-byte row is halved (at least 1)"
+   },
+   "weeks": [
+    {
+     "call": 1,
+     "season": 2,
+     "week_before": 1,
+     "week_after": 2,
+     "draws": 17256,
+     "image_sha256": "2771369c55ca9485eb77a7e2042bd8ec89d889ed8fa64dd7db64c41e238bdd6f",
+     "questions": [
+      "Job"
+     ]
+    },
+    {
+     "call": 2,
+     "season": 2,
+     "week_before": 2,
+     "week_after": 3,
+     "draws": 22723,
+     "image_sha256": "13a98f575baaddffe0fcabda32a27b45d30e0e603edf28e3a9ceaa34fe185037",
+     "questions": []
+    },
+    {
+     "call": 3,
+     "season": 2,
+     "week_before": 3,
+     "week_after": 4,
+     "draws": 22789,
+     "image_sha256": "c06ec681aa61c563b0af3f8b934ddde1405693521755a634ab8f9a8a6db95cd5",
+     "questions": []
+    },
+    {
+     "call": 4,
+     "season": 2,
+     "week_before": 4,
+     "week_after": 5,
+     "draws": 21398,
+     "image_sha256": "62ff1e26649d69efbc03aebeef1a36e59075f50fa73f3c12edc066493a81bb54",
+     "questions": []
+    },
+    {
+     "call": 5,
+     "season": 2,
+     "week_before": 5,
+     "week_after": 6,
+     "draws": 20987,
+     "image_sha256": "a44247329099f555f2e265cdf9867384c6e88e033e79c391c44a4bb0eddbc866",
+     "questions": [
+      "Contract"
+     ]
+    },
+    {
+     "call": 6,
+     "season": 2,
+     "week_before": 6,
+     "week_after": 7,
+     "draws": 21353,
+     "image_sha256": "6a1c635d3212a03126f02d52edb55991bb5ae5d192c7e55bcf2a41631ccb723c",
+     "questions": [
+      "Contract"
+     ]
+    },
+    {
+     "call": 7,
+     "season": 2,
+     "week_before": 7,
+     "week_after": 8,
+     "draws": 13327,
+     "image_sha256": "9303d3cbe7cdb5b63dfc7bdae157ad225da1754f29e5b7315542e7fb5a65abe6",
+     "questions": [
+      "Contract"
+     ]
+    },
+    {
+     "call": 8,
+     "season": 2,
+     "week_before": 8,
+     "week_after": 9,
+     "draws": 21204,
+     "image_sha256": "81c2c562a937cbb177993f0ce532a41b18115fda5f80115503941b5c663a8e5c",
+     "questions": [
+      "MonthAward"
+     ]
+    },
+    {
+     "call": 9,
+     "season": 2,
+     "week_before": 9,
+     "week_after": 10,
+     "draws": 11272,
+     "image_sha256": "58e05c87711038f0b3e8468a772593a0f549620e14ca5a383687ec2c78ec4129",
+     "questions": []
+    },
+    {
+     "call": 10,
+     "season": 2,
+     "week_before": 10,
+     "week_after": 11,
+     "draws": 21606,
+     "image_sha256": "0982903fbbcf0c660209c271dd7dc3e2aaf0c40d5fc8d9fd56e271e9568b0389",
+     "questions": []
+    },
+    {
+     "call": 11,
+     "season": 2,
+     "week_before": 11,
+     "week_after": 12,
+     "draws": 11557,
+     "image_sha256": "5200a58b5bb31b88edfa427631b9c472d4ecccd972add1155e9807d565ef9cb1",
+     "questions": []
+    }
+   ],
+   "stopped": null
+  }
+ }
+}
