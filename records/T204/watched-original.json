@@ -8,6 +8,7 @@
 {"week": 7, "image_sha256": "4312b769f35ae822891332d594dccec2c09548a02e1095b232e88183e70c840a", "from": "records/T210/weeks-r0001.jsonl (runs/T478/census-r0007.json)"},
 {"week": 8, "image_sha256": "a462a2459e7f90e937c3d3de79cf6d0864c7e4986587c40780547b6384e3157a", "from": "records/T210/weeks-r0001.jsonl (runs/T478/census-r0008.json)"},
 {"week": 9, "image_sha256": "5eda439f2f2f447466cf7e9924ee565d647e63df366bb63dc0b23c7fb7d576f0", "from": "records/T210/weeks-r0001.jsonl (runs/T478/census-r0009.json)"},
+{"week": 20, "image_sha256": "2c88a9f51bcdf9dc6229e3f37e48f01c472a0aa2147e59383fdb60fb60499de5", "from": "archaeology runs/T705/week-20-r0001.json (cb0128c6), from career-r0004's week-19 image"},
 {"week": 22, "image_sha256": "b062df66573b74b3de9671f65af4734933fb51284f91ffb5cf3fe941792caaae", "from": "archaeology runs/T701/week22-r0001.json (F695), from career-r0004's week-21 image"},
 {"week": 27, "image_sha256": "4e7a26bc4fe05c876e537f9b26eb438457516c7c34cfcb541576ac117eaf0353", "from": "archaeology runs/T705/week-27-r0001.json (1b50fc20), from career-r0004's week-26 image"},
 {"week": 34, "image_sha256": "9681fe95466d7a3ab071cd509b06ace2707e69099bac63dbc2e92950703452e8", "from": "archaeology runs/T705/week-34-r0001.json (34ed233e), from career-r0004's week-33 image"},
