@@ -567,7 +567,8 @@ impl Controller {
     /// [designed:T200] The main menu as the original draws it, with the configuration box over it when that is open;
     /// `None` without a loaded world and the player's executable.
     pub fn main_page(&self) -> Option<crate::original_screen::Page> {
-        let (Some(world), Some(exe)) = (self.editor.campaign.world(), self.original.as_ref()) else {
+        let (Some(world), Some(exe)) = (self.editor.campaign.world(), self.original.as_ref())
+        else {
             return None;
         };
         // the original's menu row: 1 is PLAY NEXT GAME, 2 the second manager's, 3 Players
@@ -620,8 +621,12 @@ impl Controller {
     /// on Continue leaves. `configuration_menu` is the row from 0 and stays between visits (`DS:0020`).
     fn configuration_key(&mut self, key: Key) {
         match key {
-            Key::Down | Key::Right => self.remembered.configuration_menu = (self.remembered.configuration_menu + 1) % 6,
-            Key::Up | Key::Left => self.remembered.configuration_menu = (self.remembered.configuration_menu + 5) % 6,
+            Key::Down | Key::Right => {
+                self.remembered.configuration_menu = (self.remembered.configuration_menu + 1) % 6
+            }
+            Key::Up | Key::Left => {
+                self.remembered.configuration_menu = (self.remembered.configuration_menu + 5) % 6
+            }
             Key::Home | Key::PageUp => self.remembered.configuration_menu = 0,
             Key::End | Key::PageDown => self.remembered.configuration_menu = 5,
             Key::Enter if self.remembered.configuration_menu == 5 => self.screen = Screen::Main,
@@ -629,8 +634,11 @@ impl Controller {
                 let Some(world) = self.editor.campaign.world() else {
                     return;
                 };
-                match crate::week::with_setting_turned(world, self.remembered.configuration_menu + 1)
-                    .and_then(onenil_campaign::Campaign::from_world)
+                match crate::week::with_setting_turned(
+                    world,
+                    self.remembered.configuration_menu + 1,
+                )
+                .and_then(onenil_campaign::Campaign::from_world)
                 {
                     Ok(campaign) => self.editor.campaign = campaign,
                     Err(e) => self.message = e,
@@ -1256,7 +1264,9 @@ impl Controller {
                         }
                         (_, Some(pressed)) => {
                             shown.press(pressed);
-                            if matches!(at, None | Some(At::Play)) && matches!(key, Key::Up | Key::Down) {
+                            if matches!(at, None | Some(At::Play))
+                                && matches!(key, Key::Up | Key::Down)
+                            {
                                 shown.turn_view(key == Key::Down);
                             }
                             if !waits && key == Key::Right {
@@ -1428,7 +1438,8 @@ impl Controller {
                 }
                 // [confirmed: F253] Insert steps the main screen's middle view.
                 Key::Insert if self.editor.campaign.is_original_world() => {
-                    self.remembered.club_view = crate::original_screen::next_view(self.remembered.club_view);
+                    self.remembered.club_view =
+                        crate::original_screen::next_view(self.remembered.club_view);
                 }
                 // [confirmed: archaeology F623] without a club the original takes neither Players (row 3) nor the space bar, and
                 // says nothing; here the refusal is said.
@@ -1814,8 +1825,14 @@ impl Controller {
             },
             Screen::Configuration if self.original_configuration() => self.configuration_key(key),
             Screen::Configuration => match key {
-                Key::Up => self.remembered.configuration_menu = self.remembered.configuration_menu.saturating_sub(1),
-                Key::Down => self.remembered.configuration_menu = (self.remembered.configuration_menu + 1).min(5),
+                Key::Up => {
+                    self.remembered.configuration_menu =
+                        self.remembered.configuration_menu.saturating_sub(1)
+                }
+                Key::Down => {
+                    self.remembered.configuration_menu =
+                        (self.remembered.configuration_menu + 1).min(5)
+                }
                 Key::Enter if self.remembered.configuration_menu == 0 => {
                     self.watch_match = !self.watch_match;
                 }

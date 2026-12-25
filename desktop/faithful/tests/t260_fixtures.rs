@@ -118,7 +118,10 @@ fn the_fixture_list_is_the_originals_screens_at_every_key() {
                     .chunks(80)
                     .map(|r| r.iter().collect())
                     .collect();
-                wrong.push(format!("{name} at {i} before key {code}\n{}", rows.join("\n")));
+                wrong.push(format!(
+                    "{name} at {i} before key {code}\n{}",
+                    rows.join("\n")
+                ));
                 break;
             }
             screen.key(key(code.as_u64().unwrap())).unwrap();

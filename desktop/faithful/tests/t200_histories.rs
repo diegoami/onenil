@@ -155,10 +155,7 @@ fn dump() {
         ("tableorder", world.region(Region::TableOrder)),
         ("year", world.region(Region::HeaderYear)),
         ("home", world.region(Region::HeaderByte)),
-        (
-            "countries",
-            world.league_region(LeagueRegion::ClubBlockA),
-        ),
+        ("countries", world.league_region(LeagueRegion::ClubBlockA)),
         ("log", world.region(Region::Dce2)),
         ("clubs46", world.region(Region::Clubs46)),
         ("clubs62", world.region(Region::Clubs62)),

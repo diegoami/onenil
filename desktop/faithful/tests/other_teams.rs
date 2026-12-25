@@ -157,7 +157,10 @@ fn the_sampled_clubs_panels_and_squads_match_the_records() {
     assert_eq!(blackburn.info.get("confidence").unwrap(), "worried");
     assert_eq!(blackburn.info.get("fitness").unwrap(), "reasonable");
     assert_eq!(blackburn.ratings.get("goalkeeper").copied(), Some(16));
-    assert_eq!(blackburn.tactics.get("positioning").unwrap(), "push forward");
+    assert_eq!(
+        blackburn.tactics.get("positioning").unwrap(),
+        "push forward"
+    );
     assert_eq!(blackburn.first[0].name, "T Flowers");
     assert_eq!(blackburn.first[0].letter, "G");
     assert_eq!(blackburn.first[1].name, "I Pearce");
@@ -190,7 +193,10 @@ fn the_further_divisions_give_their_recorded_clubs() {
     }
     let oldham = c.other_teams.selected().unwrap();
     assert_eq!(oldham.name, "Oldham Ath");
-    assert!(oldham.first.iter().chain(oldham.subs.iter())
+    assert!(oldham
+        .first
+        .iter()
+        .chain(oldham.subs.iter())
         .any(|p| p.name == "R Graham"));
     // Division Three: the switch lands at Crewe Alexandra; Hull City sits
     // at position five and carries J Graham
@@ -201,7 +207,10 @@ fn the_further_divisions_give_their_recorded_clubs() {
     }
     let hull = c.other_teams.selected().unwrap();
     assert_eq!(hull.name, "Hull City");
-    assert!(hull.first.iter().chain(hull.subs.iter())
+    assert!(hull
+        .first
+        .iter()
+        .chain(hull.subs.iter())
         .any(|p| p.name == "J Graham"));
     // NON-LEAGUE: the switch lands at Bournemouth; Cardiff City - block
     // 173's club - sits at position three and carries no Graham
@@ -212,7 +221,10 @@ fn the_further_divisions_give_their_recorded_clubs() {
     }
     let cardiff = c.other_teams.selected().unwrap();
     assert_eq!(cardiff.name, "Cardiff City");
-    assert!(!cardiff.first.iter().chain(cardiff.subs.iter())
+    assert!(!cardiff
+        .first
+        .iter()
+        .chain(cardiff.subs.iter())
         .any(|p| p.name.contains("Graham")));
     assert_eq!(cardiff.first[0].name, "D Williams");
 }

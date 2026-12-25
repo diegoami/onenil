@@ -33,10 +33,7 @@ fn the_fixture_pins_the_witnessed_values() {
         [18, 17, 18, 16, 15, 12, 13, 8, 14, 15, 9, 8, 8, 8, 8, 1, 9, 3, 9, 5, 8, 8]
     );
     assert_eq!(skills.categories[0].category, "Shot stopping");
-    assert_eq!(
-        skills.categories[21].category,
-        "Free kick taking"
-    );
+    assert_eq!(skills.categories[21].category, "Free kick taking");
 }
 
 #[test]

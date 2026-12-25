@@ -804,14 +804,7 @@ impl SquadScreen {
         }
         page.paint(screen_row(self.cursor), 59, 14, 0x70);
         if self.on_player && self.contract.is_none() {
-            player_screen::draw(
-                &mut page,
-                &self.exe,
-                world,
-                under,
-                self.view,
-                self.item,
-            )?;
+            player_screen::draw(&mut page, &self.exe, world, under, self.view, self.item)?;
         }
         if let Some(contract) = &self.contract {
             // the message and the end screen stand over the terms as they were confirmed, on the fifth field

@@ -31,9 +31,13 @@ const CATEGORIES: [(&str, Sense, fn(&Row) -> u16); 8] = [
     ("Best defence", Sense::Min, |row| row.goals_against),
     ("Worst defence", Sense::Max, |row| row.goals_against),
     ("Most home wins", Sense::Max, |row| u16::from(row.home[0])),
-    ("Most home defeats", Sense::Max, |row| u16::from(row.home[2])),
+    ("Most home defeats", Sense::Max, |row| {
+        u16::from(row.home[2])
+    }),
     ("Most away wins", Sense::Max, |row| u16::from(row.away[0])),
-    ("Most away defeats", Sense::Max, |row| u16::from(row.away[2])),
+    ("Most away defeats", Sense::Max, |row| {
+        u16::from(row.away[2])
+    }),
 ];
 
 /// F147's walk: `ordered` is the division's `(club, row)` pairs in the
@@ -229,9 +233,7 @@ pub fn form_statistics(
     }
     rows.into_iter()
         .zip(FORM_CATEGORIES.iter())
-        .filter_map(|(row, (stat, _))| {
-            row.map(|(club, count)| TeamStatRow { stat, club, count })
-        })
+        .filter_map(|(row, (stat, _))| row.map(|(club, count)| TeamStatRow { stat, club, count }))
         .collect()
 }
 

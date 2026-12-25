@@ -172,9 +172,11 @@ fn week(app: &mut Application, answer: Option<Key>) -> Vec<Question> {
             app.key(Key::Enter);
         }
         // [confirmed: F643] the week's statement takes one key, every week
-        let statement = app.controller.asked.as_ref().is_some_and(|dialog| {
-            matches!(dialog.asked.question, Question::Statement { .. })
-        });
+        let statement = app
+            .controller
+            .asked
+            .as_ref()
+            .is_some_and(|dialog| matches!(dialog.asked.question, Question::Statement { .. }));
         if app.controller.screen == Screen::Asked && statement {
             drawn(app);
             app.key(Key::Escape);

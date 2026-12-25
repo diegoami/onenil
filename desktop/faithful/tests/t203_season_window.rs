@@ -476,7 +476,10 @@ fn the_window_keeps_the_season_of_post_league30_after_y_and_not_after_n() {
                 break;
             }
         }
-        assert_eq!(asked, 1, "the season ends within four weeks and is asked once");
+        assert_eq!(
+            asked, 1,
+            "the season ends within four weeks and is asked once"
+        );
         let file = std::fs::read(fixture.0.join("SAVE1.95"));
         assert_eq!(file.is_ok(), kept, "{}", app.controller.message);
         if let Ok(file) = file {

@@ -82,7 +82,9 @@ fn the_staff_browser_is_the_originals_screen_at_every_key() {
                 .map(|b| format!("{b:02x}"))
                 .collect();
             if got != want.as_str().unwrap() {
-                if let Some(path) = std::env::var_os("ONENIL_T260_DUMP").filter(|_| wrong.is_empty()) {
+                if let Some(path) =
+                    std::env::var_os("ONENIL_T260_DUMP").filter(|_| wrong.is_empty())
+                {
                     std::fs::write(path, cells(&page)).unwrap();
                     for row in 1..=25 {
                         let line: String = (1..=80).map(|c| character(page.at(row, c).0)).collect();

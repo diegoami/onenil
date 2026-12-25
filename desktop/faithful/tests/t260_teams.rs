@@ -90,7 +90,10 @@ fn the_other_teams_are_the_originals_screens_at_every_key() {
                         println!("{line}|");
                     }
                 }
-                wrong.push(format!("{name} key {i} ({code}): {} {} {}", screen.top, screen.row, screen.message));
+                wrong.push(format!(
+                    "{name} key {i} ({code}): {} {} {}",
+                    screen.top, screen.row, screen.message
+                ));
                 break;
             }
             screen.key(key(code.as_u64().unwrap())).unwrap();

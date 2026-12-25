@@ -11,7 +11,9 @@ use onenil_desktop::{
     watched::{competition, Feed, Match, Playback, Shown, Step},
     week::{play_world_week_watching, with_watch_match},
 };
-use onenil_season::watch::{At, Key as MatchKey, KeyPoint, MatchSide, MatchStart, Moment, Poll, Seen};
+use onenil_season::watch::{
+    At, Key as MatchKey, KeyPoint, MatchSide, MatchStart, Moment, Poll, Seen,
+};
 use sha2::{Digest, Sha256};
 use std::sync::Arc;
 

@@ -375,7 +375,13 @@ pub fn page(exe: &Exe, world: &World, division: usize) -> Option<Page> {
         screen.print(row, 4, glyph, colour);
         let surname: Vec<u8> = world.surname(player).chars().map(|c| c as u8).collect();
         screen.print(row, 6, &surname, colour);
-        right(&mut screen, row, 36, world.count(player).to_string().as_bytes(), colour);
+        right(
+            &mut screen,
+            row,
+            36,
+            world.count(player).to_string().as_bytes(),
+            colour,
+        );
         club_name(&mut screen, exe, world, world.club_of(player), row, 18)?;
     }
     team_rows(&mut screen, exe, world, first)?;

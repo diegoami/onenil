@@ -73,7 +73,7 @@ fn the_witnessed_week_completes_the_campaign() {
             103,
             0,
             "Chelsea",
-        &[],
+            &[],
         )
         .expect("the witnessed values complete the week");
     assert_eq!(campaign.cash, 1_691_393);
@@ -121,7 +121,7 @@ fn an_edit_before_the_match_is_admitted() {
             103,
             0,
             "Chelsea",
-        &[],
+            &[],
         )
         .expect("the witnessed week still completes");
     let played = campaign
@@ -174,7 +174,7 @@ fn foreign_week_values_are_refused() {
             103,
             0,
             "Chelsea",
-        &[],
+            &[],
         )
     };
     assert_eq!(
@@ -194,7 +194,7 @@ fn foreign_week_values_are_refused() {
             103,
             0,
             "Chelsea",
-        &[],
+            &[],
         )
     };
     assert_eq!(
@@ -214,7 +214,7 @@ fn foreign_week_values_are_refused() {
             103,
             0,
             "Chelsea",
-        &[],
+            &[],
         )
     };
     assert_eq!(
@@ -234,7 +234,7 @@ fn foreign_week_values_are_refused() {
             134,
             0,
             "Chelsea",
-        &[],
+            &[],
         )
     };
     assert_eq!(
@@ -254,7 +254,7 @@ fn foreign_week_values_are_refused() {
             103,
             0,
             "Chelsea",
-        &[],
+            &[],
         )
     };
     assert_eq!(
@@ -274,7 +274,7 @@ fn foreign_week_values_are_refused() {
             103,
             0,
             "Chelsea FC",
-        &[],
+            &[],
         )
     };
     assert_eq!(
@@ -294,7 +294,7 @@ fn foreign_week_values_are_refused() {
             103,
             1,
             "Chelsea",
-        &[],
+            &[],
         )
     };
     assert_eq!(
@@ -320,7 +320,7 @@ fn a_second_week_is_refused() {
             103,
             0,
             "Chelsea",
-        &[],
+            &[],
         )
         .expect("the witnessed week completes");
     let stale = campaign.record_league_week(
@@ -333,7 +333,7 @@ fn a_second_week_is_refused() {
         103,
         0,
         "Chelsea",
-    &[],
+        &[],
     );
     assert_eq!(
         stale.err().map(|e| e.to_string()),
@@ -376,7 +376,7 @@ fn forged_league_states_are_refused_on_reload() {
             103,
             0,
             "Chelsea",
-        &[],
+            &[],
         )
         .expect("the witnessed week completes");
     let bytes = campaign.encode().expect("the completed state encodes");
