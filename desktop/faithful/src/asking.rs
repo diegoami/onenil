@@ -182,8 +182,14 @@ pub fn page(exe: &Exe, question: &Question, world: &GuestWorld) -> Option<Page> 
             let name: Vec<u8> = (1..=length)
                 .map(|k| world.u8(Region::Names11, entry + k))
                 .collect();
-            let mut page = Page::default();
-            let initial = world.u8(Region::Initials, id);
+            // [confirmed: F643] the notice is row 25 of the statement the week showed (`06E8:0891`), as it was left
+            let mut guest_bytes = world.to_save_bytes();
+            guest_bytes[Region::State.offset() + 4] = *manager;
+            let shown =
+                onenil_campaign::world::World::new(guest_bytes, world.league().clone()).ok()?;
+            let mut page = crate::original_screen::statement(exe, &shown)?;
+            // the staff's initials (`DS:DCD4`), not the players'
+            let initial = world.u8(Region::Dcd4, id);
             crate::cashflow::draw(
                 &mut page,
                 exe,
