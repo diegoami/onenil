@@ -7,7 +7,7 @@
 //! so the browser shows a game built with a club not yet chosen, and the answers build it again with the same clocks.
 use crate::controller::Key;
 use crate::original_screen::{self as screen, Page};
-use crate::{player_panel::View, teams_screen};
+use crate::{remembered::Remembered, teams_screen};
 use onenil_campaign::{
     exe::Exe,
     guest::{GuestWorld, Region},
@@ -381,6 +381,8 @@ pub struct NewGame {
     pub files: Vec<LeagueFile>,
     /// The program's start and the moment of `Randomize`, each as hour and minute (F399).
     clocks: ((u8, u8), (u8, u8)),
+    /// [confirmed: F277 item 5, F646] `Tab` was pressed an odd number of times in the club browser.
+    swapped: bool,
     pub stage: Stage,
     pub name: String,
     pub league: Option<League>,
@@ -388,8 +390,8 @@ pub struct NewGame {
     manager_default: String,
     pub made: Option<Made>,
     pub message: String,
-    /// The squad's bar (`DS:037E`) and the panel's page (`DS:9A2A`), kept from one opening to the next.
-    squad_bar: (usize, View),
+    /// The program's remembered cells, which the browser and its squad read and leave.
+    pub remembered: Remembered,
 }
 
 impl NewGame {
@@ -397,9 +399,10 @@ impl NewGame {
     pub fn new(exe: Arc<Exe>, folder: &Path, name: &str, clocks: ((u8, u8), (u8, u8))) -> Self {
         Self {
             exe,
-            squad_bar: (1, View::Details),
+            remembered: Remembered::default(),
             files: league_files(folder),
             clocks,
+            swapped: false,
             stage: Stage::GameName(Editor::new(name, GAME_NAME)),
             name: name.to_owned(),
             league: None,
@@ -415,6 +418,17 @@ impl NewGame {
         matches!(self.stage, Stage::GameName(_) | Stage::ManagerName { .. })
     }
 
+    /// The game the club browser shows: built as far as the browser stands, no club taken yet.
+    fn browsed(&self) -> Result<World, String> {
+        let league = self.league.clone().ok_or("no league file")?;
+        let guest = new_game::blank_world(league.clone()).map_err(|e| format!("{e:?}"))?;
+        let mut guest = guest.with_exe(self.exe.clone());
+        let answers = new_game::Answers::with_clocks(self.clocks.0, self.clocks.1, Vec::new());
+        new_game::build_before_managers(&mut guest, &mut guest_rng(), &answers)
+            .map_err(|stop| format!("The new game stopped at {}.", stop.0))?;
+        World::new(guest.to_save_bytes(), league)
+    }
+
     fn build(&self, club: u8, name: Option<String>, nationality: u8) -> Result<World, String> {
         let league = self.league.clone().ok_or("no league file")?;
         let guest = new_game::blank_world(league.clone()).map_err(|e| format!("{e:?}"))?;
@@ -427,6 +441,10 @@ impl NewGame {
             .map_err(|stop| format!("The new game stopped at {}.", stop.0))?;
         // [confirmed: F224] the menu draws its next-match panel
         menu::return_to_menu(&mut guest);
+        // the browser's flip, made on the built game: the build's draws do not read the byte
+        if self.swapped {
+            teams_screen::swap_win_points(&mut guest);
+        }
         World::new(guest.to_save_bytes(), league)
     }
 
@@ -481,10 +499,13 @@ impl NewGame {
                     self.message = ONE_PLAYER_ONLY.into();
                     Stage::Players { two }
                 }
-                Key::Enter => match self.build(1, None, 0) {
+                Key::Enter => match self.browsed() {
                     Ok(world) => {
                         self.preview = Some(world);
-                        Stage::Club(Browser::default())
+                        Stage::Club(Browser {
+                            view: self.remembered.club_view,
+                            ..Browser::default()
+                        })
                     }
                     Err(e) => {
                         self.message = e;
@@ -510,8 +531,13 @@ impl NewGame {
                     }
                 }
                 Key::Space => Stage::Squad(browser),
+                Key::Tab => {
+                    self.swapped = !self.swapped;
+                    Stage::Club(browser)
+                }
                 _ => {
                     browser.key(key);
+                    self.remembered.club_view = browser.view;
                     Stage::Club(browser)
                 }
             },
@@ -519,8 +545,8 @@ impl NewGame {
             Stage::Squad(browser) => match key {
                 Key::Escape | Key::Enter => Stage::Club(browser),
                 _ => {
-                    let (cursor, panel) = &mut self.squad_bar;
-                    teams_screen::bar_key(cursor, panel, key);
+                    let cells = &mut self.remembered;
+                    teams_screen::bar_key(&mut cells.squad_bar, &mut cells.panel, key);
                     Stage::Squad(browser)
                 }
             },
@@ -624,6 +650,8 @@ impl NewGame {
             }
             Stage::Seasons { top, bar } => {
                 page.stored(exe, 0x6AE8)?;
+                // [confirmed: the run from the entry, `t260_newgame.rs`] the name's prompt leaves its row cleared
+                page.print(25, 1, &[b' '; 80], 0x10);
                 page.stored(exe, 0x8238)?;
                 for (k, file) in self.files.iter().skip(top - 1).take(9).enumerate() {
                     let country = screen::text(exe, 0x9A2C + 16 * usize::from(file.country))?;
@@ -634,6 +662,7 @@ impl NewGame {
             }
             Stage::Players { two } => {
                 page.stored(exe, 0x6AE8)?;
+                page.print(25, 1, &[b' '; 80], 0x10);
                 for row in 14..=25 {
                     page.print(row, 26, &[b' '; 38], 0x10);
                 }
@@ -687,7 +716,8 @@ impl NewGame {
         let players: Vec<usize> = (0..20)
             .map(|k| usize::from(guest.u16(Region::Clubs62, at + 2 * k)))
             .collect();
-        teams_screen::squad_view(page, &self.exe, &guest, &players, self.squad_bar, false)
+        let at = (self.remembered.squad_bar, self.remembered.panel);
+        teams_screen::squad_view(page, &self.exe, &guest, &players, at, false)
     }
 
     /// [confirmed: F646] the browser: sixteen clubs, the box about the club under the bar, its eleven and substitutes.
@@ -701,8 +731,11 @@ impl NewGame {
             |club: u8| &image[Region::Clubs62.offset() + 62 * (usize::from(club) - 1)..][..62];
         let first = self.club_at(browser.page);
         if first != 0 {
-            let division = world.league.division_name(record(first)[0x37]);
-            page.print(3, 3, division.as_bytes(), 0x0E);
+            let level = record(first)[0x37];
+            let division = world.league.division_name(level);
+            // [confirmed: the run from the entry] the division's name takes its level's colour, as the other browsers'
+            let ink = exe.ds(0xA23C + usize::from(level), 1)?[0];
+            page.print(3, 3, division.as_bytes(), ink);
         }
         for k in 0..16 {
             let listed = self.club_at(browser.page + k);
@@ -717,7 +750,7 @@ impl NewGame {
             return Some(());
         }
         match browser.view {
-            1 => screen::club_view(page, exe, world, club)?,
+            1 => screen::club_view(page, exe, world, club, true)?,
             2 => screen::staff_view(page, exe, world, club)?,
             _ => screen::team_view(page, exe, world, club)?,
         }

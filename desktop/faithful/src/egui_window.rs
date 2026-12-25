@@ -47,6 +47,7 @@ impl eframe::App for Candidate {
                     egui::Key::Escape => Some(Key::Escape),
                     egui::Key::Space => Some(Key::Space),
                     egui::Key::Insert => Some(Key::Insert),
+                    egui::Key::Tab if !modifiers.shift => Some(Key::Tab),
                     egui::Key::Delete => Some(Key::Delete),
                     egui::Key::Backspace => Some(Key::Backspace),
                     egui::Key::F7 => Some(Key::F7),

@@ -141,6 +141,8 @@ fn the_prompts_lead_from_the_opening_question_to_a_new_games_main_screen() {
         app.key(back);
         assert!(matches!(stage(&app), Stage::Club(_)));
     }
+    // [designed:T260] the squad's bar is the program's cell: two visits, one step each
+    assert_eq!(app.controller.remembered.squad_bar, 3);
     drawn(&app);
     for _ in 0..4 {
         app.key(Key::Right);

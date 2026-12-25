@@ -14,6 +14,7 @@ pub mod original_screen;
 pub mod market_screen;
 pub mod player_panel;
 pub mod player_screen;
+pub mod remembered;
 pub mod other_teams;
 pub mod squad_screen;
 pub mod statistics;
