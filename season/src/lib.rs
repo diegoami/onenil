@@ -260,7 +260,9 @@ pub mod watch {
     use std::cell::RefCell;
     use std::sync::{Arc, Mutex};
 
-    pub use onenil_engine::watched_compiled::native::{At, Key, Keys, Observer, Poll, Seen};
+    pub use onenil_engine::watched_compiled::native::{
+        screen_squad, At, Key, Keys, Observer, Poll, Seen, SquadPlace,
+    };
 
     /// A player of a side at kick-off.
     #[derive(Debug, Clone, PartialEq, Eq)]
