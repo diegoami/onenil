@@ -1,0 +1,17 @@
+{
+  "what": "a sale answered at half time; engine values given before any run of the original",
+  "engine": "task/T252-sell-release at fbb06f42 plus origin/main",
+  "image_sha256": "aa118b459585056b0c104fc2fa00d35805d02387d405adf654a307c31687b3fd",
+  "image": "the shipped save played with Watch match off to week 7",
+  "watch": true,
+  "entry": "At::Interval F9, then the team screen's waits in order",
+  "runs": [
+    {"keys": ["F9", "Space", "Esc", "Return"], "name": "no-sale",
+     "draws": 173440, "after_sha256": "89e58d892282f9660e6522135db12fa064cc417c10ea6005ca47e9b4fc517620"},
+    {"keys": ["F9", "Space", "s", "n", "Esc", "Return"], "name": "declined",
+     "draws": 173440, "after_sha256": "89e58d892282f9660e6522135db12fa064cc417c10ea6005ca47e9b4fc517620"},
+    {"keys": ["F9", "Space", "s", "y", "Space", "Esc", "Return"], "name": "accepted",
+     "draws": 173440, "after_sha256": "e645923373a728a6287b4c4b59b9eb9410c30bad47cb3c78fdb1f5a026913cc2",
+     "against_declined": [{"offset": 70099, "from": 0, "to": 2}]}
+  ]
+}

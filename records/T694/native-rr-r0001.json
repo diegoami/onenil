@@ -1,0 +1,17 @@
+{
+  "what": "forced substitution, case none, the goalkeeper made with r, r; engine values given before any run of the original",
+  "engine": "task/T202-season-end-order b132880e plus a temporary declaration hook (not committed)",
+  "start_image_sha256": "aa118b459585056b0c104fc2fa00d35805d02387d405adf654a307c31687b3fd",
+  "script": "records/T252/after-goal-sub-view-script.json, Watch match on",
+  "declared": "poll 41819, draw 83000: p15+8 of id 2581 := 0, D6E2 := 1",
+  "keys_from_the_notice": "Space, Space, Down x9 (to place 10), r, r, Escape, Return; then none",
+  "notice_at_draw": 90202,
+  "the_man": {"id": 2590, "place": 10, "position_before": 12, "after_first_r": 13, "after_second_r": 0},
+  "eleven_after_r_r": [2590, 2583, 2592, 2582, 2584, 2585, 2586, 2587, 2588, 2589, 2581],
+  "positions_after_r_r": [0, 2, 2, 2, 3, 4, 5, 6, 10, 11, 0],
+  "D6E0_after": 1,
+  "play": "accepted",
+  "week_draws": 172268,
+  "week_after_sha256": "7ec3cf82cc8e2bc2b41fe47fe12c21f1c98facaad757e0c6a5258579ecbe1957",
+  "score": [1, 2]
+}
