@@ -1,0 +1,8 @@
+{
+ "what": "a new contract proposed from the squad page; engine values given before the original's are read",
+ "engine": "task/T260-tab bfe1954f, through the window's controller",
+ "starts": {"S43": "003d5be6e16d887013515d37d405d21d76236eaf6e099953b103d6d9a2c9baab", "S44": "ea6952b05d7a2465e63434165cb143bd3c361c3e3653ce56839e828bd47ae275"},
+ "a": {"start": "S43", "keys": "Space, n, Return x5, Space, Escape, Escape", "draws": 4, "image_sha256": "8baf7dfb63eb472920e842efa8e2c8141ab79b81de817fe23485c58fd1e75cb8", "changed": "player 2581: weeks of contract left (+0Ch) 102 to 116; the generator's seed; nothing else"},
+ "b": {"start": "S44", "keys": "Space, Down x16, n, Return x5, Space, Escape, Escape", "draws": 4, "image_sha256": "531fc74f937809e00b9785c35d4e39817df92ef4089924c9002e2c173506df28", "changed": "refused: only the generator's seed"},
+ "c": {"start": "after a", "week": "Watch off; the offer for 2586 (1,975,000) refused", "week_draws": 22037, "image_sha256": "eb1ebd864338cf5d5218afb37dab11d3eca14f71ecf5cc2e77e024cc29ad4b80", "note": "O8 was made by the window's skip-team-screen path, not by keys on the screen"}
+}
