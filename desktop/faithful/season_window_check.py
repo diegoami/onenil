@@ -9,6 +9,8 @@ From the shipped save the window plays a week at a time, past the rollover with 
 (`--watch`); with `--reload-at N` it saves after week N, closes the window and goes on from the saved file in a new one.
 With `--new-game` it starts instead at the opening question, answers N, types a game's name, takes the choices of
 archaeology's set A (ENGLAND 1994/95, Arsenal, the default manager, ENGLAND) under its declared clocks, and plays on.
+`--clocks H:M,H:M` and `--club-down N` (the bar N rows down the browser's first page) make another new game, with Watch
+match off or on; no expected image exists for one, so it passes by reaching its last week.
 Each box of a week is answered with the headless week's reply (owner O10-O13). After every week the game is saved with F7
 and the file's digest is set beside the expected image of that week where there is one: the original's (`records/T182` and
 `records/T193`, Watch off, and past them `records/T204/original-weeks-r0001.json`, the weeks 37 to 126 of one career of
@@ -38,7 +40,14 @@ p.add_argument('--reload-at', type=int, help='save, close and load again after t
 p.add_argument('--work', type=Path, help='keep the game and the weeks played here, so that a stopped run is taken up')
 p.add_argument('--resume', action='store_true', help='go on from the last week in --work')
 p.add_argument('--new-game', action='store_true', help='start from the opening question instead of the shipped save')
+p.add_argument('--clocks', help="a new game of its own: the program's start and the builder's seeding, H:M,H:M")
+p.add_argument('--club-down', type=int, help='a new game of its own: rows down from the top of the browser')
 a = p.parse_args()
+assert (a.clocks is None) == (a.club_down is None), '--clocks and --club-down go together'
+assert a.clocks is None or a.new_game, '--clocks is for --new-game'
+assert a.club_down is None or 0 <= a.club_down <= 15, 'a page holds sixteen clubs'
+OWN = a.clocks is not None
+CLOCKS = a.clocks or '12:29,10:00'
 assert not a.record.exists(), 'a record is never overwritten'
 assert not a.resume or a.work, '--resume needs --work'
 # a record named for one Watch setting is not made under the other
@@ -47,8 +56,10 @@ assert not subprocess.check_output(['git', 'status', '--porcelain', '--', 'deskt
 
 # the expected image of each week
 ORACLE = {}
-if a.new_game:
-    assert not a.watch, 'the new game has rows for Watch off only'
+if OWN:
+    pass
+elif a.new_game:
+    assert not a.watch, 'set A has rows for Watch off only'
     for row in json.loads((ROOT / 'records/T212/weeks-r0001.json').read_text())['rows']:
         if row['set'] == 'A':
             ORACLE[row['week']] = row['original_image_sha256']
@@ -120,7 +131,7 @@ class Session:
         self.stderr = tmp / 'stderr.txt'
         # the executable and the league files beside it
         env = {**os.environ, 'ONENIL_EXE': str((a.originals / 'One-Nil96' / '1-0.EXE').resolve()),
-               'ONENIL_NEW_GAME_CLOCKS': '12:29,10:00'}
+               'ONENIL_NEW_GAME_CLOCKS': CLOCKS}
         with self.stderr.open('a') as err:
             self.process = subprocess.Popen(
                 [str(a.binary.resolve()), '--root', str(ROOT), '--font', str(a.font.resolve()), '--save', str(tmp / save),
@@ -339,7 +350,7 @@ def play_week(session, week):
 
 
 def start_new_game(session):
-    """The prompts with a typed game name and set A's choices."""
+    """The prompts with a typed game name and set A's choices, or the club `--club-down` names."""
     stage = lambda name: session.wait(lambda s: (s.get('new_game') or '').startswith(name), name)
     session.key('n')
     stage('GameName')
@@ -353,7 +364,7 @@ def start_new_game(session):
     session.key('Return')
     # the browser opens on the page of the league's first sixteen; Arsenal is its twelfth
     stage('Club')
-    for _ in range(11):
+    for _ in range(a.club_down if OWN else 11):
         session.key('Down')
     session.key('Return')
     stage('ManagerName')
@@ -371,6 +382,8 @@ with tempfile.TemporaryDirectory(prefix='onenil-t204-') as scratch:
     progress = tmp / 'progress.jsonl'
     producer = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
     run = dict(producer=producer, watch=a.watch, new_game=a.new_game, reload_at=a.reload_at)
+    if OWN:
+        run.update(clocks=a.clocks, club_down=a.club_down)
     done = []
     if a.resume:
         head, *done = [json.loads(line) for line in progress.read_text().splitlines()]
@@ -442,6 +455,7 @@ with tempfile.TemporaryDirectory(prefix='onenil-t204-') as scratch:
         a.record.write_text(json.dumps(dict(
             task='T204', compared=compared, producer=producer,
             display='Xvfb, XTest keys', watch=a.watch, new_game=a.new_game, reload_at=a.reload_at,
+            clocks=a.clocks, club_down=a.club_down,
             source_save_sha256=None if a.new_game else source_sha, differing=differing, weeks=weeks, steps=steps,
             keys=len(keys)), indent=1) + '\n')
     print('differing', differing, 'compared', compared)
