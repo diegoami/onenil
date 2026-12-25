@@ -5,7 +5,7 @@
 //! With the player's files the boxes are drawn as the original draws them, where that is read; without them, and for the
 //! others, they are plain lines. The keys are the original's [confirmed: F625, F648, F624, F582].
 use crate::controller::Key;
-use crate::original_screen::{message_line, Page};
+use crate::original_screen::Page;
 use crate::player_panel::View;
 use crate::week_boxes;
 use onenil_campaign::exe::Exe;
@@ -118,6 +118,9 @@ pub fn asked(question: &Question, world: &GuestWorld) -> Asked {
         Question::StadiumReady { .. } => {
             vec!["The work on your stadium is finished.   Press ESC".into()]
         }
+        Question::Statement { manager, .. } => {
+            vec![format!("{}: the week's statement. Press a key.", human(*manager))]
+        }
     };
     Asked {
         question: question.clone(),
@@ -134,6 +137,31 @@ pub fn debt_page(exe: &Exe, club: &[u8]) -> Option<Page> {
     let dashes = exe.ds(0x0F10, 16)?;
     page.print(25, 1, dashes.get(1..1 + usize::from(dashes[0]))?, 9);
     page.print(25, 1, club, 0x0F);
+    Some(page)
+}
+
+/// The statement of the manager `manager` with row 25 as `row` leaves it.
+fn statement_at(
+    exe: &Exe,
+    world: &GuestWorld,
+    manager: u8,
+    row: Option<crate::cashflow::Row>,
+) -> Option<Page> {
+    let id = usize::from(world.u16(Region::State, 3 + 2 * usize::from(manager)));
+    let entry = 11 * id;
+    let length = usize::from(world.u8(Region::Names11, entry)).min(10);
+    let name: Vec<u8> = (1..=length)
+        .map(|k| world.u8(Region::Names11, entry + k))
+        .collect();
+    let mut bytes = world.to_save_bytes();
+    bytes[Region::State.offset() + 4] = manager;
+    let shown = onenil_campaign::world::World::new(bytes, world.league().clone()).ok()?;
+    let mut page = crate::original_screen::statement(exe, &shown)?;
+    if let Some(row) = row {
+        // the staff's initials (`DS:DCD4`), not the players'
+        let initial = world.u8(Region::Dcd4, id);
+        crate::cashflow::draw(&mut page, exe, row, (initial, &name))?;
+    }
     Some(page)
 }
 
@@ -170,9 +198,69 @@ pub fn page(exe: &Exe, question: &Question, world: &GuestWorld) -> Option<Page> 
     page_over(exe, question, world, &onenil_season::ask::week_news())
 }
 
+/// What the window's week has drawn that may still stand under week 58's question, which writes row 25 alone.
+#[derive(Debug, Default)]
+pub struct Drawn {
+    debt: Option<Page>,
+    offer: Option<Page>,
+}
+
+impl Drawn {
+    /// The screen the window shows for `question`, `news` being the week's transfer news.
+    ///
+    /// [confirmed: archaeology T714, noted in F523] above the question's row (`01EF:4E7E`) stands the last page the
+    /// week's advance drew, the first of these that applies: a forced sale's page where the club is over the debt
+    /// limit, the transfer news, the last offer for one of the human's players, the manager's cash flow. [designed]
+    /// With no club and none of the first three the row stands alone: the original has the page from before the week.
+    pub fn screen(
+        &mut self,
+        exe: &Exe,
+        question: &Question,
+        world: &GuestWorld,
+        news: &[TransferNews],
+    ) -> Option<Page> {
+        let page = page_over(exe, question, world, news);
+        match question {
+            Question::Debt { .. } => self.debt = page.clone(),
+            // the offer's screen is the player's panel beside the box
+            Question::Offer { .. } => {
+                let held = week_boxes::Held {
+                    view: View::default(),
+                    offer: None,
+                    field: 1,
+                    wage: 0,
+                    refused: false,
+                };
+                self.offer = week_boxes::draw(exe, world, question, &held);
+            }
+            Question::SaveSeason => {
+                let manager = world.u8(Region::State, 4).clamp(1, 2);
+                let club = world.u8(Region::HumanClubs, usize::from(manager) - 1);
+                let under = self
+                    .debt
+                    .clone()
+                    .or_else(|| {
+                        (news.is_empty())
+                            .then(|| self.offer.clone())
+                            .flatten()
+                    })
+                    .or_else(|| {
+                        (!news.is_empty() || club != 0)
+                            .then(|| under(exe, question, world, news))
+                            .flatten()
+                    });
+                return Some(with_row_25(under, page?));
+            }
+            _ => {}
+        }
+        page
+    }
+}
+
 /// [confirmed: F648 §4, F649; listing `01EF:4E0F`-`4E46`] the screen the week had last shown, under a notice which writes
 /// its row 25 alone: for the debt notice the week's transfer news, else the manager's statement; for the assistant's line
-/// the managers of the month, whose week it is.
+/// the managers of the month, whose week it is. [designed] Week 58's question stands over the same, the news else the
+/// statement of the manager of the turn: what the original has there (`01EF:4E7E`) is not read.
 fn under(
     exe: &Exe,
     question: &Question,
@@ -185,6 +273,14 @@ fn under(
         onenil_campaign::world::World::new(bytes, world.league().clone()).ok()
     };
     match question {
+        Question::SaveSeason => {
+            let manager = world.u8(Region::State, 4).clamp(1, 2);
+            if news.is_empty() {
+                crate::original_screen::statement(exe, &shown(manager)?)
+            } else {
+                crate::original_screen::transfer_news(exe, &shown(manager)?, news)
+            }
+        }
         Question::Debt { manager } if news.is_empty() => {
             crate::original_screen::statement(exe, &shown(*manager)?)
         }
@@ -215,13 +311,10 @@ pub fn page_over(
     let bytes = |text: String| text.chars().map(|c| c as u8).collect::<Vec<u8>>();
     let club = |id: u8| world.league().club_name(id);
     match question {
-        // [confirmed: F645 section 1, `01EF:4CB6`] the row 25 alone
+        // [confirmed: F645 section 1] the row 25 alone
         Question::SaveSeason => {
-            let text = week_boxes::code_string(exe, 0x01EF, 0x4CB6)?;
             let mut page = Page::default();
-            // `232A:06E5` asks it with its `(Y/N)`
-            let text = String::from_utf8(text).ok()?;
-            message_line(&mut page, &format!("{}? (Y/N)", text.trim_end()));
+            crate::history::question_row(&mut page);
             Some(page)
         }
         Question::Debt { manager } => {
@@ -236,28 +329,11 @@ pub fn page_over(
         )),
         Question::Dismissed { .. } => dismissed_page(exe),
         Question::StadiumReady { manager } => {
-            let id = usize::from(world.u16(Region::State, 3 + 2 * usize::from(*manager)));
-            let entry = 11 * id;
-            let length = usize::from(world.u8(Region::Names11, entry)).min(10);
-            let name: Vec<u8> = (1..=length)
-                .map(|k| world.u8(Region::Names11, entry + k))
-                .collect();
             // [confirmed: F643] the notice is row 25 of the statement the week showed (`06E8:0891`), as it was left
-            let mut guest_bytes = world.to_save_bytes();
-            guest_bytes[Region::State.offset() + 4] = *manager;
-            let shown =
-                onenil_campaign::world::World::new(guest_bytes, world.league().clone()).ok()?;
-            let mut page = crate::original_screen::statement(exe, &shown)?;
-            // the staff's initials (`DS:DCD4`), not the players'
-            let initial = world.u8(Region::Dcd4, id);
-            crate::cashflow::draw(
-                &mut page,
-                exe,
-                crate::cashflow::Row::Finished,
-                (initial, &name),
-            )?;
-            Some(page)
+            statement_at(exe, world, *manager, Some(crate::cashflow::Row::Finished))
         }
+        // [confirmed: F643] the week's statement, and what its row 25 shows after a key
+        Question::Statement { manager, row } => statement_at(exe, world, *manager, *row),
         _ => None,
     }
 }
@@ -464,6 +540,8 @@ impl Dialog {
                 _ => None,
             },
             // [confirmed: F648 §4, F643] only Esc closes the debt notice and the finished work's
+            // [confirmed: F643] the statement takes one key, and `INS` opens the stadium work; `F5`'s print is not built
+            Question::Statement { .. } => Some(Reply::Key(crate::cashflow::code(key))),
             Question::Debt { .. } | Question::StadiumReady { .. } => {
                 (key == Key::Escape).then_some(Reply::Key(0x1B))
             }

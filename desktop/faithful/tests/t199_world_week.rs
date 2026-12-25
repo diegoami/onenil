@@ -284,6 +284,10 @@ fn next_game(app: &mut Application) {
         if app.controller.screen == Screen::TeamScreen {
             app.key(Key::Enter);
         }
+        // [confirmed: F643] the week's statement: left by any key
+        if app.controller.screen == Screen::Asked {
+            app.key(Key::Escape);
+        }
     }
     // [F220] a week with transfers shows its news until a key
     if app.controller.screen == Screen::WeekNews {
@@ -434,6 +438,10 @@ fn a_week_being_played_takes_no_keys() {
         // [F624 §2.3] the team screen before the match: left by its first item
         if app.controller.screen == Screen::TeamScreen {
             app.key(Key::Enter);
+        }
+        // [confirmed: F643] the week's statement: left by any key
+        if app.controller.screen == Screen::Asked {
+            app.key(Key::Escape);
         }
     }
     assert_ne!(app.controller.message, "Playing the week ...");

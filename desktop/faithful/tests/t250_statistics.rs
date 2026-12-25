@@ -1,7 +1,11 @@
 //! T250: the statistics screens of half time and full time (`1998:045C`, archaeology F635 §4). With `ONENIL_RESEARCH`
 //! every cell the original's routine printed in the made-up matches of `runs/T640/table-r0001.json` is the same here; the
 //! names are those of `runs/T629/states.py`. The stored screens and tables are read from the player's own `1-0.EXE`.
-use onenil_campaign::exe::Exe;
+use onenil_campaign::{
+    exe::Exe,
+    guest::{GuestWorld, Region},
+    world::World,
+};
 use onenil_desktop::{
     match_view::{statistics, View},
     watched::{Match, Playback, Shown, Statistics, Step},
@@ -103,7 +107,7 @@ fn every_printed_cell_of_the_statistics_is_the_originals() {
     let mut differ = Vec::new();
     let mut compared = 0;
     for state in record["states"].as_array().unwrap() {
-        let page = statistics(&exe, &view, &table(state), Some([0, 0]), &start).unwrap();
+        let page = statistics(&exe, &view, &table(state), Some([0, 0]), &start, None).unwrap();
         // rows 6 to 25 whole, stored cells and blanks included (the rows above are the match view's)
         if state["capture"] == 0 {
             // the state of variant 1 (the screen that does not wait) keeps the match's row 25, which is not compared
@@ -194,4 +198,95 @@ fn half_time_and_full_time_stop_for_a_key() {
     let mut skipped = Playback::new(matches, Vec::new()).unwrap();
     assert!(skipped.leave());
     assert_eq!((skipped.at, skipped.shown), (3, Shown::Result));
+}
+
+/// [confirmed: `records/T250/statistics-legs-r0001.json`] a second leg's interval: the first leg's score 3 to 1 on its
+/// line, rows 6 to 25.
+#[test]
+fn a_second_legs_line_is_the_originals() {
+    let (Some(path), Some(root)) = (
+        Exe::find_cached(),
+        std::env::var_os("ONENIL_RESEARCH").map(PathBuf::from),
+    ) else {
+        eprintln!("skipped: no 1-0.EXE or no ONENIL_RESEARCH");
+        return;
+    };
+    let exe = Exe::load(&path).unwrap();
+    let record: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(root.join("runs/T640/table-r0001.json")).unwrap())
+            .unwrap();
+    let whole: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../records/T250/statistics-legs-r0001.json"
+        ))
+        .unwrap(),
+    )
+    .unwrap();
+    let start = start(&exe);
+    let view = View {
+        names: [b"NOWHERE CITY".to_vec(), b"MADE UP TOWN".to_vec()],
+        ..View::default()
+    };
+    let name = "interval, the statistics wait for a key";
+    let state = record["states"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s["name"] == name)
+        .unwrap();
+    let page = statistics(
+        &exe,
+        &view,
+        &table(state),
+        Some([0, 0]),
+        &start,
+        Some(0x31),
+    )
+    .unwrap();
+    let cells: Vec<u8> = page.0[5 * 80..].iter().flat_map(|c| [c.0, c.1]).collect();
+    let digest: String = Sha256::digest(&cells)[..8]
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    assert_eq!(Some(digest.as_str()), whole["states"][name][0].as_str());
+}
+
+/// [confirmed: listings `1998:0273`, `022B`] which weeks of which cup ties have a first leg's score.
+#[test]
+fn only_a_second_leg_has_a_first_legs_score() {
+    let Some(path) = Exe::find_cached() else {
+        eprintln!("skipped: no originals (.cache)");
+        return;
+    };
+    let folder = path.parent().unwrap();
+    let world = World::load(folder.join("SAVE1.1-0"), folder.join("ENGL-95.DAT")).unwrap();
+    for (week, kind, first) in [
+        (12u8, 6u8, Some(10usize)),
+        (22, 7, Some(20)),
+        (33, 8, Some(27)),
+        (53, 8, Some(48)),
+        (33, 6, None),
+        (12, 3, None),
+        (13, 7, None),
+    ] {
+        let club = 3usize;
+        let mut guest =
+            GuestWorld::load(world.save_bytes().to_vec(), world.league.clone()).unwrap();
+        guest.set_u8(Region::State, 0, week - 1);
+        guest.set_u8(
+            Region::Clubs174,
+            174 * (club - 1) + 3 * usize::from(week - 1),
+            kind,
+        );
+        if let Some(first) = first {
+            guest.set_u8(Region::Clubs58, 58 * (club - 1) + first - 1, 0x31);
+        }
+        let before = World::new(guest.to_save_bytes(), world.league.clone()).unwrap();
+        assert_eq!(
+            onenil_desktop::watched::first_leg(&before, club as u8),
+            first.map(|_| 0x31),
+            "week {week}, kind {kind}"
+        );
+    }
 }

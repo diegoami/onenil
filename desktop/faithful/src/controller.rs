@@ -197,6 +197,8 @@ pub struct Controller {
     pub scout_requested: bool,
     /// [designed:T260] the staff browser, and its role and list place as last left (`DS:027F`, `027C`, `027E`)
     pub staff_requested: bool,
+    /// [designed:T250] the request is for this club's squad, from its team histories
+    pub squad_of: Option<u8>,
     pub staff_screen: Option<Box<crate::staff_screen::StaffScreen>>,
     /// [designed:T260] the other teams' browser, and the squad's bar and panel as last left (`DS:037E`, `9A2A`)
     pub teams_requested: bool,
@@ -214,7 +216,6 @@ pub struct Controller {
     pub drawn_after: Option<onenil_campaign::world::World>,
     /// [designed:T203] The season's screens and the answers the next week takes.
     pub season: crate::history::Season,
-    pub week_answers: Vec<u8>,
     /// [designed:T200] The cash-flow statement on the screen.
     pub cashflow: Option<Cashflow>,
     /// [designed:T202] The question on the screen, and the reply its keys have made, for the week to take.
@@ -317,6 +318,7 @@ impl Default for Controller {
             market_requested: false,
             scout_requested: false,
             staff_requested: false,
+            squad_of: None,
             staff_screen: None,
             teams_requested: false,
             teams_screen: None,
@@ -328,7 +330,6 @@ impl Default for Controller {
             drawn_world: None,
             drawn_after: None,
             season: Default::default(),
-            week_answers: Vec::new(),
             cashflow: None,
             asked: None,
             reply: None,
@@ -602,7 +603,12 @@ impl Controller {
                 self.screen = Screen::Main;
             }
             crate::team_history::Turned::Squad => {
-                self.message = "The club's squad from here is not in the window yet.".into();
+                let world = self.editor.campaign.world();
+                let shown = self.histories.as_ref().and_then(|h| h.team);
+                self.squad_of = world.zip(shown).and_then(|(world, (first, bar))| {
+                    crate::team_history::team_club(world, first, bar)
+                });
+                self.message.clear();
             }
         }
     }
@@ -779,21 +785,7 @@ impl Controller {
     /// [confirmed: F643] a key at the statement or at its row 25: the stadium work counts down as the screen is left, and
     /// on Insert more seats are offered.
     fn statement_key(&mut self, key: Key) {
-        let code = match key {
-            Key::Escape => crate::cashflow::ESC,
-            Key::Enter => crate::cashflow::RETURN,
-            Key::Up => 5,
-            Key::Down => 6,
-            Key::Left => 7,
-            Key::Right => 8,
-            Key::Home => 9,
-            Key::End => 10,
-            Key::PageUp => 11,
-            Key::PageDown => 12,
-            Key::Insert => crate::cashflow::INSERT,
-            // any other key: the letters, the space
-            _ => b' ',
-        };
+        let code = crate::cashflow::code(key);
         let row = self.cashflow.as_ref().and_then(|shown| shown.row);
         let next = self.with_guest(|guest, m| match row {
             None => crate::cashflow::left(guest, m, code),
@@ -1225,13 +1217,20 @@ impl Controller {
         // [confirmed: F635 §4] the statistics of half time and of full time take any key, the result row any key too.
         if self.screen == Screen::Watched {
             use crate::watched::Shown;
+            // [confirmed: `0AB9:E1AB`, `0B53`] the list of the match's events is the window's to draw and scroll, over
+            // a result already computed or one the match waits at
+            if let Some(shown) = self.watched.as_mut() {
+                if shown.events_key(key) {
+                    return;
+                }
+            }
             // [designed: T253] a match being played takes the original's keys; End, which it does not read, asks for the
             // result. Left and Right set the window's speed too.
             if let Some(shown) = self.watched.as_mut().filter(|w| w.is_live()) {
                 use onenil_season::watch::{At, Key as Match};
                 let at = shown.waits().map(|w| w.0);
-                // [confirmed: F672 §4] the result screen's keys: `Return` the team screen, `Space` the events (not drawn
-                // here), any other leaves. The window's own keys stay its own
+                // [confirmed: F672 §4] the result screen's keys: `Return` the team screen, `Space` the events (above), any
+                // other leaves. The window's own keys stay its own
                 if at == Some(At::Result)
                     && !matches!(key, Key::Left | Key::Right | Key::F7 | Key::F9 | Key::F10)
                 {
@@ -1257,6 +1256,9 @@ impl Controller {
                         }
                         (_, Some(pressed)) => {
                             shown.press(pressed);
+                            if matches!(at, None | Some(At::Play)) && matches!(key, Key::Up | Key::Down) {
+                                shown.turn_view(key == Key::Down);
+                            }
                             if !waits && key == Key::Right {
                                 self.speed = self.speed.saturating_add(1).min(24);
                             } else if !waits && key == Key::Left {
@@ -1272,8 +1274,7 @@ impl Controller {
             let key = match (shown, key) {
                 (_, Key::Left | Key::Right | Key::F7 | Key::F9 | Key::F10) => key,
                 (Some(Shown::Statistics(_)), _) => Key::Enter,
-                // [designed] Space is the commentary's history at the result (F635 §4), not built here: it stays
-                (Some(Shown::Result), key) if key != Key::Space => Key::Enter,
+                (Some(Shown::Result), _) => Key::Enter,
                 _ => key,
             };
             match key {
@@ -1282,7 +1283,7 @@ impl Controller {
                 // [confirmed: F638 §6.2, the board's "display" keys; F647] how the players show
                 Key::Up | Key::Down => {
                     if let Some(shown) = self.watched.as_mut() {
-                        shown.style = shown.style.turned(if key == Key::Down { 1 } else { 3 });
+                        shown.turn_view(key == Key::Down);
                     }
                 }
                 Key::Enter | Key::Escape => {
@@ -1444,9 +1445,7 @@ impl Controller {
                 }
                 // [designed:T199] PLAY NEXT GAME in a world session runs the native week.
                 Key::Enter if self.editor.campaign.is_original_world() && self.menu == 0 => {
-                    if !self.ask_season_end() {
-                        self.play_week_requested = true;
-                    }
+                    self.play_week_requested = true;
                 }
                 // [confirmed: F681 section 1, F623] Transfer market
                 Key::Enter
@@ -2204,9 +2203,14 @@ impl Controller {
             self.screen = Screen::Main;
             return;
         };
+        let back = if teams.from_history {
+            Screen::TeamHistory
+        } else {
+            Screen::Main
+        };
         match teams.key(key) {
             Ok(false) => {}
-            Ok(true) => self.screen = Screen::Main,
+            Ok(true) => self.screen = back,
             Err(e) => {
                 self.message = e;
                 self.screen = Screen::Main;

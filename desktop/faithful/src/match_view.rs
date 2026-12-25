@@ -50,24 +50,28 @@ pub struct View {
 }
 
 /// [confirmed: F638 §6.2; F647: these give the same match] how an outfield player shows: as the game drew him (the
-/// running figure in the shipped save), by the way his side attacks, by `H` or `A`, or by number.
+/// running figure), by his position's letter, by the way his side attacks, by `H` or `A`, or by number.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Style {
     Game,
+    /// The position's letters, which the game draws itself.
+    Letters,
     Arrows,
     Sides,
-    /// [designed: owner, 2026-11-08] original-style numbers, the window's first choice.
+    /// [designed: owner, 2026-11-08] original-style numbers, shown where the save holds no choice.
     #[default]
     Numbers,
 }
 
 impl Style {
-    const ORDER: [Style; 4] = [Style::Numbers, Style::Game, Style::Arrows, Style::Sides];
-    /// The next style, `step` places on (4 - 1 places back).
-    pub fn turned(self, step: usize) -> Style {
-        let at = Self::ORDER.iter().position(|&s| s == self).unwrap_or(0);
-        Self::ORDER[(at + step) % Self::ORDER.len()]
-    }
+    /// [confirmed: F638 §6.2] the styles by the save's view byte (`[DS:DCC0] + 0x17`), 0 to 4.
+    pub const VIEWS: [Style; 5] = [
+        Style::Game,
+        Style::Letters,
+        Style::Arrows,
+        Style::Sides,
+        Style::Numbers,
+    ];
 }
 
 /// [confirmed: F638 §6.2, `02D7`] the character of an outfield figure in the style. Side 1 holds the slots below 12; the
@@ -76,7 +80,7 @@ fn character_of(exe: &Exe, view: &View, figure: &Figure) -> Option<u8> {
     let side = u8::from(figure.slot < 12);
     Some(match view.style {
         _ if figure.slot == 0 => figure.code,
-        Style::Game => figure.code,
+        Style::Game | Style::Letters => figure.code,
         // [designed: T253] a saved view with letters shows the letters
         _ if figure.code.is_ascii_uppercase() => figure.code,
         Style::Numbers => 0x2F + (figure.slot - 1) % 11,
@@ -161,17 +165,58 @@ pub fn result(exe: &Exe, view: &View) -> Option<Page> {
     Some(page)
 }
 
+/// [confirmed: `0AB9:0B53`, `09BD`] the list of the match's events over the screen: the stored box `DS:1A1C`, on the
+/// side away from the ball (`DS:0976` by the sign of `CF47`), its help row `DS:1A82`, and seventeen rows, 7 to 23, the
+/// event `newest` (from 1) on the lowest and older ones above it. A row with no event is blank, over one cell more
+/// than a line takes; the screen keeps that, so `least`, the lowest `newest` shown since the list was opened, says on
+/// which rows the cell stays blank.
+pub fn events(
+    exe: &Exe,
+    view: &View,
+    mut page: Page,
+    book: &[Line],
+    newest: usize,
+    least: usize,
+) -> Option<Page> {
+    let away = view.ball.is_some_and(|ball| ball.column < 0);
+    let at = exe.ds(0x0976 + 2 * usize::from(away), 2)?;
+    let at = usize::from(u16::from_le_bytes([at[0], at[1]]));
+    page.stored_at(exe, 0x1A1C, at.checked_sub(1)?)?;
+    page.stored(exe, 0x1A82)?;
+    // the word is `X`: the list's lines start at column `X - 0x18F`
+    let column = at.checked_sub(0x18F)?;
+    for row in 0..17 {
+        let line = newest
+            .checked_sub(row)
+            .and_then(|k| book.get(k.checked_sub(1)?));
+        if row >= least {
+            page.print(23 - row, column + 32, b" ", 0);
+        }
+        match line {
+            Some(line) => page.print(
+                23 - row,
+                column,
+                &sentence(exe, line)?,
+                view.colours[usize::from(line.side & 1)],
+            ),
+            None => page.print(23 - row, column, &[b' '; 33], 0),
+        }
+    }
+    Some(page)
+}
+
 /// [confirmed: `runs/T640/table-r0001.json`; `DS:DD64` := 4] the attribute of a goal's minute and of `P` and `og`.
 const MINUTE: u8 = 4;
 
 /// [confirmed: F383, F635 §4, the listing `1998:045C`-`080x`] the statistics screen of half time or full time over the
-/// view. Not drawn: the second leg's line (`039A`), whose first-leg score the telling does not carry.
+/// view.
 pub fn statistics(
     exe: &Exe,
     view: &View,
     table: &Statistics,
     half: Option<[u8; 2]>,
     start: &MatchStart,
+    first_leg: Option<u8>,
 ) -> Option<Page> {
     let mut page = draw(exe, view)?;
     // the prompt ("press any key"), then the screen
@@ -199,6 +244,18 @@ pub fn statistics(
             page.stored(exe, 0x1B10)?;
             right(&mut page, 6, 14, second.to_string().as_bytes(), 7);
             page.print(6, 16, first.to_string().as_bytes(), 7);
+        }
+        // [confirmed: `039A`, `1B55:1542`] a second leg's line: the first leg's score, side 1's goals first
+        if let Some(score) = first_leg {
+            page.stored(exe, 0x1CDC)?;
+            let (low, high) = (score & 0xF, score >> 4);
+            let ink = if low == high {
+                6
+            } else {
+                exe.ds(0x0FE0 + usize::from(low > high), 1)?[0]
+            };
+            right(&mut page, 6, 75, low.to_string().as_bytes(), ink);
+            page.print(6, 77, high.to_string().as_bytes(), ink);
         }
         if table.man_of_match != 0 {
             page.stored(exe, 0x1B30)?;

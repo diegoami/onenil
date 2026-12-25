@@ -8,12 +8,58 @@ use onenil_campaign::{
 use onenil_desktop::{
     controller::{Controller, Key, Screen},
     match_view::{draw, Style},
-    watched::{competition, Match, Playback, Shown, Step},
+    watched::{competition, Feed, Match, Playback, Shown, Step},
     week::{play_world_week_watching, with_watch_match},
 };
-use onenil_season::watch::{MatchSide, MatchStart};
+use onenil_season::watch::{At, Key as MatchKey, KeyPoint, MatchSide, MatchStart, Moment, Poll, Seen};
 use sha2::{Digest, Sha256};
 use std::sync::Arc;
+
+#[test]
+fn live_display_keys_update_the_view_and_reach_the_match() {
+    let feed = Arc::new(Feed::default());
+    let side = |club| MatchSide {
+        club,
+        name: format!("SIDE {club}"),
+        human: false,
+        kit: [1, 2],
+        squad: Vec::new(),
+    };
+    feed.take(Moment::Start(Box::new(MatchStart {
+        sides: [side(1), side(2)],
+        attendance: 0,
+    })));
+    feed.take(Moment::Seen(Seen::Turn {
+        tick: 0,
+        slot: 1,
+        actor: 1,
+        player: [0; 25],
+        ball: [0; 15],
+    }));
+    let mut controller = Controller::default();
+    controller.watched = Playback::live(Arc::clone(&feed), Vec::new());
+    controller.screen = Screen::Watched;
+    for (index, (key, expected_key, expected_style)) in [
+        (Key::Down, MatchKey::Down, Style::Letters),
+        (Key::Up, MatchKey::Up, Style::Game),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        controller.key(key);
+        assert_eq!(controller.watched.as_ref().unwrap().style, expected_style);
+        let point = KeyPoint {
+            n: index + 1,
+            poll: Poll {
+                tick: 0,
+                remaining: 90,
+                score: [0; 2],
+                at: At::Play,
+            },
+        };
+        assert_eq!(feed.key_point(point, None), Some(expected_key));
+    }
+}
 
 #[test]
 fn four_watched_weeks_keep_the_originals_images_and_their_matches() {
@@ -77,7 +123,16 @@ fn four_watched_weeks_keep_the_originals_images_and_their_matches() {
                 played.forward(shown.steps.len());
             }
             assert_eq!(played.shown, screen);
-            played.page(&view_exe, 23).unwrap();
+            let page = played.page(&view_exe, 23).unwrap().0;
+            // [confirmed: `0AB9:E1AB`, `0B53`] Space at the result opens the list of the match's events, Esc closes it
+            if screen == Shown::Result {
+                assert!(played.events_key(Key::Space));
+                assert_ne!(played.page(&view_exe, 23).unwrap().0, page);
+                assert!(played.events_key(Key::Up));
+                assert!(played.events_key(Key::Escape));
+                assert_eq!(played.page(&view_exe, 23).unwrap().0, page);
+                assert!(!played.events_key(Key::Escape));
+            }
             if screen == Shown::Statistics(0) {
                 assert!(played.leave());
             }
@@ -125,15 +180,33 @@ fn the_shown_matches_are_played_one_after_another() {
     };
     c.tick();
     assert_eq!(at(&c), (0, 1));
-    // the board's "display" keys step the four styles round; numbers is the first
+    // the board's "display" keys step the five views round from the save's (0, shown as numbers until a key)
     let style = |c: &Controller| c.watched.as_ref().unwrap().style;
     assert_eq!(style(&c), Style::Numbers);
-    for expected in [Style::Game, Style::Arrows, Style::Sides, Style::Numbers] {
+    for expected in [
+        Style::Letters,
+        Style::Arrows,
+        Style::Sides,
+        Style::Numbers,
+        Style::Game,
+    ] {
         c.key(Key::Down);
         assert_eq!(style(&c), expected);
     }
     c.key(Key::Up);
-    assert_eq!(style(&c), Style::Sides);
+    assert_eq!(style(&c), Style::Numbers);
+    // a save's own view is where a match starts
+    let shown = c.watched.as_mut().unwrap();
+    for (byte, expected) in [
+        (1, Style::Letters),
+        (2, Style::Arrows),
+        (3, Style::Sides),
+        (4, Style::Numbers),
+        (0, Style::Numbers),
+    ] {
+        shown.start_view(byte);
+        assert_eq!(shown.style, expected, "view {byte}");
+    }
     c.tick();
     c.tick();
     assert_eq!(at(&c), (0, 2));

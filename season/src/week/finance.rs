@@ -334,10 +334,7 @@ pub fn run_with(
         sundries_rows(world, rng, m);
         settle(world, m);
         // [confirmed: F490, F643; `06E8:0891`] the statement is shown, and leaving it counts off a week of stadium work
-        if super::stadium::leave(world, m) == super::stadium::Left::Finished {
-            let question = crate::ask::Question::StadiumReady { manager: m as u8 };
-            crate::ask::notice(question, world);
-        }
+        super::stadium::week_statement(world, m);
     }
     Ok(())
 }
