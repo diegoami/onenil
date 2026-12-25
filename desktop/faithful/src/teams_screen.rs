@@ -86,6 +86,8 @@ pub struct TeamsScreen {
     pub panel: View,
     /// The Fixture list's first week in view (`DS:00E2`); `None` for Other teams.
     pub weeks: Option<usize>,
+    /// [confirmed: F679 section 3] opened for one club's squad from the team histories: leaving it leaves the screen.
+    pub from_history: bool,
     pub mode: Mode,
     pub message: String,
     pub revision: u32,
@@ -162,6 +164,7 @@ impl TeamsScreen {
             cursor,
             panel,
             weeks: None,
+            from_history: false,
             mode: Mode::Browse,
             message: String::new(),
             revision: 0,
@@ -172,6 +175,24 @@ impl TeamsScreen {
             screen.row = place % 16 + 1;
         }
         screen
+    }
+
+    /// [confirmed: F679 section 3, `01EF:0F98`] the squad of `club` alone, as Space on its team histories opens it.
+    pub fn open_club(
+        machine: Machine,
+        exe: Arc<Exe>,
+        view: u8,
+        cursor: usize,
+        panel: View,
+        club: u8,
+    ) -> Option<Self> {
+        let mut screen = Self::open(machine, exe, view, cursor, panel);
+        let place = screen.order.iter().position(|&c| c == club)?;
+        screen.top = place / 16 * 16 + 1;
+        screen.row = place % 16 + 1;
+        screen.mode = Mode::Squad;
+        screen.from_history = true;
+        Some(screen)
     }
 
     /// [confirmed: `0006:075D`] the Fixture list opens on the sixteen weeks that hold the game's week.
@@ -242,7 +263,10 @@ impl TeamsScreen {
                 }
                 _ => {}
             },
-            Mode::Squad => self.squad_key(key),
+            Mode::Squad => {
+                self.squad_key(key);
+                return Ok(self.from_history && matches!(self.mode, Mode::Browse));
+            }
             Mode::Bid(bid) => {
                 bid.key(key)?;
                 if bid.mode == Bidding::List {
@@ -322,6 +346,7 @@ impl TeamsScreen {
     fn squad_key(&mut self, key: Key) {
         match key {
             Key::Escape => self.mode = Mode::Browse,
+            // [confirmed: the listing `01EF:0FF9`-`103D`] only Escape leaves the squad
             Key::Enter if self.buys() => {
                 let player = self.player(self.cursor);
                 if player != 0 {

@@ -57,6 +57,10 @@ pub trait Hooks {
     /// [confirmed: the listing `0AB9:EAC1`-`EAC4`; archaeology T699] The matchday starts by clearing `DS:D144` and
     /// `D146`, the words [`Hooks::best_players`] reads.
     fn clear_best_players(&mut self) {}
+    /// `DS:DD56`: 1 after a result screen, 0 once a match is set up and in a fresh program (archaeology T712).
+    fn result_flag(&mut self) -> u8 {
+        0
+    }
     /// `DS:D142[1]`, `[2]`: the best player of each human manager's last match (`0AB9:B42E`), 0 when none was watched.
     fn best_players(&mut self) -> [u16; 2] {
         [0, 0]

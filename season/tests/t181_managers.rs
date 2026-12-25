@@ -297,7 +297,7 @@ fn dismissal_world() -> GuestWorld {
 #[test]
 fn a_dismissal_halves_the_rating_the_byte_at_dcb9_plus_the_person_names() {
     let mut w = dismissal_world();
-    board(&mut w, &mut guest_rng(), 1).unwrap();
+    board(&mut w, &mut guest_rng(), 1, 0).unwrap();
     assert_eq!(w.u8(Region::HumanClubs, 0), 0);
     assert_eq!(w.u8(Region::Dcc8, 4 * 76 + 2), 65);
     assert_eq!(w.u8(Region::Dcc8, 4 * 130 + 2), 131);
@@ -309,15 +309,58 @@ fn the_cells_the_person_id_reaches() {
     let mut w = dismissal_world();
     w.set_u8(Region::HumanClubs, 1, 9);
     w.set_u8(Region::HeaderByte, 0, 25);
-    assert_eq!(dismissal_byte(&w, 1), Ok(1));
-    assert_eq!(dismissal_byte(&w, 2), Ok(9));
-    assert_eq!(dismissal_byte(&w, 3), Ok(8));
-    assert_eq!(dismissal_byte(&w, 19), Ok(0));
-    assert_eq!(dismissal_byte(&w, 31), Ok(25));
-    assert_eq!(dismissal_byte(&w, 130), Ok(76));
-    assert_eq!(dismissal_byte(&w, 171), Ok(15));
-    assert_eq!(dismissal_byte(&w, 172), Ok(0));
-    for id in [0, 5, 157, 463, 700 + 300, 1001] {
-        assert!(dismissal_byte(&w, id).is_err(), "id {id}");
+    assert_eq!(dismissal_byte(&w, 1, 0), Ok(1));
+    assert_eq!(dismissal_byte(&w, 2, 0), Ok(9));
+    assert_eq!(dismissal_byte(&w, 3, 0), Ok(8));
+    assert_eq!(dismissal_byte(&w, 19, 0), Ok(0));
+    assert_eq!(dismissal_byte(&w, 31, 0), Ok(25));
+    assert_eq!(dismissal_byte(&w, 130, 0), Ok(76));
+    assert_eq!(dismissal_byte(&w, 171, 0), Ok(15));
+    assert_eq!(dismissal_byte(&w, 172, 0), Ok(0));
+    for id in [0, 463, 700 + 300, 1001] {
+        assert!(dismissal_byte(&w, id, 0).is_err(), "id {id}");
     }
+}
+
+/// [confirmed: archaeology T712] every id a game can give has its byte: the far pointers' segments at the load base 0823h.
+#[test]
+fn every_club_a_game_can_start_with_has_its_byte() {
+    let w = dismissal_world();
+    for id in 1..=176 {
+        assert!(dismissal_byte(&w, id, 0).is_ok(), "id {id}");
+    }
+    let segments = [
+        (5, 3, 110),
+        (9, 114, 110),
+        (13, 108, 112),
+        (17, 120, 112),
+        (21, 115, 113),
+        (25, 35, 116),
+        (29, 98, 116),
+        (37, 161, 116),
+        (43, 190, 116),
+        (165, 63, 68),
+        (169, 57, 69),
+    ];
+    for (id, low, high) in segments {
+        assert_eq!(dismissal_byte(&w, id, 0), Ok(low), "id {id}");
+        assert_eq!(dismissal_byte(&w, id + 1, 0), Ok(high), "id {}", id + 1);
+    }
+    let offsets = [
+        (3, 8),
+        (7, 8),
+        (19, 0),
+        (27, 8),
+        (35, 8),
+        (41, 8),
+        (163, 0),
+        (167, 0),
+    ];
+    for (id, offset) in offsets {
+        assert_eq!(dismissal_byte(&w, id, 0), Ok(offset), "id {id}");
+        assert_eq!(dismissal_byte(&w, id + 1, 0), Ok(0), "id {}", id + 1);
+    }
+    assert_eq!(dismissal_byte(&w, 157, 1), Ok(1));
+    assert_eq!(dismissal_byte(&w, 161, 0), Ok(0));
+    assert_eq!(dismissal_byte(&w, 162, 0), Ok(0xB8));
 }

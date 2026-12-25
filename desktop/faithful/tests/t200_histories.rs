@@ -251,8 +251,8 @@ fn the_window_goes_from_the_menu_to_the_list_the_team_page_and_back() {
     c.key(Key::Enter);
     assert!(c.histories.unwrap().team.is_some());
     c.key(Key::Space);
-    assert_eq!(c.screen, Screen::TeamHistory);
-    assert!(!c.message.is_empty());
+    // [confirmed: F679 section 3] the club's squad is asked for; the application, which holds the game, opens it
+    assert!(c.squad_of.take().is_some());
     c.key(Key::Enter);
     assert_eq!(c.histories.unwrap().team, None);
     assert_eq!(c.histories.unwrap().top, 8);

@@ -232,6 +232,14 @@ fn play_with(
                     Key::Enter
                 };
                 app.key(result.pop_front().unwrap_or(left));
+                // [confirmed: `0AB9:0B53`] the list of events takes its keys until it is closed, and the match waits
+                let listed = app.controller.watched.as_ref().is_some_and(|w| w.listing());
+                while app.controller.watched.as_ref().is_some_and(|w| w.listing()) {
+                    app.key(result.pop_front().expect("a key that closes the list"));
+                }
+                if listed {
+                    app.key(result.pop_front().unwrap_or(left));
+                }
                 continue;
             }
             let mut script = script.lock().unwrap();
@@ -354,7 +362,8 @@ fn week_26_of_the_watched_career_from_the_window() {
 fn the_result_screens_keys_from_the_window() {
     for (keys, expected) in [
         (&[Key::Enter, Key::Enter][..], "e5ab9f4c"),
-        (&[Key::Space, Key::Escape][..], "3ffdfd2f"),
+        // [confirmed: `0AB9:0B53`] Esc closes the list Space opens; the next one leaves the screen
+        (&[Key::Space, Key::Escape, Key::Escape][..], "3ffdfd2f"),
     ] {
         let Some(image) = play_with("after-goal-sub-view-script.json", 7, false, &[], &[], keys)
         else {

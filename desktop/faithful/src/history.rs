@@ -44,12 +44,10 @@ const FRAME: usize = 0x8324;
 /// Where the season's screens stand.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Season {
-    /// The week-58 question (F240), before the week is played.
-    #[default]
-    Question,
     /// The list of past seasons (`0006:1A67`) with its cursor, 1 the newest.
     List { cursor: usize },
     /// The list's notice when no season is complete.
+    #[default]
     NoHistory,
     /// The list's notice when the season's file is not there.
     Missing { cursor: usize },
@@ -236,18 +234,6 @@ pub fn season_file(world: &World, game: &str, cursor: usize) -> String {
 }
 
 impl Controller {
-    /// [confirmed: F240] the next week ends the season when the week byte stands at `0x39`: its question is asked first.
-    /// [designed: T203] the original asks it in the middle of the week, over the week's screen; here it is asked before the
-    /// week is played, which changes no draw.
-    pub(crate) fn ask_season_end(&mut self) -> bool {
-        let ends = self.editor.campaign.world().is_some_and(|w| w.week() == 57);
-        if ends {
-            self.season = Season::Question;
-            self.screen = Screen::Season;
-        }
-        ends
-    }
-
     /// The main menu's `Seasonal history` in a world session (F241).
     pub(crate) fn open_history(&mut self) {
         let Some(world) = self.editor.campaign.world() else {
@@ -263,17 +249,6 @@ impl Controller {
 
     pub(crate) fn season_key(&mut self, key: Key) {
         match self.season {
-            // [confirmed: F645 section 1] Y yes; N and Escape no; every other key leaves it waiting
-            Season::Question => {
-                let answer = match key {
-                    Key::Y => b'Y',
-                    Key::N | Key::Escape => b'N',
-                    _ => return,
-                };
-                self.week_answers = vec![answer];
-                self.play_week_requested = true;
-                self.screen = Screen::Main;
-            }
             Season::NoHistory => self.screen = Screen::Main,
             // [confirmed: F243] the key that closes the notice is the list's next: Escape ends it
             Season::Missing { cursor } => match key {
@@ -371,11 +346,6 @@ impl Controller {
             )
         };
         let page = match self.season {
-            Season::Question => {
-                let mut page = under()?;
-                question_row(&mut page);
-                page
-            }
             Season::NoHistory => {
                 let mut page = under()?;
                 no_history_row(&mut page);

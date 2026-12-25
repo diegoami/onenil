@@ -371,6 +371,28 @@ impl Application {
         }
     }
 
+    /// [confirmed: F679 section 3] the squad of a club, from its team histories.
+    fn open_club(&mut self, club: u8) {
+        let Some((machine, exe)) = self.managed() else {
+            return;
+        };
+        let panel = self.controller.remembered.panel;
+        let view = self.controller.remembered.club_view;
+        match machine.map(|machine| {
+            // [confirmed: `0AB9:AD43`] the squad has the own squad's bar, `DS:037E`
+            let cursor = usize::from(machine.u8(crate::squad_screen::BAR)).clamp(1, 20);
+            crate::teams_screen::TeamsScreen::open_club(machine, exe, view, cursor, panel, club)
+        }) {
+            Ok(Some(teams)) => {
+                self.controller.teams_screen = Some(Box::new(teams));
+                self.controller.screen = Screen::Teams;
+                self.controller.message.clear();
+            }
+            Ok(None) => self.controller.message = "The club is not in the table.".into(),
+            Err(e) => self.controller.message = e,
+        }
+    }
+
     fn open_squad(&mut self) {
         let Some((machine, exe)) = self.managed() else {
             return;
@@ -502,6 +524,9 @@ impl Application {
         self.take_new_game();
         if std::mem::take(&mut self.controller.market_requested) {
             self.open_market();
+        }
+        if let Some(club) = self.controller.squad_of.take() {
+            self.open_club(club);
         }
         if std::mem::take(&mut self.controller.staff_requested) {
             self.open_staff();
@@ -714,7 +739,6 @@ impl Application {
             _ => self.carried.clone(),
         };
         self.controller.message = "Playing the week ...".into();
-        let answers = std::mem::take(&mut self.controller.week_answers);
         let game = self.controller.game_name.clone();
         // [designed:T202] with the player's screens the week's questions are asked; without them it is the headless week
         let answerer = self.controller.original.is_some().then(|| {
@@ -722,11 +746,18 @@ impl Application {
             let (replies, reply_rx) = std::sync::mpsc::channel();
             self.desk = Some(crate::asking::Desk { questions, replies });
             let exe = self.controller.original.as_ref().map(|o| o.exe.clone());
+            let mut drawn = crate::asking::Drawn::default();
             let answerer: crate::week::Answerer = Box::new(move |question, world| {
                 let mut asked = crate::asking::asked(question, world);
                 asked.page = exe
                     .as_ref()
-                    .and_then(|exe| crate::asking::page(exe, question, world));
+                    .and_then(|exe| crate::asking::Drawn::screen(
+                        &mut drawn,
+                        exe,
+                        question,
+                        world,
+                        &onenil_season::ask::week_news(),
+                    ));
                 asked.source = exe
                     .clone()
                     .map(|exe| (exe, std::sync::Arc::new(world.clone())));
@@ -756,7 +787,7 @@ impl Application {
                     &world,
                     crate::week::cached_exe(),
                     carried.as_ref(),
-                    answers,
+                    Vec::new(),
                     &game,
                     answerer,
                     feed,
@@ -778,7 +809,10 @@ impl Application {
                     (competition, attendance)
                 })
                 .collect();
-            let shown = crate::watched::Playback::new(matches, labels);
+            let shown = crate::watched::Playback::new(matches, labels).map(|mut shown| {
+                shown.start_from(&before);
+                shown
+            });
             // [confirmed: F475] the week handler's screens, over the game as it saw it
             let draws = cup.and_then(|cup| {
                 let then =
@@ -839,7 +873,10 @@ impl Application {
                 // the week tells as this runs: a match is taken up only with its words
                 && !labels.is_empty() =>
             {
-                if let Some(shown) = crate::watched::Playback::live(feed.clone(), labels) {
+                if let Some(mut shown) = crate::watched::Playback::live(feed.clone(), labels) {
+                    if let Some(world) = self.controller.editor.campaign.world() {
+                        shown.start_from(world);
+                    }
                     self.controller.watched = Some(shown);
                     self.controller.match_shown = true;
                     self.controller.screen = Screen::Watched;

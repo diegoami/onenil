@@ -167,6 +167,26 @@ fn the_menu_opens_the_fixture_list_and_its_mark_stays() {
     std::fs::remove_dir_all(dir).unwrap();
 }
 
+/// [confirmed: F679 section 3, F254] Space on a club's team histories shows its squad; Escape goes back to them.
+#[test]
+fn space_on_the_team_histories_shows_the_squad_and_back() {
+    let Some((mut app, dir)) = loaded("history") else {
+        eprintln!("skipped: no originals");
+        return;
+    };
+    app.controller.menu = 12;
+    app.key(Key::Enter);
+    app.key(Key::Enter);
+    app.key(Key::Space);
+    assert_eq!(app.controller.screen, Screen::Teams);
+    app.key(Key::Down);
+    assert_eq!(app.controller.screen, Screen::Teams);
+    app.key(Key::Escape);
+    assert_eq!(app.controller.screen, Screen::TeamHistory);
+    assert!(app.controller.histories.unwrap().team.is_some());
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
 /// [T260 Done when 3] no row of the main menu under PLAY NEXT GAME answers that it is not there, but one: row 12,
 /// Player/team history, is not opened yet (its screens are not read: F676 section 4).
 #[test]

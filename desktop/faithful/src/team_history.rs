@@ -286,7 +286,7 @@ impl Default for Histories {
 pub enum Turned {
     Stays,
     Leaves,
-    /// `space` on the team page: the club's squad, not in the window.
+    /// `space` on the team page: the club's squad.
     Squad,
 }
 
@@ -419,6 +419,12 @@ impl Histories {
             Some((first, bar)) => team_page(exe, world, first, bar),
         }
     }
+}
+
+/// The club under the bar of the team page.
+pub fn team_club(world: &World, first: usize, bar: usize) -> Option<u8> {
+    let at = (first + bar).checked_sub(2)?;
+    places(world).get(at).copied().filter(|&club| club != 0)
 }
 
 /// [confirmed: F679 section 2, `0006:0C1E`] the player history list from the entry `top`: up to seven framed entries.

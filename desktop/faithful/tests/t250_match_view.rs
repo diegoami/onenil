@@ -3,7 +3,9 @@
 //! here; the names and numbers are those of `runs/T643/states.py`. The commentary's templates and the stored screens are
 //! read from the player's own `1-0.EXE`.
 use onenil_campaign::exe::Exe;
-use onenil_desktop::match_view::{draw, Line, View};
+use onenil_desktop::controller::Key;
+use onenil_desktop::match_view::{draw, events, Figure, Line, View};
+use onenil_desktop::watched::Scroll;
 use sha2::{Digest, Sha256};
 use std::path::PathBuf;
 
@@ -254,4 +256,94 @@ fn cup_colour(state: &serde_json::Value, row: u64) -> Option<u8> {
         .find(|c| c[0] == row && c[1] == 2)
         .and_then(|c| c[3].as_u64())
         .map(|a| a as u8)
+}
+
+/// [confirmed: `0AB9:0B53`, `09BD`; `records/T250/events-r0001.json`, `tools/t250_events_record.py`] the list of the
+/// match's events over the result: Space opens it, the keys scroll it and Esc closes it, every screen whole. The book
+/// is the recorder's made-up one; the keys are the window's own.
+#[test]
+fn the_list_of_events_is_the_originals() {
+    let (Some(path), Some(root)) = (
+        Exe::find_cached(),
+        std::env::var_os("ONENIL_RESEARCH").map(PathBuf::from),
+    ) else {
+        eprintln!("skipped: no 1-0.EXE or no ONENIL_RESEARCH");
+        return;
+    };
+    let exe = Exe::load(&path).unwrap();
+    let read = |path: PathBuf| -> serde_json::Value {
+        serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
+    };
+    let board = read(root.join("runs/T643/board-r0001.json"));
+    let ours = read(PathBuf::from(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../records/T250/events-r0001.json"
+    )));
+    let view = view_of(&board, "result", "kick-off", 0).unwrap();
+    let rivals = ours["rivals"].as_u64().unwrap();
+    let cases = ours["cases"].as_array().unwrap();
+    assert!(cases.len() >= 7);
+    for case in cases {
+        let count = case["events"].as_u64().unwrap();
+        let book: Vec<Line> = (1..=count)
+            .map(|i| {
+                let codes = [25, 17, 29, 8, 21, 11, 3, 10, 38, 48];
+                Line {
+                    code: codes[i as usize % codes.len()],
+                    first: name(1 + i % 11, 1),
+                    second: name(1 + i % 9, 0),
+                    side: (i % 2) as u8,
+                }
+            })
+            .collect();
+        assert_eq!(rivals, 20, "the second name is a rival's");
+        let ball = case["ball"].as_i64().unwrap() as i8;
+        let mut shown = Scroll::default();
+        for (at, key) in case["keys"].as_array().unwrap().iter().enumerate() {
+            // the screen as this key is asked for, then the key
+            let mut page = onenil_desktop::match_view::result(&exe, &view).unwrap();
+            if let Some(newest) = shown.newest {
+                let under = View {
+                    ball: (ball < 0).then_some(Figure {
+                        row: 0,
+                        column: ball,
+                        code: 0,
+                        attribute: 0,
+                        slot: 0,
+                    }),
+                    ..view.clone()
+                };
+                page = events(&exe, &under, page, &book, newest, shown.least).unwrap();
+            }
+            let cells: Vec<u8> = page.0.iter().flat_map(|c| [c.0, c.1]).collect();
+            if let Some(dir) = std::env::var_os("ONENIL_T200_PAGES") {
+                let file = format!("{}-{at}.bin", case["name"].as_str().unwrap());
+                std::fs::write(std::path::Path::new(&dir).join(file), &cells).unwrap();
+            }
+            let digest: String = Sha256::digest(&cells)[..8]
+                .iter()
+                .map(|b| format!("{b:02x}"))
+                .collect();
+            assert_eq!(
+                Some(digest.as_str()),
+                case["digests"][at].as_str(),
+                "{} before key {at}",
+                case["name"]
+            );
+            shown.key(
+                match key.as_u64().unwrap() {
+                    0x20 => Key::Space,
+                    1 => Key::Escape,
+                    5 => Key::Up,
+                    6 => Key::Down,
+                    9 => Key::Home,
+                    10 => Key::End,
+                    11 => Key::PageUp,
+                    12 => Key::PageDown,
+                    other => panic!("key {other}"),
+                },
+                count as usize,
+            );
+        }
+    }
 }

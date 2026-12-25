@@ -4,7 +4,8 @@
 //! work counted off: at the end of the weekly finance pass (`06E8:0891`) and after the menu's Cashflow (`0006:1E78`), so
 //! a visit from the menu finishes the work sooner. At 0 the seats are added to the ground. With no work under way the
 //! Insert key offers more: nothing for a ground of 150,000 seats or a club that cannot pay for one thousand.
-//! The screens (the weeks left, the notices, the count's cursor) are the window's.
+//! [confirmed: F643] the rows the statement shows after its key and the keys they take are here too, the weekly
+//! statement and the menu's being one routine; their drawing is the window's.
 use super::{finance, managers};
 use onenil_campaign::guest::{GuestWorld, Region};
 
@@ -222,4 +223,107 @@ pub fn diff(input: &str) -> Option<String> {
         long(&world, m, GROUND),
         long(&world, m, TOTAL_OUT),
     ))
+}
+
+/// Escape, Return and Insert as the program reads them (F643).
+pub const ESC: u8 = 1;
+pub const RETURN: u8 = 2;
+pub const INSERT: u8 = 13;
+
+/// What row 25 shows over the statement.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Row {
+    /// The work is finished: only Escape leaves it.
+    Finished,
+    /// "Your stadium will be ready in <w> weeks".
+    Ready(u16),
+    Full,
+    NoMoney,
+    /// The purchase: `count` thousand seats, at most `most`.
+    Buy {
+        count: u8,
+        most: u8,
+    },
+    /// "Ok...improvements will take a few months".
+    Bought,
+}
+
+/// The statement's own key, for manager `m`: the countdown, then what Insert offers. `None` leaves the screen.
+pub fn left(world: &mut GuestWorld, m: usize, key: u8) -> Option<Row> {
+    let insert = key == INSERT;
+    match leave(world, m) {
+        Left::NoClub => None,
+        Left::Finished => Some(Row::Finished),
+        Left::Running(weeks) => insert.then_some(Row::Ready(weeks)),
+        Left::Idle if insert => match offer(world, m) {
+            Offer::NoClub => None,
+            Offer::Full => Some(Row::Full),
+            Offer::NoMoney => Some(Row::NoMoney),
+            Offer::Buy { most } => Some(Row::Buy { count: 1, most }),
+        },
+        Left::Idle => None,
+    }
+}
+
+/// A key at `row`: the row that stands after it, `None` when the screen is left.
+pub fn key(world: &mut GuestWorld, m: usize, row: Row, key: u8) -> Option<Row> {
+    match row {
+        Row::Finished => (key != ESC).then_some(row),
+        Row::Ready(_) | Row::Full | Row::NoMoney | Row::Bought => None,
+        Row::Buy { count, most } => {
+            // [confirmed: F643, `232A:0EC4`] Up and Right one more, Down and Left one fewer, round the ends; Home and
+            // PgUp one, End and PgDn the most
+            let count = match key {
+                ESC => return None,
+                RETURN => {
+                    return buy(world, m, count).then_some(Row::Bought);
+                }
+                5 | 8 => {
+                    if count < most {
+                        count + 1
+                    } else {
+                        1
+                    }
+                }
+                6 | 7 => {
+                    if count > 1 {
+                        count - 1
+                    } else {
+                        most
+                    }
+                }
+                9 | 11 => 1,
+                10 | 12 => most,
+                _ => count,
+            };
+            Some(Row::Buy { count, most })
+        }
+    }
+}
+
+/// [confirmed: F643; `06E8:0891`] the week's own statement: shown, and `2DB9` after its key and each key at its rows.
+/// Finished work is the notice that only Esc closes.
+pub(super) fn week_statement(world: &mut GuestWorld, m: usize) {
+    let manager = m as u8;
+    let mut row: Option<Row> = None;
+    loop {
+        let question = crate::ask::Question::Statement { manager, row };
+        let pressed = match crate::ask::reply(question, world) {
+            crate::ask::Reply::Key(code) => code,
+            _ => ESC,
+        };
+        row = match row {
+            None => left(world, m, pressed),
+            Some(shown) => key(world, m, shown, pressed),
+        };
+        match row {
+            Some(Row::Finished) => {
+                let question = crate::ask::Question::StadiumReady { manager };
+                crate::ask::notice(question, world);
+                return;
+            }
+            Some(_) => {}
+            None => return,
+        }
+    }
 }
