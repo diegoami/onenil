@@ -103,3 +103,45 @@ fn the_second_half_runs_six_bytes_lower_on_the_stack() {
         .collect();
     assert_eq!(held, [0x3E5A, 0x3E60]);
 }
+
+/// [confirmed: archaeology T709, F701: the original's own weeks] Week 1 of five new games, watched, to the draw and the
+/// saved image: `2BC6`'s word from the mouse poll, both stack depths and `4180`'s with `DS:CF54` set are all met.
+#[test]
+fn week_one_of_five_new_games_is_the_originals() {
+    let Some(root) = originals() else {
+        eprintln!("skipped: no One-Nil96 originals");
+        return;
+    };
+    let dir = root.join("One-Nil96");
+    let league = League::load(dir.join("ENGL-95.DAT")).unwrap();
+    let exe = Arc::new(Exe::load(dir.join("1-0.EXE")).unwrap());
+    for (m, draws, image) in [
+        (1u16, 177_340, "0fddc825"),
+        (2, 194_467, "098b379b"),
+        (6, 192_623, "bc173639"),
+        (93, 182_705, "c9e1ad47"),
+        (176, 201_008, "e795475f"),
+    ] {
+        let club = 1 + (m % 176) as u8;
+        let world = new_game::blank_world(league.clone()).unwrap();
+        let mut world = world.with_exe(exe.clone());
+        let mut rng = guest_rng();
+        let clock = m as u8;
+        let answers = new_game::Answers::with_clocks((12, clock), (10, clock), vec![club]);
+        new_game::build(&mut world, &mut rng, &answers).unwrap();
+        menu::return_to_menu(&mut world);
+        let mut machine =
+            Machine::load(exe.clone(), league.clone(), world.to_save_bytes()).unwrap();
+        machine.world.set_u8(Region::State, 0xF2, 1);
+        rng.attach_trace();
+        let week = machine.advance(&mut rng, &Inputs::default());
+        assert!(week.is_ok(), "m {m}: {:?}", week.err().map(|e| e.0));
+        assert_eq!(rng.take_trace().unwrap().len(), draws, "m {m}");
+        menu::return_to_menu(&mut machine.world);
+        let digest = <sha2::Sha256 as sha2::Digest>::digest(machine.world.to_save_bytes());
+        assert!(
+            format!("{digest:x}").starts_with(image),
+            "m {m}: {digest:x}"
+        );
+    }
+}

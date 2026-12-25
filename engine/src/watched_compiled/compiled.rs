@@ -719,7 +719,7 @@ impl Cpu {
             0x2BDF if self.delay()? != 0 => return Ok(()),
             // `4180`, first: a stack address, which the engine's stack holds (its base is the original's)
             0x41A7 => return Ok(()),
-            // [derived: archaeology F701, the listing; no run of the original has shown these yet] `47F1`'s returns: the
+            // [derived: archaeology F701, the listing; runs have since shown `48B1`, `48C3` and `49F3`] `47F1`'s returns: the
             // scene index `1E9F` gave (`4877`, `48B1`), a saved `BP` (`4889`, `48C3`), the number 3 (`49A5`), the draw
             // at `49D2` (`49F3`); `54E2`'s: a saved `BP` (`55CE`). Each is what the path left on the stack
             0x4877 | 0x48B1 | 0x4889 | 0x48C3 | 0x49A5 | 0x49F3 | 0x55CE => return Ok(()),
