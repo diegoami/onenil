@@ -141,6 +141,13 @@ fn sort(list: &mut [u8], key: &dyn Fn(u8) -> u8, lo: usize, hi: usize) {
     }
 }
 
+/// [confirmed: F277 item 5, `0006:0112`] the points for a win (`DS:DCE0`, the league's byte, saved): 2 when it is 3,
+/// else 3.
+pub(crate) fn swap_win_points(world: &mut GuestWorld) {
+    let points = if world.u8(Region::Dce0, 0) == 3 { 2 } else { 3 };
+    world.set_u8(Region::Dce0, 0, points);
+}
+
 impl TeamsScreen {
     /// [confirmed: `0006:0685`] it opens on the page of the manager's own club, without one on the second page.
     pub fn open(machine: Machine, exe: Arc<Exe>, view: u8, cursor: usize, panel: View) -> Self {
@@ -265,6 +272,8 @@ impl TeamsScreen {
         }
         match key {
             Key::Escape => return Ok(true),
+            // [confirmed: F277 item 5, `0006:0A2B`] in every mode of the browser; nothing on the screen changes
+            Key::Tab => swap_win_points(&mut self.machine.world),
             Key::PageUp => self.row = 1,
             Key::PageDown => self.row = 16,
             Key::Up => self.row = (self.row + 14) % 16 + 1,

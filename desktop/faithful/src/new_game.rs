@@ -381,6 +381,8 @@ pub struct NewGame {
     pub files: Vec<LeagueFile>,
     /// The program's start and the moment of `Randomize`, each as hour and minute (F399).
     clocks: ((u8, u8), (u8, u8)),
+    /// [confirmed: F277 item 5, F646] `Tab` was pressed an odd number of times in the club browser.
+    swapped: bool,
     pub stage: Stage,
     pub name: String,
     pub league: Option<League>,
@@ -400,6 +402,7 @@ impl NewGame {
             remembered: Remembered::default(),
             files: league_files(folder),
             clocks,
+            swapped: false,
             stage: Stage::GameName(Editor::new(name, GAME_NAME)),
             name: name.to_owned(),
             league: None,
@@ -438,6 +441,10 @@ impl NewGame {
             .map_err(|stop| format!("The new game stopped at {}.", stop.0))?;
         // [confirmed: F224] the menu draws its next-match panel
         menu::return_to_menu(&mut guest);
+        // the browser's flip, made on the built game: the build's draws do not read the byte
+        if self.swapped {
+            teams_screen::swap_win_points(&mut guest);
+        }
         World::new(guest.to_save_bytes(), league)
     }
 
@@ -524,6 +531,10 @@ impl NewGame {
                     }
                 }
                 Key::Space => Stage::Squad(browser),
+                Key::Tab => {
+                    self.swapped = !self.swapped;
+                    Stage::Club(browser)
+                }
                 _ => {
                     browser.key(key);
                     self.remembered.club_view = browser.view;

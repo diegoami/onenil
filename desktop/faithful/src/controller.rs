@@ -75,6 +75,8 @@ pub enum Key {
     Space,
     Insert,
     Delete,
+    /// [confirmed: F277, F646] in a club browser (`0006:07A1`): the points for a win.
+    Tab,
     /// [designed:T209] A character typed into a name.
     Char(char),
     Backspace,

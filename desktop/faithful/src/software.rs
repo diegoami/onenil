@@ -75,6 +75,12 @@ pub fn run(
                 NativeKey::Escape => Some(Key::Escape),
                 NativeKey::Space => Some(Key::Space),
                 NativeKey::Insert => Some(Key::Insert),
+                NativeKey::Tab
+                    if !(window.is_key_down(NativeKey::LeftShift)
+                        || window.is_key_down(NativeKey::RightShift)) =>
+                {
+                    Some(Key::Tab)
+                }
                 NativeKey::Delete => Some(Key::Delete),
                 NativeKey::Backspace => Some(Key::Backspace),
                 NativeKey::F7 => Some(Key::F7),
