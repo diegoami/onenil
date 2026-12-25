@@ -347,3 +347,6 @@ are worth starting in archaeology now, beside Gate A.
   doesn't look at positions, so `0AB9:D29E` can refuse its result. A native test season then gets a declared pick for
   that week, as a player would make it at the screen, named in its record. It is no general rule and no change to O8;
   in the played game the player picks. First met in the watched career's week 26 (T210).
+- **O16** [designed: owner, 2026-12-25] **A mouse is always present.** The original's mouse poll leaves words on its
+  stack that the match later reads (archaeology T709), and it polls only where a mouse driver answers. The game takes
+  one to be there, as in every run of the original it has been compared with.

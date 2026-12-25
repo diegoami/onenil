@@ -5,7 +5,37 @@ use super::{compiled::Cpu, match_graph};
 use crate::{Draw, Engine};
 use std::sync::{Arc, Mutex};
 
+/// [designed: T252] The stop of a run nobody answers, at a line-up the team screen refuses.
+pub const REFUSED_UNATTENDED: &str =
+    "the team screen waits for a key: the line-up is refused (no goalkeeper, say)";
+
 /// [designed: T249] What a run shows while it runs. Every value is read without changing anything.
+/// [designed: T704] One of the human side's twenty places as the team screen shows it: the player's id (0 for an empty
+/// place), fitness `p15[8]`, status bits `p15[0x0B]` and position `p8[6]`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SquadPlace {
+    pub id: u16,
+    pub fitness: u8,
+    pub status: u8,
+    pub position: u8,
+}
+
+static SCREEN_SQUAD: Mutex<Vec<SquadPlace>> = Mutex::new(Vec::new());
+
+/// [designed: T704] The squad at the latest wait of a team screen that had a key source, for a player of scripted keys
+/// on another thread than the week's (one game at a time). Empty before the first.
+pub fn screen_squad() -> Vec<SquadPlace> {
+    SCREEN_SQUAD
+        .lock()
+        .map_or_else(|_| Vec::new(), |s| s.clone())
+}
+
+pub(super) fn see_squad(squad: Vec<SquadPlace>) {
+    if let Ok(mut seen) = SCREEN_SQUAD.lock() {
+        *seen = squad;
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Seen {
     /// The end of one tick (`0AB9:7B79`): the 22 scene records, the ball, the actor and the clock cells
@@ -222,6 +252,9 @@ pub enum Routine {
     ExtraEvent,
     /// `0AB9:7C3F` (F364): one half of the watched match, to its end.
     Half,
+    /// `0AB9:7C3F` called for the second half (`7E6E`): [confirmed: archaeology T709, the run of new game 93] everything
+    /// on the stack lies 6 bytes lower than in the first.
+    SecondHalf,
     /// `0AB9:7E73` and `7EBE` (F276): the two halves of extra time.
     ExtraFirst,
     ExtraSecond,
@@ -399,9 +432,19 @@ pub fn run_observed(
     c.r[9] = c.code_base.wrapping_add(0x0AB9);
     c.r[11] = 0;
     c.r[10] = 0xB000;
-    c.r[5] = 0xFE00;
-    c.r[4] = 0xFDF4;
-    c.stack_bounds = Some((0xBEDF4, 0xBFE0A));
+    // [derived: F544, T709] the stack stands where the original's does in archaeology's harness, so that an address in it
+    // that is left unset and read is the original's: `41A7` then finds 3E60h of itself
+    // [derived: archaeology T268] against the first half's, `SP` at `7C3F`'s entry is 6 lower in the second half and 4
+    // higher in both halves of extra time (measured with Watch off; a watched extra time was not run). Extra time enters
+    // here at `7E73`/`7EBE`, whose own frame puts `7C3F` 4 below the first half's, so its base is 8 higher
+    let base: u16 = match routine {
+        Routine::SecondHalf => 0x3EA4 - 6,
+        Routine::ExtraFirst | Routine::ExtraSecond => 0x3EA4 + 8,
+        _ => 0x3EA4,
+    };
+    c.r[5] = base + 12;
+    c.r[4] = base;
+    c.stack_bounds = Some((0xB0000 + usize::from(base) - 0x1000, 0xB3EC4));
     c.watch_trace = Some(vec![]);
     c.track_events = observer.is_some();
     c.observer = observer;
@@ -410,7 +453,9 @@ pub fn run_observed(
         Routine::ExtraEvent => c
             .push(0)
             .and_then(|()| c.invoke(match_graph::p_0ab9_dbc6, false, 0x0AB9, 0xDBC6, 0xDFEC)),
-        Routine::Half => c.invoke(match_graph::p_0ab9_7c3f, false, 0x0AB9, 0x7C3F, 0x7E69),
+        Routine::Half | Routine::SecondHalf => {
+            c.invoke(match_graph::p_0ab9_7c3f, false, 0x0AB9, 0x7C3F, 0x7E69)
+        }
         // `E008`'s calls; the return address is the listing's next instruction
         Routine::ExtraFirst => c.invoke(match_graph::p_0ab9_7e73, false, 0x0AB9, 0x7E73, 0xE0B6),
         Routine::ExtraSecond => c.invoke(match_graph::p_0ab9_7ebe, false, 0x0AB9, 0x7EBE, 0xE0B9),

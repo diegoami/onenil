@@ -39,7 +39,21 @@ pub(super) fn delay_wait(c: &mut Cpu) -> Result<(), String> {
     }
     c.ret(true, 2)
 }
+/// [designed: owner, 2026-12-25, O16] The game takes a mouse to be present, as in every run of the original it is
+/// compared with.
+const MOUSE_PRESENT: bool = true;
+
+/// `1998:00D6`, the delay. [confirmed: archaeology T709, the writer of the word `2BC6`'s way A reads] With the delay byte
+/// `[DS:D7D2]+2` above 0 it polls the mouse (`0AB9:0C58` .. `24BC:098F` .. `0259`), and `0259`'s `ENTER` leaves `098F`'s
+/// `BP` on the stack. `1AE2` later reads that word unset, so this one word of the poll is written here, where the poll
+/// stands; at delay 0 there is no poll and whatever was there before shows through.
 pub(super) fn sound_delay(c: &mut Cpu) -> Result<(), String> {
+    let (offset, segment) = c.far(c.r[11], 0xD7D2)?;
+    if MOUSE_PRESENT && c.read(segment, offset.wrapping_add(2), 8)? != 0 {
+        // against `SP` as this routine is entered: the slot and the `BP` saved in it
+        let (sp, ss) = (c.r[4], c.r[10]);
+        c.write(ss, sp.wrapping_sub(0x36), 16, sp.wrapping_sub(0x14))?;
+    }
     sound_request(c, false)
 }
 pub(super) fn sound_burst(c: &mut Cpu) -> Result<(), String> {
@@ -72,12 +86,39 @@ pub(super) fn neutral_watch_input(c: &mut Cpu) -> Result<(), String> {
     c.ret(false, 0)
 }
 
+/// [designed: T704] The human side's places, read without changing anything.
+fn squad(c: &mut Cpu) -> Result<Vec<super::native::SquadPlace>, String> {
+    let ds = c.r[11];
+    let club = u16::from(c.peek(ds, 0xDCBA, 8)? as u8);
+    let (clubs, clubs_at) = c.far(ds, 0xD7C2)?;
+    let (players, players_at) = c.far(ds, 0xD7BE)?;
+    let (rows, rows_at) = c.far(ds, 0xD7BA)?;
+    let mut squad = Vec::new();
+    for k in 0..20 {
+        let place = clubs.wrapping_add(62 * club.wrapping_sub(1) + 2 * k);
+        let id = c.peek(clubs_at, place, 16)?;
+        let row = players.wrapping_add(15u16.wrapping_mul(id));
+        squad.push(super::native::SquadPlace {
+            id,
+            fitness: c.peek(players_at, row.wrapping_add(8), 8)? as u8,
+            status: c.peek(players_at, row.wrapping_add(11), 8)? as u8,
+            position: c.peek(rows_at, rows.wrapping_add(8u16.wrapping_mul(id) + 6), 8)? as u8,
+        });
+    }
+    Ok(squad)
+}
+
 /// The key the human gives at this poll, if any (no source: none).
 fn poll(c: &mut Cpu, at: At) -> Result<Option<Key>, String> {
     let Some(keys) = c.keys.clone() else {
         return Ok(None);
     };
     let ds = c.r[11];
+    if at == At::Screen {
+        if let Ok(squad) = squad(c) {
+            super::native::see_squad(squad);
+        }
+    }
     let poll = Poll {
         tick: c.watch_tick,
         remaining: c.peek(ds, 0xD0AE, 16)?,
@@ -835,6 +876,14 @@ pub(super) fn continue_menu_key(c: &mut Cpu) -> Result<(), String> {
         } else {
             2
         };
+        if key == 2 {
+            // [designed: T252] a refused line-up sends `PLAY GAME` back for ever: with nobody to change it (no
+            // goalkeeper after a forced change, T694) the run stops and says what the screen waits for
+            c.play_pressed += 1;
+            if c.play_pressed > 12 {
+                return Err(super::native::REFUSED_UNATTENDED.into());
+            }
+        }
         (key, Some(current), "play_game")
     };
     c.pc = (0x24BC, 0x0C48);
@@ -1101,5 +1150,35 @@ mod delay_tests {
         )
         .unwrap();
         assert_eq!((c.r[4], c.r[9]), (sp, 0x0AB9));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The delay called with `delay` in `[DS:D7D2]+2`: the word at the mouse poll's place, `SP` - 0x36.
+    fn polled(delay: u16) -> u16 {
+        let mut c = Cpu::new(crate::role_scores::image(Default::default()));
+        c.inner_sites = true;
+        c.flat_memory = true;
+        c.r[10] = 0x5000;
+        c.r[5] = 0x8000;
+        c.r[4] = 0x7000;
+        c.known = vec![true; c.e.image.len()];
+        c.write(c.r[11], 0xD7D2, 16, 0).unwrap();
+        c.write(c.r[11], 0xD7D4, 16, 0x4000).unwrap();
+        c.write(0x4000, 2, 8, delay).unwrap();
+        c.write(0x5000, 0x7000 - 0x36, 16, 0x1234).unwrap();
+        sound_delay(&mut c).unwrap();
+        c.read(0x5000, 0x7000 - 0x36, 16).unwrap()
+    }
+
+    /// [confirmed: archaeology T709] with a delay the poll leaves a `BP` 0x22 above its slot; [designed: O16] the mouse
+    /// is present; at delay 0 there is no poll.
+    #[test]
+    fn the_delay_leaves_the_mouse_polls_word_unless_it_is_zero() {
+        assert_eq!(polled(7), 0x7000 - 0x14);
+        assert_eq!(polled(0), 0x1234);
     }
 }

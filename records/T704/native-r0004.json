@@ -1,0 +1,682 @@
+{
+ "what": "T704 with RULES P and Q; weeks 1-15 as native-r0003, weeks 16-44 given before anything of the original's past week 9 was read",
+ "supersedes": "native-r0003.json from week 16 on",
+ "engine": "task/T704-squad-cursor 87b39d04 plus player-run-r0004.patch",
+ "script_sha256": "a54258265053ca63642d17b0e8770f9bff346d183243e00045de537d3998b52d",
+ "start_image_sha256": "dc70e038770896c1de6d3fc5acf232a92c3fb8fc9b890ccd809516945d0fefea",
+ "repair": "planning's rules of 23:48: after the team keys, at the refusal only, the first ineligible for the first eligible of places 12 to 20, the squad read again each time; RULE P (planning, 25 Dec) for too many of a position; RULE Q (planning, 25 Dec) for too many goalkeepers",
+ "actions": [
+  {
+   "id": 1,
+   "week": 1,
+   "result": "done",
+   "changes": "buys Gould (2118)"
+  },
+  {
+   "id": 2,
+   "week": 2,
+   "result": "done",
+   "changes": "a scout's search: nothing saved changes"
+  },
+  {
+   "id": 3,
+   "week": 2,
+   "result": "done",
+   "changes": "places 2 and 13 swapped at the screen before the match"
+  },
+  {
+   "id": 4,
+   "week": 3,
+   "result": "done",
+   "changes": "Wilcox (2588), at place 7, listed: the squad bar stood at place 13"
+  },
+  {
+   "id": 5,
+   "week": 3,
+   "result": "done",
+   "changes": "team tactic flipped"
+  },
+  {
+   "id": 6,
+   "week": 4,
+   "result": "done",
+   "changes": "week 5: a bid accepted"
+  },
+  {
+   "id": 7,
+   "week": 4,
+   "result": "done",
+   "changes": "the low bid is refused: only the price draws"
+  },
+  {
+   "id": 8,
+   "week": 5,
+   "result": "done",
+   "changes": "Le Saux (2584) released"
+  },
+  {
+   "id": 9,
+   "week": 6,
+   "result": "not done",
+   "changes": "no saved change to any squad player's contract"
+  },
+  {
+   "id": 10,
+   "week": 7,
+   "result": "done",
+   "changes": "staff entry 218 let go (club word +0x2E becomes 0)"
+  },
+  {
+   "id": 11,
+   "week": 8,
+   "result": "done",
+   "changes": "club staff word +0x2C from entry 18 to 22"
+  },
+  {
+   "id": 12,
+   "week": 9,
+   "result": "done",
+   "changes": "youth Nicholas (3590) hired into the manager's own list"
+  },
+  {
+   "id": 13,
+   "week": 10,
+   "result": "done",
+   "changes": "three units of seats: funds 1,287,704 to -212,296"
+  },
+  {
+   "id": 14,
+   "week": 11,
+   "result": "done",
+   "changes": "Marker (2595) ends the week marked (+0x0B bit 6)"
+  },
+  {
+   "id": 15,
+   "week": 12,
+   "result": "done",
+   "changes": "the application is refused: nothing changes"
+  },
+  {
+   "id": 16,
+   "week": 13,
+   "result": "done",
+   "changes": "Sacking flipped"
+  },
+  {
+   "id": 17,
+   "week": 14,
+   "result": "done",
+   "changes": "a scout condition flipped: nothing saved changes"
+  },
+  {
+   "id": 18,
+   "week": 16,
+   "result": "done",
+   "changes": "buys Unger (358), a goalkeeper, to place 12"
+  },
+  {
+   "id": 19,
+   "week": 18,
+   "result": "done",
+   "changes": "nothing saved changes (nobody at the bar's row is listed)"
+  },
+  {
+   "id": 20,
+   "week": 20,
+   "result": "done",
+   "changes": "nothing saved changes"
+  },
+  {
+   "id": 21,
+   "week": 22,
+   "result": "not done",
+   "changes": "week 22 has no match of the club"
+  },
+  {
+   "id": 22,
+   "week": 23,
+   "result": "done",
+   "changes": "places 10 and 13 swapped at the screen before the match"
+  },
+  {
+   "id": 23,
+   "week": 24,
+   "result": "done",
+   "changes": "watch marks for week 24"
+  },
+  {
+   "id": 24,
+   "week": 27,
+   "result": "done",
+   "changes": "youth Christian (3688) hired into the manager's own list"
+  },
+  {
+   "id": 25,
+   "week": 30,
+   "result": "not done",
+   "changes": "no contract changes"
+  },
+  {
+   "id": 26,
+   "week": 33,
+   "result": "done",
+   "changes": "Berg (2585) released"
+  },
+  {
+   "id": 27,
+   "week": 36,
+   "result": "done",
+   "changes": "Atkins (2586) listed"
+  },
+  {
+   "id": 28,
+   "week": 36,
+   "result": "done",
+   "changes": "week 38: the bid of 810,000 from club 48 for player 2590 accepted"
+  },
+  {
+   "id": 29,
+   "week": 40,
+   "result": "done",
+   "changes": "three more units: funds -425,426 to -1,925,426"
+  },
+  {
+   "id": 30,
+   "week": 44,
+   "result": "done",
+   "changes": "buys Gunn (2001), a goalkeeper"
+  },
+  {
+   "id": 31,
+   "week": 48,
+   "result": "not reached",
+   "changes": "week 48 is past the stop"
+  }
+ ],
+ "rule_p": [
+  {
+   "week": 10,
+   "position": 2,
+   "man_at_place": 2
+  }
+ ],
+ "rule_q": [
+  {
+   "week": 16,
+   "places": [
+    2,
+    13
+   ]
+  },
+  {
+   "week": 17,
+   "places": [
+    2,
+    15
+   ]
+  },
+  {
+   "week": 26,
+   "places": [
+    2,
+    16
+   ]
+  }
+ ],
+ "weeks": [
+  {
+   "week": 1,
+   "advance_draws": 22881,
+   "menu_draws_before": 15,
+   "total_draws": 22896,
+   "image_sha256": "5369a46f7a5a4837ffb4184184de784b67f485b83db6f919db15c8a4c274e5f4"
+  },
+  {
+   "week": 2,
+   "advance_draws": 23025,
+   "menu_draws_before": 0,
+   "total_draws": 23025,
+   "image_sha256": "13ddee0a46f3959e97b3e41dc12a9651a8c4ff44f7e9f59d660dc2d66623f99c"
+  },
+  {
+   "week": 3,
+   "advance_draws": 23010,
+   "menu_draws_before": 0,
+   "total_draws": 23010,
+   "image_sha256": "c72ded5827810f3e52a8cb11f407c98f6dc2400a7637c9d8bc81fd71ed0ccd70"
+  },
+  {
+   "week": 4,
+   "advance_draws": 22855,
+   "menu_draws_before": 2,
+   "total_draws": 22857,
+   "image_sha256": "8956fd8c1b085d4ee974a84a5aa8ba9451e2e693093048cca1e27354de9a361b"
+  },
+  {
+   "week": 5,
+   "advance_draws": 21635,
+   "menu_draws_before": 0,
+   "total_draws": 21635,
+   "image_sha256": "0eb94a972d5105d10de2f6166242203894384bffbbb1bcbb24d959378f992719"
+  },
+  {
+   "week": 6,
+   "advance_draws": 20989,
+   "menu_draws_before": 0,
+   "total_draws": 20989,
+   "image_sha256": "80599a5e27f9c4572148eae45c513d368bd065514cefadd39de93ee541d46781"
+  },
+  {
+   "week": 7,
+   "advance_draws": 21258,
+   "menu_draws_before": 0,
+   "total_draws": 21258,
+   "image_sha256": "0c7ae19a4184befce402851c436edbe98c8a6c70e6ed22ffcfc9871c74ecce6c"
+  },
+  {
+   "week": 8,
+   "advance_draws": 13263,
+   "menu_draws_before": 1,
+   "total_draws": 13264,
+   "image_sha256": "bbfc61536e83838ad6d5949f2234b66d715168b17e555ebe6e3861c7f5034893"
+  },
+  {
+   "week": 9,
+   "advance_draws": 21706,
+   "menu_draws_before": 11,
+   "total_draws": 21717,
+   "image_sha256": "5a86e575ce67b46e60982713a5ad2d6f1caf85f31fbabe10baded12fc95928f5"
+  },
+  {
+   "week": 10,
+   "advance_draws": 17531,
+   "menu_draws_before": 0,
+   "total_draws": 17531,
+   "image_sha256": "50175aa23a3f265de2c63787af7d8672093e064a98a42080b5689efb3167d464"
+  },
+  {
+   "week": 11,
+   "advance_draws": 21242,
+   "menu_draws_before": 0,
+   "total_draws": 21242,
+   "image_sha256": "8e5c0fe3798997fcc0832e8676a5d01de3f9d0b694bd81e61828f65058592bb1"
+  },
+  {
+   "week": 12,
+   "advance_draws": 17566,
+   "menu_draws_before": 0,
+   "total_draws": 17566,
+   "image_sha256": "f69950d09fca082d76955554335a5a70416d343268de77de2edc7cbbd53e99f6"
+  },
+  {
+   "week": 13,
+   "advance_draws": 21791,
+   "menu_draws_before": 0,
+   "total_draws": 21791,
+   "image_sha256": "8d310da683f295f88e83f3ff2c7f4f5ac1ae3a12998c49f54ee815151e246cda"
+  },
+  {
+   "week": 14,
+   "advance_draws": 16581,
+   "menu_draws_before": 0,
+   "total_draws": 16581,
+   "image_sha256": "67928b8b169d0aa923457ac4850550b4a4ffb762a7391156ff14223390ee9ba6"
+  },
+  {
+   "week": 15,
+   "advance_draws": 21614,
+   "menu_draws_before": 0,
+   "total_draws": 21614,
+   "image_sha256": "9bab45cbc23a4f28274af80d219f4630ab6149c896744a8b2a28f929a6896dd0"
+  },
+  {
+   "week": 16,
+   "advance_draws": 21459,
+   "menu_draws_before": 14,
+   "total_draws": 21473,
+   "image_sha256": "99b82f400ba555c34220bfc2394e29edbe48d9250006b8b87895585cab4b078c"
+  },
+  {
+   "week": 17,
+   "advance_draws": 21196,
+   "menu_draws_before": 0,
+   "total_draws": 21196,
+   "image_sha256": "3ee59a041e60bdc87462f5aa95b73261f93301c7ea0c4cb703e37f3c1e61c644"
+  },
+  {
+   "week": 18,
+   "advance_draws": 17007,
+   "menu_draws_before": 0,
+   "total_draws": 17007,
+   "image_sha256": "5db04356ce3fbd6286722f2ba0077df9ae43578f122ce567add74e81d6d2909f"
+  },
+  {
+   "week": 19,
+   "advance_draws": 21106,
+   "menu_draws_before": 0,
+   "total_draws": 21106,
+   "image_sha256": "09088f3ef9e764eca2d9f8b5e022e27922c7b60a4c921e6125e66f69a9c73171"
+  },
+  {
+   "week": 20,
+   "advance_draws": 17685,
+   "menu_draws_before": 0,
+   "total_draws": 17685,
+   "image_sha256": "6e6f0b6dee5e8f5c21ed8029845cca013fcd63620de58b5077a50bdd31bc068a"
+  },
+  {
+   "week": 21,
+   "advance_draws": 20981,
+   "menu_draws_before": 0,
+   "total_draws": 20981,
+   "image_sha256": "2194de81cb71432df86c4090bbfd90cd08bac014f7cb905548716b3f9ad982ca"
+  },
+  {
+   "week": 22,
+   "advance_draws": 5679,
+   "menu_draws_before": 0,
+   "total_draws": 5679,
+   "image_sha256": "41634e75a1b5ee4a41061782cd8a4146e55d9288040776fe5a6e1adb1e9a7b3c"
+  },
+  {
+   "week": 23,
+   "advance_draws": 13184,
+   "menu_draws_before": 0,
+   "total_draws": 13184,
+   "image_sha256": "0f5a53eed63470252d615d2fd0f33c8c20d7a2882885d6b26f9e12c430a9d688"
+  },
+  {
+   "week": 24,
+   "advance_draws": 27016,
+   "menu_draws_before": 0,
+   "total_draws": 27016,
+   "image_sha256": "4775a00a45d18295882af3594fa70e3fd7dacff4b9a96548fd38392aff85ee6c"
+  },
+  {
+   "week": 25,
+   "advance_draws": 16318,
+   "menu_draws_before": 0,
+   "total_draws": 16318,
+   "image_sha256": "7496b7555a329b7a3a12dc0d72ff2573066a17ce866d35785f5b3eb26e3859ea"
+  },
+  {
+   "week": 26,
+   "advance_draws": 20833,
+   "menu_draws_before": 0,
+   "total_draws": 20833,
+   "image_sha256": "57fc80ff67c25047e5db26b1ad65b88a65ffecb7ea6ad60959fbf6df0210295f"
+  },
+  {
+   "week": 27,
+   "advance_draws": 2990,
+   "menu_draws_before": 11,
+   "total_draws": 3001,
+   "image_sha256": "ef1c94248c1881542cf5045d82dfdc2d2703059da69e2db046cdb9d6aae773c4"
+  },
+  {
+   "week": 28,
+   "advance_draws": 21025,
+   "menu_draws_before": 0,
+   "total_draws": 21025,
+   "image_sha256": "3fd1614298f2fea13399369f4202f6cb2bbf3eb68ad71a4d2d37a9ada592c35b"
+  },
+  {
+   "week": 29,
+   "advance_draws": 21569,
+   "menu_draws_before": 0,
+   "total_draws": 21569,
+   "image_sha256": "ede1cf69d5348063c0f41f625ffc104ef02e004aa341972d7ac8919653762483"
+  },
+  {
+   "week": 30,
+   "advance_draws": 21656,
+   "menu_draws_before": 4,
+   "total_draws": 21660,
+   "image_sha256": "c9fad5f71ff52e3b90301cec7c59227c4f5db1d64c446836e6b43862d3ec629e"
+  },
+  {
+   "week": 31,
+   "advance_draws": 610,
+   "menu_draws_before": 0,
+   "total_draws": 610,
+   "image_sha256": "759faca48bc76ac545bdfa6db58cdb818c016c74bf162bdf1c1de30f4357a69e"
+  },
+  {
+   "week": 32,
+   "advance_draws": 21347,
+   "menu_draws_before": 0,
+   "total_draws": 21347,
+   "image_sha256": "c55602048e43d411182e2efd39f88f93c32aa40fc88c7dcae85352fab594c693"
+  },
+  {
+   "week": 33,
+   "advance_draws": 3100,
+   "menu_draws_before": 0,
+   "total_draws": 3100,
+   "image_sha256": "4a61ec66fded2b3ef4433cf2f2f517386c8b258943b687730f1a5900d267908d"
+  },
+  {
+   "week": 34,
+   "advance_draws": 21370,
+   "menu_draws_before": 0,
+   "total_draws": 21370,
+   "image_sha256": "c2b4cb65f97a252e22d0930b4b01f408f9f8cb274f784ec06506c89c6816456d"
+  },
+  {
+   "week": 35,
+   "advance_draws": 19920,
+   "menu_draws_before": 0,
+   "total_draws": 19920,
+   "image_sha256": "f8629228cdd7cf6b10c1d331155cc81814dccaa2dcc15b6343e251adffbee6f6"
+  },
+  {
+   "week": 36,
+   "advance_draws": 20922,
+   "menu_draws_before": 0,
+   "total_draws": 20922,
+   "image_sha256": "bf39f3f7d78b029417802ddf8a9a19491c84f92c87e0652435b7e4b7633e6116"
+  },
+  {
+   "week": 37,
+   "advance_draws": 10840,
+   "menu_draws_before": 0,
+   "total_draws": 10840,
+   "image_sha256": "01e17477a6691c46cb1414ddf35ac21eb454c8b876bef4e488362f499c6f35d9"
+  },
+  {
+   "week": 38,
+   "advance_draws": 22998,
+   "menu_draws_before": 0,
+   "total_draws": 22998,
+   "image_sha256": "94b96a094fbd07f36fe3688fa3b9b7c148e57eda2b99b91d9e77376faeac701a"
+  },
+  {
+   "week": 39,
+   "advance_draws": 1991,
+   "menu_draws_before": 0,
+   "total_draws": 1991,
+   "image_sha256": "dd173728ad69729ba7092cb74afc45007f5dca216adb1369e898d39b2aa26662"
+  },
+  {
+   "week": 40,
+   "advance_draws": 21193,
+   "menu_draws_before": 0,
+   "total_draws": 21193,
+   "image_sha256": "6c2731d4c1fd68a93f80e9fcb7a92c77beb0f10dbe12052b5b2539186f4f85c5"
+  },
+  {
+   "week": 41,
+   "advance_draws": 17031,
+   "menu_draws_before": 0,
+   "total_draws": 17031,
+   "image_sha256": "f8530f97a778b37b05c6709ea10ac90357625c6b5fd609f36a120dd93a5c614d"
+  },
+  {
+   "week": 42,
+   "advance_draws": 21354,
+   "menu_draws_before": 0,
+   "total_draws": 21354,
+   "image_sha256": "e774e9134b8e3a12b97abcf4cacd7e14b46a2e7f361c887bb442a1df7b4fed87"
+  },
+  {
+   "week": 43,
+   "advance_draws": 2112,
+   "menu_draws_before": 0,
+   "total_draws": 2112,
+   "image_sha256": "003d5be6e16d887013515d37d405d21d76236eaf6e099953b103d6d9a2c9baab"
+  },
+  {
+   "week": 44,
+   "advance_draws": 21512,
+   "menu_draws_before": 5,
+   "total_draws": 21517,
+   "image_sha256": "ea6952b05d7a2465e63434165cb143bd3c361c3e3653ce56839e828bd47ae275"
+  }
+ ],
+ "stopped": {
+  "week": 45,
+  "why": "three goalkeepers at places 1 to 3; every outfield player at places 12 to 20 is barred (bit 7 of +0x0B): no man for RULE Q",
+  "squad_place_id_fitness_flags_position": [
+   [
+    1,
+    2581,
+    29,
+    1,
+    0
+   ],
+   [
+    2,
+    2001,
+    29,
+    0,
+    0
+   ],
+   [
+    3,
+    358,
+    25,
+    0,
+    0
+   ],
+   [
+    4,
+    2595,
+    25,
+    65,
+    2
+   ],
+   [
+    5,
+    2582,
+    29,
+    0,
+    2
+   ],
+   [
+    6,
+    2592,
+    24,
+    0,
+    3
+   ],
+   [
+    7,
+    2597,
+    28,
+    1,
+    4
+   ],
+   [
+    8,
+    2586,
+    29,
+    1,
+    5
+   ],
+   [
+    9,
+    2587,
+    29,
+    9,
+    6
+   ],
+   [
+    10,
+    2589,
+    29,
+    1,
+    11
+   ],
+   [
+    11,
+    2596,
+    29,
+    1,
+    13
+   ],
+   [
+    12,
+    2594,
+    25,
+    129,
+    5
+   ],
+   [
+    13,
+    2593,
+    29,
+    129,
+    12
+   ],
+   [
+    14,
+    0,
+    0,
+    0,
+    0
+   ],
+   [
+    15,
+    0,
+    0,
+    0,
+    0
+   ],
+   [
+    16,
+    2583,
+    29,
+    129,
+    2
+   ],
+   [
+    17,
+    2591,
+    24,
+    129,
+    13
+   ],
+   [
+    18,
+    2598,
+    26,
+    1,
+    0
+   ],
+   [
+    19,
+    2118,
+    23,
+    0,
+    0
+   ],
+   [
+    20,
+    0,
+    0,
+    0,
+    0
+   ]
+  ]
+ }
+}

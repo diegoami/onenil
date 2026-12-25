@@ -98,7 +98,7 @@ pub fn extra_event(
 fn stopped(routine: Routine) -> Unported {
     match routine {
         Routine::ExtraEvent => Unported("0AB9:DBC6"),
-        Routine::Half => Unported("0AB9:7C3F"),
+        Routine::Half | Routine::SecondHalf => Unported("0AB9:7C3F"),
         Routine::ExtraFirst => Unported("0AB9:7E73"),
         Routine::ExtraSecond => Unported("0AB9:7EBE"),
         Routine::ShootOut => Unported("0AB9:8434"),
@@ -121,7 +121,7 @@ pub fn run(
 
 /// [designed: F544] Where archaeology's harness has the program loaded (`24BC` at 11,487, `0AB9` at 4,828,
 /// `DS:D7C4` 24,776): the machine of the season takes the same.
-const LOAD_BASE: u16 = 0x0823;
+pub(crate) const LOAD_BASE: u16 = 0x0823;
 
 fn run_at(
     world: &mut GuestWorld,
@@ -160,13 +160,20 @@ fn run_at(
         // [confirmed: F423] the byte `DS:D0C0` names is byte 0x17 of the block `DCC0`
         mode: (0xDCC0, 0x17),
     };
-    crate::watch::part(routine);
+    // the watcher is told of a half, whichever it is
+    crate::watch::part(match routine {
+        Routine::SecondHalf => Routine::Half,
+        other => other,
+    });
     let observer = crate::watch::engine_observer();
     let keys = crate::watch::engine_keys();
     let draws =
         native::run_observed(routine, ds, &mut blocks, &cells, observer, keys).map_err(|e| {
             // the stop names only the routine: say what refused
             eprintln!("{}: {e}", stopped(routine).0);
+            if e.starts_with(native::REFUSED_UNATTENDED) {
+                return Unported(native::REFUSED_UNATTENDED);
+            }
             stopped(routine)
         })?;
     for (b, &(_, r)) in blocks.iter().zip(&SAVED) {

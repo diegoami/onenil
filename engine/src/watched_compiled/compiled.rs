@@ -58,6 +58,8 @@ pub(super) struct Cpu {
     pub keys: Option<Keys>,
     /// [designed: T252] The team screen was opened from a key point and reads its keys from `keys`.
     pub in_screen: bool,
+    /// [designed: T252] Times the stand-in for an absent human has pressed `PLAY GAME` in this run.
+    pub(super) play_pressed: u32,
     /// [designed: T252] Whether the human opened this half of extra time's team screen; `None` before it is asked.
     pub extra_screen: Option<bool>,
     /// [designed: T252] The rows a question or message was drawn over, and the pitch's row under a question, each put
@@ -113,6 +115,7 @@ impl Cpu {
             observer: None,
             keys: None,
             in_screen: false,
+            play_pressed: 0,
             extra_screen: None,
             asked_rows: Vec::new(),
             turn: None,
@@ -682,27 +685,47 @@ impl Cpu {
         self.fuel -= 1;
         Ok(())
     }
-    /// [confirmed: F544] `1AE2` is about to add 0x20 to `[BP-4]`, which nothing of its own has set. The generated
-    /// routines keep a stack, so the second call of a pair finds the first one's `v` there, as the original does; after
-    /// a segment register or another frame's local the engine's own stack would hold its own value, so the original's
-    /// is written here for those callers (by return address). Any other caller stops the run by name.
+    /// [confirmed: F544] `1AE2` is about to add 0x20 to `[BP-4]`, which nothing of its own has set: it holds what the
+    /// path to the call last stored there, told apart by the return address.
+    ///
+    /// Where that is a value the path has just computed, the generated routines keep a stack and have stored the same
+    /// word, so it is read as it stands: the second call of a pair finds the first one's `v`; [confirmed: T709, runs of
+    /// the original] `3663`'s four calls find its record's offset, the call before's `v`, result and `v`, and `1BD6` the
+    /// draw it has just made; [derived: F701] `47F1`'s and `54E2`'s calls likewise. Three callers of F544 have the original's
+    /// word written for them. Any other caller stops the
+    /// run by name.
     fn unset_word(&mut self) -> Result<(), String> {
-        let value = match self.frames.last().map(|f| f.1) {
-            Some(0xDC71) => self.load_base.wrapping_add(0x24BC), // `DBC6`, first: `push cs` of `0D3F`
-            Some(0x41F8) => self.load_base.wrapping_add(0x0AB9), // `4180`, second: `push cs` of `1F3C`
-            Some(0x14FF) => self.load_base.wrapping_add(0x58A5), // `1455`, first: the club table's segment
-            Some(0x41A7) => 15968, // `4180`, first: a stack offset, fixed by the call depth
-            // the second call of a pair: the first one's `v` is where the original leaves it
-            Some(0x150C | 0xDC7D) => return Ok(()),
-            // every other caller: what the engine's stack holds there is unchecked, so no rating is made up
-            ret => {
+        let at = self.r[5].wrapping_sub(4);
+        let ret = self.frames.last().map_or(0, |f| f.1);
+        // [designed: T252] a sweep's count of the callers, with what the engine's stack holds
+        let surveying = crate::watched_compiled::survey::count(ret, self.read(self.r[10], at, 16)?);
+        let value = match ret {
+            0xDC71 => self.load_base.wrapping_add(0x24BC), // `DBC6`, first: `push cs` of `0D3F`
+            // `4180`, second: [confirmed: F701] with `DS:CF54` 0 the `push cs` of `1F3C` (`41C3` calls `1F33`)
+            0x41F8 if self.read(self.r[11], 0xCF54, 8)? == 0 => self.load_base.wrapping_add(0x0AB9),
+            // else `1F33` is skipped and the word is the draw just made at `41A8`, as at `1BD6`
+            0x41F8 => return Ok(()),
+            0x14FF => self.load_base.wrapping_add(0x58A5), // `1455`, first: the club table's segment
+            0x150C | 0xDC7D | 0x37BC | 0x37D1 | 0x37E5 | 0x37FA | 0x1C00 => return Ok(()),
+            // [confirmed: F701, runs of the original] `2625`, `2EFE` and `2BC6`: what the path left, which the engine's
+            // stack holds. `2BC6`'s way A reads the mouse poll's `BP`, which the delay writes (see `sound_delay`); at delay 0
+            // there is no poll and the older word stands, as in the original's first such entry of a run at delay 0
+            0x27CE | 0x2BDF | 0x2F4C => return Ok(()),
+            // `4180`, first: a stack address, which the engine's stack holds (its base is the original's)
+            0x41A7 => return Ok(()),
+            // [derived: archaeology F701, the listing; runs have since shown `48B1`, `48C3` and `49F3`] `47F1`'s returns: the
+            // scene index `1E9F` gave (`4877`, `48B1`), a saved `BP` (`4889`, `48C3`), the number 3 (`49A5`), the draw
+            // at `49D2` (`49F3`); `54E2`'s: a saved `BP` (`55CE`). Each is what the path left on the stack
+            0x4877 | 0x48B1 | 0x4889 | 0x48C3 | 0x49A5 | 0x49F3 | 0x55CE => return Ok(()),
+            // the sweep goes on past a caller it counted; the game never does
+            _ if surveying => return Ok(()),
+            _ => {
                 return Err(format!(
-                    "0AB9:1AE2 (the frame word) is unchecked for the call returning to {:04X}",
-                    ret.unwrap_or(0)
+                    "0AB9:1AE2 (the frame word) is unchecked for the call returning to {ret:04X}"
                 ))
             }
         };
-        self.write(self.r[10], self.r[5].wrapping_sub(4), 16, value)
+        self.write(self.r[10], at, 16, value)
     }
     pub fn push(&mut self, v: u16) -> Result<(), String> {
         self.r[4] = self.r[4].wrapping_sub(2);
@@ -1538,6 +1561,11 @@ mod unset_word_tests {
     use super::*;
 
     fn at(ret: u16) -> (Cpu, Result<(), String>) {
+        at_with(ret, 0, 0)
+    }
+
+    /// `1B34` reached from the call returning to `ret`, with the delay byte `delay` and `DS:CF54` `keeper`.
+    fn at_with(ret: u16, delay: u16, keeper: u16) -> (Cpu, Result<(), String>) {
         let mut c = Cpu::new(crate::role_scores::image(Default::default()));
         c.inner_sites = true;
         c.flat_memory = true;
@@ -1546,6 +1574,12 @@ mod unset_word_tests {
         c.r[5] = 0x8000;
         c.known = vec![true; c.e.image.len()];
         c.frames.push((0x0AB9, ret));
+        // the delay's block, `[DS:D7D2]`, at a segment of its own
+        c.write(c.r[11], 0xD7D2, 16, 0).unwrap();
+        c.write(c.r[11], 0xD7D4, 16, 0x4000).unwrap();
+        c.write(0x4000, 2, 8, delay).unwrap();
+        c.write(c.r[11], 0xCF54, 8, keeper).unwrap();
+        c.write(0x5000, 0x8000 - 4, 16, 0x1234).unwrap();
         c.pc = (0x0AB9, 0x1B34);
         let r = c.step();
         (c, r)
@@ -1553,10 +1587,21 @@ mod unset_word_tests {
 
     #[test]
     fn a_caller_with_no_checked_word_stops_the_run_with_its_return_address() {
-        // `2625`, `1BD6`, `3663`, `54E2`, `8256` (F544's callers no recorded run checks)
-        for ret in [0x27CB, 0x1C00, 0x37BC, 0x55CB, 0x8300] {
+        // `47F1`'s data segment, `8256`
+        for ret in [0x497A, 0x82DA, 0x8302] {
             let e = at(ret).1.unwrap_err();
             assert!(e.contains(&format!("{ret:04X}")), "{e}");
+        }
+    }
+
+    /// [confirmed: F701] `4180`'s second call: with `DS:CF54` not 0 the draw's result stands; `2BC6` reads what stands
+    /// there, the mouse poll's `BP` or an older word.
+    #[test]
+    fn the_word_left_by_the_path_stands_where_nothing_wrote_over_it() {
+        for (ret, delay, keeper) in [(0x41F8, 0, 1), (0x2BDF, 0, 0), (0x2BDF, 7, 0)] {
+            let (mut c, r) = at_with(ret, delay, keeper);
+            r.unwrap();
+            assert_eq!(c.read(0x5000, 0x8000 - 4, 16).unwrap(), 0x1234, "{ret:04X}");
         }
     }
 
@@ -1566,9 +1611,24 @@ mod unset_word_tests {
             (0xDC71u16, Some(0x2CDFu16)),
             (0x14FF, Some(0x60C8)),
             (0x41F8, Some(0x12DC)),
-            (0x41A7, Some(15968)),
+            (0x41A7, None),
             (0xDC7D, None),
             (0x150C, None),
+            (0x1C00, None),
+            (0x27CE, None),
+            (0x2F4C, None),
+            (0x2BDF, None),
+            (0x4877, None),
+            (0x48B1, None),
+            (0x4889, None),
+            (0x48C3, None),
+            (0x49A5, None),
+            (0x49F3, None),
+            (0x55CE, None),
+            (0x37BC, None),
+            (0x37D1, None),
+            (0x37E5, None),
+            (0x37FA, None),
         ] {
             let (mut c, r) = at(ret);
             r.unwrap();

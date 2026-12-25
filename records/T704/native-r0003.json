@@ -1,0 +1,236 @@
+{
+ "what": "T704 with RULE P past week 10; weeks 1-9 as native-r0002, weeks 10-15 given before anything of the original's past week 9 was read",
+ "supersedes": "native-r0002.json from week 10 on",
+ "engine": "task/T704-squad-cursor 87b39d04 plus player-run-r0003.patch",
+ "script_sha256": "a54258265053ca63642d17b0e8770f9bff346d183243e00045de537d3998b52d",
+ "start_image_sha256": "dc70e038770896c1de6d3fc5acf232a92c3fb8fc9b890ccd809516945d0fefea",
+ "repair": "planning's rules of 23:48: after the team keys, at the refusal only, the first ineligible for the first eligible of places 12 to 20, the squad read again each time; RULE P (planning, 25 Dec) for too many of a position",
+ "actions": [
+  {
+   "id": 1,
+   "week": 1,
+   "result": "done",
+   "changes": "buys Gould (2118)"
+  },
+  {
+   "id": 2,
+   "week": 2,
+   "result": "done",
+   "changes": "a scout's search: nothing saved changes"
+  },
+  {
+   "id": 3,
+   "week": 2,
+   "result": "done",
+   "changes": "places 2 and 13 swapped at the screen before the match"
+  },
+  {
+   "id": 4,
+   "week": 3,
+   "result": "done",
+   "changes": "Wilcox (2588), at place 7, listed: the squad bar stood at place 13"
+  },
+  {
+   "id": 5,
+   "week": 3,
+   "result": "done",
+   "changes": "team tactic flipped"
+  },
+  {
+   "id": 6,
+   "week": 4,
+   "result": "done",
+   "changes": "week 5: a bid accepted"
+  },
+  {
+   "id": 7,
+   "week": 4,
+   "result": "done",
+   "changes": "the low bid is refused: only the price draws"
+  },
+  {
+   "id": 8,
+   "week": 5,
+   "result": "done",
+   "changes": "Le Saux (2584) released"
+  },
+  {
+   "id": 9,
+   "week": 6,
+   "result": "not done",
+   "changes": "no saved change to any squad player's contract"
+  },
+  {
+   "id": 10,
+   "week": 7,
+   "result": "done",
+   "changes": "staff entry 218 let go (club word +0x2E becomes 0)"
+  },
+  {
+   "id": 11,
+   "week": 8,
+   "result": "done",
+   "changes": "club staff word +0x2C from entry 18 to 22"
+  },
+  {
+   "id": 12,
+   "week": 9,
+   "result": "done",
+   "changes": "youth Nicholas (3590) hired into the manager's own list"
+  },
+  {
+   "id": 13,
+   "week": 10,
+   "result": "done",
+   "changes": "three units of seats: funds 1,287,704 to -212,296"
+  },
+  {
+   "id": 14,
+   "week": 11,
+   "result": "done",
+   "changes": "Marker (2595) ends the week marked (+0x0B bit 6)"
+  },
+  {
+   "id": 15,
+   "week": 12,
+   "result": "done",
+   "changes": "the application is refused: nothing changes"
+  },
+  {
+   "id": 16,
+   "week": 13,
+   "result": "done",
+   "changes": "Sacking flipped"
+  },
+  {
+   "id": 17,
+   "week": 14,
+   "result": "done",
+   "changes": "a scout condition flipped: nothing saved changes"
+  },
+  {
+   "id": 18,
+   "week": 16,
+   "result": "done",
+   "changes": "buys Unger (358), a goalkeeper, to place 12"
+  }
+ ],
+ "rule_p": [
+  {
+   "week": 10,
+   "position": 2,
+   "man_at_place": 2
+  }
+ ],
+ "weeks": [
+  {
+   "week": 1,
+   "advance_draws": 22881,
+   "menu_draws_before": 15,
+   "total_draws": 22896,
+   "image_sha256": "5369a46f7a5a4837ffb4184184de784b67f485b83db6f919db15c8a4c274e5f4"
+  },
+  {
+   "week": 2,
+   "advance_draws": 23025,
+   "menu_draws_before": 0,
+   "total_draws": 23025,
+   "image_sha256": "13ddee0a46f3959e97b3e41dc12a9651a8c4ff44f7e9f59d660dc2d66623f99c"
+  },
+  {
+   "week": 3,
+   "advance_draws": 23010,
+   "menu_draws_before": 0,
+   "total_draws": 23010,
+   "image_sha256": "c72ded5827810f3e52a8cb11f407c98f6dc2400a7637c9d8bc81fd71ed0ccd70"
+  },
+  {
+   "week": 4,
+   "advance_draws": 22855,
+   "menu_draws_before": 2,
+   "total_draws": 22857,
+   "image_sha256": "8956fd8c1b085d4ee974a84a5aa8ba9451e2e693093048cca1e27354de9a361b"
+  },
+  {
+   "week": 5,
+   "advance_draws": 21635,
+   "menu_draws_before": 0,
+   "total_draws": 21635,
+   "image_sha256": "0eb94a972d5105d10de2f6166242203894384bffbbb1bcbb24d959378f992719"
+  },
+  {
+   "week": 6,
+   "advance_draws": 20989,
+   "menu_draws_before": 0,
+   "total_draws": 20989,
+   "image_sha256": "80599a5e27f9c4572148eae45c513d368bd065514cefadd39de93ee541d46781"
+  },
+  {
+   "week": 7,
+   "advance_draws": 21258,
+   "menu_draws_before": 0,
+   "total_draws": 21258,
+   "image_sha256": "0c7ae19a4184befce402851c436edbe98c8a6c70e6ed22ffcfc9871c74ecce6c"
+  },
+  {
+   "week": 8,
+   "advance_draws": 13263,
+   "menu_draws_before": 1,
+   "total_draws": 13264,
+   "image_sha256": "bbfc61536e83838ad6d5949f2234b66d715168b17e555ebe6e3861c7f5034893"
+  },
+  {
+   "week": 9,
+   "advance_draws": 21706,
+   "menu_draws_before": 11,
+   "total_draws": 21717,
+   "image_sha256": "5a86e575ce67b46e60982713a5ad2d6f1caf85f31fbabe10baded12fc95928f5"
+  },
+  {
+   "week": 10,
+   "advance_draws": 17531,
+   "menu_draws_before": 0,
+   "total_draws": 17531,
+   "image_sha256": "50175aa23a3f265de2c63787af7d8672093e064a98a42080b5689efb3167d464"
+  },
+  {
+   "week": 11,
+   "advance_draws": 21242,
+   "menu_draws_before": 0,
+   "total_draws": 21242,
+   "image_sha256": "8e5c0fe3798997fcc0832e8676a5d01de3f9d0b694bd81e61828f65058592bb1"
+  },
+  {
+   "week": 12,
+   "advance_draws": 17566,
+   "menu_draws_before": 0,
+   "total_draws": 17566,
+   "image_sha256": "f69950d09fca082d76955554335a5a70416d343268de77de2edc7cbbd53e99f6"
+  },
+  {
+   "week": 13,
+   "advance_draws": 21791,
+   "menu_draws_before": 0,
+   "total_draws": 21791,
+   "image_sha256": "8d310da683f295f88e83f3ff2c7f4f5ac1ae3a12998c49f54ee815151e246cda"
+  },
+  {
+   "week": 14,
+   "advance_draws": 16581,
+   "menu_draws_before": 0,
+   "total_draws": 16581,
+   "image_sha256": "67928b8b169d0aa923457ac4850550b4a4ffb762a7391156ff14223390ee9ba6"
+  },
+  {
+   "week": 15,
+   "advance_draws": 21614,
+   "menu_draws_before": 0,
+   "total_draws": 21614,
+   "image_sha256": "9bab45cbc23a4f28274af80d219f4630ab6149c896744a8b2a28f929a6896dd0"
+  }
+ ],
+ "stopped": {
+  "week": 16,
+  "why": "the keeper bought by action 18 sits at place 12; the repair brings him in for an ineligible man at place 11 (2587), and the eleven has two goalkeepers: a stop under RULE P"
+ }
+}
