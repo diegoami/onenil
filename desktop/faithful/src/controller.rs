@@ -272,6 +272,8 @@ pub struct Controller {
     pub statistics_division: usize,
     /// [designed:T200] The original's history screens while they are open.
     pub histories: Option<crate::team_history::Histories>,
+    /// [designed:T200] The past season's menu bar, from 1, kept while the program runs.
+    pub viewer_row: usize,
     /// [confirmed:T54 W043] The Statistics prerequisite: before the
     /// campaign's fourth played fixture the menu slot shows the witnessed
     /// message and any key dismisses it.
@@ -367,6 +369,7 @@ impl Default for Controller {
             statistics: crate::statistics::Statistics::new(),
             statistics_division: 1,
             histories: None,
+            viewer_row: 1,
             statistics_locked: true,
             team_history: crate::team_history::Browser::new(),
             notice: false,
