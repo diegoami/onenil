@@ -101,6 +101,8 @@ pub struct SquadScreen {
     pub view: View,
     /// The player screen stands under the question or screen in hand.
     on_player: bool,
+    /// The game and the list as they were when a message's key was taken: nothing under it is drawn again.
+    unmoved: Option<(Box<Machine>, List)>,
     /// The pick the player screen was opened over, taken up again when it is left.
     held: Option<(List, usize)>,
     /// [confirmed: F462] the list in view: the club's squad or the manager's own (`Left` and `Right`).
@@ -133,6 +135,7 @@ impl SquadScreen {
             view: View::default(),
             on_player: false,
             held: None,
+            unmoved: None,
             list: List::Club,
             youth_line: 1,
             weeks: 1,
@@ -155,6 +158,7 @@ impl SquadScreen {
             view: View::default(),
             on_player: false,
             held: None,
+            unmoved: None,
             list: List::Club,
             youth_line: 1,
             weeks: 1,
@@ -211,6 +215,7 @@ impl SquadScreen {
     }
 
     fn back(&mut self) {
+        self.unmoved = None;
         self.mode = if self.on_player {
             Mode::Player
         } else if let Some((list, row)) = self.held.take() {
@@ -319,8 +324,11 @@ impl SquadScreen {
                 self.back();
             }
             Mode::Sell(row) => match answer(key) {
-                Some(true) => match player::sell(&mut self.machine.world, Self::at(self.list, row))
-                {
+                Some(true) => match {
+                    // [confirmed: the routine run, `t260_answers.rs`] the panel says `listed` once the message is gone
+                    self.unmoved = Some((Box::new(self.machine.clone()), self.list));
+                    player::sell(&mut self.machine.world, Self::at(self.list, row))
+                } {
                     player::Sell::Youth => self.say("You can't sell youth players : hit any key"),
                     player::Sell::Listed => {
                         let name = self.name(row);
@@ -388,6 +396,7 @@ impl SquadScreen {
     }
 
     fn list_key(&mut self, key: Key) -> Result<bool, String> {
+        self.unmoved = None;
         let row = self.cursor;
         let empty = self.player_at(row) == 0;
         match key {
@@ -418,6 +427,8 @@ impl SquadScreen {
             Key::Space if !empty => self.open_player(),
             // [confirmed: F462 item 3] the manager's own list comes into view whatever follows
             Key::Char('h' | 'H') => {
+                // a refusal stands over the list the key was taken on
+                self.unmoved = Some((Box::new(self.machine.clone()), self.list));
                 self.list = List::Own;
                 match youth::refused(&self.machine.world) {
                     Some(youth::Youth::FullSquad) => {
@@ -734,6 +745,13 @@ impl SquadScreen {
     pub fn page(&self) -> Option<Page> {
         if self.mode == Mode::Tactics {
             return self.tactics_page();
+        }
+        if let (Mode::Notice, Some((machine, list))) = (self.mode, &self.unmoved) {
+            let mut before = self.clone();
+            before.machine = (**machine).clone();
+            before.list = *list;
+            before.unmoved = None;
+            return before.page();
         }
         let mut page = Page::default();
         // [confirmed: the routine run, `t260_contract.rs`] from a confirmation's message to the screen's end the page is
