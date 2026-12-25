@@ -1,0 +1,13 @@
+{"schema": "onenil/t204-watched-original/1", "career": "records/T210/career-r0004.jsonl","rows":[
+{"week": 1, "image_sha256": "f3aa2e4f076891fca47ca686664502a0f69ed79bdd67de0910bf0ed932225e29", "from": "records/T210/weeks-r0001.jsonl (runs/T478/census-r0001.json)"},
+{"week": 2, "image_sha256": "c0c3a6a336e4cc8c53f947fff6f4058a0fd3e37b3977fa9a1fc5863f154c4e7e", "from": "records/T210/weeks-r0001.jsonl (runs/T478/census-r0002.json)"},
+{"week": 3, "image_sha256": "cc464890dc1e5c50f1ed101a09ea695505069b9d7f22ae8d1e18e28b202f8ad6", "from": "records/T210/weeks-r0001.jsonl (runs/T478/census-r0003.json)"},
+{"week": 4, "image_sha256": "7cc8b1ba31e50ff2996258e0cb524e5ef5499f1b0611f786621de209f1dc777f", "from": "records/T210/weeks-r0001.jsonl (runs/T478/census-r0004.json)"},
+{"week": 5, "image_sha256": "859e2bd167ee2abc7e7267add5d8155bd62ec276b76c9676f87ebc93ccdd72ec", "from": "records/T210/weeks-r0001.jsonl (runs/T478/census-r0005.json)"},
+{"week": 6, "image_sha256": "e38d6ea5f16261160ddc471e16fca63cbb8040cebc3e0f664aeb9c8b85cdbc85", "from": "records/T210/weeks-r0001.jsonl (runs/T478/census-r0006.json)"},
+{"week": 7, "image_sha256": "4312b769f35ae822891332d594dccec2c09548a02e1095b232e88183e70c840a", "from": "records/T210/weeks-r0001.jsonl (runs/T478/census-r0007.json)"},
+{"week": 8, "image_sha256": "a462a2459e7f90e937c3d3de79cf6d0864c7e4986587c40780547b6384e3157a", "from": "records/T210/weeks-r0001.jsonl (runs/T478/census-r0008.json)"},
+{"week": 9, "image_sha256": "5eda439f2f2f447466cf7e9924ee565d647e63df366bb63dc0b23c7fb7d576f0", "from": "records/T210/weeks-r0001.jsonl (runs/T478/census-r0009.json)"},
+{"week": 22, "image_sha256": "b062df66573b74b3de9671f65af4734933fb51284f91ffb5cf3fe941792caaae", "from": "archaeology runs/T701/week22-r0001.json (F695), from career-r0004's week-21 image"},
+{"week": 27, "image_sha256": "4e7a26bc4fe05c876e537f9b26eb438457516c7c34cfcb541576ac117eaf0353", "from": "archaeology runs/T705/week-27-r0001.json (1b50fc20), from career-r0004's week-26 image"}
+]}
