@@ -213,7 +213,8 @@ def set_watch(session, on):
 # question is answered N, a notice or a trial is left with Escape
 ANSWERS = {'Contract': 'Return', 'Offer': 'n', 'Job': 'n', 'TenWeeks': 'n', 'KeepYouth': 'n', 'SaveSeason': 'n',
            'Trial': 'Escape', 'Debt': 'Escape', 'Retiring': 'Escape', 'Retired': 'Escape', 'Dismissed': 'Escape',
-           'AssistantLeaves': 'Escape', 'MonthAward': 'Escape', 'Statement': 'Escape', 'StadiumReady': 'Escape'}
+           'AssistantLeaves': 'Escape', 'MonthAward': 'Escape', 'Statement': 'Escape', 'StadiumReady': 'Escape',
+           'ContractTold': 'Escape', 'ContractOver': 'Escape', 'YouthSigned': 'Escape'}
 
 
 # [designed: owner O15] the exchanges the watched career declares where the line-up O8 leaves is still refused
@@ -318,6 +319,8 @@ def team_screen(session, week, said):
 def play_week(session, week):
     """Return on the play row, then every screen and box the week shows until the main menu."""
     session.key('Return')
+    # The observer can still show the previous F7 confirmation while Return is in flight.
+    session.wait(lambda s: s['screen'] != 'Main' or s['message'] != 'Game saved.', f'week {week} to start', 30)
     seen, said, done = [], [], None
     deadline = time.monotonic() + 1800
     while time.monotonic() < deadline:
