@@ -48,6 +48,33 @@ mod cells;
 #[allow(unused_mut, unreachable_code, unused_imports)]
 mod prepared_graph;
 mod projections;
+/// [designed: T252] For the new-game sweep only: with a survey open on this thread, a caller of `1AE2` whose frame word is
+/// unchecked is counted and the run goes on with what the engine's stack holds, so that one game lists every such caller.
+pub mod survey {
+    use std::cell::RefCell;
+    use std::collections::BTreeMap;
+
+    thread_local! {
+        static SEEN: RefCell<Option<BTreeMap<u16, usize>>> = const { RefCell::new(None) };
+    }
+
+    pub fn open() {
+        SEEN.with(|s| *s.borrow_mut() = Some(BTreeMap::new()));
+    }
+
+    pub fn close() -> BTreeMap<u16, usize> {
+        SEEN.with(|s| s.borrow_mut().take()).unwrap_or_default()
+    }
+
+    pub(super) fn count(ret: u16) -> bool {
+        SEEN.with(|s| {
+            s.borrow_mut()
+                .as_mut()
+                .map(|seen| *seen.entry(ret).or_insert(0) += 1)
+                .is_some()
+        })
+    }
+}
 // [T107] Machine-translated graph pinned by record digests (T35-T83): its
 // unused `mut`, dead tail after an unported-instruction return and unused
 // sibling globs are generator artefacts, and rewriting them would invalidate

@@ -1,0 +1,102 @@
+//! [designed: T252] New games with Watch match on, every refusal listed:
+//!
+//!     newgame_sweep <league> <1-0.EXE> <first m> <last m> <weeks> [--survey]
+//!
+//! Game `m` has the clocks (12, m) and (10, m) and the club 1 + m % 176. Each plays `weeks` weeks, or to the season's end,
+//! or to its first refusal. With `--survey` an unchecked `1AE2` frame word is counted and the game goes on, so the callers
+//! a game reaches after the first are listed too (what the run computes after one is not the original's).
+use onenil_campaign::guest::Region;
+use onenil_campaign::world::League;
+use onenil_engine::watched_compiled::survey;
+use onenil_season::machine::Machine;
+use onenil_season::week::menu;
+use onenil_season::{guest_rng, new_game, Inputs};
+use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicU16, Ordering};
+use std::sync::{Arc, Mutex};
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let league = League::load(&args[0]).expect("the league file");
+    let exe = Arc::new(onenil_campaign::exe::Exe::load(&args[1]).expect("1-0.EXE"));
+    let first: u16 = args[2].parse().expect("first m");
+    let last: u16 = args[3].parse().expect("last m");
+    let weeks: usize = args[4].parse().expect("weeks");
+    let surveying = args.iter().any(|a| a == "--survey");
+    let next = AtomicU16::new(first);
+    // what stopped or was counted: the games, and the times
+    let found: Mutex<BTreeMap<String, (Vec<String>, usize)>> = Mutex::default();
+    let played = Mutex::new((0usize, 0usize));
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get());
+    std::thread::scope(|scope| {
+        for _ in 0..threads {
+            scope.spawn(|| loop {
+                let m = next.fetch_add(1, Ordering::Relaxed);
+                if m > last {
+                    break;
+                }
+                let note = |what: String, week: usize, times: usize| {
+                    let mut found = found.lock().unwrap();
+                    let row = found.entry(what).or_default();
+                    row.0.push(format!("m{m}w{week}"));
+                    row.1 += times;
+                };
+                let run = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    let club = 1 + (m % 176) as u8;
+                    let world = new_game::blank_world(league.clone()).expect("a whole league file");
+                    let mut world = world.with_exe(exe.clone());
+                    let mut rng = guest_rng();
+                    let clock = m as u8;
+                    let answers =
+                        new_game::Answers::with_clocks((12, clock), (10, clock), vec![club]);
+                    if let Err(stop) = new_game::build(&mut world, &mut rng, &answers) {
+                        note(format!("build: {}", stop.0), 0, 1);
+                        return;
+                    }
+                    menu::return_to_menu(&mut world);
+                    let image = world.to_save_bytes();
+                    let mut machine =
+                        Machine::load(exe.clone(), league.clone(), image).expect("a machine");
+                    machine.world.set_u8(Region::State, 0xF2, 1);
+                    for week in 1..=weeks {
+                        let before = machine.world.u8(Region::State, 0);
+                        if surveying {
+                            survey::open();
+                        }
+                        let result = machine.advance(&mut rng, &Inputs::default());
+                        for (ret, times) in survey::close() {
+                            note(
+                                format!("surveyed: 1AE2 word, return {ret:04X}"),
+                                week,
+                                times,
+                            );
+                        }
+                        played.lock().unwrap().1 += 1;
+                        if let Err(stop) = result {
+                            note(stop.0.to_string(), week, 1);
+                            break;
+                        }
+                        menu::return_to_menu(&mut machine.world);
+                        if machine.world.u8(Region::State, 0) < before {
+                            break;
+                        }
+                    }
+                }));
+                if run.is_err() {
+                    note("PANIC".to_string(), 0, 1);
+                }
+                played.lock().unwrap().0 += 1;
+            });
+        }
+    });
+    let (games, total) = *played.lock().unwrap();
+    println!("games {games}, weeks run {total}, survey {surveying}");
+    for (what, (at, times)) in found.lock().unwrap().iter() {
+        let shown: Vec<&str> = at.iter().take(8).map(String::as_str).collect();
+        println!(
+            "{what}: {} stops/games, {times} times; first at {}",
+            at.len(),
+            shown.join(" ")
+        );
+    }
+}
