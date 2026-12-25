@@ -198,23 +198,63 @@ pub fn page(exe: &Exe, question: &Question, world: &GuestWorld) -> Option<Page> 
     page_over(exe, question, world, &onenil_season::ask::week_news())
 }
 
-/// The screen the window shows for `question`: the box, and for week 58's question what the week last showed under it.
-pub fn on_screen(exe: &Exe, question: &Question, world: &GuestWorld) -> Option<Page> {
-    on_screen_over(exe, question, world, &onenil_season::ask::week_news())
+/// What the window's week has drawn that may still stand under week 58's question, which writes row 25 alone.
+#[derive(Debug, Default)]
+pub struct Drawn {
+    debt: Option<Page>,
+    offer: Option<Page>,
 }
 
-/// [`on_screen`] with the week's transfer news given.
-pub fn on_screen_over(
-    exe: &Exe,
-    question: &Question,
-    world: &GuestWorld,
-    news: &[TransferNews],
-) -> Option<Page> {
-    let page = page_over(exe, question, world, news)?;
-    Some(match question {
-        Question::SaveSeason => with_row_25(under(exe, question, world, news), page),
-        _ => page,
-    })
+impl Drawn {
+    /// The screen the window shows for `question`, `news` being the week's transfer news.
+    ///
+    /// [confirmed: archaeology T714, noted in F523] above the question's row (`01EF:4E7E`) stands the last page the
+    /// week's advance drew, the first of these that applies: a forced sale's page where the club is over the debt
+    /// limit, the transfer news, the last offer for one of the human's players, the manager's cash flow. [designed]
+    /// With no club and none of the first three the row stands alone: the original has the page from before the week.
+    pub fn screen(
+        &mut self,
+        exe: &Exe,
+        question: &Question,
+        world: &GuestWorld,
+        news: &[TransferNews],
+    ) -> Option<Page> {
+        let page = page_over(exe, question, world, news);
+        match question {
+            Question::Debt { .. } => self.debt = page.clone(),
+            // the offer's screen is the player's panel beside the box
+            Question::Offer { .. } => {
+                let held = week_boxes::Held {
+                    view: View::default(),
+                    offer: None,
+                    field: 1,
+                    wage: 0,
+                    refused: false,
+                };
+                self.offer = week_boxes::draw(exe, world, question, &held);
+            }
+            Question::SaveSeason => {
+                let manager = world.u8(Region::State, 4).clamp(1, 2);
+                let club = world.u8(Region::HumanClubs, usize::from(manager) - 1);
+                let under = self
+                    .debt
+                    .clone()
+                    .or_else(|| {
+                        (news.is_empty())
+                            .then(|| self.offer.clone())
+                            .flatten()
+                    })
+                    .or_else(|| {
+                        (!news.is_empty() || club != 0)
+                            .then(|| under(exe, question, world, news))
+                            .flatten()
+                    });
+                return Some(with_row_25(under, page?));
+            }
+            _ => {}
+        }
+        page
+    }
 }
 
 /// [confirmed: F648 §4, F649; listing `01EF:4E0F`-`4E46`] the screen the week had last shown, under a notice which writes

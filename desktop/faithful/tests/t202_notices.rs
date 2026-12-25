@@ -117,23 +117,60 @@ fn with_news_the_debt_notice_stands_over_the_news() {
     assert_eq!(page.0[row..], alone.0[row..]);
 }
 
-/// [designed] Week 58's question writes row 25 over what the week last showed, as the debt notice does: what the
-/// original has under it is not read.
+/// [confirmed: archaeology T714] week 58's question writes row 25 over the last page the week drew: a forced sale's
+/// page, else the transfer news, else the last offer, else the manager's cash flow.
 #[test]
-fn week_58s_question_stands_over_the_weeks_last_screen() {
+fn week_58s_question_stands_over_the_weeks_last_page() {
     let Some((exe, world, _)) = shipped() else {
         eprintln!("skipped: no originals (.cache)");
         return;
     };
-    let page = asking::on_screen_over(&exe, &Question::SaveSeason, &world, &[]).unwrap();
-    let under = onenil_desktop::original_screen::statement(
-        &exe,
-        &World::new(world.to_save_bytes(), world.league().clone()).unwrap(),
-    )
-    .unwrap();
-    let row = 24 * 80;
-    assert_eq!(page.0[..row], under.0[..row]);
-    let mut alone = Page::default();
-    onenil_desktop::history::question_row(&mut alone);
-    assert_eq!(page.0[row..], alone.0[row..]);
+    let above = 24 * 80;
+    let made = World::new(world.to_save_bytes(), world.league().clone()).unwrap();
+    let news = [TransferNews {
+        player: 1,
+        seller: 2,
+        buyer: 3,
+        colour: 7,
+    }];
+    let statement = onenil_desktop::original_screen::statement(&exe, &made).unwrap();
+    let transfers = onenil_desktop::original_screen::transfer_news(&exe, &made, &news).unwrap();
+    let mut row = Page::default();
+    onenil_desktop::history::question_row(&mut row);
+    let ask = |drawn: &mut asking::Drawn, question: &Question, news: &[TransferNews]| {
+        drawn.screen(&exe, question, &world, news).unwrap()
+    };
+    let question = Question::SaveSeason;
+    let mut drawn = asking::Drawn::default();
+    let page = ask(&mut drawn, &question, &[]);
+    assert_eq!(page.0[..above], statement.0[..above]);
+    assert_eq!(page.0[above..], row.0[above..]);
+    assert_eq!(
+        ask(&mut drawn, &question, &news).0[..above],
+        transfers.0[..above]
+    );
+    let offer = Question::Offer {
+        player: 2590,
+        buyer: 40,
+        amount: 100_000,
+        contract: true,
+    };
+    // the offer's own page is none of `screen`'s: it is drawn beside the player's panel
+    assert!(drawn.screen(&exe, &offer, &world, &[]).is_none());
+    let held = onenil_desktop::week_boxes::Held {
+        view: Default::default(),
+        offer: None,
+        field: 1,
+        wage: 0,
+        refused: false,
+    };
+    let offered = onenil_desktop::week_boxes::draw(&exe, &world, &offer, &held).unwrap();
+    assert_eq!(ask(&mut drawn, &question, &[]).0[..above], offered.0[..above]);
+    // the news is copied over any offer's page
+    assert_eq!(
+        ask(&mut drawn, &question, &news).0[..above],
+        transfers.0[..above]
+    );
+    let debt = ask(&mut drawn, &Question::Debt { manager: 1 }, &news);
+    assert_eq!(ask(&mut drawn, &question, &news).0[..above], debt.0[..above]);
 }

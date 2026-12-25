@@ -746,11 +746,18 @@ impl Application {
             let (replies, reply_rx) = std::sync::mpsc::channel();
             self.desk = Some(crate::asking::Desk { questions, replies });
             let exe = self.controller.original.as_ref().map(|o| o.exe.clone());
+            let mut drawn = crate::asking::Drawn::default();
             let answerer: crate::week::Answerer = Box::new(move |question, world| {
                 let mut asked = crate::asking::asked(question, world);
                 asked.page = exe
                     .as_ref()
-                    .and_then(|exe| crate::asking::on_screen(exe, question, world));
+                    .and_then(|exe| crate::asking::Drawn::screen(
+                        &mut drawn,
+                        exe,
+                        question,
+                        world,
+                        &onenil_season::ask::week_news(),
+                    ));
                 asked.source = exe
                     .clone()
                     .map(|exe| (exe, std::sync::Arc::new(world.clone())));
