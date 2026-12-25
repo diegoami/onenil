@@ -1,0 +1,136 @@
+{
+ "what": "every unwritten entry of 1AE2 for the returns 27CE, 2BDF and 2F4C in week 1 of new game m, Watch on; the engine's values, given before the original's are read",
+ "engine": "task/T252-newgame-frame-word 6bf94f09, with the writers traced",
+ "entry": "ordinal among all unwritten entries of 1AE2 in the week, from 1",
+ "chain": "the return addresses on the engine's stack, outermost first",
+ "m": 93,
+ "entries": [
+  {
+   "entry": 275,
+   "nth_of_return": 1,
+   "return": "2BDF",
+   "word": "010B",
+   "writer_low": "0AB9:3908",
+   "writer_high": "0AB9:01A6",
+   "chain": [
+    "0AB9:7E69",
+    "0AB9:7C76",
+    "0AB9:7B3B",
+    "0AB9:734F",
+    "0AB9:5DB7",
+    "0AB9:5D50",
+    "0AB9:2BDF"
+   ]
+  },
+  {
+   "entry": 769,
+   "nth_of_return": 1,
+   "return": "27CE",
+   "word": "011D",
+   "writer_low": "0AB9:1AF4",
+   "writer_high": "0AB9:1CCC",
+   "chain": [
+    "0AB9:7E69",
+    "0AB9:7C76",
+    "0AB9:7B3B",
+    "0AB9:72E4",
+    "0AB9:449B",
+    "0AB9:3EA4",
+    "0AB9:2EE6",
+    "0AB9:2D68",
+    "0AB9:27CE"
+   ]
+  },
+  {
+   "entry": 1359,
+   "nth_of_return": 2,
+   "return": "27CE",
+   "word": "011D",
+   "writer_low": "0AB9:1AF4",
+   "writer_high": "0AB9:1CCC",
+   "chain": [
+    "0AB9:7E69",
+    "0AB9:7C76",
+    "0AB9:7B3B",
+    "0AB9:72E4",
+    "0AB9:449B",
+    "0AB9:3EA4",
+    "0AB9:2EE6",
+    "0AB9:2D68",
+    "0AB9:27CE"
+   ]
+  },
+  {
+   "entry": 1967,
+   "nth_of_return": 2,
+   "return": "2BDF",
+   "word": "000B",
+   "writer_low": "0AB9:3908",
+   "writer_high": "0AB9:01A6",
+   "chain": [
+    "0AB9:7E69",
+    "0AB9:7C76",
+    "0AB9:7B3B",
+    "0AB9:734F",
+    "0AB9:5DB7",
+    "0AB9:5D50",
+    "0AB9:2BDF"
+   ]
+  },
+  {
+   "entry": 2182,
+   "nth_of_return": 3,
+   "return": "27CE",
+   "word": "011D",
+   "writer_low": "0AB9:1AF4",
+   "writer_high": "0AB9:1CCC",
+   "chain": [
+    "0AB9:7E69",
+    "0AB9:7C76",
+    "0AB9:7B3B",
+    "0AB9:72E4",
+    "0AB9:449B",
+    "0AB9:3EA4",
+    "0AB9:2EE6",
+    "0AB9:2D68",
+    "0AB9:27CE"
+   ]
+  },
+  {
+   "entry": 2533,
+   "nth_of_return": 4,
+   "return": "27CE",
+   "word": "011D",
+   "writer_low": "0AB9:1AF4",
+   "writer_high": "0AB9:1CCC",
+   "chain": [
+    "0AB9:7E69",
+    "0AB9:7C76",
+    "0AB9:7B3B",
+    "0AB9:72E4",
+    "0AB9:449B",
+    "0AB9:3F7B",
+    "0AB9:2EE6",
+    "0AB9:2D68",
+    "0AB9:27CE"
+   ]
+  },
+  {
+   "entry": 2833,
+   "nth_of_return": 3,
+   "return": "2BDF",
+   "word": "000B",
+   "writer_low": "0AB9:3908",
+   "writer_high": "0AB9:01A6",
+   "chain": [
+    "0AB9:7E69",
+    "0AB9:7C76",
+    "0AB9:7B3B",
+    "0AB9:734F",
+    "0AB9:5DB7",
+    "0AB9:5D50",
+    "0AB9:2BDF"
+   ]
+  }
+ ]
+}

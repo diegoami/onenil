@@ -1,0 +1,63 @@
+{
+ "what": "every unwritten entry of 1AE2 for the returns 27CE, 2BDF and 2F4C in week 1 of new game m, Watch on; the engine's values, given before the original's are read",
+ "engine": "task/T252-newgame-frame-word 6bf94f09, with the writers traced",
+ "entry": "ordinal among all unwritten entries of 1AE2 in the week, from 1",
+ "chain": "the return addresses on the engine's stack, outermost first",
+ "m": 2,
+ "entries": [
+  {
+   "entry": 222,
+   "nth_of_return": 1,
+   "return": "27CE",
+   "word": "019E",
+   "writer_low": "0AB9:1AF4",
+   "writer_high": "0AB9:1CCC",
+   "chain": [
+    "0AB9:7E69",
+    "0AB9:7C76",
+    "0AB9:7B3B",
+    "0AB9:72E4",
+    "0AB9:449B",
+    "0AB9:3F7B",
+    "0AB9:2EE6",
+    "0AB9:2D68",
+    "0AB9:27CE"
+   ]
+  },
+  {
+   "entry": 559,
+   "nth_of_return": 2,
+   "return": "27CE",
+   "word": "019E",
+   "writer_low": "0AB9:1AF4",
+   "writer_high": "0AB9:1CCC",
+   "chain": [
+    "0AB9:7E69",
+    "0AB9:7C76",
+    "0AB9:7B0A",
+    "0AB9:4E58",
+    "0AB9:4D4D",
+    "0AB9:2EFA",
+    "0AB9:2D68",
+    "0AB9:27CE"
+   ]
+  },
+  {
+   "entry": 1711,
+   "nth_of_return": 1,
+   "return": "2F4C",
+   "word": "0000",
+   "writer_low": "0AB9:1EEE",
+   "writer_high": "0AB9:1EEE",
+   "chain": [
+    "0AB9:7E69",
+    "0AB9:7C76",
+    "0AB9:7B3B",
+    "0AB9:72E4",
+    "0AB9:449B",
+    "0AB9:3FC7",
+    "0AB9:2F4C"
+   ]
+  }
+ ]
+}
