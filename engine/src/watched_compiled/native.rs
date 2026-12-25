@@ -21,7 +21,9 @@ static SCREEN_SQUAD: Mutex<Vec<SquadPlace>> = Mutex::new(Vec::new());
 /// [designed: T704] The squad at the latest wait of a team screen that had a key source, for a player of scripted keys
 /// on another thread than the week's (one game at a time). Empty before the first.
 pub fn screen_squad() -> Vec<SquadPlace> {
-    SCREEN_SQUAD.lock().map_or_else(|_| Vec::new(), |s| s.clone())
+    SCREEN_SQUAD
+        .lock()
+        .map_or_else(|_| Vec::new(), |s| s.clone())
 }
 
 pub(super) fn see_squad(squad: Vec<SquadPlace>) {
