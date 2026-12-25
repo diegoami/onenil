@@ -74,3 +74,32 @@ fn a_side_left_without_a_goalkeeper_stops_an_unattended_run_by_that_name() {
         }
     }
 }
+
+/// [confirmed: archaeology T709, the run of new game 93] A stack address left unset is read 6 lower in the second half:
+/// `41A7` finds `3E60h` in the first and `3E5Ah` in the second.
+#[test]
+fn the_second_half_runs_six_bytes_lower_on_the_stack() {
+    let Some(root) = originals() else {
+        eprintln!("skipped: no One-Nil96 originals");
+        return;
+    };
+    let dir = root.join("One-Nil96");
+    let league = League::load(dir.join("ENGL-95.DAT")).unwrap();
+    let exe = Arc::new(Exe::load(dir.join("1-0.EXE")).unwrap());
+    let world = new_game::blank_world(league.clone()).unwrap();
+    let mut world = world.with_exe(exe.clone());
+    let mut rng = guest_rng();
+    let answers = new_game::Answers::with_clocks((12, 93), (10, 93), vec![94]);
+    new_game::build(&mut world, &mut rng, &answers).unwrap();
+    menu::return_to_menu(&mut world);
+    let mut machine = Machine::load(exe, league, world.to_save_bytes()).unwrap();
+    machine.world.set_u8(Region::State, 0xF2, 1);
+    survey::open();
+    machine.advance(&mut rng, &Inputs::default()).unwrap();
+    let held: Vec<u16> = survey::close()
+        .keys()
+        .filter(|(ret, _)| *ret == 0x41A7)
+        .map(|&(_, word)| word)
+        .collect();
+    assert_eq!(held, [0x3E5A, 0x3E60]);
+}

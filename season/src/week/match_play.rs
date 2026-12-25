@@ -126,8 +126,26 @@ pub fn whole(world: &GuestWorld, ds: &[u8]) -> bool {
 /// `0AB9:7C3F` (F364): the match driver, to the half's end. The watched form (`DS:D074` clear, Watch match on) runs
 /// from the engine's generated code (`generated`); the short form is the ports here.
 pub fn drive(world: &mut GuestWorld, ds: &mut [u8], rng: &mut GameRng) -> Result<(), Unported> {
+    drive_as(world, ds, rng, Entry::Half)
+}
+
+/// [`drive`] for the second half, which the watched form runs from its own depth of the stack.
+pub fn drive_second(
+    world: &mut GuestWorld,
+    ds: &mut [u8],
+    rng: &mut GameRng,
+) -> Result<(), Unported> {
+    drive_as(world, ds, rng, Entry::SecondHalf)
+}
+
+fn drive_as(
+    world: &mut GuestWorld,
+    ds: &mut [u8],
+    rng: &mut GameRng,
+    half: Entry,
+) -> Result<(), Unported> {
     if whole(world, ds) {
-        return generated::run(world, ds, rng, Entry::Half);
+        return generated::run(world, ds, rng, half);
     }
     ds[0xD0BA] = 0;
     ds[0xD0A1] = 0;

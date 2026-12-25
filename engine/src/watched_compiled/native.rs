@@ -252,6 +252,9 @@ pub enum Routine {
     ExtraEvent,
     /// `0AB9:7C3F` (F364): one half of the watched match, to its end.
     Half,
+    /// `0AB9:7C3F` called for the second half (`7E6E`): [confirmed: archaeology T709, the run of new game 93] everything
+    /// on the stack lies 6 bytes lower than in the first.
+    SecondHalf,
     /// `0AB9:7E73` and `7EBE` (F276): the two halves of extra time.
     ExtraFirst,
     ExtraSecond,
@@ -431,9 +434,10 @@ pub fn run_observed(
     c.r[10] = 0xB000;
     // [derived: F544, T709] the stack stands where the original's does in archaeology's harness, so that an address in it
     // that is left unset and read is the original's: `41A7` then finds 3E60h of itself
-    c.r[5] = 0x3EB0;
-    c.r[4] = 0x3EA4;
-    c.stack_bounds = Some((0xB2EA4, 0xB3EBA));
+    let lower = if routine == Routine::SecondHalf { 6 } else { 0 };
+    c.r[5] = 0x3EB0 - lower;
+    c.r[4] = 0x3EA4 - lower;
+    c.stack_bounds = Some((0xB2EA4 - usize::from(lower), 0xB3EBA));
     c.watch_trace = Some(vec![]);
     c.track_events = observer.is_some();
     c.observer = observer;
@@ -442,7 +446,9 @@ pub fn run_observed(
         Routine::ExtraEvent => c
             .push(0)
             .and_then(|()| c.invoke(match_graph::p_0ab9_dbc6, false, 0x0AB9, 0xDBC6, 0xDFEC)),
-        Routine::Half => c.invoke(match_graph::p_0ab9_7c3f, false, 0x0AB9, 0x7C3F, 0x7E69),
+        Routine::Half | Routine::SecondHalf => {
+            c.invoke(match_graph::p_0ab9_7c3f, false, 0x0AB9, 0x7C3F, 0x7E69)
+        }
         // `E008`'s calls; the return address is the listing's next instruction
         Routine::ExtraFirst => c.invoke(match_graph::p_0ab9_7e73, false, 0x0AB9, 0x7E73, 0xE0B6),
         Routine::ExtraSecond => c.invoke(match_graph::p_0ab9_7ebe, false, 0x0AB9, 0x7EBE, 0xE0B9),

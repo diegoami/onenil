@@ -98,7 +98,7 @@ pub fn extra_event(
 fn stopped(routine: Routine) -> Unported {
     match routine {
         Routine::ExtraEvent => Unported("0AB9:DBC6"),
-        Routine::Half => Unported("0AB9:7C3F"),
+        Routine::Half | Routine::SecondHalf => Unported("0AB9:7C3F"),
         Routine::ExtraFirst => Unported("0AB9:7E73"),
         Routine::ExtraSecond => Unported("0AB9:7EBE"),
         Routine::ShootOut => Unported("0AB9:8434"),
@@ -160,7 +160,11 @@ fn run_at(
         // [confirmed: F423] the byte `DS:D0C0` names is byte 0x17 of the block `DCC0`
         mode: (0xDCC0, 0x17),
     };
-    crate::watch::part(routine);
+    // the watcher is told of a half, whichever it is
+    crate::watch::part(match routine {
+        Routine::SecondHalf => Routine::Half,
+        other => other,
+    });
     let observer = crate::watch::engine_observer();
     let keys = crate::watch::engine_keys();
     let draws =
