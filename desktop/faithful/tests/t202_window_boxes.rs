@@ -77,9 +77,6 @@ fn week(app: &mut Application, keys: impl Fn(&Question) -> Option<Vec<Key>>) -> 
     app.controller.screen = Screen::Main;
     app.controller.menu = 0;
     app.key(Key::Enter);
-    if app.controller.screen == Screen::Season {
-        app.key(Key::N);
-    }
     while app.week_playing() {
         std::thread::sleep(std::time::Duration::from_millis(1));
         app.update();

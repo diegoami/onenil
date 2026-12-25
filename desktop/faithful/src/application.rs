@@ -695,7 +695,6 @@ impl Application {
         };
         let (world, carried) = (world.clone(), self.carried.clone());
         self.controller.message = "Playing the week ...".into();
-        let answers = std::mem::take(&mut self.controller.week_answers);
         let game = self.controller.game_name.clone();
         // [designed:T202] with the player's screens the week's questions are asked; without them it is the headless week
         let answerer = self.controller.original.is_some().then(|| {
@@ -737,7 +736,7 @@ impl Application {
                     &world,
                     crate::week::cached_exe(),
                     carried.as_ref(),
-                    answers,
+                    Vec::new(),
                     &game,
                     answerer,
                     feed,

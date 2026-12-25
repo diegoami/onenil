@@ -5,7 +5,7 @@
 //! With the player's files the boxes are drawn as the original draws them, where that is read; without them, and for the
 //! others, they are plain lines. The keys are the original's [confirmed: F625, F648, F624, F582].
 use crate::controller::Key;
-use crate::original_screen::{message_line, Page};
+use crate::original_screen::Page;
 use crate::player_panel::View;
 use crate::week_boxes;
 use onenil_campaign::exe::Exe;
@@ -243,13 +243,10 @@ pub fn page_over(
     let bytes = |text: String| text.chars().map(|c| c as u8).collect::<Vec<u8>>();
     let club = |id: u8| world.league().club_name(id);
     match question {
-        // [confirmed: F645 section 1, `01EF:4CB6`] the row 25 alone
+        // [confirmed: F645 section 1] the row 25 alone
         Question::SaveSeason => {
-            let text = week_boxes::code_string(exe, 0x01EF, 0x4CB6)?;
             let mut page = Page::default();
-            // `232A:06E5` asks it with its `(Y/N)`
-            let text = String::from_utf8(text).ok()?;
-            message_line(&mut page, &format!("{}? (Y/N)", text.trim_end()));
+            crate::history::question_row(&mut page);
             Some(page)
         }
         Question::Debt { manager } => {

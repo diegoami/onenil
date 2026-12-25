@@ -7,8 +7,13 @@ use onenil_campaign::{
     world::{League, SAVE_SIZE},
 };
 use onenil_desktop::{
-    application::Application, controller::Key, controller::Screen, history::Season,
+    application::Application,
+    asking::{Asked, Dialog},
+    controller::Key,
+    controller::Screen,
+    history::Season,
 };
+use onenil_season::ask::{Question, Reply};
 use sha2::{Digest, Sha256};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -377,33 +382,38 @@ fn without_a_complete_season_a_row_says_so_and_any_key_leaves() {
     }
 }
 
+/// [confirmed: F645 section 1] the question the week asks in week 58 (`01EF:4E7E`): row 25 alone, answered by `Y`, `N`
+/// or Escape, every other key ignored.
 #[test]
 fn the_question_of_week_58_is_answered_by_y_n_or_escape() {
-    for (pressed, answer) in [(Key::Y, b'Y'), (Key::N, b'N'), (Key::Escape, b'N')] {
-        let Some((_fixture, mut app)) = window(&History::of(0), 57, 0) else {
-            eprintln!("skipped: no 1-0.EXE");
-            return;
+    let dialog = || {
+        let asked = Asked {
+            question: Question::SaveSeason,
+            lines: Vec::new(),
+            page: None,
+            source: None,
         };
-        app.key(Key::Enter);
-        assert_eq!(app.controller.screen, Screen::Season);
-        assert!(!app.week_playing(), "the question stands before the week");
-        assert_eq!(row_digest(&app), "b31e94cb9995b15d");
-        for other in [Key::Enter, Key::Space, Key::Up] {
-            app.key(other);
-            assert_eq!(app.controller.screen, Screen::Season, "{other:?}");
-        }
-        app.controller.week_answers.clear();
-        app.controller.key(pressed);
-        assert_eq!(app.controller.week_answers, [answer], "{pressed:?}");
-        assert!(app.controller.play_week_requested);
-        assert_eq!(app.controller.screen, Screen::Main);
-    }
-    // any other week is played at once
-    let Some((_fixture, mut app)) = window(&History::of(0), 56, 0) else {
-        return;
+        Dialog::new(asked, None)
     };
-    app.key(Key::Enter);
-    assert!(app.week_playing());
+    for (pressed, answer) in [(Key::Y, b'y'), (Key::N, b'n'), (Key::Escape, 0x1B)] {
+        let mut dialog = dialog();
+        for other in [Key::Enter, Key::Space, Key::Up] {
+            assert_eq!(dialog.key(other), None, "{other:?}");
+        }
+        assert_eq!(dialog.key(pressed), Some(Reply::Key(answer)), "{pressed:?}");
+    }
+    let mut page = onenil_desktop::original_screen::Page::default();
+    onenil_desktop::history::question_row(&mut page);
+    let body: Vec<u8> = (1..=80)
+        .flat_map(|column| {
+            let (code, attribute) = page.at(25, column);
+            [code, attribute]
+        })
+        .collect();
+    assert_eq!(
+        &format!("{:x}", Sha256::digest(&body))[..16],
+        "b31e94cb9995b15d"
+    );
 }
 
 /// With the player's files: `saves/post-league30` played in the window to its season's end writes `SAVE1.95`, the file the
@@ -429,15 +439,12 @@ fn the_window_keeps_the_season_of_post_league30_after_y_and_not_after_n() {
         let mut app =
             Application::new_with_league(fixture.0.clone(), path, true, Some(data)).unwrap();
         app.controller.watch_match = false;
-        let mut asked = false;
+        // [confirmed: F523 item 8.7] the week asks it once, in the week that ends the season
+        let mut asked = 0;
         for _ in 0..4 {
             app.controller.screen = Screen::Main;
             app.controller.menu = 0;
             app.key(Key::Enter);
-            if app.controller.screen == Screen::Season {
-                asked = true;
-                app.key(answer);
-            }
             while app.week_playing() {
                 std::thread::sleep(std::time::Duration::from_millis(20));
                 app.update();
@@ -447,8 +454,12 @@ fn the_window_keeps_the_season_of_post_league30_after_y_and_not_after_n() {
                 }
                 // [designed:T202] the week's questions, answered as an unasked week answers them
                 if app.controller.screen == Screen::Asked {
-                    use onenil_season::ask::Question;
                     let question = &app.controller.asked.as_ref().unwrap().asked.question;
+                    if *question == Question::SaveSeason {
+                        asked += 1;
+                        app.key(answer);
+                        continue;
+                    }
                     app.key(match question {
                         Question::Contract { .. } => Key::Enter,
                         Question::Job { .. } => Key::N,
@@ -461,11 +472,11 @@ fn the_window_keeps_the_season_of_post_league30_after_y_and_not_after_n() {
                 "{}",
                 app.controller.message
             );
-            if asked {
+            if asked > 0 {
                 break;
             }
         }
-        assert!(asked, "the season ends within four weeks");
+        assert_eq!(asked, 1, "the season ends within four weeks and is asked once");
         let file = std::fs::read(fixture.0.join("SAVE1.95"));
         assert_eq!(file.is_ok(), kept, "{}", app.controller.message);
         if let Ok(file) = file {

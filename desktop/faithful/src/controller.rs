@@ -219,7 +219,6 @@ pub struct Controller {
     pub drawn_after: Option<onenil_campaign::world::World>,
     /// [designed:T203] The season's screens and the answers the next week takes.
     pub season: crate::history::Season,
-    pub week_answers: Vec<u8>,
     /// [designed:T200] The cash-flow statement on the screen.
     pub cashflow: Option<Cashflow>,
     /// [designed:T202] The question on the screen, and the reply its keys have made, for the week to take.
@@ -339,7 +338,6 @@ impl Default for Controller {
             drawn_world: None,
             drawn_after: None,
             season: Default::default(),
-            week_answers: Vec::new(),
             cashflow: None,
             asked: None,
             reply: None,
@@ -1425,9 +1423,7 @@ impl Controller {
                 }
                 // [designed:T199] PLAY NEXT GAME in a world session runs the native week.
                 Key::Enter if self.editor.campaign.is_original_world() && self.menu == 0 => {
-                    if !self.ask_season_end() {
-                        self.play_week_requested = true;
-                    }
+                    self.play_week_requested = true;
                 }
                 // [confirmed: F681 section 1, F623] Transfer market
                 Key::Enter
