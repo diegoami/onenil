@@ -4,7 +4,9 @@ over it.
 `0006:1B52` (the main menu's loop) runs whole as machine code from archaeology's committed listings (its T629 harness,
 nothing stubbed) on the regions of the player's own files (`ONENIL_T202_DUMP=<dir>`,
 `desktop/faithful/tests/t202_panel.rs`), of two states: the shipped save, and the same game after 30 weeks with Watch
-match off (the original's week-30 image, `records/T193`). The record holds the keys and the digest of the whole screen
+match off (the original's week-30 image, `records/T193`). Two more are the shipped save with declared changes, a manager
+without a club: the first human club 0, and the job offered at the state's `+0x19` 0 (`sacked`) or club 30 (`offered`).
+The record holds the keys and the digest of the whole screen
 at each key read: no original byte.
 
 With one manager the second row is passed over by the key being taken again (`0006:1C72`), so a move across it takes two
@@ -14,8 +16,10 @@ keys here; the record names those reads (`passing`), where the bar stands on the
 """
 import argparse
 import json
+import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 sys.dont_write_bytecode = True
@@ -42,9 +46,20 @@ def main():
     args.add_argument('record', type=Path)
     args = args.parse_args()
     teams.MORE['clubs58'] = (0xD7CE, 0xEA00)
+    clubless = {}
+    for state, offer in (('sacked', 0), ('offered', 30)):
+        clubless[state] = Path(tempfile.mkdtemp()) / state
+        shutil.copytree(args.shipped, clubless[state])
+        for name, at, value in (('humans', 0, 0), ('state', 0x19, offer)):
+            block = bytearray((clubless[state] / name).read_bytes())
+            block[at] = value
+            (clubless[state] / name).write_bytes(block)
     visits = {}
-    for state, dump in (('shipped', args.shipped), ('later', args.later)):
-        for name, keys in (('views', VIEWS), ('config', CONFIG), ('tactics', TACTICS), ('fixtures', FIXTURES)):
+    whole = (('views', VIEWS), ('config', CONFIG), ('tactics', TACTICS), ('fixtures', FIXTURES))
+    states = [('shipped', args.shipped, whole), ('later', args.later, whole)]
+    states += [(state, dump, whole[:1]) for state, dump in clubless.items()]
+    for state, dump, what in states:
+        for name, keys in what:
             machine, base, blank, patches = teams.setup(args.arch, dump)
             base = bytearray(base)
             base[0x0D90], base[0x00E0] = 3, 1

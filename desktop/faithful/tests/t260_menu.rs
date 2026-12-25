@@ -1,6 +1,6 @@
 //! [designed:T260] The main menu with each of its middle views, and Game configuration over it, against the original's
 //! own routine (`tools/t260_menu_record.py`, `records/T260/menu-r0001.json`): the whole screen at every key. The later
-//! state is the game after 30 weeks, played here; skipped without the player's own files.
+//! state is the game after 30 weeks, played here; `sacked` and `offered` are a manager without a club. Skipped without the player's own files.
 use onenil_campaign::{exe::Exe, world::World, Campaign};
 use onenil_desktop::{
     application::Application,
@@ -10,7 +10,7 @@ use onenil_season::machine::Machine;
 use sha2::{Digest, Sha256};
 
 /// The shipped world, and the game after 30 weeks with Watch match off: the original's week-30 image (`records/T193`).
-fn worlds() -> Option<[(&'static str, World); 2]> {
+fn worlds() -> Option<[(&'static str, World); 4]> {
     let path = Exe::find_cached()?;
     let folder = path.parent()?;
     let world = World::load(folder.join("SAVE1.1-0"), folder.join("ENGL-95.DAT")).ok()?;
@@ -20,7 +20,11 @@ fn worlds() -> Option<[(&'static str, World); 2]> {
     let mut machine = Machine::load(exe, world.league.clone(), bytes).ok()?;
     let mut later = None;
     for week in 1..=30 {
-        let start = World::new(machine.world.to_save_bytes(), machine.world.league().clone()).ok()?;
+        let start = World::new(
+            machine.world.to_save_bytes(),
+            machine.world.league().clone(),
+        )
+        .ok()?;
         let (next, after, _) =
             onenil_desktop::week::play_world_week(&start, Exe::load(&path).ok(), Some(&machine))
                 .ok()?;
@@ -35,7 +39,21 @@ fn worlds() -> Option<[(&'static str, World); 2]> {
         .map(|b| format!("{b:02x}"))
         .collect();
     assert!(got.starts_with("a32cbb3786374296"), "week 30 is {got}");
-    Some([("shipped", world), ("later", later)])
+    // the recorder's declared changes: a manager without a club, without and with a job offered
+    let clubless = |offer: u8| {
+        use onenil_campaign::guest::Region;
+        let mut bytes = world.save_bytes().to_vec();
+        bytes[Region::HumanClubs.offset()] = 0;
+        bytes[Region::State.offset() + 0x19] = offer;
+        World::new(bytes, world.league.clone()).ok()
+    };
+    let (sacked, offered) = (clubless(0)?, clubless(30)?);
+    Some([
+        ("shipped", world),
+        ("later", later),
+        ("sacked", sacked),
+        ("offered", offered),
+    ])
 }
 
 fn key(code: u64) -> Key {
