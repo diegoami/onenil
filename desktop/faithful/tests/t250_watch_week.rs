@@ -77,7 +77,16 @@ fn four_watched_weeks_keep_the_originals_images_and_their_matches() {
                 played.forward(shown.steps.len());
             }
             assert_eq!(played.shown, screen);
-            played.page(&view_exe, 23).unwrap();
+            let page = played.page(&view_exe, 23).unwrap().0;
+            // [confirmed: `0AB9:E1AB`, `0B53`] Space at the result opens the list of the match's events, Esc closes it
+            if screen == Shown::Result {
+                assert!(played.events_key(Key::Space));
+                assert_ne!(played.page(&view_exe, 23).unwrap().0, page);
+                assert!(played.events_key(Key::Up));
+                assert!(played.events_key(Key::Escape));
+                assert_eq!(played.page(&view_exe, 23).unwrap().0, page);
+                assert!(!played.events_key(Key::Escape));
+            }
             if screen == Shown::Statistics(0) {
                 assert!(played.leave());
             }

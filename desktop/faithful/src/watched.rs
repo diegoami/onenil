@@ -1,6 +1,7 @@
 //! [designed: T250] The watched matches of a week, kept from the week's own telling (`onenil_season::watch`, T249) and
 //! played back as views of the original's match screen. The week is already computed: nothing here reaches it, so speed,
 //! a skip or closing the window changes no draw.
+use crate::controller::Key as Pressed;
 use crate::match_view::{Figure, Line, Style, View};
 use crate::original_screen::Page;
 use onenil_campaign::{exe::Exe, guest::Region, world::World};
@@ -730,6 +731,8 @@ pub struct Playback {
     pub style: Style,
     /// The save's view byte as the display keys step it, 0 to 4 (`Style::VIEWS`).
     view: u8,
+    /// The list of the match's events over the result, by its lowest event (from 1).
+    events: Scroll,
     /// The save the week started from.
     before: Option<Arc<World>>,
     pub shown: Shown,
@@ -740,6 +743,42 @@ pub struct Playback {
     leaving: bool,
     /// `R` was given in this match: it ends without its result screen.
     stopped: bool,
+}
+
+/// [confirmed: `0AB9:0B53`] the list of the match's events: the lowest one shown, from 1, while it is open.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Scroll {
+    pub newest: Option<usize>,
+    /// The lowest `newest` shown since it was opened.
+    pub least: usize,
+}
+
+impl Scroll {
+    /// A key at the result screen, `said` events told: Space opens the list on the newest, where there is one; while it
+    /// is open every key is its own, Esc and Return closing it. The answer says whether the key was the list's.
+    pub fn key(&mut self, key: Pressed, said: usize) -> bool {
+        let Some(newest) = self.newest else {
+            // without an event, Space does nothing
+            self.newest = (key == Pressed::Space && said > 0).then_some(said);
+            self.least = said;
+            return key == Pressed::Space;
+        };
+        // [confirmed: the listing `0C59`-`0D4F`] a line or seventeen older unless the top row is blank, a line or
+        // seventeen newer as far as the newest, Home to the oldest seventeen, End to the newest
+        let top = newest < 17;
+        self.newest = match key {
+            Pressed::Up if !top => Some(newest - 1),
+            Pressed::PageUp if !top => Some(newest.saturating_sub(17)),
+            Pressed::Down => Some((newest + 1).min(said)),
+            Pressed::PageDown => Some((newest + 17).min(said)),
+            Pressed::Home => Some(said.min(17)),
+            Pressed::End => Some(said),
+            Pressed::Escape | Pressed::Enter => None,
+            _ => Some(newest),
+        };
+        self.least = self.newest.map_or(self.least, |n| n.min(self.least));
+        true
+    }
 }
 
 /// What of a watched match is on the screen.
@@ -793,6 +832,7 @@ impl Playback {
             at: 0,
             style: Style::default(),
             view: 0,
+            events: Scroll::default(),
             before: None,
             shown: Shown::Play,
             passed: 0,
@@ -981,7 +1021,22 @@ impl Playback {
         let view = self.view(speed);
         match self.shown {
             Shown::Play => crate::match_view::draw(exe, &view),
-            Shown::Result => crate::match_view::result(exe, &view),
+            Shown::Result => {
+                let page = crate::match_view::result(exe, &view)?;
+                match self.events.newest {
+                    Some(newest) => self.with(|of| {
+                        crate::match_view::events(
+                            exe,
+                            &view,
+                            page,
+                            &of.lines,
+                            newest,
+                            self.events.least,
+                        )
+                    }),
+                    None => Some(page),
+                }
+            }
             Shown::Statistics(number) => self.with(|of| {
                 let table = of.statistics.get(number)?;
                 // [confirmed: `0AB9:7D86`] the score kept at half time (`DS:D0C6`): every screen after the first
@@ -1002,6 +1057,15 @@ impl Playback {
                 )
             }),
         }
+    }
+    /// [confirmed: `0AB9:E1AB`] a key at the result: the list of the match's events is its own. The answer says whether
+    /// the key was the list's.
+    pub fn events_key(&mut self, key: Pressed) -> bool {
+        if self.shown != Shown::Result && self.events.newest.is_none() {
+            return false;
+        }
+        let said = self.with(|of| of.steps.get(self.at).map_or(0, |step| step.said));
+        self.events.key(key, said)
     }
     pub fn view(&self, speed: u8) -> View {
         let (competition, attendance) = self

@@ -1,0 +1,9 @@
+{"schema":"onenil/t250-events/1","archaeology":"114aeef86b2aebdb69f66e9cd362afd330deb755","rivals":20,"cases":[
+{"name":"a long list, scrolled","events":36,"ball":0,"keys":[32,5,5,6,11,12,9,10,1,1],"digests":["0388b09c93128ee4","67efe765ff503dc9","2fae0b41974feccb","7b6ad99363e47ded","2fae0b41974feccb","e7452378f2aa3107","2fae0b41974feccb","b1d2b1e29c430bb3","67efe765ff503dc9","0388b09c93128ee4"]},
+{"name":"the ball on the left","events":36,"ball":-20,"keys":[32,5,1,1],"digests":["0388b09c93128ee4","e98076988fa81e7c","4b5ac585a85c51b0","0388b09c93128ee4"]},
+{"name":"five events","events":5,"ball":0,"keys":[32,5,11,9,6,1,1],"digests":["0388b09c93128ee4","74b0455a41a79e23","74b0455a41a79e23","74b0455a41a79e23","74b0455a41a79e23","74b0455a41a79e23","0388b09c93128ee4"]},
+{"name":"seventeen","events":17,"ball":0,"keys":[32,5,11,9,1,1],"digests":["0388b09c93128ee4","b1d2b1e29c430bb3","8f246c522982bf98","8f246c522982bf98","789cb3e3b334d38f","0388b09c93128ee4"]},
+{"name":"paged to the top","events":40,"ball":0,"keys":[32,11,11,11,5,6,12,1,1],"digests":["0388b09c93128ee4","43afded6d3426f9f","6117667def797f6d","ebf34e38dbbfbba3","ebf34e38dbbfbba3","ebf34e38dbbfbba3","cdaf2c3b55379125","03014317079bb41f","0388b09c93128ee4"]},
+{"name":"paged past the first","events":34,"ball":0,"keys":[32,11,11,5,12,1,1],"digests":["0388b09c93128ee4","7b6ad99363e47ded","b1d2b1e29c430bb3","94bcf48e6b821682","94bcf48e6b821682","f6bd84ea5bad19c4","0388b09c93128ee4"]},
+{"name":"no events","events":0,"ball":0,"keys":[32,1],"digests":["0388b09c93128ee4","0388b09c93128ee4"]}
+]}

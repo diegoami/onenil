@@ -165,6 +165,46 @@ pub fn result(exe: &Exe, view: &View) -> Option<Page> {
     Some(page)
 }
 
+/// [confirmed: `0AB9:0B53`, `09BD`] the list of the match's events over the screen: the stored box `DS:1A1C`, on the
+/// side away from the ball (`DS:0976` by the sign of `CF47`), its help row `DS:1A82`, and seventeen rows, 7 to 23, the
+/// event `newest` (from 1) on the lowest and older ones above it. A row with no event is blank, over one cell more
+/// than a line takes; the screen keeps that, so `least`, the lowest `newest` shown since the list was opened, says on
+/// which rows the cell stays blank.
+pub fn events(
+    exe: &Exe,
+    view: &View,
+    mut page: Page,
+    book: &[Line],
+    newest: usize,
+    least: usize,
+) -> Option<Page> {
+    let away = view.ball.is_some_and(|ball| ball.column < 0);
+    let at = exe.ds(0x0976 + 2 * usize::from(away), 2)?;
+    let at = usize::from(u16::from_le_bytes([at[0], at[1]]));
+    page.stored_at(exe, 0x1A1C, at.checked_sub(1)?)?;
+    page.stored(exe, 0x1A82)?;
+    // the word is `X`: the list's lines start at column `X - 0x18F`
+    let column = at.checked_sub(0x18F)?;
+    for row in 0..17 {
+        let line = newest
+            .checked_sub(row)
+            .and_then(|k| book.get(k.checked_sub(1)?));
+        if row >= least {
+            page.print(23 - row, column + 32, b" ", 0);
+        }
+        match line {
+            Some(line) => page.print(
+                23 - row,
+                column,
+                &sentence(exe, line)?,
+                view.colours[usize::from(line.side & 1)],
+            ),
+            None => page.print(23 - row, column, &[b' '; 33], 0),
+        }
+    }
+    Some(page)
+}
+
 /// [confirmed: `runs/T640/table-r0001.json`; `DS:DD64` := 4] the attribute of a goal's minute and of `P` and `og`.
 const MINUTE: u8 = 4;
 

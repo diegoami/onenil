@@ -1206,13 +1206,20 @@ impl Controller {
         // [confirmed: F635 §4] the statistics of half time and of full time take any key, the result row any key too.
         if self.screen == Screen::Watched {
             use crate::watched::Shown;
+            // [confirmed: `0AB9:E1AB`, `0B53`] the list of the match's events is the window's to draw and scroll, over
+            // a result already computed or one the match waits at
+            if let Some(shown) = self.watched.as_mut() {
+                if shown.events_key(key) {
+                    return;
+                }
+            }
             // [designed: T253] a match being played takes the original's keys; End, which it does not read, asks for the
             // result. Left and Right set the window's speed too.
             if let Some(shown) = self.watched.as_mut().filter(|w| w.is_live()) {
                 use onenil_season::watch::{At, Key as Match};
                 let at = shown.waits().map(|w| w.0);
-                // [confirmed: F672 §4] the result screen's keys: `Return` the team screen, `Space` the events (not drawn
-                // here), any other leaves. The window's own keys stay its own
+                // [confirmed: F672 §4] the result screen's keys: `Return` the team screen, `Space` the events (above), any
+                // other leaves. The window's own keys stay its own
                 if at == Some(At::Result)
                     && !matches!(key, Key::Left | Key::Right | Key::F7 | Key::F9 | Key::F10)
                 {
@@ -1253,8 +1260,7 @@ impl Controller {
             let key = match (shown, key) {
                 (_, Key::Left | Key::Right | Key::F7 | Key::F9 | Key::F10) => key,
                 (Some(Shown::Statistics(_)), _) => Key::Enter,
-                // [designed] Space is the commentary's history at the result (F635 §4), not built here: it stays
-                (Some(Shown::Result), key) if key != Key::Space => Key::Enter,
+                (Some(Shown::Result), _) => Key::Enter,
                 _ => key,
             };
             match key {
