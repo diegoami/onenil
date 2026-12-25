@@ -97,7 +97,7 @@
   },
   {
    "call": 10,
-   "season": 3,
+   "season": 2,
    "week_before": 57,
    "week_after": 0,
    "draws": 9269,
@@ -192,5 +192,6 @@
   "season": 3,
   "week_before": 8,
   "why": "a second refusal: an ineligible player in the eleven and no eligible player in slots 11 to 19 (O8 cannot repair it); week 10 is not reached"
- }
+ },
+ "correction": "made after the comparison: call 10 (week 57 to 0) counted in the season it ends, 2; every other value as first committed"
 }
