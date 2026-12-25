@@ -352,7 +352,8 @@ pub fn tables_page(exe: &Exe, world: &World) -> Option<Page> {
 pub fn page(exe: &Exe, world: &World, page: u8) -> Option<Page> {
     let mut shown = match page {
         1 | 3 | 5 | 7 | 9 => first_page(exe, world, page)?,
-        11 => return tables_page(exe, world),
+        // [confirmed: the routine run, `t201_cups.rs`] the browsed tables keep the pages' row 25 too
+        11 => tables_page(exe, world)?,
         _ => second_page(exe, world, page)?,
     };
     let mut frame = Page::default();
