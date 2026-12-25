@@ -1567,8 +1567,11 @@ impl Renderer {
         if c.screen != Screen::CupDraw {
             return false;
         }
-        let (Some(world), Some(&shown), Some(exe)) =
-            (c.drawn_world.as_ref(), c.draws.first(), c.original.as_ref())
+        let world = match c.draws.first() {
+            Some(crate::cups::Drawn::Drawn { .. }) => c.drawn_after.as_ref(),
+            _ => c.drawn_world.as_ref(),
+        };
+        let (Some(world), Some(&shown), Some(exe)) = (world, c.draws.first(), c.original.as_ref())
         else {
             return false;
         };

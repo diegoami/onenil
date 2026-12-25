@@ -74,14 +74,22 @@ fn a_players_position_is_stepped_in_the_match_from_the_window() {
         Key::Enter,
     ]);
     // after the notice's Return: the squad; `r` on the goalkeeper at the first place and the key its line waits for; down
-    // to the tenth place, `r` and back by `R`, then out and on
+    // to the tenth place, `r` and back by `R`; his panel, `F` there and Return on it; back to the list and on
     let mut after = VecDeque::from([Key::Space, Key::R, Key::Enter]);
     after.extend([Key::Down; 9]);
-    after.extend([Key::R, Key::ShiftR, Key::Escape, Key::Enter]);
+    after.extend([
+        Key::R,
+        Key::ShiftR,
+        Key::Space,
+        Key::F,
+        Key::Enter,
+        Key::Escape,
+        Key::Escape,
+        Key::Enter,
+    ]);
     let (mut held, mut seen, mut noticed) = (false, 0, false);
-    // the position's symbol in the squad list: before `r`, before `R`, and after it
-    let mut positions: Vec<u8> = Vec::new();
-    let mut refusal = String::new();
+    // after the notice: each key with the page it was pressed on
+    let mut pressed: Vec<(Key, Vec<u8>)> = Vec::new();
     let end = Instant::now() + Duration::from_secs(90);
     while app.week_playing() || app.controller.screen != Screen::Main {
         app.update();
@@ -120,20 +128,9 @@ fn a_players_position_is_stepped_in_the_match_from_the_window() {
                     Key::Enter
                 }
                 At::Screen | At::Interval if noticed => {
-                    let next = after.pop_front();
-                    // the line's wait: `Enter` with the keys of the tenth place still to come
-                    if next == Some(Key::Enter) && after.len() > 3 {
-                        let text: Vec<u8> = page[3840..4000].iter().step_by(2).copied().collect();
-                        refusal = String::from_utf8_lossy(&text).trim().to_owned();
-                    }
-                    let tenth = !after.contains(&Key::Down) && after.len() < 4;
-                    if tenth && matches!(next, Some(Key::R | Key::ShiftR))
-                        || (next == Some(Key::Escape) && positions.len() == 2)
-                    {
-                        // the tenth place's row: its position's symbol of the game's font
-                        positions.push(page[2 * (80 * 10 + 73)]);
-                    }
-                    next.unwrap_or(Key::Enter)
+                    let next = after.pop_front().unwrap_or(Key::Enter);
+                    pressed.push((next, page));
+                    next
                 }
                 At::Result => Key::Escape,
                 _ => script.pop_front().unwrap_or(Key::Enter),
@@ -146,10 +143,39 @@ fn a_players_position_is_stepped_in_the_match_from_the_window() {
         }
     }
     assert!(after.is_empty(), "keys never asked for: {after:?}");
+    // the page after the key number `k` is the one the next key is pressed on
+    let seen = |k: usize| &pressed[k].1;
+    let index = |key: Key| {
+        pressed
+            .iter()
+            .position(|(pressed, _)| *pressed == key)
+            .unwrap()
+    };
     // [confirmed: the listing `0AB9:ABD9`] a natural goalkeeper is refused
-    assert_eq!(refusal, "Goalkeepers cannot be repositioned : hit any key");
-    assert_eq!(positions.len(), 3, "{positions:?}");
-    assert_ne!(positions[0], positions[1], "`r` steps the position");
-    assert_eq!(positions[0], positions[2], "`R` steps it back");
+    let line: Vec<u8> = seen(index(Key::R) + 1)[3840..4000]
+        .iter()
+        .step_by(2)
+        .copied()
+        .collect();
+    assert_eq!(
+        String::from_utf8_lossy(&line).trim(),
+        "Goalkeepers cannot be repositioned : hit any key"
+    );
+    // the tenth place's row: its position's symbol of the game's font, before `r`, before `R` and after it
+    let symbol = |k: usize| seen(k)[2 * (80 * 10 + 73)];
+    let back = index(Key::ShiftR);
+    assert_ne!(symbol(back - 1), symbol(back), "`r` steps the position");
+    assert_eq!(symbol(back - 1), symbol(back + 1), "`R` steps it back");
+    // [confirmed: F693, the listing `0AB9:C6C9`] in a match `F` moves the panel's highlight to its item, on row 18,
+    // and Return does nothing there
+    let f = index(Key::F);
+    let lit = |k: usize| {
+        (0..80)
+            .filter(|column| seen(k)[2 * (80 * 17 + column) + 1] == 0x70)
+            .count()
+    };
+    assert_eq!(lit(f), 0, "row 18 before `F`");
+    assert!(lit(f + 1) > 0, "row 18 after `F`");
+    assert!(seen(f + 1) == seen(f + 2), "Return changes nothing");
     assert!(app.controller.message.starts_with("Week played"));
 }

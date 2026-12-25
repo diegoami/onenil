@@ -266,7 +266,7 @@ pub fn play_world_week_watching(
     carried: Option<&Machine>,
 ) -> Result<Watched, String> {
     play_world_week_answering(world, exe, carried, Vec::new(), "SAVE1")
-        .map(|(world, machine, news, matches, _, _)| (world, machine, news, matches))
+        .map(|(world, machine, news, matches, _, _, _)| (world, machine, news, matches))
 }
 
 /// A played week: what [`Watched`] holds, and the seasonal game when the season ended with a yes (F240).
@@ -277,6 +277,7 @@ pub type Played = (
     Arc<Vec<Match>>,
     Option<SaveFile>,
     Option<onenil_season::CupScreens>,
+    Option<onenil_season::DrawnRounds>,
 );
 
 /// [designed:T203] [`play_world_week_watching`] with the answers to the week's questions; `game` is the game's name, of
@@ -383,6 +384,7 @@ pub fn play_world_week_asking(
         matches,
         seasonal,
         report.cup_draw,
+        report.drawn,
     ))
 }
 

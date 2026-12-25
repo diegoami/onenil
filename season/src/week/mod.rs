@@ -240,6 +240,11 @@ pub fn advance_with(
     cups::run(world, rng, inputs)?;
     // 4D08 (F523 item 8): a cup week draws its next round, any other week may run a European round
     european::run(world, rng, inputs)?;
+    let kinds = cups::drawn(world);
+    report.drawn = (!kinds.is_empty()).then(|| crate::DrawnRounds {
+        kinds,
+        save: world.to_save_bytes(),
+    });
     finance::run(world, rng, inputs)?;
     squad_pass::run(world, rng, inputs)?;
     report.news = market::run_with(world, rng, inputs, hooks.best_players())?;

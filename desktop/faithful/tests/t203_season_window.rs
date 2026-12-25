@@ -565,6 +565,26 @@ fn the_viewer_over_two_records() {
     app.key(Key::Escape);
     assert_eq!(app.controller.screen, Screen::Season);
     assert!(shown(&app) == one);
+    // [confirmed: F244] the second and third rows: the past season's cup results and fixture list, each left by Escape
+    // to the viewer's menu
+    app.key(Key::Down);
+    app.key(Key::Enter);
+    assert_eq!(app.controller.screen, Screen::CupResults);
+    app.key(Key::Escape);
+    assert_eq!(app.controller.screen, Screen::Season);
+    app.key(Key::Down);
+    app.key(Key::Enter);
+    assert_eq!(
+        app.controller.screen,
+        Screen::Teams,
+        "{}",
+        app.controller.message
+    );
+    app.key(Key::Escape);
+    assert_eq!(app.controller.screen, Screen::Season);
+    assert_eq!(live_world(&app)[144_577], 7, "still the past season");
+    app.key(Key::Home);
+    assert!(shown(&app) == one);
     // the fifth row is the past season's player history and team pages, which come back to the menu
     for _ in 0..4 {
         app.key(Key::Down);
