@@ -11,6 +11,14 @@ task list T166-T212. Milestone issue: [#303](https://github.com/diegoami/onenil/
 
 ## Where onenil stands (2026-12-19, `main` at `c202e1ae`)
 
+**Status, 2026-12-25** (the table below is the plan's starting point): every lane F page is built and compared with the
+original; `F5`'s print is not built. Open for Gate F: T204's acceptance.
+
+**Without the player's files.** The game reads the player's own `1-0.EXE` and `1-0.PAL` (rule 17). Without `1-0.EXE` the
+window shows its own panels over a loaded game, refuses a week ("The week needs your 1-0.EXE, which was not found;
+nothing changed.") and starts no new game. With it but without `1-0.PAL` beside it the original's screens are not drawn:
+the window keeps its own panels and the week asks nothing, each question declined as an unasked week declines it.
+
 | Area | What exists | Archaeology findings consumed |
 | --- | --- | --- |
 | Match engine (`engine/`) | The quick (Watch off) path and the watched path, from **captured** preparation images (T60/T66 friendly, T100 league; four watched sessions, T45/T46/T124) | F02-F41 (contests, ratings, step tail, events, substitutions, scenes, caches, watched actions), F124 |
@@ -245,7 +253,7 @@ three lanes that touch disjoint files, and the Gate F lane runs after Gate B:
 | M (match day) | T170-T175, T184, T186, T194, T205, T207, the watched ports | `season/src/week/{matchday,headless,computer_team,prepare,shown,result,squad_pass,human_squads,league_tail,staff_ratings,cups}.rs`, `season/src/season_end/players.rs`, `engine/src/{preparation,quick_match}.rs` |
 | E (money and market) | T176-T181, T190-T192 | `season/src/week/{finance,income,contracts,market,new_players,managers,awards,human_contracts}.rs`, `season/src/transfers.rs` |
 | S (league and season) | T183, T185, T188, T189, T195-T197, T206 | `season/src/week/{league_round,eligibility,duty,european,european_groups}.rs`, `season/src/season_end/{clubs,head,history}.rs` |
-| F (the shell, one session) | T199-T203, T209 | `desktop/faithful/**` |
+| F (the shell, one session) | T199-T203, T209, T250, T253 | `desktop/faithful/**` |
 
 The files that conflict in onenil, and how the backlog keeps them out of the lanes:
 
