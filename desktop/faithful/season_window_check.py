@@ -13,7 +13,7 @@ Each box of a week is answered with the headless week's reply (owner O10-O13). A
 and the file's digest is set beside the expected image of that week where there is one: the original's (`records/T182` and
 `records/T193`, Watch off, and past them `records/T204/original-weeks-r0001.json`, the weeks 37 to 126 of one career of
 archaeology's F687; `records/T212`, the new game) or the native career's (`records/T210/career-r0004.jsonl`, Watch
-on, of which the original witnessed weeks 1 to 9). A week that differs is listed, and the run goes on. The record holds
+on; `records/T204/watched-original.json` says which of its weeks the original has also given). A week that differs is listed, and the run goes on. The record holds
 keys, weeks, screens and digests only; screenshots go to `--shots`, outside git (rule 14).
 
 With `--work DIR` the game is played there and each week is appended to `DIR/progress.jsonl` as it ends. A run that stops
@@ -23,6 +23,7 @@ goes on, which the record names among its steps.
 import argparse, ctypes as C, hashlib, json, os, shutil, subprocess, tempfile, time
 from pathlib import Path
 from PIL import Image
+from season_provenance import source, watched_original
 
 ROOT = Path(__file__).resolve().parents[2]
 p = argparse.ArgumentParser()
@@ -101,18 +102,9 @@ def title(w):
     return s
 
 
-# whose each expected image is: a run of the original, or the port's own (Watch on beyond the career's rows that equal a
-# run of the original in records/T210/weeks-r0001.jsonl)
-if a.watch:
-    ran = {}
-    for name in ('weeks-r0001', 'weeks-r0002', 'weeks-r0003'):
-        for line in (ROOT / f'records/T210/{name}.jsonl').read_text().splitlines():
-            row = json.loads(line)
-            if isinstance(row.get('week'), int) and str(row.get('watch')) == '1':
-                ran.setdefault(row['week'], set()).add((row.get('original') or {}).get('image_sha256'))
-    SOURCE = {week: 'original' if digest in ran.get(week, ()) else 'native' for week, digest in ORACLE.items()}
-else:
-    SOURCE = {week: 'original' for week in ORACLE}
+# whose each expected image is: a run of the original, or the port's own (`season_provenance.py`)
+TABLE = watched_original()
+SOURCE = {week: source(a.watch, week, digest, TABLE) for week, digest in ORACLE.items()}
 
 a.shots.mkdir(parents=True, exist_ok=True)
 a.record.parent.mkdir(parents=True, exist_ok=True)
