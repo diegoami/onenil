@@ -308,31 +308,92 @@ fn a_refused_trial_wage_can_be_replaced() {
     assert_eq!(wage.key(Key::Enter), Some(Reply::Wage(255)));
 }
 
-/// With ONENIL_EXE and ONENIL_YOUTH_TRIAL_SAVE, replay the T704 post-hire
-/// save (action 12) with the original 96 wage-box keys (F648 §2, F667 §1).
+fn open_youth_fixture(
+    name: &str,
+    variable: &str,
+    expected: &str,
+) -> (Folder, PathBuf, Application) {
+    use sha2::{Digest, Sha256};
+
+    let input = std::env::var_os(variable)
+        .unwrap_or_else(|| panic!("set {variable} to the private fixture"));
+    let input = std::fs::read(input).expect("T704 save");
+    assert_eq!(format!("{:x}", Sha256::digest(&input)), expected);
+    let exe = onenil_campaign::exe::Exe::find_cached().expect("One-Nil 96 executable");
+    let league = exe.parent().unwrap().join("ENGL-95.DAT");
+    let folder = Folder(std::env::temp_dir().join(format!("{name}-{}", std::process::id())));
+    std::fs::create_dir_all(&folder.0).unwrap();
+    let save = folder.0.join("Trial.1-0");
+    std::fs::write(&save, input).unwrap();
+    let app =
+        Application::new_with_league(folder.0.clone(), save.clone(), true, Some(league)).unwrap();
+    assert!(!app.controller.watch_match);
+    (folder, save, app)
+}
+
+/// [confirmed: archaeology T704 weeks 8–9, ae1fc87d] The one-week trial is
+/// hired in Players and released in the weekly wage box. Set ONENIL_EXE and
+/// ONENIL_YOUTH_HIRE_SAVE to the private oracle/T704/run2/week-08.1-0.
 #[test]
+#[ignore = "requires the private original 96 week 8 save"]
+fn hiring_and_releasing_a_youth_matches_t704() {
+    use sha2::{Digest, Sha256};
+
+    let (_folder, save, mut app) = open_youth_fixture(
+        "youth-hire",
+        "ONENIL_YOUTH_HIRE_SAVE",
+        "bbfc61536e83838ad6d5949f2234b66d715168b17e555ebe6e3861c7f5034893",
+    );
+    let club = Region::Clubs62.offset() + 129 * 62;
+    let before = image(&app);
+    for key in [
+        Key::Space,
+        Key::Char('h'),
+        Key::Enter,
+        Key::Enter,
+        Key::Escape,
+    ] {
+        app.key(key);
+    }
+    assert_eq!(app.controller.screen, Screen::Main);
+    app.key(Key::F7);
+    let hired = std::fs::read(&save).unwrap();
+    assert_eq!(&hired[club..club + 40], &before[club..club + 40]);
+    assert_eq!(hired[club + 0x32], before[club + 0x32] + 1);
+    let player = Region::Players15.offset() + 15 * 3590;
+    assert_eq!(&hired[player + 12..player + 14], &[1, 3]);
+    assert_eq!(
+        format!("{:x}", Sha256::digest(hired)),
+        "d32e5175cd217f363171fd346dd5fc1363b9d7f7d1501272eb41b3f7f97a6e80"
+    );
+
+    app.key(Key::Up); // Players leaves its main-menu row selected.
+    assert_eq!(app.controller.menu, 0);
+    let questions = week(&mut app, Some(Key::Escape));
+    assert!(questions
+        .iter()
+        .any(|q| matches!(q, Question::Trial { player: 3590, .. })));
+    app.key(Key::F7);
+    assert_eq!(
+        format!("{:x}", Sha256::digest(std::fs::read(save).unwrap())),
+        "5a86e575ce67b46e60982713a5ad2d6f1caf85f31fbabe10baded12fc95928f5"
+    );
+}
+
+/// [confirmed: archaeology runs/T672/weeks-r0004.json, d4c489cb] Replay T704's trial
+/// from the private oracle/T704/after-action-12.1-0. Set ONENIL_EXE and
+/// ONENIL_YOUTH_TRIAL_SAVE, then explicitly run ignored tests.
+#[test]
+#[ignore = "requires the private original 96 post-hire save"]
 fn signing_a_trialist_matches_the_original_week() {
     use sha2::{Digest, Sha256};
     use std::time::{Duration, Instant};
 
-    let Some(input) = std::env::var_os("ONENIL_YOUTH_TRIAL_SAVE") else {
-        return;
-    };
-    let input = std::fs::read(input).expect("T704 post-hire save");
-    assert_eq!(
-        format!("{:x}", Sha256::digest(&input)),
-        "d32e5175cd217f363171fd346dd5fc1363b9d7f7d1501272eb41b3f7f97a6e80"
+    let (_folder, save, mut app) = open_youth_fixture(
+        "youth-trial",
+        "ONENIL_YOUTH_TRIAL_SAVE",
+        "d32e5175cd217f363171fd346dd5fc1363b9d7f7d1501272eb41b3f7f97a6e80",
     );
-    let exe = onenil_campaign::exe::Exe::find_cached().expect("One-Nil 96 executable");
-    let league = exe.parent().unwrap().join("ENGL-95.DAT");
-    let folder = Folder(std::env::temp_dir().join(format!("youth-trial-{}", std::process::id())));
-    std::fs::create_dir_all(&folder.0).unwrap();
-    let save = folder.0.join("Trial.1-0");
-    std::fs::write(&save, input).unwrap();
-
-    let mut app =
-        Application::new_with_league(folder.0.clone(), save.clone(), true, Some(league)).unwrap();
-    assert!(!app.controller.watch_match);
     let mut trial_offers = 0;
     let mut signed = 0;
     app.key(Key::Enter);
