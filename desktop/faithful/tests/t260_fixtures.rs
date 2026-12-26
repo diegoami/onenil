@@ -210,3 +210,54 @@ fn no_main_menu_row_is_unavailable() {
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
+
+/// [confirmed: F228, F252 and F653 in onenil-archaeology 88078834, #570] These are the club pairs marked by
+/// the original 96 on the shipped save: the first row of each page, then the last fixture reached with End.
+#[test]
+fn the_weekly_fixtures_mark_the_selected_match_on_every_page() {
+    let Some((mut app, dir)) = loaded("weekly-watch") else {
+        eprintln!("skipped: no originals");
+        return;
+    };
+    let marked = |app: &Application| {
+        let world = app.controller.editor.campaign.world().unwrap();
+        world.save_bytes()[Region::Clubs62.range()]
+            .chunks_exact(62)
+            .enumerate()
+            .filter_map(|(club, row)| (row[0x3A] != 0).then_some(club + 1))
+            .collect::<Vec<_>>()
+    };
+    let rows = [
+        (None, 1, [15, 78]),
+        (Some(Key::PageDown), 17, [35, 105]),
+        (Some(Key::PageDown), 33, [151, 165]),
+        (Some(Key::PageDown), 49, [116, 166]),
+        (Some(Key::PageDown), 65, [66, 82]),
+        (Some(Key::PageDown), 73, [7, 16]),
+        (Some(Key::End), 88, [92, 94]),
+    ];
+    app.controller.menu = 9;
+    app.key(Key::Enter);
+    assert_eq!(app.controller.screen, Screen::WeekFixtures);
+    let before = marked(&app);
+    let mut wrong = vec![];
+    for (step, number, clubs) in rows {
+        if let Some(step) = step {
+            app.key(step);
+        }
+        app.key(Key::Enter);
+        let got = marked(&app);
+        let mut expected = before.clone();
+        expected.extend(clubs);
+        expected.sort_unstable();
+        if got != expected {
+            wrong.push(format!(
+                "match {number}: marked {got:?}, expected {expected:?}"
+            ));
+        }
+        app.key(Key::Enter);
+        assert_eq!(marked(&app), before, "a second Return clears the new mark");
+    }
+    std::fs::remove_dir_all(dir).unwrap();
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
