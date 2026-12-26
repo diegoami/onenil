@@ -557,15 +557,17 @@ impl std::fmt::Debug for Fed {
     }
 }
 
-/// The steps told ahead of what is shown, at the least.
-const AHEAD: usize = 64;
+/// [designed: #548] The steps the match may run past what is shown, beyond the next tick's: one pass of the match loop,
+/// the turns of the twenty-two, whose score is read at its end and written back onto its steps. A key the match reads
+/// acts that much after what was on the screen.
+const PASS: usize = 22;
 
 impl Default for Feed {
     fn default() -> Self {
         Self {
             state: Mutex::new(Fed {
                 recorder: Recorder::default(),
-                want: AHEAD,
+                want: PASS,
                 free: false,
                 half: false,
                 resulting: false,
@@ -601,7 +603,7 @@ impl Feed {
     pub fn take(&self, moment: Moment) {
         let mut fed = self.state();
         if matches!(moment, Moment::Start(_)) {
-            (fed.want, fed.free, fed.half, fed.resulting) = (AHEAD, false, false, false);
+            (fed.want, fed.free, fed.half, fed.resulting) = (PASS, false, false, false);
         }
         fed.recorder.take(moment);
     }
@@ -963,7 +965,7 @@ impl Playback {
             }
         }
         if let Some(feed) = self.live_feed() {
-            let want = self.at + 4 * steps + AHEAD;
+            let want = self.at + steps + PASS;
             feed.let_on(|fed| fed.want = fed.want.max(want));
         }
     }
