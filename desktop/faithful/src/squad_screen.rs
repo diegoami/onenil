@@ -303,7 +303,8 @@ impl SquadScreen {
                 Key::Home | Key::PageUp => self.own_row = 1,
                 Key::End | Key::PageDown => self.own_row = 4,
                 Key::Enter => {
-                    player::own_tactic(&mut self.machine.world, self.cursor, self.own_row as u8);
+                    let row = Self::at(self.list, self.cursor);
+                    player::own_tactic(&mut self.machine.world, row, self.own_row as u8);
                 }
                 Key::Escape => self.back(),
                 _ => {}
