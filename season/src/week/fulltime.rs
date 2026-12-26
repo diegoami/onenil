@@ -64,6 +64,8 @@ pub fn half_time(world: &mut GuestWorld, ds: &mut [u8], rng: &mut GameRng) -> Re
     if ds[0xD074] == 0 {
         // `7E2A`: the statistics, before the team screen
         crate::watch::statistics(ds);
+    } else {
+        crate::watch_boards::interval(world, ds);
     }
     if ds[0xD1CB] != 0 {
         // `D5D6(0)`, on O10's path, unless the human opens it, whether or not the match is watched
@@ -259,6 +261,7 @@ fn restore_computer_sides(world: &mut GuestWorld, ds: &[u8]) -> Result<(), Unpor
 
 /// `E1F2`'s tail after `E008`: `045C`, `B570`, `0C7A`, `D18` and `D91` := 0.
 pub fn tail(world: &mut GuestWorld, ds: &mut [u8]) -> Result<(), Unported> {
+    crate::watch_boards::keep_result(world, ds);
     line_up_screen(ds);
     keep_form(world, ds);
     restore_computer_sides(world, ds)?;

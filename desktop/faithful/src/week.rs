@@ -339,7 +339,25 @@ pub fn play_world_week_asking(
     let recorder = Arc::new(Mutex::new(Recorder::default()));
     let log = recorder.clone();
     let live = feed.clone();
+    let short = feed
+        .as_ref()
+        .filter(|_| !watching)
+        .and_then(|feed| Some((feed.clone(), machine.world.exe()?.clone(), world.clone())));
     let played = || {
+        let advance = || {
+            let mut advance = || machine.advance(&mut guest_rng(), &inputs);
+            match short {
+                Some((feed, exe, before)) => watch::short_boards(
+                    move |board| {
+                        if let Some(page) = crate::watched::short_board(&exe, &before, &board) {
+                            feed.show_short_board(board.kind, page);
+                        }
+                    },
+                    advance,
+                ),
+                None => advance(),
+            }
+        };
         watch::watch(
             move |moment| match &live {
                 Some(feed) => feed.take(moment),
@@ -350,11 +368,10 @@ pub fn play_world_week_asking(
                 }
             },
             || match feed {
-                Some(feed) => watch::keys(
-                    move |point| feed.key_point(point, watch::screen()),
-                    || machine.advance(&mut guest_rng(), &inputs),
-                ),
-                None => machine.advance(&mut guest_rng(), &inputs),
+                Some(feed) => {
+                    watch::keys(move |point| feed.key_point(point, watch::screen()), advance)
+                }
+                None => advance(),
             },
         )
     };

@@ -1786,7 +1786,7 @@ impl Renderer {
             Screen::CupResults => self.text(0, 24, "Cup results: Esc.", TEXT, GROUND, 80),
             Screen::CupDraw => self.text(0, 24, "Cup results: a key goes on.", TEXT, GROUND, 80),
             // [designed:T253] the original's own page, as the week wrote it
-            Screen::TeamScreen => {
+            Screen::TeamScreen | Screen::MatchBoard => {
                 if let (Some(cells), Some(original)) = (c.team.as_ref(), c.original.as_ref()) {
                     let page = crate::original_screen::Page(
                         cells.chunks(2).map(|c| (c[0], c[1])).collect(),
