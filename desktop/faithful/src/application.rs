@@ -11,6 +11,8 @@ use std::{
 };
 /// The program's start and the moment a new game is asked for, each as hour and minute.
 pub type Clocks = ((u8, u8), (u8, u8));
+pub(crate) const WEEK_IN_PROGRESS: &str = "Playing the week ...";
+
 pub struct Application {
     pub controller: Controller,
     pub root: PathBuf,
@@ -738,7 +740,7 @@ impl Application {
             Some((Ok(machine), _)) => Some(machine),
             _ => self.carried.clone(),
         };
-        self.controller.message = "Playing the week ...".into();
+        self.controller.message = WEEK_IN_PROGRESS.into();
         let game = self.controller.game_name.clone();
         // [designed:T202] with the player's screens the week's questions are asked; without them it is the headless week
         let answerer = self.controller.original.is_some().then(|| {

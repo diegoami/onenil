@@ -21,10 +21,14 @@ keys, weeks, screens and digests only; screenshots go to `--shots`, outside git 
 With `--work DIR` the game is played there and each week is appended to `DIR/progress.jsonl` as it ends. A run that stops
 is taken up with the same command and `--resume`: a new window loads the game saved after the last week written there and
 goes on, which the record names among its steps.
+
+With `--check-week-prompts JOB_SAVE` the run checks the visible bottom row instead of playing a season. JOB_SAVE is
+the private original week-13 save from F667. This check uses Tesseract and a 1440x900 window on an Xvfb screen
+of at least 1440x900.
 """
 import argparse, ctypes as C, hashlib, json, os, shutil, subprocess, tempfile, time
 from pathlib import Path
-from PIL import Image
+from PIL import Image, ImageOps
 from season_provenance import source, watched_original
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -34,6 +38,8 @@ p.add_argument('--record', type=Path, required=True)
 p.add_argument('--shots', type=Path, required=True)
 p.add_argument('--originals', type=Path, default=Path(os.environ.get('ONENIL_ORIGINALS') or ROOT / '.cache'))
 p.add_argument('--font', type=Path, default=ROOT / '.cache/T51-font/PxPlus_IBM_VGA_8x16.ttf')
+p.add_argument('--check-week-prompts', type=Path, metavar='JOB_SAVE',
+               help='read the team notices and job offer from the actual window')
 p.add_argument('--watch', action='store_true', help='play with Watch match on')
 p.add_argument('--weeks', type=int, default=58)
 p.add_argument('--reload-at', type=int, help='save, close and load again after this week')
@@ -64,7 +70,8 @@ assert not a.record.exists(), 'a record is never overwritten'
 assert not a.resume or a.work, '--resume needs --work'
 # a record named for one Watch setting is not made under the other
 assert f'-{"off" if a.watch else "on"}' not in a.record.stem, f'{a.record.name} names the other Watch setting than asked (--watch {a.watch})'
-assert not subprocess.check_output(['git', 'status', '--porcelain', '--', 'desktop/faithful', 'season', 'campaign', 'engine'], cwd=ROOT), 'commit the producer first'
+if not a.check_week_prompts:
+    assert not subprocess.check_output(['git', 'status', '--porcelain', '--', 'desktop/faithful', 'season', 'campaign', 'engine'], cwd=ROOT), 'commit the producer first'
 
 # the expected image of each week
 ORACLE = {}
@@ -94,6 +101,7 @@ for lib, name, res, args in [
         (x, 'XQueryTree', I, [P, U, C.POINTER(U), C.POINTER(U), C.POINTER(C.POINTER(U)), C.POINTER(C.c_uint)]), (x, 'XFree', I, [P]),
         (x, 'XStringToKeysym', U, [C.c_char_p]), (x, 'XKeysymToKeycode', C.c_ubyte, [P, U]), (x, 'XFlush', I, [P]),
         (x, 'XSetInputFocus', I, [P, U, I, U]), (x, 'XGetImage', P, [P, U, I, I, C.c_uint, C.c_uint, U, I]),
+        (x, 'XDestroyImage', I, [P]),
         (x, 'XGetGeometry', I, [P, U, C.POINTER(U), C.POINTER(I), C.POINTER(I), C.POINTER(C.c_uint), C.POINTER(C.c_uint), C.POINTER(C.c_uint), C.POINTER(C.c_uint)]),
         (xt, 'XTestFakeKeyEvent', I, [P, C.c_uint, I, U])]:
     f = getattr(lib, name); f.restype = res; f.argtypes = args
@@ -104,6 +112,16 @@ class XImage(C.Structure):
                 ('bitmap_bit_order', I), ('bitmap_pad', I), ('depth', I), ('bytes_per_line', I), ('bits_per_pixel', I)]
 
 
+class WindowAttributes(C.Structure):
+    _fields_ = [('x', I), ('y', I), ('width', I), ('height', I), ('border_width', I), ('depth', I), ('visual', P),
+                ('root', U), ('window_class', I), ('bit_gravity', I), ('win_gravity', I), ('backing_store', I),
+                ('backing_planes', U), ('backing_pixel', U), ('save_under', I), ('colormap', U),
+                ('map_installed', I), ('map_state', I), ('all_event_masks', C.c_long), ('your_event_mask', C.c_long),
+                ('do_not_propagate_mask', C.c_long), ('override_redirect', I), ('screen', P)]
+
+
+x.XGetWindowAttributes.restype = I
+x.XGetWindowAttributes.argtypes = [P, U, C.POINTER(WindowAttributes)]
 display = x.XOpenDisplay(None); assert display, 'no X11 display'
 root = x.XDefaultRootWindow(display)
 sha = lambda b: hashlib.sha256(b).hexdigest()
@@ -156,7 +174,11 @@ class Session:
             time.sleep(.05)
         assert self.window, 'no window: ' + self.stderr.read_text()
         self.wait(lambda s: s.get('screen') == ('Main' if load else 'Startup'), 'the first screen')
-        time.sleep(.5)
+        attributes = WindowAttributes()
+        deadline = time.monotonic() + 10
+        while not (x.XGetWindowAttributes(display, self.window, C.byref(attributes)) and attributes.map_state == 2):
+            assert time.monotonic() < deadline, 'the X11 window did not become viewable'
+            time.sleep(.02)
         x.XSetInputFocus(display, self.window, 1, 0)
         x.XFlush(display)
         time.sleep(.3)
@@ -189,6 +211,10 @@ class Session:
     def close(self):
         self.process.terminate()
         self.process.wait(10)
+        deadline = time.monotonic() + 10
+        while self.window in windows():
+            assert time.monotonic() < deadline, 'the previous X11 window did not close'
+            time.sleep(.02)
 
 
 def set_watch(session, on):
@@ -228,13 +254,21 @@ if a.watch:
 ROWS = {k: k + 1 + (k > 11) + (k > 14) for k in range(1, 21)}
 
 
-def pressed(session, name):
-    """A key at the team screen or a wait of the match: until the next wait, or the screen is left."""
-    before = session.state().get('wait')
-    session.key(name)
-    # no wait is told while the key is on its way: only a new one is the answer
-    return session.wait(lambda s: s['screen'] != 'TeamScreen' or s.get('wait') not in (None, before), 'the next wait')
+def team_ready(state):
+    return state['screen'] == 'TeamScreen' and state['wait'] is not None and state['team'] is not None
 
+
+def pressed(session, name, *, may_leave=False):
+    """Press one team-screen key and wait until the game has handled it."""
+    before = session.wait(team_ready, 'a team-screen key wait')['wait']
+    session.key(name)
+    # [derived: T253] Main can be visible briefly while the key travels to the worker.
+    return session.wait(
+        lambda s: (team_ready(s) and s['wait'] != before)
+        or (may_leave and s['screen'] != 'TeamScreen'
+            and (s['screen'] != 'Main' or s['message'] != 'Playing the week ...')),
+        f'the team screen response to {name}',
+    )
 
 def cell(page, row, column):
     at = 2 * (80 * (row - 1) + column - 1)
@@ -292,14 +326,16 @@ def refusal(s):
     return line if line.endswith('hit any key') else ''
 
 
-def team_screen(session, week, said):
+def team_screen(session, week, said, inspect=None):
     """[F624 section 2.3] PLAY GAME; a refused eleven gets owner O8's repair at the screen's player list (the first starter
     who cannot play, else the first empty place, for the first of the bench who can), then O15's declared pick."""
-    s = pressed(session, 'Return')
+    s = pressed(session, 'Return', may_leave=True)
     # the screen stands again for what follows too (extra time, another match): only the refusal is repaired
     if not refusal(s):
         return s
     said.append(refusal(s))
+    if inspect is not None:
+        inspect(s)
     pressed(session, 'Return')
     pressed(session, 'space')
     for _ in range(12):
@@ -311,12 +347,12 @@ def team_screen(session, week, said):
     if week in PICKS:
         exchange(session, *PICKS[week])
     pressed(session, 'Escape')
-    s = pressed(session, 'Return')
+    s = pressed(session, 'Return', may_leave=True)
     assert not refusal(s), f'week {week}: the eleven is still refused after the repair: {refusal(s)}'
     return s
 
 
-def play_week(session, week):
+def play_week(session, week, inspect=None):
     """Return on the play row, then every screen and box the week shows until the main menu."""
     session.key('Return')
     # The observer can still show the previous F7 confirmation while Return is in flight.
@@ -336,8 +372,10 @@ def play_week(session, week):
         label = f"{screen}:{s['asked']}" if s.get('asked') else screen
         if label not in seen:
             seen.append(label)
+        if inspect is not None:
+            inspect(s)
         if screen == 'TeamScreen':
-            team_screen(session, week, said)
+            team_screen(session, week, said, inspect)
         elif screen == 'Watched':
             shown, wait = (s.get('watched') or {}).get('shown'), s.get('wait')
             if wait and wait != done:
@@ -389,6 +427,87 @@ def start_new_game(session):
     s = session.wait(lambda s: s['screen'] == 'Main', 'the new game')
     assert 'Gatef.1-0' in s['message'], s['message']
     return 'Gatef.1-0'
+
+
+def drawn_bottom_row(session, name):
+    """Read row 25 from finished X11 pixels at twice the native raster size."""
+    window_root, left, top = U(), I(), I()
+    width, height, border, depth = (C.c_uint() for _ in range(4))
+    assert x.XGetGeometry(display, session.window, C.byref(window_root), C.byref(left), C.byref(top),
+                          C.byref(width), C.byref(height), C.byref(border), C.byref(depth))
+    assert (width.value, height.value) == (1440, 900), 'use an Xvfb screen large enough for a 1440x900 window'
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        expected = session.state()['raster_sha256']
+        # The 1440x800 game image is centred vertically. Read it from the X11 window and undo the 2x scaling.
+        frame = x.XGetImage(display, session.window, 0, 50, 1440, 800, U(-1), 2)
+        assert frame
+        try:
+            meta = C.cast(frame, C.POINTER(XImage)).contents
+            assert meta.bits_per_pixel == 32
+            raw = C.string_at(meta.data, meta.bytes_per_line * meta.height)
+            game = Image.frombytes('RGB', (meta.width, meta.height), raw, 'raw', 'BGRX', meta.bytes_per_line, 1)
+        finally:
+            x.XDestroyImage(frame)
+        if sha(game.resize((720, 400), Image.Resampling.NEAREST).tobytes()) == expected:
+            row = game.crop((0, 768, 1440, 800))
+            break
+        time.sleep(.02)
+    else:
+        raise AssertionError(f'window did not draw the current frame for {name}')
+    path = a.shots / f'{name}.png'
+    # Use the brightest channel to keep the original's blue and red lettering in the OCR input.
+    row.save(path)
+    channels = [ch.tobytes() for ch in row.split()]
+    ink = Image.frombytes('L', row.size, bytes(255 - max(rgb) for rgb in zip(*channels)))
+    ImageOps.expand(ink, border=16, fill=255).save(path.with_name(f'{name}-ocr.png'))
+    return subprocess.check_output(
+        ['tesseract', str(path.with_name(f'{name}-ocr.png')), 'stdout', '--psm', '7'],
+        text=True,
+    ).strip()
+
+
+def check_week_prompts(tmp):
+    # [confirmed: F624 §2, F625 job offer, F667 at 88078834 in onenil-archaeology]
+    assert sha(a.check_week_prompts.read_bytes()) == '4a98e38402aa55124d4d1c737f0bbba3cb2d213c3e32263297bc2538aa79bc3f'
+    rows = {}
+
+    def on_row(name, expected):
+        drawn = drawn_bottom_row(session, name)
+        normal = ' '.join(drawn.lower().split())
+        rows[name] = dict(drawn=drawn, passed=all(word in normal for word in expected))
+
+    shutil.copyfile(a.originals / 'One-Nil96/ENGL-95.DAT', tmp / 'ENGL-95.DAT')
+    for name in ('SAVE1.1-0', 'JOB.1-0'):
+        shutil.copyfile(a.originals / 'One-Nil96/SAVE1.1-0' if name == 'SAVE1.1-0' else a.check_week_prompts, tmp / name)
+        session = Session(tmp, name)
+        try:
+            set_watch(session, False)
+            if name == 'SAVE1.1-0':
+                session.key('Return')
+                session.wait(lambda s: s['screen'] == 'TeamScreen', 'team screen', 30)
+                for key in ('space', 'Home', 'r'):
+                    pressed(session, key)
+                on_row('goalkeeper', ('goalkeepers cannot be repositioned', 'hit any key'))
+            else:
+                def inspect(s):
+                    if 'lineup' not in rows and refusal(s):
+                        on_row('lineup', ('ineligible player in the first team', 'hit any key'))
+                    if s.get('asked') == 'Job' and 'job' not in rows:
+                        on_row('job', ('do you want to join', '/n'))
+                play_week(session, 14, inspect)
+        finally:
+            session.close()
+    with a.record.open('x') as out:
+        json.dump(rows, out, indent=2)
+        out.write('\n')
+    assert set(rows) == {'goalkeeper', 'lineup', 'job'} and all(row['passed'] for row in rows.values()), rows
+
+
+if a.check_week_prompts:
+    with tempfile.TemporaryDirectory(prefix='onenil-week-prompts-') as scratch:
+        check_week_prompts(Path(scratch))
+    raise SystemExit
 
 
 with tempfile.TemporaryDirectory(prefix='onenil-t204-') as scratch:
