@@ -2206,12 +2206,14 @@ impl Controller {
 }
 
 impl Controller {
-    /// [designed:T209] Whether the keys are typed into a name, so the window sends characters and not letters' keys.
+    /// [designed:T209] Space belongs to the text input while a name is being entered.
+    pub fn typing_name(&self) -> bool {
+        self.screen == Screen::NewGame && self.new_game.as_ref().is_some_and(|game| game.typing())
+    }
+
+    /// [designed:T209, T260] The name editor and screens with case-sensitive character shortcuts.
     pub fn typing(&self) -> bool {
-        (self.screen == Screen::NewGame && self.new_game.as_ref().is_some_and(|game| game.typing()))
-            || self.screen == Screen::Squad
-            || self.screen == Screen::Hiring
-            || self.screen == Screen::Teams
+        self.typing_name() || matches!(self.screen, Screen::Squad | Screen::Hiring | Screen::Teams)
     }
 
     /// [designed:T260] A key of the other teams' browser.
