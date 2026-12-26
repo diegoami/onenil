@@ -49,7 +49,6 @@ pub fn run(
     let typed_chars = Arc::new(Mutex::new(String::new()));
     window.set_input_callback(Box::new(Input(input.clone(), typed_chars.clone())));
     let mut last_observation = Vec::new();
-    let mut last_visual = Vec::new();
     let mut scaled = Vec::new();
     let mut last_size = (0, 0);
     while window.is_open() && !app.controller.close_requested {
@@ -135,11 +134,9 @@ pub fn run(
             }
         }
         app.update();
-        let visual = serde_json::to_vec(&app.snapshot()).map_err(|e| e.to_string())?;
-        let changed = visual != last_visual;
+        let changed = app.take_redraw();
         if changed {
             renderer.draw(&app.controller);
-            last_visual = visual;
         }
         let (w, h) = window.get_size();
         if w == 0 || h == 0 {

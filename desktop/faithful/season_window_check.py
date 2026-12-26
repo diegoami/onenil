@@ -25,9 +25,11 @@ goes on, which the record names among its steps.
 With `--check-week-prompts JOB_SAVE` the run checks the visible bottom row instead of playing a season. JOB_SAVE is
 the private original week-13 save from F667. This check uses Tesseract and a 1440x900 window on an Xvfb screen
 of at least 1440x900. With `--check-space` the run checks Space on the Players, Other teams, Fixture list and
-team history screens. For either check, build with both `egui,software` and use `--egui` to select the egui window.
+team history screens. With `--check-redraw CUP_SAVE` the run checks the pixels displayed after list navigation in
+the actual window. CUP_SAVE is a One-Nil 96 save with multiple cup pages available, such as the league24 fixture.
+For these checks, build with both `egui,software` and use `--egui` to select the egui window.
 """
-import argparse, ctypes as C, hashlib, json, os, shutil, subprocess, tempfile, time
+import argparse, ctypes as C, hashlib, json, os, shutil, struct, subprocess, tempfile, time
 from pathlib import Path
 from PIL import Image, ImageOps
 from season_provenance import source, watched_original
@@ -43,6 +45,8 @@ checks = p.add_mutually_exclusive_group()
 checks.add_argument('--check-week-prompts', type=Path, metavar='JOB_SAVE',
                help='read the team notices and job offer from the actual window')
 checks.add_argument('--check-space', action='store_true', help='check the screens opened by pressing Space')
+checks.add_argument('--check-redraw', type=Path, metavar='CUP_SAVE',
+                    help='check the actual window after changes to lists and settings')
 p.add_argument('--egui', action='store_true', help='select egui in a build with both window backends')
 p.add_argument('--watch', action='store_true', help='play with Watch match on')
 p.add_argument('--weeks', type=int, default=58)
@@ -74,7 +78,7 @@ assert not a.record.exists(), 'a record is never overwritten'
 assert not a.resume or a.work, '--resume needs --work'
 # a record named for one Watch setting is not made under the other
 assert f'-{"off" if a.watch else "on"}' not in a.record.stem, f'{a.record.name} names the other Watch setting than asked (--watch {a.watch})'
-if not (a.check_week_prompts or a.check_space):
+if not (a.check_week_prompts or a.check_space or a.check_redraw):
     assert not subprocess.check_output(['git', 'status', '--porcelain', '--', 'desktop/faithful', 'season', 'campaign', 'engine'], cwd=ROOT), 'commit the producer first'
 
 # the expected image of each week
@@ -560,6 +564,97 @@ def check_space(tmp):
         json.dump(rows, out, indent=2)
         out.write('\n')
     assert all(row['passed'] for row in rows.values()), rows
+
+
+
+def redraw_history_save(source):
+    # [derived: F679 §2, onenil-archaeology 88078834, T200] A synthetic log long enough to scroll.
+    # R51 contains two 9018-byte logs. Each starts with a reserved 18-byte entry.
+    entries = b''.join(
+        struct.pack('<BHBBBBIHHHB', ord('A') + i, 1 + i, i % 2, 1 + i, 24, 4,
+                    25_000 * i, i, 0, 1, i)
+        for i in range(1, 21)
+    )
+    log_size = 9018
+    log = (bytes(18) + entries).ljust(log_size, b'\0')
+    return source[:-2 * log_size] + log * 2
+
+
+def check_redraw(tmp):
+    # [confirmed: onenil-archaeology 88078834, F228, F644 §3, F679 §2–3, F229, F681 and F523]
+    # The window must display these movements before the next key. #577, #273.
+    routes = [
+        ('fixtures', 9, 'WeekFixtures', ('Down', 'Down', 'Next', 'Home')),
+        ('cups', 8, 'CupResults', ('Down', 'Right', 'Home')),
+        ('history', 12, 'TeamHistory', ('Down', 'Next', 'Home', 'Return', 'Down', 'Right')),
+        ('configuration', 15, 'Configuration', ('Down', 'Return', 'Up')),
+        ('market', 3, 'Market', ('Right', 'Down', 'Left', 'Return', 'Up')),
+        ('staff', 5, 'Hiring', ('Right', 'Down')),
+    ]
+    text_checks = {
+        ('market', 0): ((1044, 32, 1440, 64), 'domestic'),
+        ('market', 1): ((1044, 32, 1440, 64), 'foreign'),
+        ('market', 3): ((1044, 32, 1440, 64), 'domestic'),
+        ('market', 4): ((0, 32, 396, 64), 'gould'),
+    }
+    original = a.originals / 'One-Nil96'
+    shipped = (original / 'SAVE1.1-0').read_bytes()
+    rows = {}
+    for name, menu, screen, route in routes:
+        folder = tmp / name
+        folder.mkdir()
+        save = a.check_redraw.read_bytes() if name == 'cups' else shipped
+        if name == 'history':
+            save = redraw_history_save(save)
+        (folder / 'SAVE1.1-0').write_bytes(save)
+        shutil.copyfile(original / 'ENGL-95.DAT', folder / 'ENGL-95.DAT')
+        session = Session(folder)
+        try:
+            for _ in range(menu if menu < 9 else 17 - menu):
+                session.key('Down' if menu < 9 else 'Up')
+            session.wait(lambda s: s['menus'][0] == menu, f'{name}: main menu selection')
+            session.key('Return')
+            session.wait(lambda s: s['screen'] == screen, f'{name}: open')
+            previous = None
+            steps = []
+            for i, key in enumerate(('open', *route)):
+                if key != 'open':
+                    old_digest = session.state()['raster_sha256']
+                    session.key(key)
+                    deadline = time.monotonic() + 1.5
+                    while session.state()['raster_sha256'] == old_digest and time.monotonic() < deadline:
+                        time.sleep(.02)
+                picture = drawn_frame(session)
+                digest = sha(picture.tobytes())
+                changed = digest != previous
+                previous = digest
+                state = session.state()
+                row = dict(key=key, sha256=digest, changed=changed,
+                           passed=changed and state['screen'] == screen)
+                check = text_checks.get((name, i))
+                if check:
+                    area, expected = check
+                    row['text'] = read_drawn_text(picture.crop(area), f'{name}-{i}')
+                    row['passed'] &= expected in row['text'].lower()
+                if (name, key) == ('market', 'Up'):
+                    row['passed'] &= ' Bid ' in state['market_screen']
+                picture.save(a.shots / f'{name}-frame-{i}.png')
+                steps.append(row)
+            rows[name] = steps
+        finally:
+            session.close()
+    with a.record.open('x') as out:
+        json.dump(rows, out, indent=2)
+        out.write('\n')
+    failures = [f'{name} {i} {step["key"]}' for name, steps in rows.items()
+                for i, step in enumerate(steps) if not step['passed']]
+    assert not failures, f'window redraw checks failed: {", ".join(failures)}'
+
+
+if a.check_redraw:
+    with tempfile.TemporaryDirectory(prefix='onenil-redraw-') as scratch:
+        check_redraw(Path(scratch))
+    raise SystemExit
 
 
 if a.check_space:

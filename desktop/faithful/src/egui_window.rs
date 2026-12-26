@@ -12,7 +12,6 @@ struct Candidate {
     texture: Option<egui::TextureHandle>,
     observe: Option<PathBuf>,
     last_observation: Vec<u8>,
-    last_visual: Vec<u8>,
 }
 impl eframe::App for Candidate {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
@@ -95,11 +94,9 @@ impl eframe::App for Candidate {
             }
         }
         self.app.update();
-        let visual = serde_json::to_vec(&self.app.snapshot()).unwrap();
-        let changed = visual != self.last_visual;
+        let changed = self.app.take_redraw();
         if changed {
             self.renderer.draw(&self.app.controller);
-            self.last_visual = visual;
         }
         if let Some(path) = self
             .observe
@@ -113,6 +110,8 @@ impl eframe::App for Candidate {
                         .and_then(|_| std::fs::rename(&temporary, path))
                     {
                         self.app.controller.message = format!("Observation failed: {e}");
+                        self.app.invalidate_view();
+                        ui.ctx().request_repaint();
                     }
                     self.last_observation = bytes;
                 }
@@ -154,13 +153,7 @@ impl eframe::App for Candidate {
         if self.app.controller.close_requested {
             ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
         }
-        if matches!(
-            self.app.controller.screen,
-            crate::controller::Screen::Pitch | crate::controller::Screen::Preparing
-        ) || self.app.live_job.is_some()
-            || self.app.job.is_some()
-            || self.app.week_playing()
-        {
+        if self.app.needs_update() {
             ui.ctx().request_repaint_after(Duration::from_millis(16));
         }
     }
@@ -186,7 +179,6 @@ pub fn run(
         texture: None,
         observe,
         last_observation: Vec::new(),
-        last_visual: Vec::new(),
     };
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default().with_inner_size([1440.0, 900.0]),
