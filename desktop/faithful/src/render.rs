@@ -1,5 +1,6 @@
 //! [derived] T51 cell compositions, replacement font and independent vector primitives.
 use crate::{
+    application::WEEK_IN_PROGRESS,
     controller::{Controller, Screen},
     editor::{Location, Panel},
 };
@@ -202,6 +203,14 @@ impl Renderer {
         for i in 0..width.min(80 - x) {
             self.cell(x + i, y, chars.get(i).copied().unwrap_or(' '), fg, bg);
         }
+    }
+    fn status_line(&mut self, c: &Controller, fg: u32, bg: u32) {
+        // [confirmed: onenil-archaeology 88078834, F624, F625, F648] The week's questions and team notices
+        // own row 25. [designed: #565] Show the desktop progress line only while the menu is waiting.
+        if c.message.is_empty() || (c.message == WEEK_IN_PROGRESS && c.screen != Screen::Main) {
+            return;
+        }
+        self.text(0, 24, &c.message, fg, bg, 80);
     }
     fn sheet(&mut self, name: &str) {
         let cells = self.assets.screens[name].clone();
@@ -1487,9 +1496,7 @@ impl Renderer {
             return false;
         };
         self.page(&page, &exe.colours);
-        if !c.message.is_empty() {
-            self.text(0, 24, &c.message, exe.colours[14], exe.colours[0], 80);
-        }
+        self.status_line(c, exe.colours[14], exe.colours[0]);
         true
     }
     /// [designed:T260] The configuration box over the main menu, its own row marked there.
@@ -1501,9 +1508,7 @@ impl Renderer {
             return false;
         };
         self.page(&page, &exe.colours);
-        if !c.message.is_empty() {
-            self.text(0, 24, &c.message, exe.colours[14], exe.colours[0], 80);
-        }
+        self.status_line(c, exe.colours[14], exe.colours[0]);
         true
     }
     fn page(&mut self, page: &crate::original_screen::Page, colours: &[u32; 16]) {
@@ -1649,9 +1654,7 @@ impl Renderer {
             return false;
         };
         self.page(&page, &exe.colours);
-        if !c.message.is_empty() {
-            self.text(0, 24, &c.message, exe.colours[14], exe.colours[0], 80);
-        }
+        self.status_line(c, exe.colours[14], exe.colours[0]);
         true
     }
     /// [designed:T200] The league table, as the original draws it.
@@ -1694,9 +1697,7 @@ impl Renderer {
             return false;
         };
         self.page(&page, &exe.colours);
-        if !c.message.is_empty() {
-            self.text(0, 24, &c.message, exe.colours[14], exe.colours[0], 80);
-        }
+        self.status_line(c, exe.colours[14], exe.colours[0]);
         true
     }
     pub fn draw(&mut self, c: &Controller) {
@@ -1760,9 +1761,7 @@ impl Renderer {
                     80,
                 ),
             }
-            if !c.message.is_empty() {
-                self.text(0, 24, &c.message, 0xffff55, 0, 80);
-            }
+            self.status_line(c, 0xffff55, 0);
             return;
         }
         if self.original_watched(c)
@@ -2231,9 +2230,7 @@ impl Renderer {
                 }
             }
         }
-        if !c.message.is_empty() {
-            self.text(0, 24, &c.message, 0xffff55, 0, 80);
-        }
+        self.status_line(c, 0xffff55, 0);
     }
     /// [designed] Read-only diagnostic binds a state observation to its rendered RGB pixels.
     pub fn observed(&self, mut state: serde_json::Value) -> serde_json::Value {
