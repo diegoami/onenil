@@ -686,17 +686,19 @@ impl Controller {
         self.awaiting_continuation = true;
         self.screen = Screen::Preparing;
     }
-    /// The number of matches the weekly fixtures of the week after the one the game stands at list.
-    /// [designed:T260] Return on the fixtures: the application turns the watch mark of the row's club.
+    /// [confirmed: F252 and F653 in onenil-archaeology 88078834] Return on the fixtures marks the match under the bar.
     fn turn_watch_mark(&mut self) {
         let (Some(world), Some(original)) = (self.editor.campaign.world(), self.original.as_ref())
         else {
             return;
         };
         let week = world.week().wrapping_add(1);
+        let (cursor, top) = self.fixtures_at;
         self.watch_mark =
-            crate::original_screen::fixture_club(&original.exe, world, week, self.fixtures_at.0);
+            crate::original_screen::fixture_club(&original.exe, world, week, top + cursor - 1);
     }
+
+    /// The number of fixtures in the next week.
     fn next_week_fixtures(&self) -> Option<usize> {
         let world = self.editor.campaign.world()?;
         let original = self.original.as_ref()?;
@@ -1783,8 +1785,7 @@ impl Controller {
             Screen::CupDraw => {}
             // answered above
             Screen::Asked | Screen::TeamScreen => {}
-            // [confirmed: F228 item 4, F558 item 1] the keys move the list; Esc leaves. Return would toggle the watch
-            // tick in the game, which this build does not do.
+            // [confirmed: F228 item 4, F252, F558 item 1] the keys move the list, Esc leaves, and Return toggles the watch mark.
             Screen::WeekFixtures => {
                 use crate::original_screen::Step;
                 let step = match key {
