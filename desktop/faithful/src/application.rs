@@ -1,6 +1,6 @@
 //! [designed] Adapter owns the controller, paths and exactly one cancellable worker.
 use crate::{
-    controller::{Controller, Key, Screen},
+    controller::{Controller, Key, Screen, TeamsRequest},
     live_worker::{Decision, LiveJob, Poll as LivePoll},
     worker::{Job, Poll},
 };
@@ -349,7 +349,7 @@ impl Application {
         }
     }
 
-    fn open_teams(&mut self) {
+    fn open_teams(&mut self, request: TeamsRequest) {
         let Some((machine, exe)) = self.managed() else {
             return;
         };
@@ -357,14 +357,20 @@ impl Application {
         let view = self.controller.remembered.club_view;
         match machine {
             Ok(machine) => {
-                let open = if std::mem::take(&mut self.controller.fixture_list) {
-                    crate::teams_screen::TeamsScreen::open_fixtures
-                } else {
-                    crate::teams_screen::TeamsScreen::open
-                };
                 // [confirmed: `0AB9:AD43`] the browser's squad has the own squad's bar, `DS:037E`
+                use crate::teams_screen::TeamsScreen;
                 let cursor = usize::from(machine.u8(crate::squad_screen::BAR)).clamp(1, 20);
-                let teams = open(machine, exe, view, cursor, panel);
+                let teams = match request {
+                    TeamsRequest::OtherTeams => {
+                        TeamsScreen::open(machine, exe, view, cursor, panel)
+                    }
+                    TeamsRequest::FixtureList => {
+                        TeamsScreen::open_fixtures(machine, exe, view, cursor, panel)
+                    }
+                    TeamsRequest::NextOpponent(club) => {
+                        TeamsScreen::open_opponent(machine, exe, view, cursor, panel, club)
+                    }
+                };
                 self.controller.teams_screen = Some(Box::new(teams));
                 self.controller.screen = Screen::Teams;
                 self.controller.message.clear();
@@ -536,8 +542,8 @@ impl Application {
         if let Some(club) = self.controller.watch_mark.take() {
             self.turn_watch_mark(club);
         }
-        if std::mem::take(&mut self.controller.teams_requested) {
-            self.open_teams();
+        if let Some(request) = self.controller.teams_requested.take() {
+            self.open_teams(request);
         }
         if std::mem::take(&mut self.controller.squad_requested) {
             self.open_squad();

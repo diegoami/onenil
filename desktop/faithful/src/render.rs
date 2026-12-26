@@ -1496,7 +1496,9 @@ impl Renderer {
             return false;
         };
         self.page(&page, &exe.colours);
-        self.status_line(c, exe.colours[14], exe.colours[0]);
+        if !c.no_next_game_notice() {
+            self.status_line(c, exe.colours[14], exe.colours[0]);
+        }
         true
     }
     /// [designed:T260] The configuration box over the main menu, its own row marked there.

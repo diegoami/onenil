@@ -60,6 +60,16 @@ pub enum Screen {
     NewGame,
     Quit,
 }
+/// The main menu and season viewer's entry points into the clubs' browser.
+#[derive(Debug, Clone, Copy)]
+pub enum TeamsRequest {
+    OtherTeams,
+    FixtureList,
+    NextOpponent(u8),
+}
+
+const NO_NEXT_GAME: &str = "No game this week : hit any key";
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Key {
     Up,
@@ -201,7 +211,7 @@ pub struct Controller {
     pub squad_of: Option<u8>,
     pub staff_screen: Option<Box<crate::staff_screen::StaffScreen>>,
     /// [designed:T260] the other teams' browser, and the squad's bar and panel as last left (`DS:037E`, `9A2A`)
-    pub teams_requested: bool,
+    pub teams_requested: Option<TeamsRequest>,
     pub teams_screen: Option<Box<crate::teams_screen::TeamsScreen>>,
     pub market_screen: Option<Box<crate::market_screen::MarketScreen>>,
     pub load_requested: bool,
@@ -246,8 +256,6 @@ pub struct Controller {
     pub remembered: crate::remembered::Remembered,
     /// [designed:T260] The club whose watch mark Return on the fixtures turns, until the application has done it.
     pub watch_mark: Option<u8>,
-    /// [designed:T260] The browser asked for is the Fixture list, not Other teams.
-    pub fixture_list: bool,
     /// [designed:T200] The weekly fixtures' cursor line and first entry, both from 1.
     pub fixtures_at: (usize, usize),
     /// [designed:T200] The division the league results show, 1 to 5.
@@ -320,7 +328,7 @@ impl Default for Controller {
             staff_requested: false,
             squad_of: None,
             staff_screen: None,
-            teams_requested: false,
+            teams_requested: None,
             teams_screen: None,
             market_screen: None,
             load_requested: false,
@@ -351,7 +359,6 @@ impl Default for Controller {
             results_league: 1,
             watch_mark: None,
             remembered: Default::default(),
-            fixture_list: false,
             fixtures_at: (1, 1),
             quick: None,
             quick_requested: false,
@@ -584,8 +591,36 @@ impl Controller {
             let row = self.remembered.configuration_menu + 1;
             crate::original_screen::configuration(&mut page, &exe.exe, world, row)?;
         }
+        if self.no_next_game_notice() {
+            crate::original_screen::message_line(&mut page, &self.message);
+        }
         Some(page)
     }
+
+    pub(crate) fn no_next_game_notice(&self) -> bool {
+        self.screen == Screen::Main && self.notice && self.message == NO_NEXT_GAME
+    }
+
+    /// [confirmed: F623 row 4, F295, onenil-archaeology 88078834] Open the club from the active manager's next fixture.
+    fn open_next_opponents(&mut self) {
+        let Some(world) = self.editor.campaign.world() else {
+            return;
+        };
+        let club = world.managed_club();
+        if club == 0 {
+            return;
+        }
+        match world.next_fixture(club) {
+            Some((1..=57, _, opponent, _, _)) => {
+                self.teams_requested = Some(TeamsRequest::NextOpponent(opponent));
+            }
+            _ => {
+                self.notice = true;
+                self.message = NO_NEXT_GAME.into();
+            }
+        }
+    }
+
     /// [confirmed: F679 sections 2 and 3] a key at the history list or the team histories.
     fn histories_key(&mut self, key: Key) {
         let (Some(screens), Some(world), Some(original)) = (
@@ -1474,7 +1509,7 @@ impl Controller {
                         && self.original.is_some()
                         && self.menu == 14 =>
                 {
-                    self.teams_requested = true;
+                    self.teams_requested = Some(TeamsRequest::OtherTeams);
                 }
                 // [confirmed: F523, F682] New staff
                 Key::Enter
@@ -1493,12 +1528,11 @@ impl Controller {
                     self.market_requested = true;
                     self.scout_requested = true;
                 }
-                // [confirmed: F639 §3, F623] Team tactics, or `T`; without a club nothing is opened
-                Key::Enter | Key::T
-                    if self.editor.campaign.is_original_world()
-                        && self.original.is_some()
-                        && (self.menu == 2 || key == Key::T) =>
-                {
+                Key::Enter if self.menu == 2 && self.original_configuration() => {
+                    self.open_next_opponents();
+                }
+                // [confirmed: F639 §3, F623] T opens the team's tactics.
+                Key::T if self.original_configuration() => {
                     if self.without_club() {
                         self.say_no_club();
                     } else {
@@ -1568,8 +1602,7 @@ impl Controller {
                 // populated screen opens.
                 // [designed:T260] the Fixture list is the clubs' browser with a club's weeks
                 Key::Enter if self.menu == 10 && self.editor.campaign.is_original_world() => {
-                    self.fixture_list = true;
-                    self.teams_requested = true;
+                    self.teams_requested = Some(TeamsRequest::FixtureList);
                 }
                 Key::Enter if self.menu == 11 => self.open_statistics(),
                 // [confirmed:T50 W036/W037] The transfer market's witnessed

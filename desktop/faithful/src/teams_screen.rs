@@ -88,6 +88,7 @@ pub struct TeamsScreen {
     pub weeks: Option<usize>,
     /// [confirmed: F679 section 3] opened for one club's squad from the team histories: leaving it leaves the screen.
     pub from_history: bool,
+    allows_jobs: bool,
     pub mode: Mode,
     pub message: String,
     pub revision: u32,
@@ -165,15 +166,40 @@ impl TeamsScreen {
             panel,
             weeks: None,
             from_history: false,
+            allows_jobs: true,
             mode: Mode::Browse,
             message: String::new(),
             revision: 0,
         };
         let own = screen.own();
         if let Some(place) = screen.order.iter().position(|&c| c == own && own != 0) {
-            screen.top = place / 16 * 16 + 1;
-            screen.row = place % 16 + 1;
+            screen.set_place(place);
         }
+        screen
+    }
+
+    fn set_place(&mut self, place: usize) {
+        self.top = place / 16 * 16 + 1;
+        self.row = place % 16 + 1;
+    }
+
+    /// [confirmed: F244 and F295, onenil-archaeology 88078834] Mode 4 opens on the opponent and offers no jobs.
+    pub fn open_opponent(
+        machine: Machine,
+        exe: Arc<Exe>,
+        view: u8,
+        cursor: usize,
+        panel: View,
+        opponent: u8,
+    ) -> Self {
+        let mut screen = Self::open(machine, exe, view, cursor, panel);
+        let place = screen
+            .order
+            .iter()
+            .rposition(|&club| club == opponent)
+            .unwrap_or(0);
+        screen.set_place(place);
+        screen.allows_jobs = false;
         screen
     }
 
@@ -188,8 +214,7 @@ impl TeamsScreen {
     ) -> Option<Self> {
         let mut screen = Self::open(machine, exe, view, cursor, panel);
         let place = screen.order.iter().position(|&c| c == club)?;
-        screen.top = place / 16 * 16 + 1;
-        screen.row = place % 16 + 1;
+        screen.set_place(place);
         screen.mode = Mode::Squad;
         screen.from_history = true;
         Some(screen)
@@ -234,7 +259,7 @@ impl TeamsScreen {
     fn offers(&self) -> bool {
         let club = self.club();
         let humans = (0..2).any(|k| self.machine.world.u8(Region::HumanClubs, k) == club);
-        self.place() <= APPLY && !humans
+        self.allows_jobs && self.place() <= APPLY && !humans
     }
 
     fn name_of(&self, club: u8) -> String {
