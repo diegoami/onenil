@@ -923,6 +923,7 @@ impl Application {
                 if self.controller.screen != screen || self.controller.team.as_ref() != Some(&page)
                 {
                     self.controller.team = Some(page);
+                    self.controller.team_sent = false;
                     self.controller.screen = screen;
                     self.redraw = true;
                 }
@@ -959,6 +960,7 @@ impl Application {
                     }
                     self.controller.watched = Some(shown);
                     self.controller.match_shown = true;
+                    self.controller.team_sent = false;
                     self.controller.screen = Screen::Watched;
                     self.last_step = Instant::now();
                     self.redraw = true;
@@ -982,6 +984,7 @@ impl Application {
             }
         }
         self.controller.screen = Screen::Main;
+        self.controller.team_sent = true;
     }
     /// [designed: T202, T253, T264] After the match, show the next question or page of the live week.
     fn take_week_message(&mut self) {
@@ -995,6 +998,8 @@ impl Application {
         else {
             return;
         };
+        // the week has answered: the team screen's page no longer stands
+        self.controller.team_sent = false;
         let (mut asked, panel) = match message {
             crate::asking::Message::Page(page) => {
                 self.controller.screen = page.screen();
@@ -1078,6 +1083,7 @@ impl Application {
         self.controller.week_page = None;
         self.live = None;
         self.controller.team = None;
+        self.controller.team_sent = false;
         if matches!(
             self.controller.screen,
             Screen::TeamScreen | Screen::MatchBoard | Screen::MatchNotice
