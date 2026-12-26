@@ -47,6 +47,8 @@ checks.add_argument('--check-week-prompts', type=Path, metavar='JOB_SAVE',
 checks.add_argument('--check-space', action='store_true', help='check the screens opened by pressing Space')
 checks.add_argument('--check-redraw', type=Path, metavar='CUP_SAVE',
                     help='check the actual window after changes to lists and settings')
+checks.add_argument('--check-watch-off', action='store_true',
+                    help='read the actual half-time and full-time boards with Watch match off')
 p.add_argument('--egui', action='store_true', help='select egui in a build with both window backends')
 p.add_argument('--watch', action='store_true', help='play with Watch match on')
 p.add_argument('--weeks', type=int, default=58)
@@ -78,7 +80,7 @@ assert not a.record.exists(), 'a record is never overwritten'
 assert not a.resume or a.work, '--resume needs --work'
 # a record named for one Watch setting is not made under the other
 assert f'-{"off" if a.watch else "on"}' not in a.record.stem, f'{a.record.name} names the other Watch setting than asked (--watch {a.watch})'
-if not (a.check_week_prompts or a.check_space or a.check_redraw):
+if not (a.check_week_prompts or a.check_space or a.check_redraw or a.check_watch_off):
     assert not subprocess.check_output(['git', 'status', '--porcelain', '--', 'desktop/faithful', 'season', 'campaign', 'engine'], cwd=ROOT), 'commit the producer first'
 
 # the expected image of each week
@@ -649,6 +651,78 @@ def check_redraw(tmp):
     failures = [f'{name} {i} {step["key"]}' for name, steps in rows.items()
                 for i, step in enumerate(steps) if not step['passed']]
     assert not failures, f'window redraw checks failed: {", ".join(failures)}'
+
+
+def check_watch_off(tmp):
+    """[confirmed: F635] The two regulation boards, with the original's shipped friendly."""
+    # [measured: T261] The text cells match the One-Nil 96 capture exactly. Pin the
+    # painted pixels as well, so stale frames and missing or obscured cells fail.
+    boards = {
+        'half': ('f2f0fccca5d6ac67bd80d69d2e869d4dab274c5ec723f46e0959f2b0937128cd',
+                 '2e850672bd40d6d40e3a0df5574e6cdb1abd0b31f2a3366139d8fb07e12bbd8f'),
+        'full': ('b01f8b4f6a2e5eb7969bad407ac51a671d27bf950c3bf832334634b5c28cf17b',
+                 'd6ec60e50e2cb0800ef8263ab921132c7607a25a13e44b02338e0060c0e37e33'),
+    }
+    original = a.originals / 'One-Nil96'
+    for name in ('SAVE1.1-0', 'ENGL-95.DAT'):
+        shutil.copyfile(original / name, tmp / name)
+    session = Session(tmp)
+    evidence = []
+    try:
+        set_watch(session, False)
+        session.key('Return')
+        session.wait(team_ready, 'the opening team screen')
+        session.key('Return')
+        for phase in ('half', 'full'):
+            state = session.wait(lambda s: s['screen'] in ('MatchBoard', 'Asked'),
+                                 f'the {phase}-time match board')
+            assert state['screen'] == 'MatchBoard', f'{phase} time: went straight to {state["asked"]}'
+            picture = drawn_frame(session)
+            picture.save(a.shots / f'{phase}-time-board.png')
+            cells = sha(bytes(state['match_board']))
+            raster = sha(picture.tobytes())
+            evidence.append({'phase': phase, 'cells_sha256': cells, 'raster_sha256': raster})
+            assert (cells, raster) == boards[phase], f'{phase} time: unexpected board cells or pixels'
+            # Space answers the board and does not also open the team screen's squad.
+            session.key('space')
+            if phase == 'half':
+                team = session.wait(team_ready, 'the half-time team screen')
+                cells = sha(bytes(team['team']))
+                assert cells == '0c352266b60c3e345d7f4b14539840b742c6f02ea3b541fdc0e3c5eab825488d'
+                menu = drawn_frame(session)
+                menu.save(a.shots / 'half-time-team.png')
+                evidence.append({'phase': 'interval', 'cells_sha256': cells, 'raster_sha256': sha(menu.tobytes())})
+                squad = pressed(session, 'space')
+                cells = sha(bytes(squad['team']))
+                assert cells == '7807b1cd579f9aea74027e61c6795cfb551d87805c17bb81b839df850c95b2fc'
+                roster = drawn_frame(session)
+                roster.save(a.shots / 'half-time-squad.png')
+                assert sha(roster.tobytes()) != sha(menu.tobytes()), 'Space did not redraw the squad'
+                evidence.append({'phase': 'squad', 'cells_sha256': cells, 'raster_sha256': sha(roster.tobytes())})
+                pressed(session, 'Escape')
+                assert sha(drawn_frame(session).tobytes()) == sha(menu.tobytes()), 'Escape did not restore the team screen'
+                session.key('Return')
+        session.wait(lambda s: s['screen'] == 'Asked' and s['asked'] == 'Statement', 'the accounts after full time')
+        session.key('space')
+        session.wait(lambda s: s['screen'] == 'WeekNews', 'the transfer news')
+        session.key('space')
+        session.wait(lambda s: s['screen'] == 'Main', 'the menu after the week')
+        session.key('F7')
+        session.wait(lambda s: s['message'] == 'Game saved.', 'the completed save')
+        digest = sha(session.game.read_bytes())
+        assert digest == '2e602c4e96ea113b060935bccee71329cbc185a757c5aa6c18f19fef96d188f6', f'the completed save differs: {digest}'
+        evidence.append({'save_sha256': digest})
+    finally:
+        session.close()
+        with a.record.open('x') as out:
+            json.dump(evidence, out, indent=2)
+            out.write('\n')
+
+
+if a.check_watch_off:
+    with tempfile.TemporaryDirectory(prefix='onenil-watch-off-') as scratch:
+        check_watch_off(Path(scratch))
+    raise SystemExit
 
 
 if a.check_redraw:

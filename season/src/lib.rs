@@ -6,6 +6,7 @@ pub mod menu;
 pub mod new_game;
 pub mod season_end;
 pub mod transfers;
+mod watch_boards;
 pub mod week;
 
 pub use watch::{
@@ -273,14 +274,14 @@ pub mod ask {
 }
 
 /// [designed: T249] The shown matches of a week as they run. The observer is called in the week's own order and
-/// may block; it is told what the machine already holds and nothing it does reaches the week. With Watch match off
-/// there is no shown match to tell of.
+/// may block; it is told what the machine already holds and nothing it does reaches the week.
 pub mod watch {
     use crate::week::generated::Entry;
     use onenil_campaign::guest::{GuestWorld, Region};
     use std::cell::RefCell;
     use std::sync::{Arc, Mutex};
 
+    pub use crate::watch_boards::{short_boards, ShortBoard, ShortBoardKind};
     pub use onenil_engine::watched_compiled::native::{
         screen_squad, At, Key, Keys, Observer, Poll, Seen, SquadPlace,
     };
@@ -586,6 +587,16 @@ pub mod watch {
     /// The match as it stands at its kick-off.
     pub(crate) fn start(world: &GuestWorld, ds: &[u8]) {
         let Some(s) = sink() else { return };
+        let start = match_details(world, ds);
+        WATCH.with(|w| {
+            if let Some(w) = w.borrow_mut().as_mut() {
+                w.open = true;
+            }
+        });
+        tell(&s, Moment::Start(Box::new(start)));
+    }
+
+    pub(crate) fn match_details(world: &GuestWorld, ds: &[u8]) -> MatchStart {
         let side = |k: usize| {
             let club = ds[0xD6E4 + 2 * k];
             let squad = (0..20)
@@ -617,16 +628,10 @@ pub mod watch {
                 squad,
             }
         };
-        let start = MatchStart {
+        MatchStart {
             sides: [side(0), side(1)],
             attendance: i32::from_le_bytes([ds[0xD6E8], ds[0xD6E9], ds[0xD6EA], ds[0xD6EB]]),
-        };
-        WATCH.with(|w| {
-            if let Some(w) = w.borrow_mut().as_mut() {
-                w.open = true;
-            }
-        });
-        tell(&s, Moment::Start(Box::new(start)));
+        }
     }
 
     /// The statistics screen of the season's own code (`1998:045C` at `7E2A` and `E459`).

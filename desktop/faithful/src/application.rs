@@ -37,6 +37,10 @@ pub struct Application {
         onenil_campaign::world::World,
     )>,
 }
+#[cfg(test)]
+#[path = "t261_watch_off.rs"]
+mod t261_watch_off;
+
 type PlayedWeek = Result<
     (
         onenil_campaign::Campaign,
@@ -506,7 +510,7 @@ impl Application {
         if self.week_playing() {
             if matches!(
                 self.controller.screen,
-                Screen::Asked | Screen::Watched | Screen::TeamScreen
+                Screen::Asked | Screen::Watched | Screen::TeamScreen | Screen::MatchBoard
             ) {
                 self.controller.key(key);
                 self.send_reply();
@@ -857,14 +861,18 @@ impl Application {
         let Some((feed, before)) = self.live.as_ref() else {
             return;
         };
-        // the team screen before a match: nothing has been told of the match yet
+        // The opening team screen and the short match's boards and team screens.
         if self.controller.watched.is_none() && feed.matches() == 0 {
-            if let Some((_, page, _)) = feed.waits() {
-                if self.controller.screen != Screen::TeamScreen
-                    || self.controller.team.as_ref() != Some(&page)
+            if let Some((at, page, _)) = feed.waits() {
+                use onenil_season::watch::At;
+                let screen = match at {
+                    At::Interval | At::Result => Screen::MatchBoard,
+                    _ => Screen::TeamScreen,
+                };
+                if self.controller.screen != screen || self.controller.team.as_ref() != Some(&page)
                 {
                     self.controller.team = Some(page);
-                    self.controller.screen = Screen::TeamScreen;
+                    self.controller.screen = screen;
                     self.redraw = true;
                 }
             }
@@ -989,7 +997,10 @@ impl Application {
             .take()
             .is_some_and(|_| self.controller.match_shown);
         self.controller.team = None;
-        if self.controller.screen == Screen::TeamScreen {
+        if matches!(
+            self.controller.screen,
+            Screen::TeamScreen | Screen::MatchBoard
+        ) {
             self.controller.screen = Screen::Main;
         }
         self.controller.match_shown = false;
@@ -1295,7 +1306,7 @@ impl Application {
             .as_ref()
             .and_then(|w| w.waits())
             .or_else(|| {
-                (c.screen == Screen::TeamScreen)
+                matches!(c.screen, Screen::TeamScreen | Screen::MatchBoard)
                     .then(|| self.live.as_ref()?.0.waits())
                     .flatten()
             })
@@ -1303,6 +1314,7 @@ impl Application {
         serde_json::json!({
             "wait":wait,
             "team":c.team.as_ref().filter(|_|c.screen == Screen::TeamScreen),
+            "match_board":c.team.as_ref().filter(|_|c.screen == Screen::MatchBoard),
             "asked":c.asked.as_ref().filter(|_|c.screen == Screen::Asked).map(|d|format!("{:?}",d.asked.question).split([' ','{','(']).next().unwrap_or_default().to_owned()),
             "staff_screen":c.staff_screen.as_ref().map(|s|format!("{} {} {:?} {:?} {}",s.revision,s.role,s.place,s.mode,s.message)),
             "teams_screen":c.teams_screen.as_ref().map(|t|format!("{} {} {} {}",t.revision,t.top,t.row,t.message)),

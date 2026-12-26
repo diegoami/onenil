@@ -328,3 +328,6 @@ One line per task: `- [T<nn>](T<nn>.md): <title> (#<issue>).`
 - [T253 Acting during a watched match in the window](T253.md) (#472; [playable season](../playable-season.md), gate F).
 - [T254 The stadium work: the weekly countdown and the purchase](T254.md) (#485; [playable season](../playable-season.md), gate F).
 - [T257 The menu's own actions as rules of the world](T257.md) (#486; [playable season](../playable-season.md), gate F).
+- [T261 Watch-off match boards and the regulation interval](T261.md) (#566).
+- [T262 Watch-off injury and substitution stops](T262.md) (#566).
+- [T263 Watch-off extra time and the shoot-out](T263.md) (#566).

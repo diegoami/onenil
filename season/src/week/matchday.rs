@@ -254,6 +254,11 @@ pub fn play_week(
             }
             gate = hooks.prepare(world, &f, true)?;
             hooks.shown_match(world, rng, &f)?;
+            // [confirmed: F380, E449] Earlier shown matches wait here; the last one's board
+            // stays on screen while the rest of the fixtures are played.
+            if f.club != d084 {
+                crate::watch_boards::show_result();
+            }
             hooks.result(world, rng, &f)?;
         }
     }
@@ -286,6 +291,7 @@ pub fn play_week(
     } else {
         hooks.cup_tail(world, rng, &list, week)?;
     }
+    crate::watch_boards::show_result();
     Ok(Report { list, d084 })
 }
 

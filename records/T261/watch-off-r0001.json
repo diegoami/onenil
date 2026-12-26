@@ -1,0 +1,58 @@
+{
+  "task": "T261",
+  "baseline_commit": "b2947af002b265185a8ec03d31e87473466cd52b",
+  "baseline_failure": "Return from the kick-off team screen opened the accounts without passing the half-time board or the team screen.",
+  "reference": "One-Nil 96, shipped English save, Watch match off, first friendly. F635 and F636 in archaeology ae1fc87d8de236525b2edebd2ef88c387fa55027.",
+  "start_sha256": "6ef61bcf78af17a78cbbdc50b68839be169552464b4f2ee9eec5ea9b3740bc36",
+  "half_time": {
+    "score": [
+      0,
+      2
+    ],
+    "attendance": 25841
+  },
+  "x11": {
+    "backends": [
+      "software",
+      "egui"
+    ],
+    "board_key": "Space",
+    "interval_keys": [
+      "Space",
+      "Escape",
+      "Return"
+    ],
+    "matched_original_cells": [
+      {
+        "phase": "half",
+        "cells_sha256": "f2f0fccca5d6ac67bd80d69d2e869d4dab274c5ec723f46e0959f2b0937128cd",
+        "raster_sha256": "2e850672bd40d6d40e3a0df5574e6cdb1abd0b31f2a3366139d8fb07e12bbd8f"
+      },
+      {
+        "phase": "interval",
+        "cells_sha256": "0c352266b60c3e345d7f4b14539840b742c6f02ea3b541fdc0e3c5eab825488d",
+        "raster_sha256": "70023bdc85961bb0dc1fa84348a9abdc44005416ea6b5b2d21881e8a28574d88"
+      },
+      {
+        "phase": "squad",
+        "cells_sha256": "7807b1cd579f9aea74027e61c6795cfb551d87805c17bb81b839df850c95b2fc",
+        "raster_sha256": "15f84482ed8318fc0ce2991c99f70b7548c4fd8ee2f68a2d407883193d7d625c"
+      },
+      {
+        "phase": "full",
+        "cells_sha256": "b01f8b4f6a2e5eb7969bad407ac51a671d27bf950c3bf832334634b5c28cf17b",
+        "raster_sha256": "d6ec60e50e2cb0800ef8263ab921132c7607a25a13e44b02338e0060c0e37e33"
+      }
+    ],
+    "save_sha256": "2e602c4e96ea113b060935bccee71329cbc185a757c5aa6c18f19fef96d188f6"
+  },
+  "default_saves": {
+    "watch_off": "c453de8da5236edd9d4c2eca35d95e1f74f37ee2a3ee5f59415f3e38044a285b",
+    "watch_on": "f3aa2e4f076891fca47ca686664502a0f69ed79bdd67de0910bf0ed932225e29"
+  },
+  "t678": {
+    "passed": 33,
+    "original_fixture": "archaeology 4c90fade, runs/T678/bench-r0001.json",
+    "comparison": "Entry and exit allowance, changed save bytes, and team screens that stay open after refusal."
+  }
+}

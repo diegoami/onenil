@@ -5,7 +5,9 @@ use crate::controller::Key as Pressed;
 use crate::match_view::{Figure, Line, Style, View};
 use crate::original_screen::Page;
 use onenil_campaign::{exe::Exe, guest::Region, world::World};
-use onenil_season::watch::{At, Key, KeyPoint, MatchEnd, MatchStart, Moment, Seen};
+use onenil_season::watch::{
+    At, Key, KeyPoint, MatchEnd, MatchStart, Moment, Seen, ShortBoard, ShortBoardKind,
+};
 use onenil_season::week::generated::Entry;
 use serde_json::Value;
 use std::collections::VecDeque;
@@ -67,6 +69,44 @@ impl Statistics {
             skipped: mark["skipped"].as_bool().unwrap_or(false),
         }
     }
+}
+
+/// [confirmed: F635, F638] A short match's board, using the same statistics and commentary as the watched view.
+pub(crate) fn short_board(exe: &Exe, before: &World, board: &ShortBoard) -> Option<Page> {
+    let start = &board.match_details;
+    let Seen::Mark(mark) = &board.statistics else {
+        return None;
+    };
+    let table = Statistics::told(mark, 0);
+    let club = start.sides[1].club;
+    let name = |text: &str| text.chars().map(|c| c as u8).collect();
+    let view = View {
+        names: start.sides.each_ref().map(|side| name(&side.name)),
+        colours: start.sides.each_ref().map(|side| side.kit[0]),
+        competition: competition(exe, before, club),
+        attendance: start.attendance,
+        score: table.goals,
+        clock: Some(board.remaining),
+        lines: board
+            .commentary
+            .iter()
+            .map(|(code, side, first, second)| Line {
+                code: *code,
+                side: *side,
+                first: name(first),
+                second: name(second),
+            })
+            .collect(),
+        ..View::default()
+    };
+    crate::match_view::statistics(
+        exe,
+        &view,
+        &table,
+        board.half,
+        start,
+        first_leg(before, club),
+    )
 }
 
 /// The cells of the 80 x 25 screen.
@@ -534,7 +574,7 @@ struct Fed {
     half: bool,
     /// The result screen was reached: play is over, though the week has not yet told so.
     resulting: bool,
-    /// The week's match is watched; without it only the screens before a match wait.
+    /// The week's match is animated.
     watching: bool,
     /// The team screen before a match is shown.
     before: bool,
@@ -631,7 +671,9 @@ impl Feed {
             At::PreMatch => fed.before.then_some(Key::F9),
             At::Interval => {
                 if !fed.watching {
-                    return None;
+                    // The short match's board has already taken its key. Open the team screen
+                    // without forwarding that key to the screen's menu.
+                    return (!fed.free).then_some(Key::F9);
                 }
                 while !fed.half && !fed.free {
                     fed = self.moved.wait(fed).unwrap_or_else(PoisonError::into_inner);
@@ -641,15 +683,8 @@ impl Feed {
                 (!fed.free).then_some(Key::F9)
             }
             At::Screen | At::Order | At::Notice => {
-                fed.waits = Some((at, page.unwrap_or_default()));
-                fed.waited += 1;
-                while fed.keys.is_empty() && !fed.free {
-                    fed = self.moved.wait(fed).unwrap_or_else(PoisonError::into_inner);
-                }
-                fed.waits = None;
                 // [designed] the rest asked for: a screen is left by its first item
-                fed.keys
-                    .pop_front()
+                self.wait_for_key(fed, at, page.unwrap_or_default())
                     .or_else(|| (at == At::Screen).then_some(Key::Return))
             }
             // [confirmed: F672 §4, the listing `E1AB`-`E1EC`] the result screen waits: `Return` opens the team screen,
@@ -660,15 +695,32 @@ impl Feed {
                 }
                 // the week tells of the match's end only once this screen is left: the wait is the end of play
                 fed.resulting = true;
-                fed.waits = Some((at, Vec::new()));
-                fed.waited += 1;
-                while fed.keys.is_empty() && !fed.free {
-                    fed = self.moved.wait(fed).unwrap_or_else(PoisonError::into_inner);
-                }
-                fed.waits = None;
-                fed.keys.pop_front()
+                self.wait_for_key(fed, at, Vec::new())
             }
         }
+    }
+
+    fn wait_for_key(&self, mut fed: MutexGuard<'_, Fed>, at: At, page: Vec<u8>) -> Option<Key> {
+        fed.waits = Some((at, page));
+        fed.waited += 1;
+        while fed.keys.is_empty() && !fed.free {
+            fed = self.moved.wait(fed).unwrap_or_else(PoisonError::into_inner);
+        }
+        fed.waits = None;
+        fed.keys.pop_front()
+    }
+
+    pub(crate) fn show_short_board(&self, kind: ShortBoardKind, page: Page) {
+        let at = match kind {
+            ShortBoardKind::Interval => At::Interval,
+            ShortBoardKind::Result => At::Result,
+        };
+        let cells = page
+            .0
+            .into_iter()
+            .flat_map(|(code, colour)| [code, colour])
+            .collect();
+        self.wait_for_key(self.state(), at, cells);
     }
     /// Whether the match of that number is at its result screen: the last one kicked off.
     fn resulting(&self, which: usize) -> bool {
