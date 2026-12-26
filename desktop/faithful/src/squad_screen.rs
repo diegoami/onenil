@@ -103,7 +103,7 @@ pub struct SquadScreen {
     on_player: bool,
     /// The game and the list as they were when a message's key was taken: nothing under it is drawn again.
     unmoved: Option<(Box<Machine>, List)>,
-    /// The pick the player screen was opened over, taken up again when it is left.
+    /// The picked place while a player screen or prompt is open.
     held: Option<(List, usize)>,
     /// [confirmed: F462] the list in view: the club's squad or the manager's own (`Left` and `Right`).
     pub list: List,
@@ -177,12 +177,16 @@ impl SquadScreen {
 
     /// The player in a row, 0 for none.
     pub fn player_at(&self, row: usize) -> usize {
+        self.player_in(self.list, row)
+    }
+
+    fn player_in(&self, list: List, row: usize) -> usize {
         let club = usize::from(self.club());
         if club == 0 || !(1..=PLACES).contains(&row) {
             return 0;
         }
         let world = &self.machine.world;
-        usize::from(match self.list {
+        usize::from(match list {
             List::Club => world.u16(Region::Clubs62, 62 * (club - 1) + 2 * (row - 1)),
             List::Own => {
                 let turn = usize::from(world.u8(Region::State, 4));
@@ -228,10 +232,14 @@ impl SquadScreen {
 
     /// The picked row, when it is in the list in view.
     fn picked_row(&self) -> Option<usize> {
-        match self.mode {
-            Mode::Picked(list, row) if list == self.list => Some(row),
+        let (list, row) = match self.mode {
+            Mode::Picked(list, row) => Some((list, row)),
+            Mode::Sell(_) | Mode::Release(_) | Mode::PayOff(_) | Mode::Notice if !self.on_player => {
+                self.held
+            }
             _ => None,
-        }
+        }?;
+        (list == self.list).then_some(row)
     }
 
     /// One key; `true` when the screen is left, the game then standing at its menu.
@@ -260,7 +268,13 @@ impl SquadScreen {
                 Key::Escape => return Ok(true),
                 _ => {}
             },
-            Mode::Notice => self.back(),
+            Mode::Notice => {
+                self.back();
+                // [confirmed: 96 replay for #568] INS closes the notice and turns the picked list's panel.
+                if key == Key::Insert && matches!(self.mode, Mode::Picked(..)) {
+                    self.view = self.view.other();
+                }
+            }
             Mode::Player => self.player_key(key)?,
             // [confirmed: F680, keys] both boxes wrap; Escape leaves the positions, and does nothing to the length
             Mode::Position => match key {
@@ -268,10 +282,8 @@ impl SquadScreen {
                 Key::Down | Key::Right => self.youth_line = self.youth_line % 14 + 1,
                 Key::Home | Key::PageUp => self.youth_line = 1,
                 Key::End | Key::PageDown => self.youth_line = 14,
-                Key::Enter => {
-                    self.view = View::Details;
-                    self.mode = Mode::Trial;
-                }
+                // [confirmed: 96 replay for #568] The panel view carries into the trial length.
+                Key::Enter => self.mode = Mode::Trial,
                 Key::Escape => self.back(),
                 _ => {}
             },
@@ -377,12 +389,17 @@ impl SquadScreen {
                     self.back();
                 }
                 Key::Escape => self.back(),
-                // [confirmed: the routine run, `t260_squad.rs`] the player screen, the pick standing under it
-                Key::Space if self.player_at(self.cursor) != 0 => {
+                // [confirmed: F462's correction and F680, onenil-archaeology 88078834]
+                // The same list keys still act at the bar. A box can open over the picked place.
+                _ => {
                     self.held = Some((list, from));
-                    self.open_player();
+                    self.mode = Mode::List;
+                    let result = self.list_key(key);
+                    if self.mode == Mode::List {
+                        self.back();
+                    }
+                    return result;
                 }
-                _ => self.move_bar(key),
             },
             Mode::List => return self.list_key(key),
         }
@@ -694,8 +711,8 @@ impl SquadScreen {
         Ok(())
     }
 
-    /// [confirmed: F254, the listing `232A:0EC4`] the cursor moves over the twenty rows and round the ends; Left and
-    /// Right do nothing. It is kept in `DS:037E` for the next screen.
+    /// [confirmed: F254, the listing `232A:0EC4`] the cursor moves over the twenty rows and round the ends.
+    /// The bar is kept in `DS:037E` for the next screen.
     fn move_bar(&mut self, key: Key) {
         self.cursor = match key {
             // [confirmed: the routine run, `t260_squad.rs`] the bar goes round the ends
@@ -765,8 +782,13 @@ impl SquadScreen {
         let shown: Vec<usize> = (1..=PLACES).map(|row| self.player_at(row)).collect();
         list_column(&mut page, &self.exe, world, &shown)?;
         page.stored(&self.exe, 0x22AC)?;
-        // [confirmed: F254] the panel of the player under the bar
-        let under = self.player_at(self.cursor);
+        // [confirmed: F254] the panel of the player under the bar.
+        // [confirmed: 96 replay for #568] The youth positions open over the panel that was already shown.
+        let panel_list = match (self.mode, &self.unmoved) {
+            (Mode::Position, Some((_, list))) => *list,
+            _ => self.list,
+        };
+        let under = self.player_in(panel_list, self.cursor);
         player_panel::draw(&mut page, &self.exe, world, under, self.view)?;
         page.stored(&self.exe, 0x4924)?;
         // [confirmed: F462 item 3] `←→-reserves` over the club's list, `←→-first team` over the manager's
