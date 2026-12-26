@@ -24,7 +24,8 @@ goes on, which the record names among its steps.
 
 With `--check-week-prompts JOB_SAVE` the run checks the visible bottom row instead of playing a season. JOB_SAVE is
 the private original week-13 save from F667. This check uses Tesseract and a 1440x900 window on an Xvfb screen
-of at least 1440x900.
+of at least 1440x900. With `--check-space` the run checks Space on the Players, Other teams, Fixture list and
+team history screens. For either check, build with both `egui,software` and use `--egui` to select the egui window.
 """
 import argparse, ctypes as C, hashlib, json, os, shutil, subprocess, tempfile, time
 from pathlib import Path
@@ -38,8 +39,11 @@ p.add_argument('--record', type=Path, required=True)
 p.add_argument('--shots', type=Path, required=True)
 p.add_argument('--originals', type=Path, default=Path(os.environ.get('ONENIL_ORIGINALS') or ROOT / '.cache'))
 p.add_argument('--font', type=Path, default=ROOT / '.cache/T51-font/PxPlus_IBM_VGA_8x16.ttf')
-p.add_argument('--check-week-prompts', type=Path, metavar='JOB_SAVE',
+checks = p.add_mutually_exclusive_group()
+checks.add_argument('--check-week-prompts', type=Path, metavar='JOB_SAVE',
                help='read the team notices and job offer from the actual window')
+checks.add_argument('--check-space', action='store_true', help='check the screens opened by pressing Space')
+p.add_argument('--egui', action='store_true', help='select egui in a build with both window backends')
 p.add_argument('--watch', action='store_true', help='play with Watch match on')
 p.add_argument('--weeks', type=int, default=58)
 p.add_argument('--reload-at', type=int, help='save, close and load again after this week')
@@ -70,7 +74,7 @@ assert not a.record.exists(), 'a record is never overwritten'
 assert not a.resume or a.work, '--resume needs --work'
 # a record named for one Watch setting is not made under the other
 assert f'-{"off" if a.watch else "on"}' not in a.record.stem, f'{a.record.name} names the other Watch setting than asked (--watch {a.watch})'
-if not a.check_week_prompts:
+if not (a.check_week_prompts or a.check_space):
     assert not subprocess.check_output(['git', 'status', '--porcelain', '--', 'desktop/faithful', 'season', 'campaign', 'engine'], cwd=ROOT), 'commit the producer first'
 
 # the expected image of each week
@@ -165,7 +169,8 @@ class Session:
         with self.stderr.open('a') as err:
             self.process = subprocess.Popen(
                 [str(a.binary.resolve()), '--root', str(ROOT), '--font', str(a.font.resolve()), '--save', str(tmp / save),
-                 '--league', str(tmp / 'ENGL-95.DAT'), *(['--load'] if load else []), '--observe', str(self.statepath)],
+                 '--league', str(tmp / 'ENGL-95.DAT'), *(['--load'] if load else []),
+                 *(['--egui'] if a.egui else []), '--observe', str(self.statepath)],
                 stderr=err, stdout=subprocess.DEVNULL, env=env)
         self.window = None
         end = time.monotonic() + 20
@@ -429,8 +434,8 @@ def start_new_game(session):
     return 'Gatef.1-0'
 
 
-def drawn_bottom_row(session, name):
-    """Read row 25 from finished X11 pixels at twice the native raster size."""
+def drawn_frame(session):
+    """Read the finished X11 game image at twice the native raster size."""
     window_root, left, top = U(), I(), I()
     width, height, border, depth = (C.c_uint() for _ in range(4))
     assert x.XGetGeometry(display, session.window, C.byref(window_root), C.byref(left), C.byref(top),
@@ -450,21 +455,24 @@ def drawn_bottom_row(session, name):
         finally:
             x.XDestroyImage(frame)
         if sha(game.resize((720, 400), Image.Resampling.NEAREST).tobytes()) == expected:
-            row = game.crop((0, 768, 1440, 800))
-            break
+            return game
         time.sleep(.02)
-    else:
-        raise AssertionError(f'window did not draw the current frame for {name}')
+    raise AssertionError('the window did not draw the current frame')
+
+
+def read_drawn_text(picture, name):
     path = a.shots / f'{name}.png'
     # Use the brightest channel to keep the original's blue and red lettering in the OCR input.
-    row.save(path)
-    channels = [ch.tobytes() for ch in row.split()]
-    ink = Image.frombytes('L', row.size, bytes(255 - max(rgb) for rgb in zip(*channels)))
-    ImageOps.expand(ink, border=16, fill=255).save(path.with_name(f'{name}-ocr.png'))
-    return subprocess.check_output(
-        ['tesseract', str(path.with_name(f'{name}-ocr.png')), 'stdout', '--psm', '7'],
-        text=True,
-    ).strip()
+    picture.save(path)
+    channels = [ch.tobytes() for ch in picture.split()]
+    ink = Image.frombytes('L', picture.size, bytes(255 - max(rgb) for rgb in zip(*channels)))
+    input_path = path.with_name(f'{name}-ocr.png')
+    ImageOps.expand(ink, border=16, fill=255).save(input_path)
+    return subprocess.check_output(['tesseract', str(input_path), 'stdout', '--psm', '7'], text=True).strip()
+
+
+def drawn_bottom_row(session, name):
+    return read_drawn_text(drawn_frame(session).crop((0, 768, 1440, 800)), name)
 
 
 def check_week_prompts(tmp):
@@ -502,6 +510,62 @@ def check_week_prompts(tmp):
         json.dump(rows, out, indent=2)
         out.write('\n')
     assert set(rows) == {'goalkeeper', 'lineup', 'job'} and all(row['passed'] for row in rows.values()), rows
+
+
+def check_space(tmp):
+    # [confirmed: onenil-archaeology 88078834, F624 §2, F254, F676, F679 §3, F682]
+    # Menu positions are zero-based. Down in a club browser picks a club other than the manager's.
+    routes = [
+        ('players', 1, 'Squad', ['Down'], (1044, 608, 1386, 640), 'continue'),
+        ('other-teams', 14, 'Teams', ['Down'], (0, 768, 324, 800), 'buy player'),
+        ('fixture-list', 10, 'Teams', ['Down'], (0, 768, 324, 800), 'buy player'),
+        ('team-history', 12, 'TeamHistory', ['Return'], (1260, 768, 1440, 800), 'esc'),
+    ]
+    rows = {}
+    for name, menu, screen, before_space, area, expected in routes:
+        folder = tmp / name
+        folder.mkdir()
+        for filename in ('SAVE1.1-0', 'ENGL-95.DAT'):
+            shutil.copyfile(a.originals / 'One-Nil96' / filename, folder / filename)
+        session = Session(folder)
+        try:
+            for _ in range(menu if menu < 9 else 17 - menu):
+                session.key('Down' if menu < 9 else 'Up')
+            session.wait(lambda s: s['menus'][0] == menu, f'{name}: main menu selection')
+            session.key('Return')
+            session.wait(lambda s: s['screen'] == screen, f'{name}: open')
+            before_selection = session.state()['raster_sha256']
+            for key in before_space:
+                session.key(key)
+            if name != 'team-history':
+                session.wait(lambda s: s['raster_sha256'] != before_selection, f'{name}: move the bar')
+            before = drawn_frame(session)
+            before_space_sha = session.state()['raster_sha256']
+            session.key('space')
+            # An ignored key leaves the frame unchanged. Give a responding window time to paint.
+            deadline = time.monotonic() + 2
+            while session.state()['raster_sha256'] == before_space_sha and time.monotonic() < deadline:
+                time.sleep(.02)
+            after = drawn_frame(session)
+            drawn = read_drawn_text(after.crop(area), name)
+            normal = ' '.join(drawn.lower().split())
+            changed = before.tobytes() != after.tobytes()
+            screen_after = session.state()['screen']
+            expected_screen = 'Squad' if name == 'players' else 'Teams'
+            rows[name] = dict(drawn=drawn, changed=changed, screen=screen_after,
+                              passed=screen_after == expected_screen and changed and expected in normal)
+        finally:
+            session.close()
+    with a.record.open('x') as out:
+        json.dump(rows, out, indent=2)
+        out.write('\n')
+    assert all(row['passed'] for row in rows.values()), rows
+
+
+if a.check_space:
+    with tempfile.TemporaryDirectory(prefix='onenil-space-') as scratch:
+        check_space(Path(scratch))
+    raise SystemExit
 
 
 if a.check_week_prompts:

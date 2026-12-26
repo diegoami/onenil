@@ -19,10 +19,11 @@ impl eframe::App for Candidate {
         let events = ui.input(|i| i.events.clone());
         // [designed:T209] read before the events: the key that opens a name's prompt is not typed into it
         let typing = self.app.controller.typing();
+        let typing_name = self.app.controller.typing_name();
         for event in events {
             if typing {
                 if let egui::Event::Text(text) = &event {
-                    for c in text.chars() {
+                    for c in text.chars().filter(|&c| c != ' ' || typing_name) {
                         self.app.key(Key::Char(c));
                     }
                 }
@@ -68,27 +69,26 @@ impl eframe::App for Candidate {
                     egui::Key::E => Some(Key::Exhibition),
                     _ => None,
                 };
-                // a typed name takes its characters from the text events
-                let typed = typing
-                    && matches!(
-                        key,
-                        Some(
-                            Key::Space
-                                | Key::Y
-                                | Key::N
-                                | Key::T
-                                | Key::R
-                                | Key::ShiftR
-                                | Key::H
-                                | Key::S
-                                | Key::P
-                                | Key::L
-                                | Key::F
-                                | Key::U
-                                | Key::C
-                                | Key::Exhibition
-                        )
-                    );
+                // [derived: #567, F624, F254 at onenil-archaeology 88078834] Space is a command outside name entry.
+                let typed = match key {
+                    Some(Key::Space) => typing_name,
+                    Some(
+                        Key::Y
+                        | Key::N
+                        | Key::T
+                        | Key::R
+                        | Key::ShiftR
+                        | Key::H
+                        | Key::S
+                        | Key::P
+                        | Key::L
+                        | Key::F
+                        | Key::U
+                        | Key::C
+                        | Key::Exhibition,
+                    ) => typing,
+                    _ => false,
+                };
                 if let Some(key) = key.filter(|_| !typed) {
                     self.app.key(key);
                 }

@@ -55,9 +55,13 @@ pub fn run(
     while window.is_open() && !app.controller.close_requested {
         // [designed:T209] read before the keys: the key that opens a name's prompt is not typed into it
         let typing = app.controller.typing();
+        let typing_name = app.controller.typing_name();
         let chars = std::mem::take(&mut *typed_chars.lock().unwrap());
         if typing {
-            for c in chars.chars().filter(|c| !c.is_control()) {
+            for c in chars
+                .chars()
+                .filter(|c| !c.is_control() && (*c != ' ' || typing_name))
+            {
                 app.key(Key::Char(c));
             }
         }
@@ -106,27 +110,26 @@ pub fn run(
                 NativeKey::E => Some(Key::Exhibition),
                 _ => None,
             };
-            // a typed name takes its characters from `add_char`
-            let typed = typing
-                && matches!(
-                    mapped,
-                    Some(
-                        Key::Space
-                            | Key::Y
-                            | Key::N
-                            | Key::T
-                            | Key::R
-                            | Key::ShiftR
-                            | Key::H
-                            | Key::S
-                            | Key::P
-                            | Key::L
-                            | Key::F
-                            | Key::U
-                            | Key::C
-                            | Key::Exhibition
-                    )
-                );
+            // [derived: #567, F624, F254 at onenil-archaeology 88078834] Space is a command outside name entry.
+            let typed = match mapped {
+                Some(Key::Space) => typing_name,
+                Some(
+                    Key::Y
+                    | Key::N
+                    | Key::T
+                    | Key::R
+                    | Key::ShiftR
+                    | Key::H
+                    | Key::S
+                    | Key::P
+                    | Key::L
+                    | Key::F
+                    | Key::U
+                    | Key::C
+                    | Key::Exhibition,
+                ) => typing,
+                _ => false,
+            };
             if let Some(key) = mapped.filter(|_| !typed) {
                 app.key(key);
             }
