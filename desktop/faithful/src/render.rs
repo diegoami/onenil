@@ -1765,6 +1765,13 @@ impl Renderer {
             }
             return;
         }
+        // [designed] the team screen stands until the week answers its key, not the menu for a frame or longer
+        if let (Some(cells), Some(original)) = (c.standing_team(), c.original.as_ref()) {
+            let page =
+                crate::original_screen::Page(cells.chunks(2).map(|c| (c[0], c[1])).collect());
+            self.page(&page, &original.colours);
+            return;
+        }
         if self.original_watched(c)
             || self.original_fixtures(c)
             || self.original_table(c)

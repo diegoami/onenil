@@ -850,6 +850,7 @@ impl Application {
         if self.controller.watched.is_none() && feed.matches() == 0 {
             if let Some((_, page, _)) = feed.waits() {
                 self.controller.team = Some(page);
+                self.controller.team_sent = false;
                 self.controller.screen = Screen::TeamScreen;
             }
             return;
@@ -895,6 +896,7 @@ impl Application {
             feed.press(key);
         }
         self.controller.screen = Screen::Main;
+        self.controller.team_sent = true;
     }
     /// [designed:T202] The week's next question, if it has one, goes on the screen; [designed:T253] after the match.
     fn take_question(&mut self) {
@@ -970,6 +972,7 @@ impl Application {
             .take()
             .is_some_and(|_| self.controller.match_shown);
         self.controller.team = None;
+        self.controller.team_sent = false;
         if self.controller.screen == Screen::TeamScreen {
             self.controller.screen = Screen::Main;
         }
