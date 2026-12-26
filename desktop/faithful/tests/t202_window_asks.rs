@@ -282,3 +282,126 @@ fn insert_turns_the_panel_and_the_box_stays() {
         Some(Reply::Key(b'\r'))
     );
 }
+
+#[test]
+fn a_refused_trial_wage_can_be_replaced() {
+    fn trial() -> Question {
+        Question::Trial {
+            player: 3590,
+            offered: 20,
+            demanded: 73,
+        }
+    }
+
+    let mut wage = dialog(trial());
+    assert_eq!(wage.key(Key::Home), None);
+    assert_eq!(wage.key(Key::Enter), Some(Reply::Wage(1)));
+    assert!(wage.again(dialog(trial()).asked));
+    assert!(wage
+        .lines()
+        .iter()
+        .any(|line| line.starts_with("Not enough")));
+    // The first key dismisses the refusal. Only the next key changes the wage.
+    assert_eq!(wage.key(Key::End), None);
+    assert!(wage.lines()[1].starts_with("Wage code 1:"));
+    assert_eq!(wage.key(Key::End), None);
+    assert_eq!(wage.key(Key::Enter), Some(Reply::Wage(255)));
+}
+
+/// With ONENIL_EXE and ONENIL_YOUTH_TRIAL_SAVE, replay the T704 post-hire
+/// save (action 12) with the original 96 wage-box keys (F648 §2, F667 §1).
+#[test]
+fn signing_a_trialist_matches_the_original_week() {
+    use sha2::{Digest, Sha256};
+    use std::time::{Duration, Instant};
+
+    let Some(input) = std::env::var_os("ONENIL_YOUTH_TRIAL_SAVE") else {
+        return;
+    };
+    let input = std::fs::read(input).expect("T704 post-hire save");
+    assert_eq!(
+        format!("{:x}", Sha256::digest(&input)),
+        "d32e5175cd217f363171fd346dd5fc1363b9d7f7d1501272eb41b3f7f97a6e80"
+    );
+    let exe = onenil_campaign::exe::Exe::find_cached().expect("One-Nil 96 executable");
+    let league = exe.parent().unwrap().join("ENGL-95.DAT");
+    let folder = Folder(std::env::temp_dir().join(format!("youth-trial-{}", std::process::id())));
+    std::fs::create_dir_all(&folder.0).unwrap();
+    let save = folder.0.join("Trial.1-0");
+    std::fs::write(&save, input).unwrap();
+
+    let mut app =
+        Application::new_with_league(folder.0.clone(), save.clone(), true, Some(league)).unwrap();
+    assert!(!app.controller.watch_match);
+    let mut trial_offers = 0;
+    let mut signed = 0;
+    app.key(Key::Enter);
+    let deadline = Instant::now() + Duration::from_secs(30);
+    loop {
+        assert!(Instant::now() < deadline, "{:?}", app.controller.screen);
+        app.update();
+        match app.controller.screen {
+            Screen::Main if !app.week_playing() => break,
+            Screen::TeamScreen | Screen::CupDraw | Screen::WeekNews => app.key(Key::Enter),
+            Screen::Asked => {
+                let question = app
+                    .controller
+                    .asked
+                    .as_ref()
+                    .unwrap()
+                    .asked
+                    .question
+                    .clone();
+                match question {
+                    Question::Trial { player: 3590, .. } => {
+                        match trial_offers {
+                            0 => app.key(Key::Home),
+                            1 => {
+                                assert!(app
+                                    .controller
+                                    .asked
+                                    .as_ref()
+                                    .unwrap()
+                                    .lines()
+                                    .iter()
+                                    .any(|line| line.starts_with("Not enough")));
+                                app.key(Key::Space);
+                                app.key(Key::End);
+                            }
+                            _ => panic!("the maximum wage was refused"),
+                        }
+                        trial_offers += 1;
+                        app.key(Key::Enter);
+                    }
+                    Question::YouthSigned {
+                        player: 3590,
+                        wage: 255,
+                    } => {
+                        signed += 1;
+                        app.key(Key::Space);
+                    }
+                    Question::Statement { .. } | Question::MonthAward => app.key(Key::Escape),
+                    _ => panic!("unexpected week 9 question {question:?}"),
+                }
+            }
+            _ => std::thread::sleep(Duration::from_millis(1)),
+        }
+    }
+    assert!(
+        app.controller.message.starts_with("Week played"),
+        "{}",
+        app.controller.message
+    );
+    assert_eq!((trial_offers, signed), (2, 1));
+    app.key(Key::F7);
+    let saved = std::fs::read(save).unwrap();
+    let player = Region::Players15.offset() + 15 * 3590;
+    assert_eq!(
+        [saved[player + 9], saved[player + 12], saved[player + 13]],
+        [255, 0, 1]
+    );
+    assert_eq!(
+        format!("{:x}", Sha256::digest(saved)),
+        "9bf40bc47fc6e06c27d1a82809ede378864ca4b46ecf70753deb3999faa369af"
+    );
+}
