@@ -55,3 +55,154 @@ fn the_notice_is_the_originals_screen() {
     .unwrap();
     assert_eq!(digest, record["screen"].as_str().unwrap());
 }
+
+#[test]
+fn the_opening_notice_waits_for_escape() {
+    use onenil_desktop::{
+        asking::{Asked, Dialog},
+        controller::Key,
+    };
+    use onenil_season::ask::Reply;
+
+    let mut notice = Dialog::new(
+        Asked {
+            question: Question::StadiumReady { manager: 1 },
+            lines: vec![],
+            page: None,
+            source: None,
+        },
+        None,
+    );
+    assert_eq!(notice.key(Key::Enter), None);
+    assert_eq!(notice.key(Key::Space), None);
+    assert_eq!(notice.key(Key::Escape), Some(Reply::Key(0x1b)));
+}
+
+/// With ONENIL_EXE and ONENIL_STADIUM_OPENING_SAVE, replay T704 weeks
+/// 38–39 including the archived week 38 bid acceptance (action 28).
+#[test]
+fn completed_stadium_survives_reload_and_the_next_week() {
+    use onenil_desktop::{
+        application::Application,
+        controller::{Key, Screen},
+    };
+
+    let Some(input) = std::env::var_os("ONENIL_STADIUM_OPENING_SAVE") else {
+        return;
+    };
+    let start = std::fs::read(input).expect("T704 week 37 save");
+    assert_eq!(
+        format!("{:x}", Sha256::digest(&start)),
+        "01e17477a6691c46cb1414ddf35ac21eb454c8b876bef4e488362f499c6f35d9"
+    );
+    let exe = Exe::find_cached().expect("One-Nil 96 executable");
+    let league = exe.parent().unwrap().join("ENGL-95.DAT");
+
+    struct Folder(std::path::PathBuf);
+    impl Drop for Folder {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+    let folder =
+        Folder(std::env::temp_dir().join(format!("stadium-opening-{}", std::process::id())));
+    std::fs::create_dir_all(&folder.0).unwrap();
+    let save = folder.0.join("Ground.1-0");
+    std::fs::write(&save, &start).unwrap();
+    let open = || {
+        let mut app = Application::new_with_league(
+            folder.0.clone(),
+            save.clone(),
+            false,
+            Some(league.clone()),
+        )
+        .unwrap();
+        app.startup();
+        app.key(Key::Y);
+        assert_eq!(
+            app.controller.screen,
+            Screen::Main,
+            "{}",
+            app.controller.message
+        );
+        // Use the headless lineup repair for the same eligibility exchange
+        // exercised by the original T704 replay and the X11 verification.
+        app.controller.skip_team_screen = true;
+        assert!(!app.controller.watch_match);
+        app
+    };
+
+    let mut app = open();
+    assert_eq!(play_opening_week(&mut app, true), 1);
+    app.key(Key::F7);
+    let opened = std::fs::read(&save).unwrap();
+    let construction = Region::Managers.offset();
+    let capacity = Region::D9e6.offset() + 129; // Blackburn is club 130.
+    assert_eq!(&start[construction..construction + 4], &[3, 0, 1, 0]);
+    assert_eq!(&opened[construction..construction + 4], &[0; 4]);
+    assert_eq!(opened[capacity], start[capacity] + 3);
+    assert_eq!(
+        format!("{:x}", Sha256::digest(&opened)),
+        "94b96a094fbd07f36fe3688fa3b9b7c148e57eda2b99b91d9e77376faeac701a"
+    );
+    drop(app);
+    let mut app = open();
+    app.key(Key::F7);
+    assert_eq!(std::fs::read(&save).unwrap(), opened);
+    assert_eq!(play_opening_week(&mut app, false), 0);
+    app.key(Key::F7);
+    let next = std::fs::read(&save).unwrap();
+    assert_eq!(next[capacity], opened[capacity]);
+    assert_eq!(
+        format!("{:x}", Sha256::digest(next)),
+        "dd173728ad69729ba7092cb74afc45007f5dca216adb1369e898d39b2aa26662"
+    );
+}
+
+fn play_opening_week(
+    app: &mut onenil_desktop::application::Application,
+    accept_bid: bool,
+) -> usize {
+    use onenil_desktop::controller::{Key, Screen};
+    use std::time::{Duration, Instant};
+
+    let mut openings = 0;
+    app.key(Key::Enter);
+    let deadline = Instant::now() + Duration::from_secs(30);
+    loop {
+        assert!(Instant::now() < deadline, "{:?}", app.controller.screen);
+        app.update();
+        match app.controller.screen {
+            Screen::Main if !app.week_playing() => break,
+            Screen::TeamScreen | Screen::CupDraw | Screen::WeekNews => app.key(Key::Enter),
+            Screen::Asked => {
+                let question = app
+                    .controller
+                    .asked
+                    .as_ref()
+                    .unwrap()
+                    .asked
+                    .question
+                    .clone();
+                match question {
+                    Question::StadiumReady { manager: 1 } => {
+                        openings += 1;
+                        app.key(Key::Enter);
+                        assert_eq!(app.controller.screen, Screen::Asked);
+                        app.key(Key::Escape);
+                    }
+                    Question::Statement { .. } => app.key(Key::Escape),
+                    Question::Offer { .. } if accept_bid => app.key(Key::Y),
+                    _ => panic!("unexpected stadium replay question {question:?}"),
+                }
+            }
+            _ => std::thread::sleep(Duration::from_millis(1)),
+        }
+    }
+    assert!(
+        app.controller.message.starts_with("Week played"),
+        "{}",
+        app.controller.message
+    );
+    openings
+}
