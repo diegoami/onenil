@@ -523,7 +523,12 @@ fn the_squads_keys_act_on_the_managers_own_list() {
     let world = app.controller.editor.campaign.world().unwrap();
     let mut save = world.save_bytes().to_vec();
     let row = Region::Players15.offset() + 15 * youth;
-    assert_ne!(save[row + 0xA] & 0x10, 0, "his own first tactic");
+    // [confirmed: original 96 shipped-save replay for #569] Positioning cycles from own to the team's.
+    assert_eq!(
+        save[row + 0xA],
+        0x81,
+        "the youth's tactics after cycling positioning"
+    );
     // the same player grown, contracted and with weeks left: sold, then released from the own list
     save[Region::Players8.offset() + 8 * youth + 1] = 24;
     save[row + 0xC] = 20;
@@ -594,4 +599,46 @@ fn the_squad_bar_stays_where_it_was_left_and_goes_round() {
     app.key(Key::Space);
     assert_eq!(bar(&app), 3, "moved by the other club's squad");
     std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// [confirmed: F333 and F624 in onenil-archaeology 88078834, #569] Return in the reserves' own-tactics panel changes
+/// the player it shows. Start with the shipped squad and hire the youth who occupies the first reserve row.
+#[test]
+fn own_tactics_apply_to_the_reserve_shown() {
+    let Some((mut app, dir)) = shipped("reserve-tactics") else {
+        eprintln!("skipped: no originals");
+        return;
+    };
+    app.key(Key::Space);
+    let first_team = app.controller.squad_screen.as_ref().unwrap().player_at(1);
+    for code in [b'h', 2, 2, b't'] {
+        app.key(key(code));
+    }
+    let squad = app.controller.squad_screen.as_ref().unwrap();
+    assert_eq!(squad.list, List::Own);
+    assert_eq!(squad.mode, Mode::OwnTactics);
+    assert_eq!((squad.cursor, squad.own_row), (1, 1));
+    let reserve = squad.player_at(squad.cursor);
+    assert_ne!(reserve, 0);
+    assert_ne!(reserve, first_team);
+    let first_bits = 15 * first_team + 0xA;
+    let reserve_bits = 15 * reserve + 0xA;
+    let first_before = squad.machine.world.u8(Region::Players15, first_bits);
+    let reserve_before = squad.machine.world.u8(Region::Players15, reserve_bits);
+
+    app.key(Key::Enter);
+    let squad = app.controller.squad_screen.as_ref().unwrap();
+    let first_after = squad.machine.world.u8(Region::Players15, first_bits);
+    let reserve_after = squad.machine.world.u8(Region::Players15, reserve_bits);
+    std::fs::remove_dir_all(dir).unwrap();
+    assert_eq!(
+        (reserve_after != reserve_before, first_after != first_before),
+        (true, false),
+        "reserve tactic byte {reserve_before:#04x} to {reserve_after:#04x}, first team {first_before:#04x} to {first_after:#04x}"
+    );
+    assert_eq!(
+        reserve_after & !0x11,
+        reserve_before & !0x11,
+        "only positioning changes"
+    );
 }
