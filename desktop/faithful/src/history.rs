@@ -31,7 +31,7 @@ pub fn lines(events: &[Event]) -> Vec<String> {
 
 // --- the season's end (T203) -------------------------------------------------------------------------------------------------
 
-use crate::controller::{Controller, Key, Screen};
+use crate::controller::{Controller, Key, Screen, TeamsRequest};
 use crate::original_screen::{draw_stored, Cell, Page, COLUMNS as ACROSS};
 use onenil_campaign::{exe::Exe, guest::Region, world::World};
 
@@ -297,8 +297,7 @@ impl Controller {
                     self.screen = Screen::CupResults;
                 }
                 3 => {
-                    self.fixture_list = true;
-                    self.teams_requested = true;
+                    self.teams_requested = Some(TeamsRequest::FixtureList);
                 }
                 4 => self.open_statistics(),
                 5 => {

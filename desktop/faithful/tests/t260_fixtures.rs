@@ -261,3 +261,79 @@ fn the_weekly_fixtures_mark_the_selected_match_on_every_page() {
     std::fs::remove_dir_all(dir).unwrap();
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
+
+const NEXT_OPPONENTS: &str = include_str!("../../../records/T260/next-opponents-r0001.json");
+
+/// [confirmed: F244, F295, F623 and the 96 replay for #571] Main menu row 4 opens browser mode 4 on the
+/// next opponent. Compare the whole browser, squad and bid screens at every key, as for the other browsers.
+#[test]
+fn next_opponents_opens_the_original_club_browser() {
+    let Some((mut app, dir)) = loaded("next-opponents") else {
+        eprintln!("skipped: no originals");
+        return;
+    };
+    let record: serde_json::Value = serde_json::from_str(NEXT_OPPONENTS).unwrap();
+    app.key(Key::Down);
+    app.key(Key::Down);
+    for step in record["steps"].as_array().unwrap() {
+        let code = step["key"].as_u64().unwrap();
+        app.key(key(code));
+        assert_eq!(app.controller.screen, Screen::Teams);
+        let teams = app.controller.teams_screen.as_ref().unwrap();
+        let screen = teams.page().expect("the original's browser or squad page");
+        let cells: Vec<u8> = screen.0.iter().flat_map(|&(c, at)| [c, at]).collect();
+        let digest = format!("{:x}", Sha256::digest(cells));
+        assert_eq!(
+            digest,
+            step["screen_sha256"].as_str().unwrap(),
+            "after key {code}"
+        );
+    }
+    app.key(Key::Escape);
+    assert_eq!(
+        (app.controller.screen, app.controller.menu),
+        (Screen::Main, 2)
+    );
+    app.key(Key::T);
+    let squad = app.controller.squad_screen.as_ref().unwrap();
+    assert_eq!(squad.mode, onenil_desktop::squad_screen::Mode::Tactics);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn next_opponents_reports_a_week_without_a_match() {
+    let Some((app, dir)) = loaded("next-opponents-none") else {
+        eprintln!("skipped: no originals");
+        return;
+    };
+    let record: serde_json::Value = serde_json::from_str(NEXT_OPPONENTS).unwrap();
+    let world = app.controller.editor.campaign.world().unwrap();
+    let mut save = world.save_bytes().to_vec();
+    let calendar = Region::Clubs174.offset() + 174 * (usize::from(world.managed_club()) - 1);
+    save[calendar + 3 * usize::from(world.week()) + 1] = 0;
+    let path = dir.join("SAVE1.1-0");
+    std::fs::write(&path, save).unwrap();
+    let mut app = Application::new(dir.clone(), path, true).unwrap();
+    for key in [Key::Down, Key::Down, Key::Enter] {
+        app.key(key);
+    }
+    assert_eq!(
+        (app.controller.screen, app.controller.menu),
+        (Screen::Main, 2)
+    );
+    let page = app.controller.main_page().unwrap();
+    let row: Vec<u8> = page.0[24 * 80..]
+        .iter()
+        .flat_map(|&(c, at)| [c, at])
+        .collect();
+    assert_eq!(
+        format!("{:x}", Sha256::digest(row)),
+        record["no_fixture_row_sha256"].as_str().unwrap()
+    );
+    app.key(Key::Down);
+    assert_eq!(app.controller.menu, 2, "the notice takes the dismissal key");
+    assert!(app.controller.message.is_empty());
+    app.key(Key::Down);
+    assert_eq!(app.controller.menu, 3);
+    std::fs::remove_dir_all(dir).unwrap();
+}

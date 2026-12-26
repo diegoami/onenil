@@ -1,0 +1,44 @@
+{
+  "schema": "onenil/t260-next-opponents/1",
+  "archaeology": "ae1fc87d8de236525b2edebd2ef88c387fa55027",
+  "shipped_save_sha256": "6ef61bcf78af17a78cbbdc50b68839be169552464b4f2ee9eec5ea9b3740bc36",
+  "steps": [
+    {
+      "key": 2,
+      "screen_sha256": "2db7687cc9884794b10ab9c822eb495a7cd41a28da138d672046f05ef2d3eba3"
+    },
+    {
+      "key": 2,
+      "screen_sha256": "2db7687cc9884794b10ab9c822eb495a7cd41a28da138d672046f05ef2d3eba3"
+    },
+    {
+      "key": 32,
+      "screen_sha256": "a646cf4b6af57ff4732405e41a468c1dd444c3d46e6268be2361c96e42eb37a4"
+    },
+    {
+      "key": 2,
+      "screen_sha256": "79ee3ccebaa16a8a09b099746c0de28e3bb677f62e8aed7e166375fc516a7393"
+    },
+    {
+      "key": 1,
+      "screen_sha256": "fa007ea4d6772c5f604a4bc909a7fe6e02b44dfbe618cda874dd72dcb1f3b62e"
+    },
+    {
+      "key": 1,
+      "screen_sha256": "2db7687cc9884794b10ab9c822eb495a7cd41a28da138d672046f05ef2d3eba3"
+    },
+    {
+      "key": 6,
+      "screen_sha256": "e58e4b69a15500951dbca4bd95d6a8d8e450ae93356be4a9efc11cf2ee727968"
+    },
+    {
+      "key": 9,
+      "screen_sha256": "5fabdbe7846c5b915cea09cfa9b6ec01ed7319f129b87aa0005865b139167024"
+    },
+    {
+      "key": 2,
+      "screen_sha256": "5fabdbe7846c5b915cea09cfa9b6ec01ed7319f129b87aa0005865b139167024"
+    }
+  ],
+  "no_fixture_row_sha256": "498367a95005fc5e594a4ede5d0ebaeb1a597b14b107d0a06799e56c7311fd2e"
+}
