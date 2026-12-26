@@ -22,6 +22,7 @@ pub struct Application {
     quick: Option<(u64, crate::quick::Match)>,
     live_id: Option<u64>,
     last_step: Instant,
+    redraw: bool,
     save_candidates: Vec<PathBuf>,
     original_league: Option<PathBuf>,
     /// [designed:T199] The last week's machine: what the week left in the data segment, which the save does not hold.
@@ -87,6 +88,7 @@ impl Application {
             desk: None,
             live: None,
             last_step: Instant::now(),
+            redraw: true,
         })
     }
 
@@ -499,6 +501,7 @@ impl Application {
     }
 
     pub fn key(&mut self, key: Key) {
+        self.invalidate_view();
         // [designed:T199] nothing changes the game under a week being played; [designed:T202] a box of it takes its keys
         if self.week_playing() {
             if matches!(
@@ -857,8 +860,13 @@ impl Application {
         // the team screen before a match: nothing has been told of the match yet
         if self.controller.watched.is_none() && feed.matches() == 0 {
             if let Some((_, page, _)) = feed.waits() {
-                self.controller.team = Some(page);
-                self.controller.screen = Screen::TeamScreen;
+                if self.controller.screen != Screen::TeamScreen
+                    || self.controller.team.as_ref() != Some(&page)
+                {
+                    self.controller.team = Some(page);
+                    self.controller.screen = Screen::TeamScreen;
+                    self.redraw = true;
+                }
             }
             return;
         }
@@ -889,6 +897,7 @@ impl Application {
                     self.controller.match_shown = true;
                     self.controller.screen = Screen::Watched;
                     self.last_step = Instant::now();
+                    self.redraw = true;
                 }
             }
             None => {}
@@ -926,6 +935,7 @@ impl Application {
             self.controller.asked = Some(crate::asking::Dialog::new(asked, exe.map(|e| &**e)));
         }
         self.controller.screen = Screen::Asked;
+        self.redraw = true;
     }
     /// [designed:T202] The reply the keys made goes back to the waiting week.
     fn send_reply(&mut self) {
@@ -970,6 +980,7 @@ impl Application {
         let Some(job) = self.week_job.take() else {
             return;
         };
+        self.redraw = true;
         (self.desk, self.controller.asked) = (None, None);
         // a match too short to have been seen is shown now
         self.show_match();
@@ -1064,6 +1075,30 @@ impl Application {
             }
         };
     }
+    /// [designed:#577,#273] Input and delivered updates invalidate the view.
+    /// The observer's diagnostic fields are independent of what a screen draws.
+    pub(crate) fn invalidate_view(&mut self) {
+        self.redraw = true;
+    }
+
+    #[cfg(any(feature = "software", feature = "egui"))]
+    pub(crate) fn take_redraw(&mut self) -> bool {
+        std::mem::take(&mut self.redraw)
+    }
+
+    #[cfg(feature = "egui")]
+    pub(crate) fn needs_update(&self) -> bool {
+        self.match_animates()
+            || self.controller.screen == Screen::Preparing
+            || self.live_job.is_some()
+            || self.job.is_some()
+            || self.week_playing()
+    }
+
+    fn match_animates(&self) -> bool {
+        matches!(self.controller.screen, Screen::Pitch | Screen::Watched)
+    }
+
     pub fn update(&mut self) {
         self.update_worker(std::env::current_exe().map_err(|e| e.to_string()));
     }
@@ -1120,6 +1155,7 @@ impl Application {
             self.quick = None;
         }
         if self.controller.prepare_requested && self.job.is_none() && self.live_job.is_none() {
+            self.redraw = true;
             let id = self.controller.job_id;
             if self.controller.exhibition {
                 match executable
@@ -1177,11 +1213,13 @@ impl Application {
             match job.poll() {
                 Poll::Pending => (),
                 Poll::Ready(id, t) => {
+                    self.redraw = true;
                     self.controller.accept_timeline(id, t);
                     self.job = None;
                     self.last_step = Instant::now();
                 }
                 Poll::Failed(id, error) => {
+                    self.redraw = true;
                     self.controller.accept_error(id, error);
                     self.job = None;
                 }
@@ -1191,16 +1229,19 @@ impl Application {
             match job.poll() {
                 LivePoll::Pending => (),
                 LivePoll::Interval(id, prefix) => {
+                    self.redraw = true;
                     self.controller.accept_interval(id, prefix);
                     self.last_step = Instant::now();
                 }
                 LivePoll::Ready(id, completion) => {
+                    self.redraw = true;
                     self.controller.accept_continuation(id, completion);
                     self.live_job = None;
                     self.live_id = None;
                     self.last_step = Instant::now();
                 }
                 LivePoll::Failed(id, error) => {
+                    self.redraw = true;
                     self.controller.accept_live_error(id, error);
                     self.live_job = None;
                     self.live_id = None;
@@ -1209,6 +1250,7 @@ impl Application {
         }
         self.sync_jobs();
         if self.last_step.elapsed() >= Duration::from_millis(16) {
+            self.redraw |= self.match_animates();
             self.controller.tick();
             self.last_step = Instant::now();
         }
