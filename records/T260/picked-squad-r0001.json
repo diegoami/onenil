@@ -1,0 +1,253 @@
+{
+  "schema": "onenil/t260-picked-squad/1",
+  "archaeology": "ae1fc87d8de236525b2edebd2ef88c387fa55027",
+  "panel": "skills",
+  "watch_match": false,
+  "actions": [
+    {
+      "key": 32,
+      "sha": "fbae70abcd13985e87efa4081c304d7b972e2e98c80dbdc625a9c63e4aac717d",
+      "draws": 0
+    },
+    {
+      "key": 6,
+      "sha": "1e65a73d3871c1f1384228c5d7c93bff5582f5a5b84d6960158ec7da0ab62e1b",
+      "draws": 0
+    },
+    {
+      "key": 2,
+      "sha": "0bf6bc0e521051d15695e94570563e5ef890125f4f1e096980fad1beedbae106",
+      "draws": 0
+    },
+    {
+      "key": 8,
+      "sha": "296f07efc57215157f2972ffd9a5177074c7919c3a79b9eccdfc324ae7008411",
+      "draws": 0
+    },
+    {
+      "key": 7,
+      "sha": "0bf6bc0e521051d15695e94570563e5ef890125f4f1e096980fad1beedbae106",
+      "draws": 0
+    },
+    {
+      "key": 6,
+      "sha": "0750b89cdbeab98539515deefc2e7d90cd9433b2cc97306ad56677a68ea991bb",
+      "draws": 0
+    },
+    {
+      "key": 6,
+      "sha": "3ef3dd3d87459a1d98f62938fa4fe3ba9372ca836e7792a6e2619f6711032d17",
+      "draws": 0
+    },
+    {
+      "key": 6,
+      "sha": "caf3a8e315cd758f1d61a65dd2cddde46caf4513fca2812b1f94803d11d35ba4",
+      "draws": 0
+    },
+    {
+      "key": 114,
+      "sha": "a607dc4e184eed2a3fa9185d22e3fbf0331782b9617e7f9a0cf9a73c870671d9",
+      "draws": 0
+    },
+    {
+      "key": 82,
+      "sha": "caf3a8e315cd758f1d61a65dd2cddde46caf4513fca2812b1f94803d11d35ba4",
+      "draws": 0
+    },
+    {
+      "key": 114,
+      "sha": "a607dc4e184eed2a3fa9185d22e3fbf0331782b9617e7f9a0cf9a73c870671d9",
+      "draws": 0
+    },
+    {
+      "key": 99,
+      "sha": "caf3a8e315cd758f1d61a65dd2cddde46caf4513fca2812b1f94803d11d35ba4",
+      "draws": 0
+    },
+    {
+      "key": 116,
+      "sha": "c76fea12ecd08f22c06f4289573bbec448466d49787ce9a9f751de7b38a5448c",
+      "draws": 0
+    },
+    {
+      "key": 2,
+      "sha": "73bc6b9259b871a8c9c91c3cd677b26314ded2862fc0cc317103abed7616f285",
+      "draws": 0
+    },
+    {
+      "key": 1,
+      "sha": "fa99a388d89d273acb94c52172fc0fd754426c0695fb5280be3c29b9aed85925",
+      "draws": 0
+    },
+    {
+      "key": 115,
+      "sha": "0620db35e91cd2d485fa0e91b364dec90e30614868455f12ba51eabf549c5ab2",
+      "draws": 0
+    },
+    {
+      "key": 121,
+      "sha": "e0e74970e3d6ddb935f822130326e349fb594eb85dbb972b1ebc776cb15dec30",
+      "draws": 0
+    },
+    {
+      "key": 13,
+      "sha": "caf3a8e315cd758f1d61a65dd2cddde46caf4513fca2812b1f94803d11d35ba4",
+      "draws": 0,
+      "market_status": 2
+    },
+    {
+      "key": 117,
+      "sha": "caf3a8e315cd758f1d61a65dd2cddde46caf4513fca2812b1f94803d11d35ba4",
+      "draws": 0,
+      "market_status": 0
+    },
+    {
+      "key": 102,
+      "sha": "022e98f5ad3e5e1c2c1c3edbab671e7bdab557f6d0bbb6de7befb34765ffccae",
+      "draws": 0
+    },
+    {
+      "key": 110,
+      "sha": "caf3a8e315cd758f1d61a65dd2cddde46caf4513fca2812b1f94803d11d35ba4",
+      "draws": 0
+    },
+    {
+      "key": 110,
+      "sha": "6bc410af22e6de66aa710f668f6b5ecd88f728a6c63eae72c206e698d94465fe",
+      "draws": 4
+    },
+    {
+      "key": 1,
+      "sha": "fa99a388d89d273acb94c52172fc0fd754426c0695fb5280be3c29b9aed85925",
+      "draws": 4
+    },
+    {
+      "key": 104,
+      "sha": "92636aa4dd3a5bfdd027c084d79323fa67351cfe7e5f3591f4c731f223b846ab",
+      "draws": 4
+    },
+    {
+      "key": 1,
+      "sha": "40d686be170953830aba95babc4aab1a62a4656910ccaa699cc301f768021892",
+      "draws": 4
+    },
+    {
+      "key": 7,
+      "sha": "fa99a388d89d273acb94c52172fc0fd754426c0695fb5280be3c29b9aed85925",
+      "draws": 4
+    },
+    {
+      "key": 32,
+      "sha": "a4bbcb92fe721a68ccad700684ff01ba8dc89a0d70f4f3902e437badfd6bdc93",
+      "draws": 4
+    },
+    {
+      "key": 1,
+      "sha": "fa99a388d89d273acb94c52172fc0fd754426c0695fb5280be3c29b9aed85925",
+      "draws": 4
+    },
+    {
+      "key": 1,
+      "sha": "238871ab0ebcca0bc083c9f46081a4ba38e7b982cbff827e09f899e267cf7527",
+      "draws": 4
+    },
+    {
+      "key": 1,
+      "sha": "cebba48208df3e533b00ee0a22918a1786792bf86627d70d8e3e9f98964fba06",
+      "draws": 4
+    }
+  ],
+  "action_draws": 4,
+  "youth": [
+    {
+      "key": 32,
+      "sha": "fbae70abcd13985e87efa4081c304d7b972e2e98c80dbdc625a9c63e4aac717d",
+      "draws": 0
+    },
+    {
+      "key": 104,
+      "sha": "7a84396ce391bbeff1479f57bfcb453e06079146510b2770e1cd631228569b4d",
+      "draws": 0
+    },
+    {
+      "key": 6,
+      "sha": "615043b6612adc1148a96b12202f0f851ba3f2523ec1f6f7577e436c5ec06010",
+      "draws": 0
+    },
+    {
+      "key": 2,
+      "sha": "276d8451e79c05159c1851e5ce15848590894cb47eb08dfdf3b28bde9107bf8d",
+      "draws": 14
+    },
+    {
+      "key": 2,
+      "sha": "c18e43427988c3c207aa13e5191edfd43f9e9e0e6dac870617542c9a5f812bdb",
+      "draws": 14
+    },
+    {
+      "key": 9,
+      "sha": "c18e43427988c3c207aa13e5191edfd43f9e9e0e6dac870617542c9a5f812bdb",
+      "draws": 14
+    },
+    {
+      "key": 2,
+      "sha": "769a5f4bb8cecac1897e9d46f9ff87a747ce2ea8fe04f50fb277e3fc8f34b848",
+      "draws": 14
+    },
+    {
+      "key": 8,
+      "sha": "ff28ac5a3e60bcb64a5611d72abfe39cdbdaff12560da85c5cc2e083e5c57c9d",
+      "draws": 14
+    },
+    {
+      "key": 6,
+      "sha": "0bf6bc0e521051d15695e94570563e5ef890125f4f1e096980fad1beedbae106",
+      "draws": 14
+    },
+    {
+      "key": 2,
+      "sha": "7adb43bb6be3948bafc04cb045239e93cea60b594a1570ce95c800ac8b1fb7fd",
+      "draws": 14
+    },
+    {
+      "key": 9,
+      "sha": "b2f9cc71ae24d45f1c32786c1af26781c4e692c933a8efcdbf0af7099613bd45",
+      "draws": 14
+    },
+    {
+      "key": 6,
+      "sha": "7adb43bb6be3948bafc04cb045239e93cea60b594a1570ce95c800ac8b1fb7fd",
+      "draws": 14
+    },
+    {
+      "key": 2,
+      "sha": "4761574eff8d9215948b698a06733608de7a3ee1e3533ce931f81e61e0c70c99",
+      "draws": 14
+    },
+    {
+      "key": 7,
+      "sha": "6605d02f70940d343a2f251ee2b9e551611284d4f1c35b58d52d9ed94c26d795",
+      "draws": 14
+    },
+    {
+      "key": 9,
+      "sha": "9f0c904aaf530e17b0ca9128129ea80501d7e63d3247d73cb92b17927c0bb302",
+      "draws": 14
+    },
+    {
+      "key": 2,
+      "sha": "c18e43427988c3c207aa13e5191edfd43f9e9e0e6dac870617542c9a5f812bdb",
+      "draws": 14
+    },
+    {
+      "key": 1,
+      "sha": "cebba48208df3e533b00ee0a22918a1786792bf86627d70d8e3e9f98964fba06",
+      "draws": 14
+    }
+  ],
+  "hired": 3532,
+  "first_row": 2,
+  "youth_draws": 14,
+  "youth_save_sha256": "bf36ed408ed697b54dcbf46365c389358115cbcd7098f9ddb31eb5eca9cffbb3",
+  "actions_save_sha256": "276eacf72ff5f1389e0cbaf2404b9b88c5733361a8721928303ad86162068881"
+}

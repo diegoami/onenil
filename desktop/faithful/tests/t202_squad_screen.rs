@@ -265,8 +265,9 @@ fn the_tactics_flip_the_clubs_byte_and_keep_their_row() {
         .unwrap()
         .save_bytes()
         .to_vec();
+    // [confirmed: F623] T opens the club's tactics even when Next opponents is highlighted.
     app.controller.menu = 2;
-    app.key(Key::Enter);
+    app.key(Key::T);
     assert_eq!(app.controller.screen, Screen::Squad);
     // up from the first row is the eighth, "zonal" or "man to man"
     for key in [Key::Up, Key::Enter] {
