@@ -5,7 +5,11 @@ use onenil_campaign::{
     guest::{GuestWorld, Region},
     world::World,
 };
-use onenil_desktop::asking;
+use onenil_desktop::{
+    application::Application,
+    asking,
+    controller::{Key, Screen},
+};
 use onenil_season::ask::Question;
 use sha2::{Digest, Sha256};
 use std::sync::Arc;
@@ -58,10 +62,7 @@ fn the_notice_is_the_originals_screen() {
 
 #[test]
 fn the_opening_notice_waits_for_escape() {
-    use onenil_desktop::{
-        asking::{Asked, Dialog},
-        controller::Key,
-    };
+    use onenil_desktop::asking::{Asked, Dialog};
     use onenil_season::ask::Reply;
 
     let mut notice = Dialog::new(
@@ -78,43 +79,38 @@ fn the_opening_notice_waits_for_escape() {
     assert_eq!(notice.key(Key::Escape), Some(Reply::Key(0x1b)));
 }
 
-/// With ONENIL_EXE and ONENIL_STADIUM_OPENING_SAVE, replay T704 weeks
-/// 38–39 including the archived week 38 bid acceptance (action 28).
-#[test]
-fn completed_stadium_survives_reload_and_the_next_week() {
-    use onenil_desktop::{
-        application::Application,
-        controller::{Key, Screen},
-    };
+struct Folder(std::path::PathBuf);
 
-    let Some(input) = std::env::var_os("ONENIL_STADIUM_OPENING_SAVE") else {
-        return;
-    };
-    let start = std::fs::read(input).expect("T704 week 37 save");
-    assert_eq!(
-        format!("{:x}", Sha256::digest(&start)),
-        "01e17477a6691c46cb1414ddf35ac21eb454c8b876bef4e488362f499c6f35d9"
-    );
-    let exe = Exe::find_cached().expect("One-Nil 96 executable");
-    let league = exe.parent().unwrap().join("ENGL-95.DAT");
-
-    struct Folder(std::path::PathBuf);
-    impl Drop for Folder {
-        fn drop(&mut self) {
-            let _ = std::fs::remove_dir_all(&self.0);
-        }
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
     }
-    let folder =
-        Folder(std::env::temp_dir().join(format!("stadium-opening-{}", std::process::id())));
+}
+
+fn stadium_fixture(name: &str, variable: &str, expected: &str) -> (Folder, Vec<u8>) {
+    let path = std::env::var_os(variable)
+        .unwrap_or_else(|| panic!("set {variable} to the private fixture"));
+    let start = std::fs::read(path).expect("T704 week save");
+    assert_eq!(format!("{:x}", Sha256::digest(&start)), expected);
+    let folder = Folder(std::env::temp_dir().join(format!("{name}-{}", std::process::id())));
     std::fs::create_dir_all(&folder.0).unwrap();
-    let save = folder.0.join("Ground.1-0");
-    std::fs::write(&save, &start).unwrap();
-    let open = || {
+    std::fs::write(folder.0.join("Ground.1-0"), &start).unwrap();
+    (folder, start)
+}
+
+impl Folder {
+    fn save(&self) -> Vec<u8> {
+        std::fs::read(self.0.join("Ground.1-0")).unwrap()
+    }
+
+    fn open(&self) -> Application {
+        let exe = Exe::find_cached().expect("One-Nil 96 executable");
+        let league = exe.parent().unwrap().join("ENGL-95.DAT");
         let mut app = Application::new_with_league(
-            folder.0.clone(),
-            save.clone(),
+            self.0.clone(),
+            self.0.join("Ground.1-0"),
             false,
-            Some(league.clone()),
+            Some(league),
         )
         .unwrap();
         app.startup();
@@ -125,17 +121,28 @@ fn completed_stadium_survives_reload_and_the_next_week() {
             "{}",
             app.controller.message
         );
-        // Use the headless lineup repair for the same eligibility exchange
-        // exercised by the original T704 replay and the X11 verification.
-        app.controller.skip_team_screen = true;
         assert!(!app.controller.watch_match);
         app
-    };
+    }
+}
 
-    let mut app = open();
-    assert_eq!(play_opening_week(&mut app, true), 1);
+/// [confirmed: F643 and T704 weeks 37–39, ae1fc87d] Set ONENIL_EXE and
+/// ONENIL_STADIUM_OPENING_SAVE to the private oracle/T704/run2/week-37.1-0.
+/// The keys include T704's opening-week bid acceptance (action 28).
+#[test]
+#[ignore = "requires the private original 96 week 37 save"]
+fn completed_stadium_survives_reload_and_the_next_week() {
+    let (folder, start) = stadium_fixture(
+        "stadium-opening",
+        "ONENIL_STADIUM_OPENING_SAVE",
+        "01e17477a6691c46cb1414ddf35ac21eb454c8b876bef4e488362f499c6f35d9",
+    );
+    let mut app = folder.open();
+    // Headless eligibility repair makes the same exchange as the T704 keys.
+    app.controller.skip_team_screen = true;
+    assert_eq!(play_stadium_week(&mut app, true, &[]), 1);
     app.key(Key::F7);
-    let opened = std::fs::read(&save).unwrap();
+    let opened = folder.save();
     let construction = Region::Managers.offset();
     let capacity = Region::D9e6.offset() + 129; // Blackburn is club 130.
     assert_eq!(&start[construction..construction + 4], &[3, 0, 1, 0]);
@@ -146,12 +153,22 @@ fn completed_stadium_survives_reload_and_the_next_week() {
         "94b96a094fbd07f36fe3688fa3b9b7c148e57eda2b99b91d9e77376faeac701a"
     );
     drop(app);
-    let mut app = open();
+    let mut app = folder.open();
+    app.controller.skip_team_screen = true;
     app.key(Key::F7);
-    assert_eq!(std::fs::read(&save).unwrap(), opened);
-    assert_eq!(play_opening_week(&mut app, false), 0);
+    assert_eq!(folder.save(), opened);
+
+    // Reopen Cashflow from Main. Leaving an idle construction record should
+    // neither show another opening notice nor write a charge or capacity.
+    open_cashflow(&mut app);
+    app.key(Key::Escape);
+    assert_eq!(app.controller.screen, Screen::Main);
+    app.key(Key::Down);
     app.key(Key::F7);
-    let next = std::fs::read(&save).unwrap();
+    assert_eq!(folder.save(), opened);
+    assert_eq!(play_stadium_week(&mut app, false, &[]), 0);
+    app.key(Key::F7);
+    let next = folder.save();
     assert_eq!(next[capacity], opened[capacity]);
     assert_eq!(
         format!("{:x}", Sha256::digest(next)),
@@ -159,14 +176,80 @@ fn completed_stadium_survives_reload_and_the_next_week() {
     );
 }
 
-fn play_opening_week(
-    app: &mut onenil_desktop::application::Application,
-    accept_bid: bool,
-) -> usize {
-    use onenil_desktop::controller::{Key, Screen};
+fn open_cashflow(app: &mut Application) {
+    app.key(Key::Up);
+    app.key(Key::Enter);
+    assert_eq!(app.controller.screen, Screen::WeekStatement);
+}
+
+/// [confirmed: archaeology T704 weeks 9–10, ae1fc87d] Set ONENIL_EXE and
+/// ONENIL_STADIUM_PURCHASE_SAVE to the private oracle/T704/run2/week-09.1-0.
+#[test]
+#[ignore = "requires the private original 96 week 9 save"]
+fn stadium_purchase_and_following_week_match_t704() {
+    let (folder, start) = stadium_fixture(
+        "stadium-purchase",
+        "ONENIL_STADIUM_PURCHASE_SAVE",
+        "5a86e575ce67b46e60982713a5ad2d6f1caf85f31fbabe10baded12fc95928f5",
+    );
+    let mut app = folder.open();
+    open_cashflow(&mut app);
+    for key in [
+        Key::Insert,
+        Key::Right,
+        Key::Right,
+        Key::Enter,
+        Key::Space,
+        Key::Escape,
+    ] {
+        app.key(key);
+    }
+    assert_eq!(app.controller.screen, Screen::Main);
+    app.key(Key::F7);
+    let purchase = folder.save();
+    let construction = Region::Managers.offset();
+    let funds = construction + 0x52;
+    let balance = |image: &[u8]| i32::from_le_bytes(image[funds..funds + 4].try_into().unwrap());
+    assert_eq!(&purchase[construction..construction + 4], &[3, 0, 29, 0]);
+    assert_eq!(balance(&purchase), balance(&start) - 1_500_000);
+    assert_eq!(
+        format!("{:x}", Sha256::digest(purchase)),
+        "0e87cd4084f209a38146b7d9dfa0bb94f42578bdb3706876dff7012e75b9c33d"
+    );
+
+    // T704's week 10 replaces the suspended starter, then changes one
+    // centre back's position after the second lineup refusal.
+    let mut repair = vec![Key::Enter, Key::Enter, Key::Space];
+    repair.extend([Key::Down; 10]);
+    repair.extend([
+        Key::Enter,
+        Key::Down,
+        Key::Down,
+        Key::Enter,
+        Key::Escape,
+        Key::Enter,
+        Key::Enter,
+        Key::Space,
+    ]);
+    repair.extend([Key::Up; 11]);
+    repair.extend([Key::R, Key::Escape, Key::Enter]);
+    app.key(Key::Down);
+    assert_eq!(play_stadium_week(&mut app, false, &repair), 0);
+    app.key(Key::F7);
+    let next = folder.save();
+    assert_eq!(&next[construction..construction + 4], &[3, 0, 28, 0]);
+    assert_eq!(
+        format!("{:x}", Sha256::digest(next)),
+        "50175aa23a3f265de2c63787af7d8672093e064a98a42080b5689efb3167d464"
+    );
+}
+
+fn play_stadium_week(app: &mut Application, accept_bid: bool, team_keys: &[Key]) -> usize {
     use std::time::{Duration, Instant};
 
     let mut openings = 0;
+    let mut team_keys = team_keys.iter().copied();
+    let mut previous_wait = None;
     app.key(Key::Enter);
     let deadline = Instant::now() + Duration::from_secs(30);
     loop {
@@ -174,7 +257,15 @@ fn play_opening_week(
         app.update();
         match app.controller.screen {
             Screen::Main if !app.week_playing() => break,
-            Screen::TeamScreen | Screen::CupDraw | Screen::WeekNews => app.key(Key::Enter),
+            Screen::TeamScreen => {
+                let snapshot = app.snapshot();
+                let wait = snapshot["wait"].as_str();
+                if let Some(wait) = wait.filter(|wait| Some(*wait) != previous_wait.as_deref()) {
+                    app.key(team_keys.next().expect("unexpected team-screen wait"));
+                    previous_wait = Some(wait.to_owned());
+                }
+            }
+            Screen::CupDraw | Screen::WeekNews => app.key(Key::Enter),
             Screen::Asked => {
                 let question = app
                     .controller
@@ -204,5 +295,6 @@ fn play_opening_week(
         "{}",
         app.controller.message
     );
+    assert!(team_keys.next().is_none(), "week skipped lineup keys");
     openings
 }
