@@ -6,7 +6,7 @@
 //! The pieces are the other tasks' (`season_end::{players, clubs, history}`, `week::{cups, european}`): this file calls them in the head's order (see `docs/season/T195.md`).
 //!
 //! Stops: the first season, before anything changes (`1B55:6284`: the new game's players, T206). A human manager whose club is below the fifth level once the levels are set
-//! leaves it (`01EF:291E`, `week::leave`). `1B55:6F7F` (a screen of the other human managers) is skipped as presentation.
+//! leaves it (`01EF:291E`, `week::leave`). `1B55:6F7F` shows the other managers' league honours [confirmed: F487].
 use crate::season_end::{clubs::Clubs, history, players};
 use crate::week::cups::Cups;
 use crate::week::european::European;
@@ -376,18 +376,31 @@ impl<'a> Head<'a> {
 
     // --- 01EF:2CD1 ------------------------------------------------------------------------------------
 
-    /// `01EF:2AB4`: the human managers whose club is below the fifth level leave (`291E`); the others get a screen (`6F7F`, skipped).
+    /// [confirmed: F471 §1, F487 §2] `01EF:2AB4` after the new levels: leaving outside the divisions, honours within them.
     fn managers_check(&mut self) -> Result<(), Unported> {
+        use crate::week::presentation::{self, Honour, Page};
         for m in 0..usize::from(self.world.u8(Region::State, 3)) {
             let club = self.world.u8(Region::HumanClubs, m);
-            if club != 0
-                && self
-                    .world
-                    .u8(Region::Clubs62, 62 * (usize::from(club) - 1) + 0x37)
-                    as i8
-                    > 4
-            {
+            if club == 0 {
+                continue;
+            }
+            let record = 62 * (usize::from(club) - 1);
+            let level = self.world.u8(Region::Clubs62, record + 0x37);
+            if level as i8 > 4 {
                 crate::week::leave::leaving(self.world, self.rng, m + 1)?;
+                continue;
+            }
+            let previous = self.world.u8(Region::Dcbc, 0x20 + 9 * (m + 1));
+            let first = self.world.u8(Region::Clubs62, record + 0x36) == 1;
+            let award = if previous == level && first {
+                Some(Honour::Division { level })
+            } else if (previous as i8) > (level as i8) {
+                Some(Honour::Promotion)
+            } else {
+                None
+            };
+            if let Some(award) = award {
+                presentation::show(Page::Honours { club, award }, self.world);
             }
         }
         Ok(())

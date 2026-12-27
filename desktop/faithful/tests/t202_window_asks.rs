@@ -407,7 +407,9 @@ fn signing_a_trialist_matches_the_original_week() {
         match app.controller.screen {
             Screen::Main if !app.week_playing() => break,
             Screen::TeamScreen => app.key(Key::Enter),
-            Screen::CupDraw | Screen::WeekNews | Screen::FriendlyNotice => app.key(Key::Escape),
+            Screen::CupDraw | Screen::WeekNews | Screen::FriendlyNotice | Screen::Honours => {
+                app.key(Key::Escape)
+            }
             Screen::Asked => {
                 let question = app
                     .controller

@@ -288,10 +288,12 @@ pub fn play_week(
             hooks.selection(world, club)?;
             hooks.squad_pass(world, rng, club, goals_for, goals_against, gate)?;
         }
-    } else {
+    }
+    // [confirmed: F199 §4] `ED62` waits on the last short match's score before `E87A` can show the cup honours.
+    crate::watch_boards::show_result();
+    if kind != 0 {
         hooks.cup_tail(world, rng, &list, week)?;
     }
-    crate::watch_boards::show_result();
     Ok(Report { list, d084 })
 }
 

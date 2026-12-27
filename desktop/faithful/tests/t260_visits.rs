@@ -60,9 +60,11 @@ fn week(app: &mut Application) {
         app.update();
         match app.controller.screen {
             Screen::TeamScreen => app.key(Key::Enter),
-            Screen::Asked | Screen::CupDraw | Screen::WeekNews | Screen::FriendlyNotice => {
-                app.key(Key::Escape)
-            }
+            Screen::Asked
+            | Screen::CupDraw
+            | Screen::WeekNews
+            | Screen::FriendlyNotice
+            | Screen::Honours => app.key(Key::Escape),
             _ => {}
         }
     }

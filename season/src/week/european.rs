@@ -313,7 +313,7 @@ impl<'a> European<'a> {
     /// [confirmed: F206 item 2, F317 item 2, the listing `seg_1B55_11.asm` 72D6-73D2] `1B55:72D6`, the winner of a final held by
     /// `club` in `week`: the club itself when `1735` says it won, or for kind 8 (two legs) when `1ADA` says it advances
     /// over the weeks 0x30 and 0x35; else its opponent. The winner gets the staff raise `4B1C` by `raise`, byte `+0x38 :=
-    /// slot`, and a human winner the prize `34B1` (`6F7F`, the congratulations line, is a screen). Nothing is drawn or asked.
+    /// slot`, and a human winner the congratulations screen `6F7F` and the prize `34B1` [confirmed: F487 §2].
     pub fn final_won(
         &mut self,
         club: u8,
@@ -336,6 +336,19 @@ impl<'a> European<'a> {
         self.world.set_u8(Region::Clubs62, at, slot);
         let first = self.world.u8(Region::HumanClubs, 0);
         if winner == first || winner == self.world.u8(Region::HumanClubs, 1) {
+            use super::presentation::{self, Honour, Page};
+            // [confirmed: F206 §2, F487 §2] `73AE` congratulates the human winner before paying the prize.
+            let current_week = self.world.u8(Region::State, 0);
+            presentation::show(
+                Page::Honours {
+                    club: winner,
+                    award: Honour::Cup {
+                        kind,
+                        week: current_week,
+                    },
+                },
+                self.world,
+            );
             self.prize(if winner == first { 1 } else { 2 }, week, kind);
         }
         Ok(())

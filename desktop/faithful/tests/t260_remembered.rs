@@ -202,9 +202,11 @@ fn the_staffs_bar_survives_the_role_and_the_menus_row_a_week() {
         app.update();
         match app.controller.screen {
             Screen::TeamScreen => app.key(Key::Enter),
-            Screen::Asked | Screen::CupDraw | Screen::WeekNews | Screen::FriendlyNotice => {
-                app.key(Key::Escape)
-            }
+            Screen::Asked
+            | Screen::CupDraw
+            | Screen::WeekNews
+            | Screen::FriendlyNotice
+            | Screen::Honours => app.key(Key::Escape),
             _ => {}
         }
     }

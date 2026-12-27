@@ -122,7 +122,7 @@ fn tie(
 
 /// [confirmed: F216 item 3, `1B55:12B1`, `11C2`] a page's title: the competition's name (`DS:0F30 + 16 kind`), a space and
 /// the round's name by the week (the routine's own strings; "Final" for the Cup Winners' Cup alone), cut at 30.
-fn title(exe: &Exe, kind: u8, week: u8) -> Option<Vec<u8>> {
+pub(crate) fn title(exe: &Exe, kind: u8, week: u8) -> Option<Vec<u8>> {
     let mut out = crate::original_screen::text(exe, 0x0F30 + 16 * usize::from(kind))?;
     out.push(b' ');
     let round = match week {

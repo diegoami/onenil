@@ -1,7 +1,7 @@
 //! [confirmed: archaeology F317 (`0AB9:E87A`, `1B55:73D5`), with the listing `seg_0AB9_22.asm` E87A-E8F0 and `seg_1B55_11.asm` 73D5-742F]
 //! The cup weeks' tail `0AB9:E87A`: for each club of the week's fixture list (`DS:D4FB + i`, `i` = 1 ..= `DS:D686`, the list `421A` left, which the matchday walks) whose calendar kind of this week is due
 //! (`DS:0D0C[kind]` = the week), `1B55:73D5` runs. `73D5` does something only when the game's week is 0x25, 0x30, 0x33, 0x35 or 0x39: it then calls `72D6`, the final's winner
-//! (F206: the staff raise, byte `+0x38`, the human's prize; `european::European::final_won`). The tail draws nothing.
+//! (F206 and F487: the staff raise, byte `+0x38`, the human winner's congratulations and prize; `european::European::final_won`).
 use crate::week::european::European;
 use crate::{GameRng, Unported};
 use onenil_campaign::guest::{GuestWorld, Region};

@@ -11,6 +11,7 @@ use std::sync::mpsc::{self, Sender};
 pub enum Kind {
     Draw(Drawn),
     Friendly,
+    Honours,
     News,
 }
 
@@ -25,6 +26,7 @@ impl Pending {
         match self.kind {
             Kind::Draw(_) => Screen::CupDraw,
             Kind::Friendly => Screen::FriendlyNotice,
+            Kind::Honours => Screen::Honours,
             Kind::News => Screen::WeekNews,
         }
     }
@@ -33,7 +35,7 @@ impl Pending {
         match self.kind {
             Kind::Draw(drawn) => drawn.ends(key == Key::Insert),
             Kind::Friendly => key == Key::Escape,
-            Kind::News => true,
+            Kind::Honours | Kind::News => true,
         }
     }
 
@@ -79,6 +81,11 @@ impl Presenter {
                     .and_then(|page| friendly(page, exe, &world, usize::from(week), home, away))
                 {
                     show(display, Kind::Friendly, page);
+                }
+            }
+            presentation::Page::Honours { club, award } => {
+                if let Some(page) = honours(exe, &world, club, award) {
+                    show(display, Kind::Honours, page);
                 }
             }
             presentation::Page::TransferNews => {
@@ -145,5 +152,39 @@ fn friendly(
     let home_bytes: Vec<_> = home_name.chars().map(|c| c as u8).collect();
     original_screen::right(&mut page, 25, 49, &home_bytes, home_name_ink);
     original_screen::club_name(&mut page, exe, world, away, 25, 53)?;
+    Some(page)
+}
+
+/// [confirmed: F292 §3, F487 §2] `6EDF` prints the club and the line `6F7F` selected over the stored picture.
+fn honours(exe: &Exe, world: &World, club: u8, award: presentation::Honour) -> Option<Page> {
+    use presentation::Honour;
+    let mut page = Page::default();
+    page.stored(exe, 0x2B70)?;
+    original_screen::club_name(&mut page, exe, world, club, 1, 1)?;
+    page.stored(exe, 0x4EDA)?;
+    let mut line = Vec::new();
+    match award {
+        Honour::Cup { kind, week } => {
+            line.extend(original_screen::text(exe, 0x1318)?);
+            line.extend(original_screen::code_text(exe, 0x6F65)?);
+            line.extend(cups::title(exe, kind, week)?);
+        }
+        Honour::Division { level } => {
+            line.extend(original_screen::text(exe, 0x1318)?);
+            if level == 0 {
+                line.extend(original_screen::code_text(exe, 0x6F65)?);
+            }
+            line.extend(
+                world
+                    .league
+                    .division_name(level)
+                    .chars()
+                    .map(|code| code as u8),
+            );
+        }
+        Honour::Promotion => line = original_screen::code_text(exe, 0x6F6A)?,
+    }
+    line.truncate(80);
+    page.print(23, 1, &line, 0x0F);
     Some(page)
 }
