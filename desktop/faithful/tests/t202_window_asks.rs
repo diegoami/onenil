@@ -167,6 +167,9 @@ fn week(app: &mut Application, answer: Option<Key>) -> Vec<Question> {
     while app.week_playing() {
         std::thread::sleep(std::time::Duration::from_millis(1));
         app.update();
+        if app.controller.week_page.is_some() {
+            app.key(Key::Escape);
+        }
         // [F624 §2.3] the team screen before the match: left by its first item
         if app.controller.screen == Screen::TeamScreen {
             app.key(Key::Enter);
@@ -403,7 +406,8 @@ fn signing_a_trialist_matches_the_original_week() {
         app.update();
         match app.controller.screen {
             Screen::Main if !app.week_playing() => break,
-            Screen::TeamScreen | Screen::CupDraw | Screen::WeekNews => app.key(Key::Enter),
+            Screen::TeamScreen => app.key(Key::Enter),
+            Screen::CupDraw | Screen::WeekNews | Screen::FriendlyNotice => app.key(Key::Escape),
             Screen::Asked => {
                 let question = app
                     .controller

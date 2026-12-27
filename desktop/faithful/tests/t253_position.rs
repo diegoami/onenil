@@ -100,8 +100,8 @@ fn a_players_position_is_stepped_in_the_match_from_the_window() {
             continue;
         }
         let Some(shown) = app.controller.watched.as_ref() else {
-            if !app.week_playing() && app.controller.screen != Screen::Main {
-                app.key(Key::Enter);
+            if app.controller.week_page.is_some() {
+                app.key(Key::Escape);
             }
             continue;
         };

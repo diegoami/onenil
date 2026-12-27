@@ -136,7 +136,8 @@ impl Cups<'_> {
         let mut eu = European::new(self.world, self.rng)?;
         eu.draw(1, kind, week, &mut arr, n);
         if !first {
-            // the draw's page: `1B55:3D6D` for the rounds of the weeks 14, 18, 25, 29, 35 and 41 (F474)
+            // [confirmed: F186 §1] `1B31` shows the ties before `3D6D` pairs the friendlies.
+            super::presentation::show(super::presentation::Page::Draw { kind }, eu.world);
             if matches!(week, 14 | 18 | 25 | 29 | 35 | 41) {
                 eu.friendlies(week)?;
             }

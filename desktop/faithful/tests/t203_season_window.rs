@@ -448,6 +448,9 @@ fn the_window_keeps_the_season_of_post_league30_after_y_and_not_after_n() {
             while app.week_playing() {
                 std::thread::sleep(std::time::Duration::from_millis(20));
                 app.update();
+                if app.controller.week_page.is_some() {
+                    app.key(Key::Escape);
+                }
                 // [F624 §2.3] the team screen before the match: left by its first item
                 if app.controller.screen == Screen::TeamScreen {
                     app.key(Key::Enter);

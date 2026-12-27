@@ -1,0 +1,288 @@
+{
+  "schema": "onenil-captured-week-page-order/1",
+  "original_edition": "One-Nil 96",
+  "baseline": "e8f5c9ffffdce1191db5bced22d82582bf829895",
+  "original_oracle": "diegoami/onenil-archaeology@ae1fc87d8de236525b2edebd2ef88c387fa55027",
+  "cases": {
+    "league": {
+      "week": 28,
+      "input_sha256": "7b699c03d36ebb389b15baa5b9ce8952b2ec03914bb7a49d25c6cdbbbfe9f08b",
+      "save_sha256": "c15ad9f0ddde31d6333191eca0befc5aa4e3605fc43b602254c6c4364a1dd670",
+      "sequence": [
+        "league results",
+        "league table",
+        "accounts",
+        "transfer news"
+      ],
+      "frames": [
+        {
+          "label": "CupDraw",
+          "raster_sha256": "c6a3df4a8f77ca24737f0c735c0d2b50b4993a67e58435584533aaa8d09bdb73"
+        },
+        {
+          "label": "CupDraw",
+          "raster_sha256": "3661d73d890bc7231f32a7df8f2d93e926ae970bad7174b6d081ba89140f1fc9"
+        },
+        {
+          "label": "Statement",
+          "raster_sha256": "f1371e31ea9d263f33d8ba3d471ee7b0fd06cd66e32fc42d1778a1fda4cc8820"
+        },
+        {
+          "label": "WeekNews",
+          "raster_sha256": "bcbd900dadee1514a7171bcbc182095a3b94c568b844c5ace7e52ae17481394a"
+        }
+      ],
+      "baseline_window": [
+        {
+          "label": "Statement",
+          "raster_sha256": "f1371e31ea9d263f33d8ba3d471ee7b0fd06cd66e32fc42d1778a1fda4cc8820"
+        },
+        {
+          "label": "CupDraw",
+          "raster_sha256": "c6a3df4a8f77ca24737f0c735c0d2b50b4993a67e58435584533aaa8d09bdb73"
+        },
+        {
+          "label": "CupDraw",
+          "raster_sha256": "3661d73d890bc7231f32a7df8f2d93e926ae970bad7174b6d081ba89140f1fc9"
+        },
+        {
+          "label": "WeekNews",
+          "raster_sha256": "bcbd900dadee1514a7171bcbc182095a3b94c568b844c5ace7e52ae17481394a"
+        }
+      ],
+      "original_frames": [
+        {
+          "label": "league results",
+          "cells_sha256": "69ab335ef85e29f852f6f99f2dc3ef8ba0c14edfd16447d3e9d48226332555cb",
+          "rng_draws": 21389
+        },
+        {
+          "label": "league table",
+          "cells_sha256": "c27704e5ad56f07f07c5493e6aa5f1dab9519b7c64e60d9fee49181791ed1528",
+          "rng_draws": 21389
+        },
+        {
+          "label": "accounts",
+          "cells_sha256": "337657dcbbd03eec4a293ac6bddbb1e37550397e2d68ad91e734c312b3eacbf4",
+          "rng_draws": 21391
+        },
+        {
+          "label": "transfer news",
+          "cells_sha256": "f8f36ff6d0709559d68051ca07ae3dc3f645133a4863f966537c5acf07f2e903",
+          "rng_draws": 21492
+        }
+      ],
+      "original_draws": 21493
+    },
+    "cup": {
+      "week": 29,
+      "input_sha256": "a38068c5d00bbf84cf1eb1af76d0d8cf465325f4b43d8523530ebf4668a34c69",
+      "save_sha256": "0a1e85342948a8809d4aa8c7a1fe7cf80ea59145edde640bd5117866fd7d45f1",
+      "sequence": [
+        "FA Cup results",
+        "cup draw",
+        "friendly notice",
+        "accounts",
+        "out-of-contract departure",
+        "transfer news"
+      ],
+      "frames": [
+        {
+          "label": "CupDraw",
+          "raster_sha256": "3959e17734b98ab2741b86b8591c1d785677bc764b753b4b656ca9d86bd2a1c8"
+        },
+        {
+          "label": "CupDraw",
+          "raster_sha256": "f7e5c296797f63f73e8b45fbc6d9ac2fe2ea286cacbced8206acc876d6b6a812"
+        },
+        {
+          "label": "FriendlyNotice",
+          "raster_sha256": "94a8172ccc1af764a9c7fe418335de3f92b17c477e45d93ab4a008d81b9bd1c3"
+        },
+        {
+          "label": "Statement",
+          "raster_sha256": "2d6c8764b822b33822bf61357563e4e30d2797544096646ab0feb386ee1e6fac"
+        },
+        {
+          "label": "Offer",
+          "raster_sha256": "da8b6ecc185154464a2cb46d5c57b144f0ac9c7f81f3a428849ee227d4441452"
+        },
+        {
+          "label": "WeekNews",
+          "raster_sha256": "99bb96282e2480411a9e8ecc8662e0b6440288c0ff46ffd3243681d242ce351a"
+        }
+      ],
+      "baseline_window": [
+        {
+          "label": "Statement",
+          "raster_sha256": "2d6c8764b822b33822bf61357563e4e30d2797544096646ab0feb386ee1e6fac"
+        },
+        {
+          "label": "Offer",
+          "raster_sha256": "da8b6ecc185154464a2cb46d5c57b144f0ac9c7f81f3a428849ee227d4441452"
+        },
+        {
+          "label": "CupDraw",
+          "raster_sha256": "3959e17734b98ab2741b86b8591c1d785677bc764b753b4b656ca9d86bd2a1c8"
+        },
+        {
+          "label": "CupDraw",
+          "raster_sha256": "f7e5c296797f63f73e8b45fbc6d9ac2fe2ea286cacbced8206acc876d6b6a812"
+        },
+        {
+          "label": "WeekNews",
+          "raster_sha256": "99bb96282e2480411a9e8ecc8662e0b6440288c0ff46ffd3243681d242ce351a"
+        }
+      ],
+      "original_frames": [
+        {
+          "label": "FA Cup results",
+          "cells_sha256": "caf2535ce3affe9d8f56bcc0699156e87e3132df4df271c4982384895e6490f5",
+          "rng_draws": 17134
+        },
+        {
+          "label": "cup draw",
+          "cells_sha256": "29b0c207d707544c365d8a7279136b86a6255cdfb22fc7f0233e81e3d77f704c",
+          "rng_draws": 17150
+        },
+        {
+          "label": "friendly notice",
+          "cells_sha256": "065548e0cf3854c4cbebf7db21d2472d32b603a579b2c6a4aab3f79ed397bdb5",
+          "rng_draws": 17152
+        },
+        {
+          "label": "accounts",
+          "cells_sha256": "e446eb1c6a48bfdd7bb52f104cf5ddb65a73e9e2f7494eb23b3c705f22c88241",
+          "rng_draws": 17152
+        },
+        {
+          "label": "out-of-contract departure",
+          "cells_sha256": "e868f64cd08859e3b25cc9cb74504d22da4f2396956859f95751a6fdb10aca70",
+          "rng_draws": 17172
+        },
+        {
+          "label": "transfer news",
+          "cells_sha256": "10a7065fbb71165813c7e5541c8e243aac5884d47ee3e1f3ea090ebc92fd2522",
+          "rng_draws": 17267
+        }
+      ],
+      "original_draws": 17268
+    },
+    "rollover": {
+      "week": 58,
+      "input_sha256": "fede5bad7cbd989178c2a2a1025aed451935814866d2aede0cc469f6e8812455",
+      "save_sha256": "8a08d8fba48fdd5dddfcf76e740c699e144111e461711390b20a6eef705fef3d",
+      "sequence": [
+        "accounts",
+        "transfer offer",
+        "save season",
+        "dismissal"
+      ],
+      "frames": [
+        {
+          "label": "Statement",
+          "raster_sha256": "3f8209f0f528faa97b239d68ed9e236738061c79b6979bd1a53c1b8d7c1ae734"
+        },
+        {
+          "label": "Offer",
+          "raster_sha256": "3e3efdeeed27f541ad61302a607d57fd4a8873ba694870f8845d5c4f7dca3745"
+        },
+        {
+          "label": "SaveSeason",
+          "raster_sha256": "1c4d8be296d88c6e1df7d301ef38c7c192fa142a1c2090cc5ac63d264809190f"
+        },
+        {
+          "label": "Dismissed",
+          "raster_sha256": "6144c8b2a6d82d01b3ac271d0e2ccd609ffe74b506098cf4c1d1bf45f4f66499"
+        }
+      ],
+      "baseline_window": [
+        {
+          "label": "Statement",
+          "raster_sha256": "3f8209f0f528faa97b239d68ed9e236738061c79b6979bd1a53c1b8d7c1ae734"
+        },
+        {
+          "label": "Offer",
+          "raster_sha256": "3e3efdeeed27f541ad61302a607d57fd4a8873ba694870f8845d5c4f7dca3745"
+        },
+        {
+          "label": "SaveSeason",
+          "raster_sha256": "1c4d8be296d88c6e1df7d301ef38c7c192fa142a1c2090cc5ac63d264809190f"
+        },
+        {
+          "label": "Dismissed",
+          "raster_sha256": "6144c8b2a6d82d01b3ac271d0e2ccd609ffe74b506098cf4c1d1bf45f4f66499"
+        }
+      ],
+      "original_frames": [
+        {
+          "label": "accounts",
+          "cells_sha256": "24f4f2ccbff754ed5dbe273da4a5867b40899309749f3f74cdf469e6baad16b3",
+          "rng_draws": 1
+        },
+        {
+          "label": "transfer offer",
+          "cells_sha256": "19635c83476f6d200d1fec41d8218ad029a73dc37837242023f51eca8b1910ef",
+          "rng_draws": 45
+        },
+        {
+          "label": "save season",
+          "cells_sha256": "62bf9e67fdd9752f3c898128b0545c50e63baf1d60ac91071786879963aba0de",
+          "rng_draws": 126
+        },
+        {
+          "label": "dismissal",
+          "cells_sha256": "5799b4d5a9cbfa592519e104588c440e098279df9ccd7331b6fc62e558a1c8cb",
+          "rng_draws": 126
+        }
+      ],
+      "original_draws": 10733
+    },
+    "rollover_with_news": {
+      "week": 58,
+      "input_sha256": "b9bacf4053f9cb8e3cf805e63546ef4c01e4bb97dd2b989b3b65441e023ee4c6",
+      "save_sha256": "2883f6b03cbbb5aafa9054090c9417231f419c877947c9e76d94daa144ef5ffc",
+      "sequence": [
+        "transfer news",
+        "save season"
+      ],
+      "frames": [
+        {
+          "label": "WeekNews",
+          "raster_sha256": "d8f33a62fbed1f4d987b0e825ae50a4d2899c76e309ca2962fbd7686abbb8b32"
+        },
+        {
+          "label": "SaveSeason",
+          "raster_sha256": "53456e703e68a8f6d04817d9fda93897c76abf6f2708117cf02d81181a9d88c1"
+        }
+      ],
+      "baseline_window": [
+        {
+          "label": "SaveSeason",
+          "raster_sha256": "53456e703e68a8f6d04817d9fda93897c76abf6f2708117cf02d81181a9d88c1"
+        },
+        {
+          "label": "WeekNews",
+          "raster_sha256": "d8f33a62fbed1f4d987b0e825ae50a4d2899c76e309ca2962fbd7686abbb8b32"
+        }
+      ],
+      "original_frames": [
+        {
+          "label": "transfer news",
+          "cells_sha256": "5cc8faab40c161a1459803170eb3043ebc336396bb01bed26b84b85f6733371b",
+          "rng_draws": 124
+        },
+        {
+          "label": "save season",
+          "cells_sha256": "d3b07fe659f2ceab9b8b94e81eec07bbf181b378cebc6afd101303ec74fc4682",
+          "rng_draws": 124
+        }
+      ],
+      "original_draws": 10724
+    }
+  },
+  "window_backends": [
+    "egui",
+    "software"
+  ]
+}

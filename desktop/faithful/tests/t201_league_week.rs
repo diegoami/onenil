@@ -1,13 +1,12 @@
-//! [designed:T201] After a week the window shows the week handler's screens, each until a key: a league week's results
+//! [designed:T201, T264] The window shows the week handler's screens, each until a key: a league week's results
 //! and table, a cup week's ties and then the page of the round it drew.
-use onenil_campaign::exe::Exe;
+use onenil_campaign::{exe::Exe, guest::Region};
 use onenil_desktop::{
     application::Application,
     controller::{Key, Screen},
     cups::Drawn,
-    watched::Shown,
 };
-use onenil_season::{ask::Question, watch::At};
+use onenil_season::ask::Question;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -31,7 +30,10 @@ fn the_weeks_screens_follow_the_week() {
     let folder = Folder(std::env::temp_dir().join(format!("t201lw-{}", std::process::id())));
     std::fs::create_dir_all(&folder.0).unwrap();
     let save = folder.0.join("SAVE1.1-0");
-    std::fs::copy(game.join("SAVE1.1-0"), &save).unwrap();
+    let mut image = std::fs::read(game.join("SAVE1.1-0")).unwrap();
+    // [confirmed: F05] Play the short matches in this check of the week's pages.
+    image[Region::State.offset() + 0xF2] = 0;
+    std::fs::write(&save, image).unwrap();
     std::fs::copy(game.join("ENGL-95.DAT"), folder.0.join("ENGL-95.DAT")).unwrap();
     let mut app = Application::new_with_league(
         folder.0.clone(),
@@ -40,7 +42,6 @@ fn the_weeks_screens_follow_the_week() {
         Some(folder.0.join("ENGL-95.DAT")),
     )
     .unwrap();
-    app.controller.speed = 24;
     // [designed] the elevens of these weeks are put right without the screen before the match
     app.controller.skip_team_screen = true;
     // weeks 1 to 4 are friendlies', 5 to 7 league weeks, week 8 the League Cup's
@@ -73,29 +74,27 @@ fn the_weeks_screens_follow_the_week() {
                     app.key(key);
                 }
                 Screen::CupDraw => {
-                    let drawn = app.controller.draws[0];
+                    let onenil_desktop::week_pages::Kind::Draw(drawn) =
+                        app.controller.week_page.as_ref().unwrap().kind
+                    else {
+                        panic!("expected a competition page");
+                    };
                     shown.push(drawn);
                     // [confirmed: F644 §4] the first round's screen ends at any key, `INS` too; the others `INS` draws
                     // again
                     app.key(Key::Insert);
                     if !matches!(drawn, Drawn::Round { .. }) {
-                        assert_eq!(app.controller.draws.first(), Some(&drawn));
+                        assert_eq!(
+                            app.controller.week_page.as_ref().unwrap().kind,
+                            onenil_desktop::week_pages::Kind::Draw(drawn)
+                        );
                         app.key(Key::Space);
                     }
                 }
-                Screen::Watched => {
-                    // [confirmed: F636, F672 §4] a screen of the match is left by its first item, the result screen by
-                    // any other key than Return; in play, `End` asks for the result
-                    let shown = app.controller.watched.as_ref().unwrap();
-                    let key = match shown.waits().map(|w| w.0) {
-                        Some(At::Result) => Key::Escape,
-                        Some(_) => Key::Enter,
-                        None if shown.shown == Shown::Play => Key::End,
-                        None => Key::Escape,
-                    };
-                    app.key(key);
-                }
-                _ if !app.week_playing() => app.key(Key::Enter),
+                Screen::WeekNews | Screen::FriendlyNotice => app.key(Key::Escape),
+                Screen::TeamScreen => app.key(Key::Enter),
+                Screen::MatchBoard => app.key(Key::Space),
+                Screen::MatchNotice => app.key(Key::Escape),
                 _ => {}
             }
         }
