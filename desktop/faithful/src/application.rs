@@ -32,6 +32,8 @@ pub struct Application {
     week_job: Option<std::thread::JoinHandle<PlayedWeek>>,
     /// [designed:T202] The questions of that week and the way back for their replies.
     desk: Option<crate::asking::Desk>,
+    /// [confirmed: F221, F625, F643] The previous page under a question that overwrites part of it.
+    week_backdrop: Option<crate::original_screen::Page>,
     /// [designed:T253] The week's match as it is played, and the world it was played from (for its board's words).
     live: Option<(
         std::sync::Arc<crate::watched::Feed>,
@@ -86,6 +88,7 @@ impl Application {
             carried: None,
             week_job: None,
             desk: None,
+            week_backdrop: None,
             live: None,
             notice_shown: None,
             last_step: Instant::now(),
@@ -545,6 +548,7 @@ impl Application {
             if let Some(page) = self.controller.week_page.as_ref() {
                 if page.ends(key) {
                     if let Some(page) = self.controller.week_page.take() {
+                        self.week_backdrop = Some(page.page.clone());
                         self.controller.screen = Screen::Main;
                         page.finish();
                     }
@@ -812,6 +816,7 @@ impl Application {
             Some((Ok(machine), _)) => Some(machine),
             _ => self.carried.clone(),
         };
+        self.week_backdrop = self.controller.main_page();
         self.controller.message = WEEK_IN_PROGRESS.into();
         let game = self.controller.game_name.clone();
         // [designed: T202, T264] Questions and pages share the week worker's ordered display channel.
@@ -969,7 +974,7 @@ impl Application {
         else {
             return;
         };
-        let asked = match message {
+        let mut asked = match message {
             crate::asking::Message::Page(page) => {
                 self.controller.screen = page.screen();
                 self.controller.week_page = Some(page);
@@ -978,6 +983,10 @@ impl Application {
             }
             crate::asking::Message::Question(asked) => asked,
         };
+        if let Some(page) = self.week_backdrop.as_ref() {
+            let previous = self.controller.asked.as_ref().map(|d| &d.asked.question);
+            asked.keep_page(page, previous);
+        }
         if !self
             .controller
             .asked
@@ -997,6 +1006,14 @@ impl Application {
         };
         if let Some(desk) = self.desk.as_ref() {
             // the dialog is kept, in case the same question comes again
+            if let Some(page) = self
+                .controller
+                .asked
+                .as_ref()
+                .and_then(|dialog| dialog.page())
+            {
+                self.week_backdrop = Some(page);
+            }
             let _ = desk.replies.send(reply);
         }
         self.controller.screen = Screen::Main;
@@ -1035,6 +1052,7 @@ impl Application {
         };
         self.redraw = true;
         (self.desk, self.controller.asked) = (None, None);
+        self.week_backdrop = None;
         self.controller.week_page = None;
         self.live = None;
         self.controller.team = None;

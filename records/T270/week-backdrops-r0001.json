@@ -1,0 +1,53 @@
+{
+  "cases": {
+    "award_news": {
+      "input_sha256": "4c7e4a874af1ecf038b0d95e9f4a26ad598a40256926f9cbafe12d447adc9534",
+      "week": 9,
+      "save_sha256": "dc3bb6bd9d053209f4ed4b50d7ed34ac532db7579d55fbbf16a2e7f0825a7d98",
+      "frames": {
+        "Statement": "11991338538b54ee020ebec974de3b73f7d30db044587e0c45367c5f0f8b4f61",
+        "WeekNews": "d1c234e0cfc8a9669fbea2914d5d066ea348aa84e7d90f5bbed41b38aa2167a8",
+        "MonthAward": "e61da85e3bbd60a660364d067b2a1f9553159793d6a7ffe8ace38c2bf316cb5c"
+      },
+      "question": "MonthAward",
+      "under": "WeekNews"
+    },
+    "award_accounts": {
+      "input_sha256": "5657dc809afc1f4d5ec3d1a0e3f7df88949fbe3229c29a46a33e104f4b6d7a0e",
+      "week": 43,
+      "save_sha256": "cfcd615db2db8fc915bbc6e2040b003c56e8ece39764ae60c53de9219b5bdd97",
+      "frames": {
+        "Statement": "62152c7134242c9111480011cc0a3af330e1b2173d94fbda3c490e53d14af2ee",
+        "MonthAward": "6a4c6ee63f63f84d6295141e933613a5475fa9b2e23fd23bb3ca6393b79f11d6"
+      },
+      "question": "MonthAward",
+      "under": "Statement"
+    },
+    "job": {
+      "input_sha256": "4a98e38402aa55124d4d1c737f0bbba3cb2d213c3e32263297bc2538aa79bc3f",
+      "week": 14,
+      "save_sha256": "987d57fcede14cb65abd143177c3105d8a34af9ca6d4be339f8a806e401640b4",
+      "frames": {
+        "Statement": "560272f376745b2fd0adf67995617e3e4c071c91f7df2b95443874cc5e268b02",
+        "WeekNews": "3f4aebc888440c5585baedfc321848ba48f69a0352f8315068563ccc6de96f65",
+        "Job": "8f159823251ab68f98e306bd3d4ec6778d957a956efd12e1e211868b2028b7f5"
+      },
+      "question": "Job",
+      "under": "WeekNews"
+    },
+    "purchase": {
+      "input_sha256": "6ef61bcf78af17a78cbbdc50b68839be169552464b4f2ee9eec5ea9b3740bc36",
+      "week": 1,
+      "save_sha256": "4e2a69614bcfcb1e555cff9fb55c3444e1d858e5cb3745db01f2008b5981e7c3",
+      "frames": {
+        "Statement": "4fdf93b74057bef21a0b0d7c72caa369ed163b33866e2926e61b873f6081b5be",
+        "offer": "8e99468a422889432e541dc8f98d872db9a5b48a5ba1cc73c91929016fe5c14f",
+        "purchase": "4bf074b4eb652f7c2b93066ab36b3ba9f7e73565e20901453892a157f2799b9f",
+        "WeekNews": "a940739c3d72b24f08b0b4efbffc576a924b892244487793301e0e8263d03cdb",
+        "menu_cashflow": "229aa0ddabc5bf80f50f04565bb207030ae463a00fde155cf53e6f3e22467385"
+      }
+    }
+  },
+  "base": "6262588e2ef3d2128fea569b1e9487e079002bd2",
+  "evidence": "XTest window pixels. Saves pinned to the same sequences on the base."
+}
