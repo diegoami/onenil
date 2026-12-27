@@ -234,7 +234,9 @@ impl SquadScreen {
     fn picked_row(&self) -> Option<usize> {
         let (list, row) = match self.mode {
             Mode::Picked(list, row) => Some((list, row)),
-            Mode::Sell(_) | Mode::Release(_) | Mode::PayOff(_) | Mode::Notice if !self.on_player => {
+            Mode::Sell(_) | Mode::Release(_) | Mode::PayOff(_) | Mode::Notice
+                if !self.on_player =>
+            {
                 self.held
             }
             _ => None,
@@ -317,6 +319,11 @@ impl SquadScreen {
                 Key::Enter => {
                     let row = Self::at(self.list, self.cursor);
                     player::own_tactic(&mut self.machine.world, row, self.own_row as u8);
+                }
+                // [confirmed: F333 §3] Insert leaves B271 and sets the panel to Skills.
+                Key::Insert => {
+                    self.view = View::Skills;
+                    self.back();
                 }
                 Key::Escape => self.back(),
                 _ => {}
