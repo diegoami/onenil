@@ -232,6 +232,7 @@ pub fn advance_with(
 ) -> Result<WeekReport, Unported> {
     let mut report = WeekReport::default();
     crate::ask::set_week_news(&[]);
+    crate::ask::begin_player_panel(None);
     let week = step1_week(world)?;
     report.week = week;
     report.steps_run.push(1);
@@ -259,6 +260,7 @@ pub fn advance_with(
     });
     finance::run(world, rng, inputs)?;
     squad_pass::run(world, rng, inputs)?;
+    crate::ask::begin_player_panel(hooks.skills_panel());
     report.news = market::run_with(world, rng, inputs, hooks.best_players())?;
     crate::ask::set_week_news(&report.news);
     // [confirmed: F220 §5, F523 §8] `3A1D` shows the news before a debt or season-save question.

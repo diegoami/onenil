@@ -28,6 +28,10 @@ impl Hooks for MachineHooks<'_> {
         [1, 2].map(|m| u16::from_le_bytes([self.ds[0xD142 + 2 * m], self.ds[0xD143 + 2 * m]]))
     }
 
+    fn skills_panel(&self) -> Option<bool> {
+        Some(self.ds[0x9A2A] != 0)
+    }
+
     /// `0AB9:E5EF(shown)`: the preparation of the fixture; returns the match gate `DS:D6DD`.
     fn prepare(
         &mut self,

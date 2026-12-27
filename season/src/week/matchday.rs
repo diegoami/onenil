@@ -65,6 +65,10 @@ pub trait Hooks {
     fn best_players(&mut self) -> [u16; 2] {
         [0, 0]
     }
+    /// [confirmed: F700] The current player panel while the week's boxes are shown.
+    fn skills_panel(&self) -> Option<bool> {
+        None
+    }
     /// `0AB9:E5EF(shown)`: the preparation of a fixture; returns the match gate `DS:D6DD`.
     fn prepare(
         &mut self,

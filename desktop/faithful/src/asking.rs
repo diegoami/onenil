@@ -260,14 +260,7 @@ impl Drawn {
             Question::Debt { .. } => self.debt = page.clone(),
             // the offer's screen is the player's panel beside the box
             Question::Offer { .. } => {
-                let held = week_boxes::Held {
-                    view: View::default(),
-                    offer: None,
-                    field: 1,
-                    wage: 0,
-                    refused: false,
-                };
-                self.offer = week_boxes::draw(exe, world, question, &held);
+                self.keep_offer(exe, world, question, View::default());
             }
             Question::SaveSeason => {
                 let manager = world.u8(Region::State, 4).clamp(1, 2);
@@ -286,6 +279,23 @@ impl Drawn {
             _ => {}
         }
         page
+    }
+
+    pub(crate) fn keep_offer(
+        &mut self,
+        exe: &Exe,
+        world: &GuestWorld,
+        question: &Question,
+        view: View,
+    ) {
+        let held = week_boxes::Held {
+            view,
+            offer: None,
+            field: 1,
+            wage: 0,
+            refused: false,
+        };
+        self.offer = week_boxes::draw(exe, world, question, &held);
     }
 }
 
@@ -478,6 +488,30 @@ impl Dialog {
         same
     }
 
+    /// [confirmed: F648 §1] An offer reads the player's panel without resetting it.
+    pub(crate) fn keep_player_panel(&mut self, panel: Option<View>) {
+        if let (Question::Offer { .. }, Some(view)) = (&self.asked.question, panel) {
+            self.view = view;
+        }
+    }
+
+    /// The last player panel seen in a weekly box, after its keys took effect.
+    pub(crate) fn player_panel(&self) -> Option<View> {
+        match self.asked.question {
+            Question::Offer { .. }
+            | Question::Trial { .. }
+            | Question::KeepYouth { .. }
+            | Question::TenWeeks { .. }
+            | Question::Retiring { .. }
+            | Question::Retired { .. }
+            | Question::Contract { .. }
+            | Question::ContractTold { offer: Some(_), .. }
+            | Question::ContractOver { .. }
+            | Question::YouthSigned { .. } => Some(self.view),
+            _ => None,
+        }
+    }
+
     /// The box as the original draws it, as the keys have left it.
     pub fn page(&self) -> Option<Page> {
         if let Some(page) = self.asked.page.as_ref() {
@@ -629,12 +663,17 @@ impl Dialog {
 }
 
 pub(crate) enum Message {
-    Question(Asked),
+    Question(Asked, Option<View>),
     Page(crate::week_pages::Pending),
+}
+
+pub(crate) struct Answer {
+    pub reply: Reply,
+    pub panel: Option<View>,
 }
 
 /// The window's end of a week that waits for questions and pages.
 pub(crate) struct Desk {
     pub messages: Receiver<Message>,
-    pub replies: Sender<Reply>,
+    pub replies: Sender<Answer>,
 }

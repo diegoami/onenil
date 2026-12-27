@@ -86,7 +86,7 @@ pub struct CupScreens {
 pub mod ask {
     use crate::week::human_contracts::{Answer, Offer, Refusal};
     use onenil_campaign::guest::GuestWorld;
-    use std::cell::RefCell;
+    use std::cell::{Cell, RefCell};
     use std::sync::{Arc, Mutex};
 
     /// A question of the week, at the routine that shows it.
@@ -206,12 +206,20 @@ pub mod ask {
 
     type Answerer = Arc<Mutex<dyn FnMut(&Question, &GuestWorld) -> Reply + Send>>;
 
+    #[derive(Clone, Copy)]
+    enum PlayerPanel {
+        Unset,
+        FromMatch(bool),
+        FromWindow(bool),
+    }
+
     thread_local! {
         static ASKED: RefCell<Option<Answerer>> = const { RefCell::new(None) };
     }
 
     thread_local! {
         static NEWS: RefCell<Vec<crate::TransferNews>> = const { RefCell::new(Vec::new()) };
+        static PANEL: Cell<PlayerPanel> = const { Cell::new(PlayerPanel::Unset) };
     }
 
     /// [designed: T202] The transfer news of the week being played, once its market has run: the screen that stands under a
@@ -222,6 +230,30 @@ pub mod ask {
 
     pub(crate) fn set_week_news(news: &[crate::TransferNews]) {
         NEWS.with(|n| *n.borrow_mut() = news.to_vec());
+    }
+
+    /// [confirmed: F648 §1, F700] The panel page, if the machine or the window has supplied it.
+    pub fn week_player_panel() -> Option<bool> {
+        PANEL.with(|panel| match panel.get() {
+            PlayerPanel::FromMatch(skills) | PlayerPanel::FromWindow(skills) => Some(skills),
+            PlayerPanel::Unset => None,
+        })
+    }
+
+    pub(crate) fn begin_player_panel(skills: Option<bool>) {
+        PANEL.with(|panel| panel.set(skills.map_or(PlayerPanel::Unset, PlayerPanel::FromMatch)));
+    }
+
+    /// The window's last displayed player panel. This value never enters a save or a decision.
+    pub fn show_player_panel(skills: bool) {
+        PANEL.with(|panel| panel.set(PlayerPanel::FromWindow(skills)));
+    }
+
+    pub(crate) fn shown_player_panel() -> Option<bool> {
+        PANEL.with(|panel| match panel.get() {
+            PlayerPanel::FromWindow(skills) => Some(skills),
+            _ => None,
+        })
     }
 
     struct Restore(Option<Answerer>);

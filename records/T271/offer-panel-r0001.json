@@ -1,0 +1,57 @@
+{
+  "input_sha256": "d17a7abbb72d6810dd4b23cb93b90419a9f47ecee5ce17e9830533c10d8bfd5d",
+  "unsigned_input_sha256": "a71eae022580d9d04a019fb6b405ac17f1e0f27df452e343524acf810953a191",
+  "cases": {
+    "bid_skills": {
+      "save_sha256": "7e4b5b1dd0de6b88842d4db10b6ed9ecd06d63b2017571e1ac80f7f9ddd929b8",
+      "frames": {
+        "skills": "8739aaeac77185f8dcd9f8a57c6a8db540ccd6869bc01a80ae97e002e9352397",
+        "details": "e9188ad63cdf6d41753ab2544d753e92a8f263fe225c8d52d869523c29068d0b",
+        "opening": "d5b02eac8012b5f5f5e6013951b4724704ca3aa83570f63438ed1547509b82f2",
+        "turned": "4c4fd4acbdcad2cf5a42bd42257b2856b076153de7d266e745441ba705173b39",
+        "reopened": "9cf0eea6331038baa20b1d753eea3e8019ecf70a4d171505bb069c55cd0506eb"
+      }
+    },
+    "bid_details": {
+      "save_sha256": "7e4b5b1dd0de6b88842d4db10b6ed9ecd06d63b2017571e1ac80f7f9ddd929b8",
+      "frames": {
+        "skills": "8739aaeac77185f8dcd9f8a57c6a8db540ccd6869bc01a80ae97e002e9352397",
+        "details": "e9188ad63cdf6d41753ab2544d753e92a8f263fe225c8d52d869523c29068d0b",
+        "opening": "4c4fd4acbdcad2cf5a42bd42257b2856b076153de7d266e745441ba705173b39",
+        "turned": "d5b02eac8012b5f5f5e6013951b4724704ca3aa83570f63438ed1547509b82f2",
+        "reopened": "36c911def2c0239591fa09e42d026063c67eccf7c5936daa394ae374e4de6a50"
+      }
+    },
+    "tribunal_skills": {
+      "save_sha256": "95f0f4930f0f08559ed1bf1a559a17a235d343766778d2979accd8774d4f8eb2",
+      "frames": {
+        "skills": "8739aaeac77185f8dcd9f8a57c6a8db540ccd6869bc01a80ae97e002e9352397",
+        "details": "e9188ad63cdf6d41753ab2544d753e92a8f263fe225c8d52d869523c29068d0b",
+        "opening": "efe6db41c6e6bfd429c598d169cba40e144865f4ea96dc1348595a11eae96433",
+        "turned": "50721b27374ba7d421ee1faf4829475ec10ae63858688bd044b4326641a75e36",
+        "reopened": "17ce5b698a1c78d7814b971b69244394913b978a3386f990b3f85a0ce92bd0d5"
+      }
+    },
+    "tribunal_details": {
+      "save_sha256": "95f0f4930f0f08559ed1bf1a559a17a235d343766778d2979accd8774d4f8eb2",
+      "frames": {
+        "skills": "8739aaeac77185f8dcd9f8a57c6a8db540ccd6869bc01a80ae97e002e9352397",
+        "details": "e9188ad63cdf6d41753ab2544d753e92a8f263fe225c8d52d869523c29068d0b",
+        "opening": "50721b27374ba7d421ee1faf4829475ec10ae63858688bd044b4326641a75e36",
+        "turned": "efe6db41c6e6bfd429c598d169cba40e144865f4ea96dc1348595a11eae96433",
+        "reopened": "bbf5c8ae51e1d05994690ff1d8d509cb2ab3ff56c19f2bead2443cb0c91a9776"
+      }
+    },
+    "bid_after_team_screen": {
+      "save_sha256": "7e4b5b1dd0de6b88842d4db10b6ed9ecd06d63b2017571e1ac80f7f9ddd929b8",
+      "frames": {
+        "skills": "8739aaeac77185f8dcd9f8a57c6a8db540ccd6869bc01a80ae97e002e9352397",
+        "details": "e9188ad63cdf6d41753ab2544d753e92a8f263fe225c8d52d869523c29068d0b",
+        "opening": "4c4fd4acbdcad2cf5a42bd42257b2856b076153de7d266e745441ba705173b39",
+        "turned": "d5b02eac8012b5f5f5e6013951b4724704ca3aa83570f63438ed1547509b82f2",
+        "reopened": "36c911def2c0239591fa09e42d026063c67eccf7c5936daa394ae374e4de6a50"
+      }
+    }
+  },
+  "base": "912e90cda7bd410e7bb33115e2731ca28cc03b72"
+}
