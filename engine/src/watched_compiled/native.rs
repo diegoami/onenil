@@ -271,6 +271,13 @@ pub enum Routine {
     PreMatch,
     /// [designed: T252] `0AB9:D5D6(1)` from the result screen (`E1E5`), its keys the human's.
     ResultScreen,
+    /// [confirmed: F636 §1] `0AB9:6A7A`, the substitution notice at `6BB4`.
+    InjuryNotice {
+        forced: bool,
+        side: u8,
+    },
+    /// [confirmed: F636 §1] `0AB9:D5D6(1)`, the team screen at `6BC6`.
+    InjuryScreen,
 }
 
 /// What a run cannot know and the machine must say.
@@ -499,6 +506,27 @@ pub fn run_observed(
                 )
             })
         }
+        Routine::InjuryNotice { forced, side } => c
+            .push(u16::from(forced))
+            .and_then(|()| c.push(u16::from(side)))
+            .and_then(|()| {
+                c.invoke(
+                    super::action_graph::p_0ab9_6a7a,
+                    false,
+                    0x0AB9,
+                    0x6A7A,
+                    0x6BB7,
+                )
+            }),
+        Routine::InjuryScreen => c.push(1).and_then(|()| {
+            c.invoke(
+                super::action_graph::p_0ab9_d5d6,
+                false,
+                0x0AB9,
+                0xD5D6,
+                0x6BC9,
+            )
+        }),
     };
     c.see_marks();
     if let Err(e) = result {

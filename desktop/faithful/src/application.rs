@@ -36,6 +36,7 @@ pub struct Application {
         std::sync::Arc<crate::watched::Feed>,
         onenil_campaign::world::World,
     )>,
+    notice_shown: Option<usize>,
 }
 #[cfg(test)]
 #[path = "t261_watch_off.rs"]
@@ -91,6 +92,7 @@ impl Application {
             week_job: None,
             desk: None,
             live: None,
+            notice_shown: None,
             last_step: Instant::now(),
             redraw: true,
         })
@@ -510,7 +512,11 @@ impl Application {
         if self.week_playing() {
             if matches!(
                 self.controller.screen,
-                Screen::Asked | Screen::Watched | Screen::TeamScreen | Screen::MatchBoard
+                Screen::Asked
+                    | Screen::Watched
+                    | Screen::TeamScreen
+                    | Screen::MatchBoard
+                    | Screen::MatchNotice
             ) {
                 self.controller.key(key);
                 self.send_reply();
@@ -863,18 +869,25 @@ impl Application {
         };
         // The opening team screen and the short match's boards and team screens.
         if self.controller.watched.is_none() && feed.matches() == 0 {
-            if let Some((at, page, _)) = feed.waits() {
+            if let Some((at, page, number)) = feed.waits() {
                 use onenil_season::watch::At;
                 let screen = match at {
                     At::Interval | At::Result => Screen::MatchBoard,
+                    At::Notice => Screen::MatchNotice,
                     _ => Screen::TeamScreen,
                 };
+                self.notice_shown = (at == At::Notice).then_some(number);
                 if self.controller.screen != screen || self.controller.team.as_ref() != Some(&page)
                 {
                     self.controller.team = Some(page);
                     self.controller.screen = screen;
                     self.redraw = true;
                 }
+            } else if self.controller.screen == Screen::MatchNotice {
+                self.notice_shown = None;
+                self.controller.team = None;
+                self.controller.screen = Screen::Main;
+                self.redraw = true;
             }
             return;
         }
@@ -917,7 +930,13 @@ impl Application {
             return;
         };
         if let Some((feed, _)) = self.live.as_ref() {
-            feed.press(key);
+            if self.controller.screen == Screen::MatchNotice {
+                if let Some(number) = self.notice_shown.take() {
+                    feed.press_notice(number, key);
+                }
+            } else {
+                feed.press(key);
+            }
         }
         self.controller.screen = Screen::Main;
     }
@@ -999,7 +1018,7 @@ impl Application {
         self.controller.team = None;
         if matches!(
             self.controller.screen,
-            Screen::TeamScreen | Screen::MatchBoard
+            Screen::TeamScreen | Screen::MatchBoard | Screen::MatchNotice
         ) {
             self.controller.screen = Screen::Main;
         }
@@ -1306,15 +1325,18 @@ impl Application {
             .as_ref()
             .and_then(|w| w.waits())
             .or_else(|| {
-                matches!(c.screen, Screen::TeamScreen | Screen::MatchBoard)
-                    .then(|| self.live.as_ref()?.0.waits())
-                    .flatten()
+                matches!(
+                    c.screen,
+                    Screen::TeamScreen | Screen::MatchBoard | Screen::MatchNotice
+                )
+                .then(|| self.live.as_ref()?.0.waits())
+                .flatten()
             })
             .map(|(at, _, n)| format!("{at:?} {n}"));
         serde_json::json!({
             "wait":wait,
             "team":c.team.as_ref().filter(|_|c.screen == Screen::TeamScreen),
-            "match_board":c.team.as_ref().filter(|_|c.screen == Screen::MatchBoard),
+            "match_board":c.team.as_ref().filter(|_|matches!(c.screen, Screen::MatchBoard | Screen::MatchNotice)),
             "asked":c.asked.as_ref().filter(|_|c.screen == Screen::Asked).map(|d|format!("{:?}",d.asked.question).split([' ','{','(']).next().unwrap_or_default().to_owned()),
             "staff_screen":c.staff_screen.as_ref().map(|s|format!("{} {} {:?} {:?} {}",s.revision,s.role,s.place,s.mode,s.message)),
             "teams_screen":c.teams_screen.as_ref().map(|t|format!("{} {} {} {}",t.revision,t.top,t.row,t.message)),

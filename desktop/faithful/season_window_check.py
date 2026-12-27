@@ -49,6 +49,8 @@ checks.add_argument('--check-redraw', type=Path, metavar='CUP_SAVE',
                     help='check the actual window after changes to lists and settings')
 checks.add_argument('--check-watch-off', action='store_true',
                     help='read the actual half-time and full-time boards with Watch match off')
+checks.add_argument('--check-watch-off-injury', type=Path, metavar='START_SAVE',
+                    help='play the original week-12 injury with and without a substitution')
 p.add_argument('--egui', action='store_true', help='select egui in a build with both window backends')
 p.add_argument('--watch', action='store_true', help='play with Watch match on')
 p.add_argument('--weeks', type=int, default=58)
@@ -80,7 +82,7 @@ assert not a.record.exists(), 'a record is never overwritten'
 assert not a.resume or a.work, '--resume needs --work'
 # a record named for one Watch setting is not made under the other
 assert f'-{"off" if a.watch else "on"}' not in a.record.stem, f'{a.record.name} names the other Watch setting than asked (--watch {a.watch})'
-if not (a.check_week_prompts or a.check_space or a.check_redraw or a.check_watch_off):
+if not (a.check_week_prompts or a.check_space or a.check_redraw or a.check_watch_off or a.check_watch_off_injury):
     assert not subprocess.check_output(['git', 'status', '--porcelain', '--', 'desktop/faithful', 'season', 'campaign', 'engine'], cwd=ROOT), 'commit the producer first'
 
 # the expected image of each week
@@ -368,6 +370,11 @@ def play_week(session, week, inspect=None):
     session.key('Return')
     # The observer can still show the previous F7 confirmation while Return is in flight.
     session.wait(lambda s: s['screen'] != 'Main' or s['message'] != 'Game saved.', f'week {week} to start', 30)
+    return continue_week(session, week, inspect)
+
+
+def continue_week(session, week, inspect=None):
+    """Finish a week that has already started."""
     seen, said, done = [], [], None
     deadline = time.monotonic() + 1800
     while time.monotonic() < deadline:
@@ -387,6 +394,10 @@ def play_week(session, week, inspect=None):
             inspect(s)
         if screen == 'TeamScreen':
             team_screen(session, week, said, inspect)
+        elif screen in ('MatchNotice', 'MatchBoard'):
+            session.key('Escape' if screen == 'MatchNotice' else 'space')
+            session.wait(lambda next_state: (next_state['screen'], next_state['wait']) != (screen, s['wait']),
+                         f'{screen} to take its key')
         elif screen == 'Watched':
             shown, wait = (s.get('watched') or {}).get('shown'), s.get('wait')
             if wait and wait != done:
@@ -722,6 +733,88 @@ def check_watch_off(tmp):
 if a.check_watch_off:
     with tempfile.TemporaryDirectory(prefix='onenil-watch-off-') as scratch:
         check_watch_off(Path(scratch))
+    raise SystemExit
+
+
+def check_watch_off_injury(tmp):
+    """[confirmed: F636 §1] A natural offered substitution in the second leg against IFK Gothenburg."""
+    data = a.check_watch_off_injury.read_bytes()
+    assert sha(data) == '520402e3adc22936fa3762e74179a8abbe78444ae9b9559794714ef8ff0bad65', 'use the original week-11 save'
+    original = a.originals / 'One-Nil96'
+    results = {}
+    for action in ('replace', 'dismiss'):
+        work = tmp / action
+        work.mkdir()
+        (work / 'SAVE1.1-0').write_bytes(data)
+        shutil.copyfile(original / 'ENGL-95.DAT', work / 'ENGL-95.DAT')
+        session = Session(work)
+        screens = {}
+        results[action] = {'drawn': screens}
+
+        def capture(name, state, page):
+            image = drawn_frame(session)
+            image.save(a.shots / f'{action}-{name}.png')
+            screens[name] = dict(cells_sha256=sha(bytes(state[page])), raster_sha256=sha(image.tobytes()))
+
+        try:
+            set_watch(session, False)
+            session.key('Return')
+            session.wait(team_ready, 'the opening team screen')
+            refused = []
+            team_screen(session, 12, refused)
+            assert len(refused) == 1, refused
+            notice = session.wait(lambda s: s['screen'] in ('MatchNotice', 'MatchBoard', 'Asked'),
+                                  'the first stoppage after kick-off')
+            assert notice['screen'] == 'MatchNotice', f'injury offer missed at {notice["screen"]}'
+            capture('offer', notice, 'match_board')
+            if action == 'replace':
+                session.key('space')
+                team = session.wait(team_ready, 'the injury team screen')
+                capture('team', team, 'team')
+                squad = pressed(session, 'space')
+                capture('squad', squad, 'team')
+                exchange(session, 10, 13)
+                capture('replaced', session.wait(team_ready, 'the changed squad'), 'team')
+                pressed(session, 'Escape')
+                pressed(session, 'Return', may_leave=True)
+            else:
+                session.key('Escape')
+                continued = session.wait(lambda s: (s.get('wait') and s['wait'] != notice['wait'])
+                                          or s['screen'] == 'Asked', 'play to resume without the team screen')
+                assert continued['screen'] != 'TeamScreen', 'Escape opened the team screen'
+                assert continued['screen'] == 'MatchNotice', 'the original offers another substitution'
+                expired = session.wait(lambda s: (s.get('wait') and s['wait'] != continued['wait'])
+                                        or s['screen'] == 'Asked', 'the repeated offer to expire', 12)
+                assert expired['screen'] != 'TeamScreen', 'an expired offer opened the team screen'
+            continue_week(session, 12)
+            session.key('F7')
+            session.wait(lambda s: s['message'] == 'Game saved.', 'the completed save')
+            results[action]['save_sha256'] = sha(session.game.read_bytes())
+        finally:
+            session.close()
+    with a.record.open('x') as out:
+        json.dump(results, out, indent=2)
+        out.write('\n')
+    expected = {
+        'offer': ('6d9ad12fe402e6294fc648f0fb15c74e05b170cd58fbc618149d3fa7bbda57ce',
+                  'dc6531d46cb74d9de787c98273b97b861b03d1a0785349e14949cba69e73c8b7'),
+        'team': ('d11c46175f520732a1bd5336e81a6df007d4838f455267447d44dba93a007a6f',
+                 '11168ec3b0241d8013d201c77dad68cf0ac8c4de8269647ed2a5a99c2e2e63fe'),
+        'squad': ('13ef5c364ec9e7b11a8c8760fd3ec07aff6749649fbb8361769eb7bf16c67424',
+                  '75fa79d5c2edee31d4f7b4c7d764fac0e08dc847ecab97757a0dcd746c47d2c0'),
+        'replaced': ('924827f046628a363fcc87e38d129bc5f8e19d6a02e28f6bc6d108525ce88cb3',
+                     'b7811368e9aa9610c8e7a98772732497d67cc4aaef2ec00721b96065f6dd50b6'),
+    }
+    for action, result in results.items():
+        for name, actual in result['drawn'].items():
+            assert (actual['cells_sha256'], actual['raster_sha256']) == expected[name], f'{action} {name}: {actual}'
+    assert results['replace']['save_sha256'] == '7e619282c8051aacc7beaa76fc45bf92451c5415cdcee4bff25d7fcf48f997cc', results
+    assert results['dismiss']['save_sha256'] == '543ce08c25e03adb5b6cfcc85015669707ccc779ef73f646412eac8aada4b508', results
+
+
+if a.check_watch_off_injury:
+    with tempfile.TemporaryDirectory(prefix='onenil-watch-off-injury-') as scratch:
+        check_watch_off_injury(Path(scratch))
     raise SystemExit
 
 

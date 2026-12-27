@@ -415,7 +415,7 @@ pub fn step(world: &mut GuestWorld, ds: &mut [u8], rng: &mut GameRng) -> Result<
         line_up_screen(ds);
         goal::after_goal(world, ds, rng)?;
     } else {
-        substitutions::pass(world, ds)?;
+        substitutions::pass_live(world, ds, rng)?;
     }
     // `78B7`, no key pending (O10)
     if ds[0xD1CC] != 0 {

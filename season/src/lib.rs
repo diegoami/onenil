@@ -281,7 +281,7 @@ pub mod watch {
     use std::cell::RefCell;
     use std::sync::{Arc, Mutex};
 
-    pub use crate::watch_boards::{short_boards, ShortBoard, ShortBoardKind};
+    pub use crate::watch_boards::{short_boards, take_injury_board, ShortBoard, ShortBoardKind};
     pub use onenil_engine::watched_compiled::native::{
         screen_squad, At, Key, Keys, Observer, Poll, Seen, SquadPlace,
     };

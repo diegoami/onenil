@@ -12,6 +12,7 @@ use onenil_season::week::generated::Entry;
 use serde_json::Value;
 use std::collections::VecDeque;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 
 /// The match as it stands after one turn or pass: what it changed on the pitch, and the board.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -684,7 +685,7 @@ impl Feed {
             }
             At::Screen | At::Order | At::Notice => {
                 // [designed] the rest asked for: a screen is left by its first item
-                self.wait_for_key(fed, at, page.unwrap_or_default())
+                self.wait_for_key(fed, at, page.unwrap_or_default(), None)
                     .or_else(|| (at == At::Screen).then_some(Key::Return))
             }
             // [confirmed: F672 §4, the listing `E1AB`-`E1EC`] the result screen waits: `Return` opens the team screen,
@@ -695,17 +696,33 @@ impl Feed {
                 }
                 // the week tells of the match's end only once this screen is left: the wait is the end of play
                 fed.resulting = true;
-                self.wait_for_key(fed, at, Vec::new())
+                self.wait_for_key(fed, at, Vec::new(), None)
             }
         }
     }
 
-    fn wait_for_key(&self, mut fed: MutexGuard<'_, Fed>, at: At, page: Vec<u8>) -> Option<Key> {
+    fn wait_for_key(
+        &self,
+        mut fed: MutexGuard<'_, Fed>,
+        at: At,
+        page: Vec<u8>,
+        timeout: Option<Duration>,
+    ) -> Option<Key> {
         fed.waits = Some((at, page));
         fed.waited += 1;
-        while fed.keys.is_empty() && !fed.free {
-            fed = self.moved.wait(fed).unwrap_or_else(PoisonError::into_inner);
-        }
+        let waiting = |fed: &mut Fed| fed.keys.is_empty() && !fed.free;
+        let mut fed = match timeout {
+            Some(time) => {
+                self.moved
+                    .wait_timeout_while(fed, time, waiting)
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .0
+            }
+            None => self
+                .moved
+                .wait_while(fed, waiting)
+                .unwrap_or_else(PoisonError::into_inner),
+        };
         fed.waits = None;
         fed.keys.pop_front()
     }
@@ -720,7 +737,28 @@ impl Feed {
             .into_iter()
             .flat_map(|(code, colour)| [code, colour])
             .collect();
-        self.wait_for_key(self.state(), at, cells);
+        self.wait_for_key(self.state(), at, cells, None);
+    }
+
+    pub(crate) fn injury_notice(&self, page: Vec<u8>, seconds: u16) -> Option<Key> {
+        self.wait_for_key(
+            self.state(),
+            At::Notice,
+            page,
+            Some(Duration::from_secs(seconds.into())),
+        )
+    }
+
+    /// A key can answer only the timed notice that was drawn when it was pressed.
+    pub(crate) fn press_notice(&self, number: usize, key: Key) {
+        self.let_on(|fed| {
+            if fed.waited == number
+                && matches!(fed.waits, Some((At::Notice, _)))
+                && fed.keys.is_empty()
+            {
+                fed.keys.push_back(key);
+            }
+        });
     }
     /// Whether the match of that number is at its result screen: the last one kicked off.
     fn resulting(&self, which: usize) -> bool {

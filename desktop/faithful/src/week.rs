@@ -344,13 +344,16 @@ pub fn play_world_week_asking(
         .filter(|_| !watching)
         .and_then(|feed| Some((feed.clone(), machine.world.exe()?.clone(), world.clone())));
     let played = || {
+        let injury = short
+            .as_ref()
+            .map(|(_, exe, before)| (exe.clone(), before.clone()));
         let advance = || {
             let mut advance = || machine.advance(&mut guest_rng(), &inputs);
             match short {
                 Some((feed, exe, before)) => watch::short_boards(
-                    move |board| {
+                    move |kind, board| {
                         if let Some(page) = crate::watched::short_board(&exe, &before, &board) {
-                            feed.show_short_board(board.kind, page);
+                            feed.show_short_board(kind, page);
                         }
                     },
                     advance,
@@ -368,9 +371,31 @@ pub fn play_world_week_asking(
                 }
             },
             || match feed {
-                Some(feed) => {
-                    watch::keys(move |point| feed.key_point(point, watch::screen()), advance)
-                }
+                Some(feed) => watch::keys(
+                    move |point| {
+                        let page = watch::screen();
+                        if let (watch::At::Notice, Some((exe, before))) = (point.poll.at, &injury) {
+                            if let Some((board, seconds)) = watch::take_injury_board() {
+                                let mut cells = page.unwrap_or_default();
+                                if let Some(board) =
+                                    crate::watched::short_board(exe, before, &board)
+                                {
+                                    // [confirmed: F635 §3] the original drew the notice in row 25.
+                                    let board_cells = (crate::original_screen::ROWS - 1)
+                                        * crate::original_screen::COLUMNS;
+                                    for (out, (code, colour)) in
+                                        cells.chunks_exact_mut(2).zip(board.0).take(board_cells)
+                                    {
+                                        out.copy_from_slice(&[code, colour]);
+                                    }
+                                }
+                                return feed.injury_notice(cells, seconds);
+                            }
+                        }
+                        feed.key_point(point, page)
+                    },
+                    advance,
+                ),
                 None => advance(),
             },
         )

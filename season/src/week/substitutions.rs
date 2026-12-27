@@ -5,9 +5,10 @@
 //! A computer side with `n` non-zero: for the places 11 down to 2, a player without status bit 5 (`p15[0xB]`), with signed `p15[8]` above 0, while `1 < DS:D0AE < 0x23` and the signed word `DS:D146 + 40 s + 2 place` is below `0x5A - DS:D0AE`, gets `A94B` (`substitute`).
 //! `1D3A`: while the player of the actor's record (`DS:D09F`) cannot play, `D09F` takes the next place 2 ..= 11 of its side, in a circle.
 use crate::week::eligibility::cannot_play;
+use crate::week::generated::{self, Entry};
 use crate::week::substitute::substitute;
 use crate::week::team_screen::team_screen;
-use crate::Unported;
+use crate::{GameRng, Unported};
 use onenil_campaign::guest::{GuestWorld, Region};
 
 /// The task that ports this file.
@@ -41,9 +42,18 @@ fn left(ds: &[u8], side: usize) -> u16 {
 /// The team screen `D5D6(1)` as the pass calls it (the differential puts a marker here).
 type Screen = fn(&mut GuestWorld, &mut [u8]) -> Result<(), Unported>;
 
-/// `0AB9:6B2F`.
+/// `0AB9:6B2F`, as played without a key source.
 pub fn pass(world: &mut GuestWorld, ds: &mut [u8]) -> Result<(), Unported> {
-    pass_with(world, ds, team_screen)
+    pass_with(world, ds, None, team_screen)
+}
+
+/// The same pass with the live match's notice and team screen available.
+pub(crate) fn pass_live(
+    world: &mut GuestWorld,
+    ds: &mut [u8],
+    rng: &mut GameRng,
+) -> Result<(), Unported> {
+    pass_with(world, ds, Some(rng), team_screen)
 }
 
 /// `0AB9:6A7A(a, s)` (F340 item 4) with no key waiting, as in a headless match: the notice is shown and restored
@@ -52,7 +62,12 @@ fn notice(ds: &mut [u8]) {
     ds[0xDE8A] = 1;
 }
 
-fn pass_with(world: &mut GuestWorld, ds: &mut [u8], screen: Screen) -> Result<(), Unported> {
+fn pass_with(
+    world: &mut GuestWorld,
+    ds: &mut [u8],
+    mut rng: Option<&mut GameRng>,
+    screen: Screen,
+) -> Result<(), Unported> {
     for side in 0..2usize {
         let base = usize::from(ds[D056 + side]);
         if is_human(world, ds[0xD6E4 + 2 * side]) {
@@ -68,10 +83,28 @@ fn pass_with(world: &mut GuestWorld, ds: &mut [u8], screen: Screen) -> Result<()
                 ds[0xD0BA] = 1;
             }
             // `232A:022E` switches the speaker off
-            notice(ds);
+            let mut interactive = rng
+                .as_deref_mut()
+                .filter(|_| crate::watch_boards::keep_injury_board(world, ds, out));
+            if let Some(rng) = interactive.as_deref_mut() {
+                generated::run(
+                    world,
+                    ds,
+                    rng,
+                    Entry::InjuryNotice {
+                        forced: out,
+                        side: side as u8,
+                    },
+                )?;
+            } else {
+                notice(ds);
+            }
             // `D5D6(1)` unless `DE8A` = 1 and `a` = 0 (F344 item 1); the team screen answers as before the match (O10)
             if ds[0xDE8A] != 1 || out {
-                screen(world, ds)?;
+                match interactive {
+                    Some(rng) => generated::run(world, ds, rng, Entry::InjuryScreen)?,
+                    None => screen(world, ds)?,
+                }
             }
             ds[0xD0BA] = 0;
             continue;
@@ -194,7 +227,7 @@ pub fn diff(input: &str) -> Option<String> {
     ds[0xDE8A] = 0;
     ds[MARKER] = 0;
     let r = if op == "subs" {
-        pass_with(&mut m.world, &mut ds, |_, d| {
+        pass_with(&mut m.world, &mut ds, None, |_, d| {
             d[MARKER] = d[MARKER].wrapping_add(1);
             Ok(())
         })
