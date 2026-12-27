@@ -33,14 +33,18 @@ fn watch_off_window_matches_the_t678_substitution_bench() {
         app.week_job = Some(std::thread::spawn(move || {
             bench::verify(case, machine, |machine| {
                 watch::short_boards(
-                    move |board| {
+                    move |kind, board| {
                         let page = short_board(&exe, &before, &board).unwrap();
-                        boards.show_short_board(board.kind, page);
+                        boards.show_short_board(kind, page);
                     },
                     || {
                         watch::keys(
                             move |point| {
                                 if source.load(Ordering::Acquire) {
+                                    return None;
+                                }
+                                if point.poll.at == At::Notice {
+                                    watch::take_injury_board();
                                     return None;
                                 }
                                 keys.key_point(point, watch::screen())

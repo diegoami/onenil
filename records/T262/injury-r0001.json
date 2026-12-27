@@ -1,0 +1,65 @@
+{
+  "task": "T262",
+  "issue": 566,
+  "baseline_commit": "6cfe6d958d530134ac0d2fad9da50b99d37d052c",
+  "baseline_failure": "The window proceeded to the half-time board without showing the injury and substitution offer.",
+  "reference": "One-Nil 96, week 12 from the shipped save with Watch match off. F635 and F636 at archaeology ae1fc87d8de236525b2edebd2ef88c387fa55027.",
+  "start_sha256": "520402e3adc22936fa3762e74179a8abbe78444ae9b9559794714ef8ff0bad65",
+  "offer": {
+    "draw": 714,
+    "opponent": "IFK Gothenburg",
+    "score_for_blackburn": 0,
+    "score_against": 1
+  },
+  "replacement": {
+    "slots": [
+      10,
+      13
+    ],
+    "draws_while_waiting": 0,
+    "original_total_draws": 17946
+  },
+  "dismissal": {
+    "keys_and_timing": "Escape on the first offer, no key on the next",
+    "unchanged_draw_trace_length": 17226
+  },
+  "forced_test": "Declared intervention after the regulation team screen: set the human goalkeeper's fitness to zero with a substitution request already pending. The 10-second notice passes without input and the team screen asks for a key.",
+  "x11": {
+    "backends": [
+      "software",
+      "egui"
+    ],
+    "results": {
+      "replace": {
+        "drawn": {
+          "offer": {
+            "cells_sha256": "6d9ad12fe402e6294fc648f0fb15c74e05b170cd58fbc618149d3fa7bbda57ce",
+            "raster_sha256": "dc6531d46cb74d9de787c98273b97b861b03d1a0785349e14949cba69e73c8b7"
+          },
+          "team": {
+            "cells_sha256": "d11c46175f520732a1bd5336e81a6df007d4838f455267447d44dba93a007a6f",
+            "raster_sha256": "11168ec3b0241d8013d201c77dad68cf0ac8c4de8269647ed2a5a99c2e2e63fe"
+          },
+          "squad": {
+            "cells_sha256": "13ef5c364ec9e7b11a8c8760fd3ec07aff6749649fbb8361769eb7bf16c67424",
+            "raster_sha256": "75fa79d5c2edee31d4f7b4c7d764fac0e08dc847ecab97757a0dcd746c47d2c0"
+          },
+          "replaced": {
+            "cells_sha256": "924827f046628a363fcc87e38d129bc5f8e19d6a02e28f6bc6d108525ce88cb3",
+            "raster_sha256": "b7811368e9aa9610c8e7a98772732497d67cc4aaef2ec00721b96065f6dd50b6"
+          }
+        },
+        "save_sha256": "7e619282c8051aacc7beaa76fc45bf92451c5415cdcee4bff25d7fcf48f997cc"
+      },
+      "dismiss": {
+        "drawn": {
+          "offer": {
+            "cells_sha256": "6d9ad12fe402e6294fc648f0fb15c74e05b170cd58fbc618149d3fa7bbda57ce",
+            "raster_sha256": "dc6531d46cb74d9de787c98273b97b861b03d1a0785349e14949cba69e73c8b7"
+          }
+        },
+        "save_sha256": "543ce08c25e03adb5b6cfcc85015669707ccc779ef73f646412eac8aada4b508"
+      }
+    }
+  }
+}

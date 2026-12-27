@@ -149,7 +149,7 @@ fn drive_as(
     }
     ds[0xD0BA] = 0;
     ds[0xD0A1] = 0;
-    substitutions::pass(world, ds)?;
+    substitutions::pass_live(world, ds, rng)?;
     substitutions::available_actor(world, ds)?;
     ds[0xCF53] = 0;
     loop {

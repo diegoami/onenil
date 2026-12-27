@@ -10,7 +10,6 @@ pub enum ShortBoardKind {
 }
 
 pub struct ShortBoard {
-    pub kind: ShortBoardKind,
     pub match_details: MatchStart,
     pub statistics: Seen,
     pub remaining: u16,
@@ -20,8 +19,9 @@ pub struct ShortBoard {
 }
 
 struct Presentation {
-    show: Box<dyn FnMut(ShortBoard)>,
+    show: Box<dyn FnMut(ShortBoardKind, ShortBoard)>,
     result: Option<ShortBoard>,
+    injury: Option<(ShortBoard, u16)>,
 }
 
 thread_local! {
@@ -37,10 +37,14 @@ impl Drop for Restore {
 }
 
 /// Show the short match's boards during this week. The callback may wait for a key.
-pub fn short_boards<R>(show: impl FnMut(ShortBoard) + 'static, run: impl FnOnce() -> R) -> R {
+pub fn short_boards<R>(
+    show: impl FnMut(ShortBoardKind, ShortBoard) + 'static,
+    run: impl FnOnce() -> R,
+) -> R {
     let presentation = Presentation {
         show: Box::new(show),
         result: None,
+        injury: None,
     };
     let _restore = Restore(PRESENTATION.with(|p| p.borrow_mut().replace(presentation)));
     run()
@@ -49,7 +53,7 @@ pub fn short_boards<R>(show: impl FnMut(ShortBoard) + 'static, run: impl FnOnce(
 pub(crate) fn interval(world: &GuestWorld, ds: &[u8]) {
     PRESENTATION.with(|p| {
         if let Some(p) = p.borrow_mut().as_mut() {
-            (p.show)(snapshot(world, ds, ShortBoardKind::Interval));
+            (p.show)(ShortBoardKind::Interval, snapshot(world, ds));
         }
     });
 }
@@ -57,22 +61,40 @@ pub(crate) fn interval(world: &GuestWorld, ds: &[u8]) {
 pub(crate) fn keep_result(world: &GuestWorld, ds: &[u8]) {
     PRESENTATION.with(|p| {
         if let Some(p) = p.borrow_mut().as_mut() {
-            p.result = Some(snapshot(world, ds, ShortBoardKind::Result));
+            p.result = Some(snapshot(world, ds));
         }
     });
+}
+
+/// [confirmed: F635 §3] The substitution line is drawn over the short match's score
+/// board. Keep the board for the key source at `6A7A` and read the notice's delay in seconds.
+pub(crate) fn keep_injury_board(world: &GuestWorld, ds: &[u8], forced: bool) -> bool {
+    PRESENTATION.with(|p| {
+        let mut p = p.borrow_mut();
+        let Some(p) = p.as_mut() else { return false };
+        let at = 0x0B14 + 2 * usize::from(forced);
+        let seconds = u16::from_le_bytes([ds[at], ds[at + 1]]);
+        p.injury = Some((snapshot(world, ds), seconds));
+        true
+    })
+}
+
+/// Take the board underneath the original's substitution notice, inside its key source.
+pub fn take_injury_board() -> Option<(ShortBoard, u16)> {
+    PRESENTATION.with(|p| p.borrow_mut().as_mut()?.injury.take())
 }
 
 pub(crate) fn show_result() {
     PRESENTATION.with(|p| {
         if let Some(p) = p.borrow_mut().as_mut() {
             if let Some(board) = p.result.take() {
-                (p.show)(board);
+                (p.show)(ShortBoardKind::Result, board);
             }
         }
     });
 }
 
-fn snapshot(world: &GuestWorld, ds: &[u8], kind: ShortBoardKind) -> ShortBoard {
+fn snapshot(world: &GuestWorld, ds: &[u8]) -> ShortBoard {
     let word = |at: usize| u16::from_le_bytes([ds[at], ds[at + 1]]);
     // [confirmed: F638 §4, 09BD] The newest three records, or those before the first unused entry.
     let surname = |at| {
@@ -98,7 +120,6 @@ fn snapshot(world: &GuestWorld, ds: &[u8], kind: ShortBoardKind) -> ShortBoard {
     }
     commentary.reverse();
     ShortBoard {
-        kind,
         match_details: match_details(world, ds),
         statistics: onenil_engine::watched_compiled::native::statistics_seen(ds),
         remaining: word(0xD0AE),

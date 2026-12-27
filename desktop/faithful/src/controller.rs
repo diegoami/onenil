@@ -34,6 +34,8 @@ pub enum Screen {
     TeamScreen,
     /// The half-time or full-time board of a short match. Any key leaves it.
     MatchBoard,
+    /// The short match's timed substitution notice.
+    MatchNotice,
     Pitch,
     History,
     Bench,
@@ -1244,6 +1246,10 @@ impl Controller {
             self.match_key = Some(onenil_season::watch::Key::F9);
             return;
         }
+        if self.screen == Screen::MatchNotice {
+            self.match_key = Some(match_key(key).unwrap_or(onenil_season::watch::Key::F9));
+            return;
+        }
         // [designed:T253] the week waits at the team screen: its keys are the original's
         if self.screen == Screen::TeamScreen {
             self.match_key = self.match_key.or_else(|| match_key(key));
@@ -1823,7 +1829,7 @@ impl Controller {
             // handled above
             Screen::CupDraw => {}
             // answered above
-            Screen::Asked | Screen::TeamScreen | Screen::MatchBoard => {}
+            Screen::Asked | Screen::TeamScreen | Screen::MatchBoard | Screen::MatchNotice => {}
             // [confirmed: F228 item 4, F252, F558 item 1] the keys move the list, Esc leaves, and Return toggles the watch mark.
             Screen::WeekFixtures => {
                 use crate::original_screen::Step;
