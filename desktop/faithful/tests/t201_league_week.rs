@@ -91,7 +91,11 @@ fn the_weeks_screens_follow_the_week() {
                         app.key(Key::Space);
                     }
                 }
-                Screen::WeekNews | Screen::FriendlyNotice | Screen::Honours => app.key(Key::Escape),
+                Screen::WeekNews
+                | Screen::FriendlyNotice
+                | Screen::Honours
+                | Screen::Promoted
+                | Screen::Relegated => app.key(Key::Escape),
                 Screen::TeamScreen => app.key(Key::Enter),
                 Screen::MatchBoard => app.key(Key::Space),
                 Screen::MatchNotice => app.key(Key::Escape),

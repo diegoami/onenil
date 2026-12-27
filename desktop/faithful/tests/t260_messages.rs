@@ -126,7 +126,9 @@ fn the_line_after_a_week_says_nothing_of_answers() {
             | Screen::CupDraw
             | Screen::WeekNews
             | Screen::FriendlyNotice
-            | Screen::Honours => app.key(Key::Escape),
+            | Screen::Honours
+            | Screen::Promoted
+            | Screen::Relegated => app.key(Key::Escape),
             _ => {}
         }
     }

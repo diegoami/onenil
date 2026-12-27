@@ -7,9 +7,8 @@
 //! (`1B55:4019`, T196), `2142`, the ageing (`06E8:32E3`, T194), `232F`, `2A7C`, `24E4`, `2B18`. [`run`] is the entry's own part (`25FD`);
 //! the head's parts are the public methods below, for T196 to call in the head's order.
 //!
-//! Not here: the movement lists and screens of `2142` (`1FF2`, `1B55:0EE3`: no state), the list's order at the season end (`1B55:6B5A`, A6:
-//! the list is taken as the game holds it) and the finalists `1735`/`1ADA` (the six finalist bytes `State + 9 ..= 0xE` are an input).
-use crate::{GameRng, Inputs, Unported};
+//! The list's order at the season end (`1B55:6B5A`, A6) and the finalists `1735`/`1ADA` come from the save.
+use crate::{week::presentation, GameRng, Inputs, Unported};
 use onenil_campaign::guest::{GuestWorld, LeagueRegion, Region};
 
 /// The task that ports this file.
@@ -19,6 +18,35 @@ pub const ROUTINE: &str = "01EF:25FD";
 
 const CLUB_RECORD: usize = 62;
 const CLUBS: usize = 176;
+
+/// [confirmed: F179 §4, F467 §1.4] The entries of each row are written in new club-list order.
+/// A seventh entry overwrites the next row in the original's contiguous grid.
+struct MovementList {
+    clubs: [u8; 42],
+    counts: [usize; 7],
+}
+
+impl Default for MovementList {
+    fn default() -> Self {
+        Self {
+            clubs: [0; 42],
+            counts: [0; 7],
+        }
+    }
+}
+
+impl MovementList {
+    fn push(&mut self, level: u8, club: u8) {
+        let row = usize::from(level);
+        if let Some(count) = self.counts.get_mut(row) {
+            if let Some(entry) = self.clubs.get_mut(6 * row + *count) {
+                *entry = club;
+                *count += 1;
+            }
+        }
+    }
+}
+
 /// [designed: T237, CLAUDE.md rule 17] The data-segment tables of this part, read from the player's own
 /// `1-0.EXE` (`GuestWorld::ds`); none is copied here. `DS:0221` the score table by a draw of 1 ..= 15
 /// (bytes; F180 item 2); the Pascal sets `DS:0232` and `DS:0252` (32-byte bit sets, F180 item 3: the last
@@ -417,8 +445,11 @@ impl<'a> Clubs<'a> {
 
     // --- 01EF:2142 (F179) ----------------------------------------------------------------------------
 
-    /// `01EF:2142`: the levels (`+0x37`) and places (`+0x36`) from the list's positions; the movement lists are not state.
+    /// `01EF:2142`: the levels (`+0x37`) and places (`+0x36`) from the list's positions.
     pub fn levels(&mut self) {
+        let show_movement = self.season() != 1 && presentation::enabled();
+        let mut promoted = MovementList::default();
+        let mut relegated = MovementList::default();
         for (level, lo, hi) in [
             (0u8, 1usize, 16usize),
             (1, 17, 32),
@@ -435,8 +466,31 @@ impl<'a> Clubs<'a> {
                 } else {
                     level
                 };
+                if show_movement {
+                    let old = self.rec(club, 0x37);
+                    match (old as i8).cmp(&(l as i8)) {
+                        std::cmp::Ordering::Greater => promoted.push(l, club),
+                        std::cmp::Ordering::Less => relegated.push(old, club),
+                        std::cmp::Ordering::Equal => {}
+                    }
+                }
                 self.set_rec(club, 0x37, l);
                 self.set_rec(club, 0x36, if l < 5 { place as u8 + 1 } else { 0 });
+            }
+        }
+        if show_movement {
+            use presentation::{Movement, Page};
+            for (movement, list) in [
+                (Movement::Promoted, promoted),
+                (Movement::Relegated, relegated),
+            ] {
+                presentation::show(
+                    Page::SeasonMovement {
+                        movement,
+                        clubs: list.clubs,
+                    },
+                    self.world,
+                );
             }
         }
     }

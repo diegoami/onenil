@@ -9,6 +9,14 @@ pub enum Page {
     Friendly { week: u8, home: u8, away: u8 },
     TransferNews,
     Honours { club: u8, award: Honour },
+    SeasonMovement { movement: Movement, clubs: [u8; 42] },
+}
+
+/// [confirmed: F179 §4] The two lists shown after assigning the new divisions.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Movement {
+    Promoted,
+    Relegated,
 }
 
 /// [confirmed: F487 §2] The three lines `6F7F` can pass to the congratulations page.
@@ -37,6 +45,10 @@ impl Drop for Restore {
 pub fn with<R>(present: impl Fn(Page, &GuestWorld) + 'static, run: impl FnOnce() -> R) -> R {
     let _restore = Restore(PRESENTER.with(|slot| slot.replace(Some(Rc::new(present)))));
     run()
+}
+
+pub(crate) fn enabled() -> bool {
+    PRESENTER.with(|slot| slot.borrow().is_some())
 }
 
 pub(crate) fn show(page: Page, world: &GuestWorld) {

@@ -121,14 +121,28 @@ pub(crate) fn club_name(
     row: usize,
     column: usize,
 ) -> Option<u8> {
-    let dashes = exe.ds(0x0F10, 16)?;
-    page.print(row, column, dashes.get(1..1 + usize::from(dashes[0]))?, 9);
-    if club == 0 {
-        return Some(9);
-    }
-    let attribute = club_ink(exe, world, club)?;
-    page.print(row, column, &bytes(&world.club_name(club)), attribute);
+    let attribute = if club == 0 {
+        9
+    } else {
+        club_ink(exe, world, club)?
+    };
+    club_name_in_ink(page, exe, world, club, (row, column), attribute)?;
     Some(attribute)
+}
+
+pub(crate) fn club_name_in_ink(
+    page: &mut Page,
+    exe: &Exe,
+    world: &World,
+    club: u8,
+    (row, column): (usize, usize),
+    attribute: u8,
+) -> Option<()> {
+    page.print(row, column, &text(exe, 0x0F10)?, 9);
+    if club != 0 {
+        page.print(row, column, &bytes(&world.club_name(club)), attribute);
+    }
+    Some(())
 }
 
 pub(crate) fn club_ink(exe: &Exe, world: &World, club: u8) -> Option<u8> {

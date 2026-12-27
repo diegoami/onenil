@@ -30,6 +30,8 @@ pub enum Screen {
     CupDraw,
     FriendlyNotice,
     Honours,
+    Promoted,
+    Relegated,
     /// [designed:T202] A question of the week being played.
     Asked,
     /// [designed:T253] The original's team screen before a match, as the week wrote it.
@@ -1792,7 +1794,11 @@ impl Controller {
             // handled above
             Screen::WeekNews => {}
             // handled above
-            Screen::CupDraw | Screen::FriendlyNotice | Screen::Honours => {}
+            Screen::CupDraw
+            | Screen::FriendlyNotice
+            | Screen::Honours
+            | Screen::Promoted
+            | Screen::Relegated => {}
             // answered above
             Screen::Asked | Screen::TeamScreen | Screen::MatchBoard | Screen::MatchNotice => {}
             // [confirmed: F228 item 4, F252, F558 item 1] the keys move the list, Esc leaves, and Return toggles the watch mark.

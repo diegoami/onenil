@@ -3,7 +3,7 @@ use crate::controller::{Key, Screen};
 use crate::cups::{self, Drawn};
 use crate::original_screen::{self, Page};
 use onenil_campaign::{exe::Exe, guest::GuestWorld, world::World};
-use onenil_season::week::presentation;
+use onenil_season::week::presentation::{self, Movement};
 use std::cell::RefCell;
 use std::sync::mpsc::{self, Sender};
 
@@ -12,6 +12,7 @@ pub enum Kind {
     Draw(Drawn),
     Friendly,
     Honours,
+    Movement(Movement),
     News,
 }
 
@@ -27,6 +28,8 @@ impl Pending {
             Kind::Draw(_) => Screen::CupDraw,
             Kind::Friendly => Screen::FriendlyNotice,
             Kind::Honours => Screen::Honours,
+            Kind::Movement(Movement::Promoted) => Screen::Promoted,
+            Kind::Movement(Movement::Relegated) => Screen::Relegated,
             Kind::News => Screen::WeekNews,
         }
     }
@@ -36,6 +39,7 @@ impl Pending {
             Kind::Draw(drawn) => drawn.ends(key == Key::Insert),
             Kind::Friendly => key == Key::Escape,
             Kind::Honours | Kind::News => true,
+            Kind::Movement(_) => key != Key::Insert,
         }
     }
 
@@ -86,6 +90,11 @@ impl Presenter {
             presentation::Page::Honours { club, award } => {
                 if let Some(page) = honours(exe, &world, club, award) {
                     show(display, Kind::Honours, page);
+                }
+            }
+            presentation::Page::SeasonMovement { movement, clubs } => {
+                if let Some(page) = movement_page(exe, &world, movement, &clubs) {
+                    show(display, Kind::Movement(movement), page);
                 }
             }
             presentation::Page::TransferNews => {
@@ -186,5 +195,52 @@ fn honours(exe: &Exe, world: &World, club: u8, award: presentation::Honour) -> O
     }
     line.truncate(80);
     page.print(23, 1, &line, 0x0F);
+    Some(page)
+}
+
+/// [confirmed: F295 §4] `01EF:1FF2` prints the clubs in five blocks, using the block's division ink.
+fn movement_page(exe: &Exe, world: &World, movement: Movement, clubs: &[u8; 42]) -> Option<Page> {
+    let mut page = Page::default();
+    page.stored(
+        exe,
+        match movement {
+            Movement::Promoted => 0x5E10,
+            Movement::Relegated => 0x5A8A,
+        },
+    )?;
+    page.stored(exe, 0x5A76)?;
+    let (first, second) = world.humans();
+    for (level, entries) in clubs.chunks_exact(6).take(5).enumerate() {
+        let row = usize::from(exe.ds(if level < 3 { 0x0212 } else { 0x0213 }, 1)?[0]);
+        let col = usize::from(exe.ds(0x0214 + level, 1)?[0]);
+        let ink = exe.ds(0xA23C + level, 1)?[0];
+        let title: Vec<_> = world
+            .league
+            .division_name(level as u8)
+            .chars()
+            .map(|c| c as u8)
+            .collect();
+        page.print(row - 1, col, &title, ink);
+        for (offset, club) in entries
+            .iter()
+            .copied()
+            .filter(|&club| club != 0)
+            .enumerate()
+        {
+            let club_ink = if club == first || club == second {
+                0x0F
+            } else {
+                ink
+            };
+            original_screen::club_name_in_ink(
+                &mut page,
+                exe,
+                world,
+                club,
+                (row + 1 + offset, col),
+                club_ink,
+            )?;
+        }
+    }
     Some(page)
 }

@@ -33,6 +33,8 @@ With `--check-week-order LEAGUE_SAVE CUP_SAVE ROLLOVER_SAVE`, X11 checks the ren
 page order against `records/T264/week-order-r0001.json`.
 With `--check-honours CUP_SAVE TITLE_SAVE PROMOTION_SAVE`, check the congratulations page and its place
 in each run against the original One-Nil 96 cells in `records/T265/honours-r0001.json`.
+With `--check-season-movement DISMISSAL_SAVE PROMOTION_SAVE`, check the two movement lists at rollover
+against the original cells and order in `records/T266/season-movement-r0001.json`.
 For these checks, build with both `egui,software` and use `--egui` to select the egui window.
 """
 import argparse, ctypes as C, hashlib, json, os, shutil, struct, subprocess, tempfile, time
@@ -63,6 +65,8 @@ checks.add_argument('--check-week-order', type=Path, nargs=3, metavar=('LEAGUE_S
                     help='check the actual sequence of league, cup and season-end pages')
 checks.add_argument('--check-honours', type=Path, nargs=3, metavar=('CUP_SAVE', 'TITLE_SAVE', 'PROMOTION_SAVE'),
                     help='check the congratulations page for a cup, a title and promotion')
+checks.add_argument('--check-season-movement', type=Path, nargs=2, metavar=('DISMISSAL_SAVE', 'PROMOTION_SAVE'),
+                    help='check the two division movement pages at rollover')
 p.add_argument('--egui', action='store_true', help='select egui in a build with both window backends')
 p.add_argument('--watch', action='store_true', help='play with Watch match on')
 p.add_argument('--weeks', type=int, default=58)
@@ -94,7 +98,7 @@ assert not a.record.exists(), 'a record is never overwritten'
 assert not a.resume or a.work, '--resume needs --work'
 # a record named for one Watch setting is not made under the other
 assert f'-{"off" if a.watch else "on"}' not in a.record.stem, f'{a.record.name} names the other Watch setting than asked (--watch {a.watch})'
-if not (a.check_week_prompts or a.check_space or a.check_redraw or a.check_watch_off or a.check_watch_off_injury or a.check_watch_off_extra_time or a.check_week_order or a.check_honours):
+if not (a.check_week_prompts or a.check_space or a.check_redraw or a.check_watch_off or a.check_watch_off_injury or a.check_watch_off_extra_time or a.check_week_order or a.check_honours or a.check_season_movement):
     assert not subprocess.check_output(['git', 'status', '--porcelain', '--', 'desktop/faithful', 'season', 'campaign', 'engine'], cwd=ROOT), 'commit the producer first'
 
 # the expected image of each week
@@ -423,8 +427,8 @@ def continue_week(session, week, inspect=None):
                 session.key('Return')
         elif screen == 'Asked':
             session.key(ANSWERS[s['asked']])
-        elif screen in ('CupDraw', 'FriendlyNotice', 'Honours', 'WeekNews'):
-            session.key('Escape')
+        elif screen in ('CupDraw', 'FriendlyNotice', 'Honours', 'Promoted', 'Relegated', 'WeekNews'):
+            session.key('space' if screen in ('Promoted', 'Relegated') else 'Escape')
             session.wait(lambda next_state: (next_state['screen'], next_state['raster_sha256'])
                          != (screen, s['raster_sha256']), f'{screen} to take its key')
         elif screen == 'Season':
@@ -1099,6 +1103,66 @@ def check_honours(tmp):
         with a.record.open('x') as out:
             json.dump(results, out, indent=2)
             out.write('\n')
+
+
+def check_season_movement(tmp):
+    oracle = json.loads((ROOT / 'records/T266/season-movement-r0001.json').read_text())
+    results = {}
+    try:
+        for name, start in zip(('dismissal', 'promotion'), a.check_season_movement, strict=True):
+            expected = oracle['cases'][name]
+            assert sha(start.read_bytes()) == expected['input_sha256'], f'{name}: wrong input save'
+            work = tmp / name
+            work.mkdir()
+            shutil.copyfile(start, work / 'SAVE1.1-0')
+            shutil.copyfile(a.originals / 'One-Nil96/ENGL-95.DAT', work / 'ENGL-95.DAT')
+            session = Session(work)
+            sequence, drawn = [], {}
+            results[name] = dict(sequence=sequence, drawn=drawn)
+
+            def inspect(state):
+                screen = state['screen']
+                stage = state['asked'] if screen == 'Asked' else screen
+                if stage in ('SaveSeason', 'Dismissed', 'Promoted', 'Relegated', 'Honours', 'Retired', 'Retiring') and stage not in sequence:
+                    sequence.append(stage)
+                if screen not in ('Promoted', 'Relegated'):
+                    return
+                before = drawn_frame(session)
+                cells = bytes(session.state()['week_page_cells'])
+                assert len(cells) == 4000
+                session.key('Insert')
+                time.sleep(.2)
+                assert session.state()['screen'] == screen, f'{screen}: Insert left the page'
+                assert bytes(session.state()['week_page_cells']) == cells, f'{screen}: Insert changed cells'
+                assert drawn_frame(session).tobytes() == before.tobytes(), f'{screen}: Insert changed pixels'
+                drawn[screen] = dict(cells_sha256=sha(cells), raster_sha256=sha(before.tobytes()))
+                before.save(a.shots / f'{name}-{screen.lower()}.png')
+
+            try:
+                set_watch(session, False)
+                play_week(session, 58, inspect)
+                session.key('F7')
+                session.wait(lambda s: s['message'] == 'Game saved.', 'the completed save')
+                results[name]['save_sha256'] = sha(session.game.read_bytes())
+                assert sequence == expected['sequence'], f'{name}: actual screen order {sequence}'
+                for screen in ('Promoted', 'Relegated'):
+                    assert drawn[screen]['cells_sha256'] == expected['cells_sha256'][screen], (
+                        f'{name}: {screen} cells differ: {drawn[screen]}')
+                    assert drawn[screen]['raster_sha256'] == expected['raster_sha256'][screen], (
+                        f'{name}: {screen} pixels differ: {drawn[screen]}')
+                assert results[name]['save_sha256'] == expected['save_sha256'], f'{name}: completed save differs'
+            finally:
+                session.close()
+    finally:
+        with a.record.open('x') as out:
+            json.dump(results, out, indent=2)
+            out.write('\n')
+
+
+if a.check_season_movement:
+    with tempfile.TemporaryDirectory(prefix='onenil-season-movement-') as scratch:
+        check_season_movement(Path(scratch))
+    raise SystemExit
 
 
 if a.check_honours:
