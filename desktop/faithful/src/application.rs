@@ -613,33 +613,37 @@ impl Application {
         self.sync_jobs();
         if self.controller.save_requested {
             self.controller.save_requested = false;
-            self.controller.message = if let Some(world) = self.controller.editor.campaign.world() {
+            let saved = if let Some(world) = self.controller.editor.campaign.world() {
                 // [designed:T199, owner decision O3] a world session saves to the player's DOS `.1-0`, byte for byte
                 if Self::original_save(&self.save_path) {
-                    match crate::week::write_world_save(world, &self.save_path) {
-                        Ok(()) => "Game saved.".into(),
-                        Err(e) => format!("Save refused: {e}"),
-                    }
+                    crate::week::write_world_save(world, &self.save_path).map(|()| "Game saved.")
                 } else {
-                    "Save refused: a world session saves only to its DOS .1-0 file.".into()
+                    Err("a world session saves only to its DOS .1-0 file.".into())
                 }
             } else {
-                match self
-                    .save_path
+                self.save_path
                     .parent()
                     .map(std::fs::create_dir_all)
                     .transpose()
                     .map_err(|e| e.to_string())
                     .and_then(|_| self.controller.editor.save(&self.save_path))
-                {
-                    Ok(outcome) => {
+                    .map(|outcome| {
                         if outcome.directory_synced {
-                            "Native campaign saved (F9 reloads).".into()
+                            "Native campaign saved (F9 reloads)."
                         } else {
-                            "Native campaign saved; directory durability not confirmed.".into()
+                            "Native campaign saved; directory durability not confirmed."
                         }
+                    })
+            };
+            self.controller.message = match saved {
+                Ok(message) => message.into(),
+                Err(error) => {
+                    // [designed: T268] After a refused save, the player can recover from the menu.
+                    if self.controller.close_requested {
+                        self.controller.close_requested = false;
+                        self.controller.screen = Screen::Main;
                     }
-                    Err(e) => format!("Save refused: {e}"),
+                    format!("Save refused: {error}")
                 }
             };
         }
@@ -1329,6 +1333,10 @@ impl Application {
             "wait":wait,
             "team":c.team.as_ref().filter(|_|c.screen == Screen::TeamScreen),
             "match_board":c.team.as_ref().filter(|_|matches!(c.screen, Screen::MatchBoard | Screen::MatchNotice)),
+            "quit_row_cells":c.screen.quit_prompt().and_then(|_| c.main_page()).map(|page| {
+                use crate::original_screen::{COLUMNS, ROWS};
+                page.0[(ROWS - 1) * COLUMNS..].iter().flat_map(|&(code, attribute)|[code,attribute]).collect::<Vec<_>>()
+            }),
             "week_page_cells":c.week_page.as_ref().map(|p|p.page.0.iter().flat_map(|&(code, attribute)|[code,attribute]).collect::<Vec<_>>()),
             "asked":c.asked.as_ref().filter(|_|c.screen == Screen::Asked).map(|d|format!("{:?}",d.asked.question).split([' ','{','(']).next().unwrap_or_default().to_owned()),
             "staff_screen":c.staff_screen.as_ref().map(|s|format!("{} {} {:?} {:?} {}",s.revision,s.role,s.place,s.mode,s.message)),
