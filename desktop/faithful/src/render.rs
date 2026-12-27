@@ -1539,39 +1539,6 @@ impl Renderer {
         self.page(&page, &exe.colours);
         true
     }
-    /// [designed:T200] The week's transfer news, as the original draws it.
-    fn original_news(&mut self, c: &Controller) -> bool {
-        if c.screen != Screen::WeekNews {
-            return false;
-        }
-        let (Some(world), Some(exe)) = (c.editor.campaign.world(), c.original.as_ref()) else {
-            return false;
-        };
-        let Some(page) = crate::original_screen::transfer_news(&exe.exe, world, &c.news) else {
-            return false;
-        };
-        self.page(&page, &exe.colours);
-        true
-    }
-    /// [designed:T201] A cup week's screen, over the game as the week handler saw it.
-    fn original_draw(&mut self, c: &Controller) -> bool {
-        if c.screen != Screen::CupDraw {
-            return false;
-        }
-        let world = match c.draws.first() {
-            Some(crate::cups::Drawn::Drawn { .. }) => c.drawn_after.as_ref(),
-            _ => c.drawn_world.as_ref(),
-        };
-        let (Some(world), Some(&shown), Some(exe)) = (world, c.draws.first(), c.original.as_ref())
-        else {
-            return false;
-        };
-        let Some(page) = crate::cups::draw_screen(&exe.exe, world, shown) else {
-            return false;
-        };
-        self.page(&page, &exe.colours);
-        true
-    }
     /// [designed:T201] The cup results, as the original draws them.
     fn original_cups(&mut self, c: &Controller) -> bool {
         if c.screen != Screen::CupResults {
@@ -1703,6 +1670,10 @@ impl Renderer {
         true
     }
     pub fn draw(&mut self, c: &Controller) {
+        if let (Some(shown), Some(original)) = (c.week_page.as_ref(), c.original.as_ref()) {
+            self.page(&shown.page, &original.colours);
+            return;
+        }
         // [designed:T202] the squad screen is a page of its own (`squad_screen.rs`)
         if c.screen == Screen::Squad {
             let colours = c.original.as_ref().map(|o| o.colours);
@@ -1773,8 +1744,6 @@ impl Renderer {
             || self.original_histories(c)
             || self.original_statement(c)
             || self.original_cups(c)
-            || self.original_draw(c)
-            || self.original_news(c)
             || self.original_results(c)
             || self.original_main(c)
             || self.original_configuration(c)
@@ -1784,7 +1753,9 @@ impl Renderer {
         match c.screen {
             // drawn above from the player's own files
             Screen::CupResults => self.text(0, 24, "Cup results: Esc.", TEXT, GROUND, 80),
-            Screen::CupDraw => self.text(0, 24, "Cup results: a key goes on.", TEXT, GROUND, 80),
+            Screen::CupDraw | Screen::FriendlyNotice => {
+                self.text(0, 24, "Cup results: a key goes on.", TEXT, GROUND, 80)
+            }
             // [designed:T253] the original's own page, as the week wrote it
             Screen::TeamScreen | Screen::MatchBoard | Screen::MatchNotice => {
                 if let (Some(cells), Some(original)) = (c.team.as_ref(), c.original.as_ref()) {

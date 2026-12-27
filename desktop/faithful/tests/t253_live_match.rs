@@ -45,6 +45,9 @@ fn run(app: &mut Application, what: &str, mut done: impl FnMut(&Application) -> 
     let end = Instant::now() + Duration::from_secs(120);
     while !done(app) {
         app.update();
+        if app.controller.week_page.is_some() {
+            app.key(Key::Escape);
+        }
         // [F624 §2.3] the team screen before the match: left by its first item
         if app.controller.screen == Screen::TeamScreen {
             app.key(Key::Enter);

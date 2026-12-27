@@ -80,6 +80,9 @@ fn week(app: &mut Application, keys: impl Fn(&Question) -> Option<Vec<Key>>) -> 
     while app.week_playing() {
         std::thread::sleep(std::time::Duration::from_millis(1));
         app.update();
+        if app.controller.week_page.is_some() {
+            app.key(Key::Escape);
+        }
         if app.controller.screen == Screen::Asked {
             let question = app
                 .controller

@@ -85,7 +85,8 @@ fn a_refused_eleven_is_put_right_by_hand_with_watch_match_off() {
                     app.key(keys.pop_front().unwrap_or(Key::Enter));
                 }
             }
-            Screen::Asked => app.key(Key::Escape),
+            // The headless week lets a timed injury offer pass without taking a replacement.
+            Screen::Asked | Screen::FriendlyNotice | Screen::MatchNotice => app.key(Key::Escape),
             Screen::Main => {}
             _ => app.key(Key::Enter),
         }

@@ -205,9 +205,8 @@ fn play_with(
             continue;
         }
         let Some(shown) = app.controller.watched.as_ref() else {
-            // the week's own screens after the match
-            if !app.week_playing() && app.controller.screen != Screen::Main {
-                app.key(Key::Enter);
+            if app.controller.week_page.is_some() {
+                app.key(Key::Escape);
             }
             continue;
         };

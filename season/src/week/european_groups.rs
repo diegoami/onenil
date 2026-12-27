@@ -92,6 +92,8 @@ pub fn group_draw(eu: &mut European) -> Result<(), Unported> {
 
 /// The tail of `06E8:1384(week, 6)`: the human managers' prize.
 fn managers_prize(eu: &mut European, week: u8) {
+    // [confirmed: F198 §2, §4–5] European Cup group or final draw, at the common `1384` tail.
+    super::presentation::show(super::presentation::Page::Draw { kind: 6 }, eu.world);
     for m in 1..=usize::from(eu.world.u8(Region::State, 3)) {
         eu.prize(m, week, 6);
     }

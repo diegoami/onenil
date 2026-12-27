@@ -126,16 +126,20 @@ pub(crate) fn club_name(
     if club == 0 {
         return Some(9);
     }
-    let image = world.save_bytes();
-    let humans = &image[Region::HumanClubs.offset()..];
-    let attribute = if humans[0] == club || humans[1] == club {
-        0x0F
-    } else {
-        let level = image[Region::Clubs62.offset() + 62 * (usize::from(club) - 1) + 0x37];
-        exe.ds(0xA23C + usize::from(level), 1)?[0]
-    };
+    let attribute = club_ink(exe, world, club)?;
     page.print(row, column, &bytes(&world.club_name(club)), attribute);
     Some(attribute)
+}
+
+pub(crate) fn club_ink(exe: &Exe, world: &World, club: u8) -> Option<u8> {
+    let image = world.save_bytes();
+    let humans = &image[Region::HumanClubs.offset()..];
+    if humans[0] == club || humans[1] == club {
+        Some(0x0F)
+    } else {
+        let level = image[Region::Clubs62.offset() + 62 * (usize::from(club) - 1) + 0x37];
+        Some(exe.ds(0xA23C + usize::from(level), 1)?[0])
+    }
 }
 
 /// [confirmed: listing `24BC:0000`] one stored screen on a page, for the checks against the original's decoder.

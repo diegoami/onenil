@@ -239,6 +239,17 @@ impl<'a> European<'a> {
                     if human && self.world.u8(Region::State, 0xF5) == 0 {
                         continue;
                     }
+                    // [confirmed: F160, F435 §3] `3CE5` waits with the notice before the calendar write.
+                    if human {
+                        super::presentation::show(
+                            super::presentation::Page::Friendly {
+                                week,
+                                home: a,
+                                away: c,
+                            },
+                            self.world,
+                        );
+                    }
                     self.write_pair(0, 2, week, a, c);
                 }
             }
@@ -392,7 +403,8 @@ impl<'a> European<'a> {
                 }
             }
         }
-        // 1B31: the draw screen (no state)
+        // [confirmed: F198 §2] `1B31`, after the ties have been written and before the human prize.
+        super::presentation::show(super::presentation::Page::Draw { kind }, self.world);
         for m in 1..=usize::from(self.world.u8(Region::State, 3)) {
             self.prize(m, week, kind);
         }

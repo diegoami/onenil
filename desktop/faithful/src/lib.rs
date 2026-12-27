@@ -30,6 +30,7 @@ pub mod timeline;
 pub mod watched;
 pub mod week;
 pub mod week_boxes;
+pub mod week_pages;
 pub mod worker;
 pub mod youth_screen;
 

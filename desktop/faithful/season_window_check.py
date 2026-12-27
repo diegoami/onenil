@@ -29,6 +29,8 @@ team history screens. With `--check-redraw CUP_SAVE` the run checks the pixels d
 the actual window. CUP_SAVE is a One-Nil 96 save with multiple cup pages available, such as the league24 fixture.
 With `--check-watch-off-extra-time CUP_SAVE COMBINED_SAVE`, two One-Nil 96 cup weeks check actual extra-time team
 input, the penalty notice, order, result and a late injury. Input digests are in `records/T263/watch-off-extra-r0001.json`.
+With `--check-week-order LEAGUE_SAVE CUP_SAVE ROLLOVER_SAVE`, X11 checks the rendered league, cup and seasonal
+page order against `records/T264/week-order-r0001.json`.
 For these checks, build with both `egui,software` and use `--egui` to select the egui window.
 """
 import argparse, ctypes as C, hashlib, json, os, shutil, struct, subprocess, tempfile, time
@@ -55,6 +57,8 @@ checks.add_argument('--check-watch-off-injury', type=Path, metavar='START_SAVE',
                     help='play the original week-12 injury with and without a substitution')
 checks.add_argument('--check-watch-off-extra-time', type=Path, nargs=2, metavar=('CUP_SAVE', 'COMBINED_SAVE'),
                     help='play two Watch-off cup ties through extra time and penalties')
+checks.add_argument('--check-week-order', type=Path, nargs=3, metavar=('LEAGUE_SAVE', 'CUP_SAVE', 'ROLLOVER_SAVE'),
+                    help='check the actual sequence of league, cup and season-end pages')
 p.add_argument('--egui', action='store_true', help='select egui in a build with both window backends')
 p.add_argument('--watch', action='store_true', help='play with Watch match on')
 p.add_argument('--weeks', type=int, default=58)
@@ -86,7 +90,7 @@ assert not a.record.exists(), 'a record is never overwritten'
 assert not a.resume or a.work, '--resume needs --work'
 # a record named for one Watch setting is not made under the other
 assert f'-{"off" if a.watch else "on"}' not in a.record.stem, f'{a.record.name} names the other Watch setting than asked (--watch {a.watch})'
-if not (a.check_week_prompts or a.check_space or a.check_redraw or a.check_watch_off or a.check_watch_off_injury or a.check_watch_off_extra_time):
+if not (a.check_week_prompts or a.check_space or a.check_redraw or a.check_watch_off or a.check_watch_off_injury or a.check_watch_off_extra_time or a.check_week_order):
     assert not subprocess.check_output(['git', 'status', '--porcelain', '--', 'desktop/faithful', 'season', 'campaign', 'engine'], cwd=ROOT), 'commit the producer first'
 
 # the expected image of each week
@@ -415,6 +419,10 @@ def continue_week(session, week, inspect=None):
                 session.key('Return')
         elif screen == 'Asked':
             session.key(ANSWERS[s['asked']])
+        elif screen in ('CupDraw', 'FriendlyNotice', 'WeekNews'):
+            session.key('Escape')
+            session.wait(lambda next_state: (next_state['screen'], next_state['raster_sha256'])
+                         != (screen, s['raster_sha256']), f'{screen} to take its key')
         elif screen == 'Season':
             # week 58 asks before it is played: N (the seasonal game is not kept)
             session.key('n')
@@ -971,6 +979,73 @@ def check_watch_off_extra_time(tmp):
         with a.record.open('x') as out:
             json.dump(results, out, indent=2)
             out.write('\n')
+
+
+def check_week_order(tmp):
+    oracle = json.loads((ROOT / 'records/T264/week-order-r0001.json').read_text())
+    league, cup, rollover = (path.read_bytes() for path in a.check_week_order)
+    # [confirmed: F523 / T714] Revisit the rollover with no club. A computer club's sale then gives it transfer news.
+    no_club = bytearray(rollover)
+    no_club[144577] = 0  # F03, first human club (DS:DCBA)
+    inputs = dict(league=league, cup=cup, rollover=rollover, rollover_with_news=no_club)
+    results = {}
+    try:
+        for name, initial in inputs.items():
+            expected = oracle['cases'][name]
+            assert sha(initial) == expected['input_sha256'], f'{name}: wrong input save'
+            work = tmp / name
+            work.mkdir()
+            (work / 'SAVE1.1-0').write_bytes(initial)
+            shutil.copyfile(a.originals / 'One-Nil96/ENGL-95.DAT', work / 'ENGL-95.DAT')
+            session = Session(work)
+            frames = []
+            results[name] = dict(frames=frames)
+
+            def inspect(state):
+                screen = state['screen']
+                if screen not in ('Asked', 'CupDraw', 'FriendlyNotice', 'WeekNews'):
+                    return
+                image = drawn_frame(session)
+                # The worker may have advanced while X11 was reading the pixels. Label the frame that was painted.
+                state = session.state()
+                if sha(image.resize((720, 400), Image.Resampling.NEAREST).tobytes()) != state['raster_sha256']:
+                    return
+                screen = state['screen']
+                if screen not in ('Asked', 'CupDraw', 'FriendlyNotice', 'WeekNews'):
+                    return
+                label = state['asked'] if screen == 'Asked' else screen
+                frame = dict(label=label, raster_sha256=sha(image.tobytes()))
+                if frames and frames[-1] == frame:
+                    return
+                frames.append(frame)
+                image.save(a.shots / f'{name}-{len(frames):02}-{label}.png')
+                if screen == 'FriendlyNotice':
+                    # [confirmed: F160] Ordinary keys are ignored and Esc leaves the notice.
+                    session.key('Return')
+                    time.sleep(.15)
+                    assert session.state()['screen'] == screen
+                    assert sha(drawn_frame(session).tobytes()) == frame['raster_sha256']
+
+            try:
+                set_watch(session, False)
+                play_week(session, expected['week'], inspect)
+                session.key('F7')
+                session.wait(lambda s: s['message'] == 'Game saved.', 'the completed save')
+                results[name]['save_sha256'] = sha(session.game.read_bytes())
+                assert frames == expected['frames'], f'{name}: actual screen order {frames}'
+                assert results[name]['save_sha256'] == expected['save_sha256'], f'{name}: completed save differs'
+            finally:
+                session.close()
+    finally:
+        with a.record.open('x') as out:
+            json.dump(results, out, indent=2)
+            out.write('\n')
+
+
+if a.check_week_order:
+    with tempfile.TemporaryDirectory(prefix='onenil-week-order-') as scratch:
+        check_week_order(Path(scratch))
+    raise SystemExit
 
 
 if a.check_watch_off_extra_time:

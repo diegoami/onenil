@@ -280,6 +280,9 @@ fn next_game(app: &mut Application) {
     while app.week_playing() {
         std::thread::sleep(std::time::Duration::from_millis(1));
         app.update();
+        if app.controller.week_page.is_some() {
+            app.key(Key::Escape);
+        }
         // [F624 §2.3] the team screen before the match: left by its first item
         if app.controller.screen == Screen::TeamScreen {
             app.key(Key::Enter);
@@ -288,10 +291,6 @@ fn next_game(app: &mut Application) {
         if app.controller.screen == Screen::Asked {
             app.key(Key::Escape);
         }
-    }
-    // [F220] a week with transfers shows its news until a key
-    if app.controller.screen == Screen::WeekNews {
-        app.key(Key::Enter);
     }
 }
 fn turn_watch_off(app: &mut Application) {
@@ -435,6 +434,9 @@ fn a_week_being_played_takes_no_keys() {
     while app.week_playing() {
         std::thread::sleep(std::time::Duration::from_millis(1));
         app.update();
+        if app.controller.week_page.is_some() {
+            app.key(Key::Escape);
+        }
         // [F624 §2.3] the team screen before the match: left by its first item
         if app.controller.screen == Screen::TeamScreen {
             app.key(Key::Enter);

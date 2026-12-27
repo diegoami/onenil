@@ -265,7 +265,7 @@ fn play_stadium_week(app: &mut Application, accept_bid: bool, team_keys: &[Key])
                     previous_wait = Some(wait.to_owned());
                 }
             }
-            Screen::CupDraw | Screen::WeekNews => app.key(Key::Enter),
+            Screen::CupDraw | Screen::WeekNews | Screen::FriendlyNotice => app.key(Key::Escape),
             Screen::Asked => {
                 let question = app
                     .controller

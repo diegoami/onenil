@@ -593,8 +593,13 @@ impl Dialog {
     }
 }
 
-/// The window's end of a week that asks: the questions come in, the replies go back.
-pub struct Desk {
-    pub questions: Receiver<Asked>,
+pub(crate) enum Message {
+    Question(Asked),
+    Page(crate::week_pages::Pending),
+}
+
+/// The window's end of a week that waits for questions and pages.
+pub(crate) struct Desk {
+    pub messages: Receiver<Message>,
     pub replies: Sender<Reply>,
 }

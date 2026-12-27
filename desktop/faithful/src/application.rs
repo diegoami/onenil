@@ -46,13 +46,7 @@ type PlayedWeek = Result<
     (
         onenil_campaign::Campaign,
         onenil_season::machine::Machine,
-        Vec<onenil_season::TransferNews>,
-        Option<crate::watched::Playback>,
         Option<onenil_season::season_end::history::SaveFile>,
-        (
-            Option<(onenil_campaign::world::World, Vec<crate::cups::Drawn>)>,
-            Option<(onenil_campaign::world::World, Vec<crate::cups::Drawn>)>,
-        ),
     ),
     String,
 >;
@@ -510,6 +504,15 @@ impl Application {
         self.invalidate_view();
         // [designed:T199] nothing changes the game under a week being played; [designed:T202] a box of it takes its keys
         if self.week_playing() {
+            if let Some(page) = self.controller.week_page.as_ref() {
+                if page.ends(key) {
+                    if let Some(page) = self.controller.week_page.take() {
+                        self.controller.screen = Screen::Main;
+                        page.finish();
+                    }
+                }
+                return;
+            }
             if matches!(
                 self.controller.screen,
                 Screen::Asked
@@ -761,28 +764,24 @@ impl Application {
         };
         self.controller.message = WEEK_IN_PROGRESS.into();
         let game = self.controller.game_name.clone();
-        // [designed:T202] with the player's screens the week's questions are asked; without them it is the headless week
-        let answerer = self.controller.original.is_some().then(|| {
-            let (question_tx, questions) = std::sync::mpsc::channel();
+        // [designed: T202, T264] Questions and pages share the week worker's ordered display channel.
+        let original = self
+            .controller
+            .original
+            .as_ref()
+            .map(|original| original.exe.clone());
+        let mut presenter = None;
+        let answerer = original.map(|exe| {
+            let (display, messages) = std::sync::mpsc::channel();
             let (replies, reply_rx) = std::sync::mpsc::channel();
-            self.desk = Some(crate::asking::Desk { questions, replies });
-            let exe = self.controller.original.as_ref().map(|o| o.exe.clone());
+            self.desk = Some(crate::asking::Desk { messages, replies });
+            presenter = Some((display.clone(), exe.clone()));
             let mut drawn = crate::asking::Drawn::default();
             let answerer: crate::week::Answerer = Box::new(move |question, world| {
                 let mut asked = crate::asking::asked(question, world);
-                asked.page = exe.as_ref().and_then(|exe| {
-                    crate::asking::Drawn::screen(
-                        &mut drawn,
-                        exe,
-                        question,
-                        world,
-                        &onenil_season::ask::week_news(),
-                    )
-                });
-                asked.source = exe
-                    .clone()
-                    .map(|exe| (exe, std::sync::Arc::new(world.clone())));
-                match question_tx.send(asked) {
+                asked.page = drawn.screen(&exe, question, world, &onenil_season::ask::week_news());
+                asked.source = Some((exe.clone(), std::sync::Arc::new(world.clone())));
+                match display.send(crate::asking::Message::Question(asked)) {
                     Ok(()) => reply_rx.recv().unwrap_or_else(|_| question.headless()),
                     Err(_) => question.headless(),
                 }
@@ -802,8 +801,7 @@ impl Application {
         }
         self.live = feed.clone().map(|feed| (feed, world.clone()));
         self.week_job = Some(std::thread::spawn(move || {
-            let before = world.clone();
-            let (world, machine, news, matches, seasonal, cup, drawn) =
+            let play = || {
                 crate::week::play_world_week_asking(
                     &world,
                     crate::week::cached_exe(),
@@ -812,53 +810,22 @@ impl Application {
                     &game,
                     answerer,
                     feed,
-                )?;
-            // [confirmed: F205] the attendance is the long `DS:D6E8` the match left
-            let attendance =
-                (u32::from(machine.u16(0xD6E8)) | u32::from(machine.u16(0xD6EA)) << 16) as i32;
-            let exe = (!matches.is_empty())
-                .then(crate::week::cached_exe)
-                .flatten();
-            let labels = matches
-                .iter()
-                .map(|shown| {
-                    let club = shown.start.sides[1].club;
-                    let competition = exe
-                        .as_ref()
-                        .map(|exe| crate::watched::competition(exe, &before, club))
-                        .unwrap_or_default();
-                    (competition, attendance)
-                })
-                .collect();
-            let shown = crate::watched::Playback::new(matches, labels).map(|mut shown| {
-                shown.start_from(&before);
-                shown
-            });
-            // [confirmed: F475] the week handler's screens, over the game as it saw it
-            let draws = cup.and_then(|cup| {
-                let then =
-                    onenil_campaign::world::World::new(cup.save, world.league.clone()).ok()?;
-                let group_week = cup.class == 5 && cup.week > 0x16 && cup.week < 0x39;
-                let screens = if cup.class == 0 {
-                    crate::cups::league_screens(cup.week, &then)
-                } else {
-                    crate::cups::week_screens(cup.week, cup.class, group_week)
-                };
-                Some((then, screens))
-            });
-            // [confirmed: F186 item 1, F198 item 2] then the pages of the rounds just drawn, over the game as drawn
-            let drawn = drawn.and_then(|drawn| {
-                let then =
-                    onenil_campaign::world::World::new(drawn.save, world.league.clone()).ok()?;
-                Some((then, crate::cups::drawn_screens(&drawn.kinds)))
-            });
+                )
+            };
+            let (world, machine, _, _, seasonal, _, _) = match presenter {
+                Some((display, exe)) => {
+                    let pages = crate::week_pages::Presenter::default();
+                    onenil_season::week::presentation::with(
+                        move |event, guest| pages.show(event, guest, &exe, &display),
+                        play,
+                    )
+                }
+                None => play(),
+            }?;
             Ok((
                 onenil_campaign::Campaign::from_world(world)?,
                 machine,
-                news,
-                shown,
                 seasonal,
-                (draws, drawn),
             ))
         }));
     }
@@ -940,17 +907,26 @@ impl Application {
         }
         self.controller.screen = Screen::Main;
     }
-    /// [designed:T202] The week's next question, if it has one, goes on the screen; [designed:T253] after the match.
-    fn take_question(&mut self) {
+    /// [designed: T202, T253, T264] After the match, show the next question or page of the live week.
+    fn take_week_message(&mut self) {
         if self.controller.screen == Screen::Watched {
             return;
         }
-        let Some(asked) = self
+        let Some(message) = self
             .desk
             .as_ref()
-            .and_then(|desk| desk.questions.try_recv().ok())
+            .and_then(|desk| desk.messages.try_recv().ok())
         else {
             return;
+        };
+        let asked = match message {
+            crate::asking::Message::Page(page) => {
+                self.controller.screen = page.screen();
+                self.controller.week_page = Some(page);
+                self.redraw = true;
+                return;
+            }
+            crate::asking::Message::Question(asked) => asked,
         };
         if !self
             .controller
@@ -1009,12 +985,8 @@ impl Application {
         };
         self.redraw = true;
         (self.desk, self.controller.asked) = (None, None);
-        // a match too short to have been seen is shown now
-        self.show_match();
-        let live = self
-            .live
-            .take()
-            .is_some_and(|_| self.controller.match_shown);
+        self.controller.week_page = None;
+        self.live = None;
         self.controller.team = None;
         if matches!(
             self.controller.screen,
@@ -1030,7 +1002,7 @@ impl Application {
             Err("The week failed inside the game's code; nothing changed.".into())
         });
         self.controller.message = match played {
-            Ok((campaign, machine, news, shown, seasonal, (draws, drawn))) => {
+            Ok((campaign, machine, seasonal)) => {
                 // [confirmed: F240] the seasonal game is written beside the game, before the autosave
                 let kept = match seasonal {
                     Some(file) => {
@@ -1042,32 +1014,6 @@ impl Application {
                     }
                     None => String::new(),
                 };
-                // [confirmed: F220 item 5] with a transfer the news page is shown and waits for a key
-                if self.controller.original.is_some() {
-                    self.controller.news = news;
-                    (self.controller.drawn_world, self.controller.draws) = match draws {
-                        Some((then, screens)) => (Some(then), screens),
-                        None => (None, Vec::new()),
-                    };
-                    self.controller.drawn_after = None;
-                    if let Some((then, screens)) = drawn {
-                        self.controller.drawn_after = Some(then);
-                        self.controller.draws.extend(screens);
-                    }
-                    // [designed:T250] the watched match first, then the week's screens; the game is already saved
-                    if live {
-                        // [designed:T253] the match was shown as it was played: it stays until it is left
-                        if self.controller.screen != Screen::Watched {
-                            self.controller.screen = self.controller.after_match();
-                        }
-                    } else if shown.is_some() {
-                        self.controller.screen = Screen::Watched;
-                        self.controller.watched = shown;
-                        self.last_step = Instant::now();
-                    } else {
-                        self.controller.screen = self.controller.after_match();
-                    }
-                }
                 self.controller.editor.campaign = campaign;
                 self.controller.remembered.take(&machine);
                 self.carried = Some(machine);
@@ -1138,7 +1084,7 @@ impl Application {
     }
     fn update_worker(&mut self, executable: Result<PathBuf, String>) {
         self.show_match();
-        self.take_question();
+        self.take_week_message();
         self.take_week();
         self.sync_jobs();
         // [confirmed:T49/T102/T118] The league quick match is fast enough to

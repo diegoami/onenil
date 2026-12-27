@@ -28,6 +28,7 @@ pub enum Screen {
     WeekStatement,
     CupResults,
     CupDraw,
+    FriendlyNotice,
     /// [designed:T202] A question of the week being played.
     Asked,
     /// [designed:T253] The original's team screen before a match, as the week wrote it.
@@ -223,11 +224,8 @@ pub struct Controller {
     pub play_week_requested: bool,
     /// [designed:T201] The cup results' page, 1 to 11.
     pub cup_page: u8,
-    /// [designed:T201] The cup week's screens still to be shown, and the game as the week handler saw it.
-    pub draws: Vec<crate::cups::Drawn>,
-    pub drawn_world: Option<onenil_campaign::world::World>,
-    /// [designed:T201] The game as the drawn rounds' pages saw it.
-    pub drawn_after: Option<onenil_campaign::world::World>,
+    /// [designed: T264] The visible page while the week waits for its key.
+    pub week_page: Option<crate::week_pages::Pending>,
     /// [designed:T203] The season's screens and the answers the next week takes.
     pub season: crate::history::Season,
     /// [designed:T200] The cash-flow statement on the screen.
@@ -264,8 +262,6 @@ pub struct Controller {
     pub fixtures_at: (usize, usize),
     /// [designed:T200] The division the league results show, 1 to 5.
     pub results_league: u8,
-    /// [designed:T200] The lines of the last week's transfer news.
-    pub news: Vec<onenil_season::TransferNews>,
     /// [confirmed:T49/T102] The league quick board at its real boundary.
     pub quick: Option<crate::quick::Board>,
     pub quick_requested: bool,
@@ -338,9 +334,7 @@ impl Default for Controller {
             load_requested: false,
             play_week_requested: false,
             cup_page: 1,
-            draws: Vec::new(),
-            drawn_world: None,
-            drawn_after: None,
+            week_page: None,
             season: Default::default(),
             cashflow: None,
             asked: None,
@@ -359,7 +353,6 @@ impl Default for Controller {
             speed: 23,
             watch_match: true,
             original: None,
-            news: Vec::new(),
             results_league: 1,
             watch_mark: None,
             remembered: Default::default(),
@@ -772,16 +765,6 @@ impl Controller {
                 usize::from(world.division(world.managed_club()).min(4))
             }
             _ => 0,
-        }
-    }
-    /// [designed:T201] what comes after the watched match: the cup screens, the news, the menu.
-    pub fn after_match(&self) -> Screen {
-        if !self.draws.is_empty() {
-            Screen::CupDraw
-        } else if !self.news.is_empty() {
-            Screen::WeekNews
-        } else {
-            Screen::Main
         }
     }
     /// [confirmed: F644 §3, F256] a key on the cup results: the original's code or letter for it.
@@ -1348,30 +1331,11 @@ impl Controller {
                 Key::Enter | Key::Escape => {
                     if !self.watched.as_mut().is_some_and(|shown| shown.leave()) {
                         self.watched = None;
-                        // the week's cup screens and news follow the match
-                        self.screen = self.after_match();
+                        self.screen = Screen::Main;
                     }
                 }
                 _ => {}
             }
-            return;
-        }
-        // [confirmed: F475, F644 §4] a cup week's screens, each until a key; Insert draws some again
-        if self.screen == Screen::CupDraw {
-            if let Some(&shown) = self.draws.first() {
-                if shown.ends(key == Key::Insert) {
-                    self.draws.remove(0);
-                }
-            }
-            if self.draws.is_empty() {
-                self.drawn_world = None;
-                self.screen = self.after_match();
-            }
-            return;
-        }
-        // [confirmed: F220 item 5] any key leaves the news page; what the week said stays on the menu
-        if self.screen == Screen::WeekNews {
-            self.screen = Screen::Main;
             return;
         }
         self.message.clear();
@@ -1827,7 +1791,7 @@ impl Controller {
             // handled above
             Screen::WeekNews => {}
             // handled above
-            Screen::CupDraw => {}
+            Screen::CupDraw | Screen::FriendlyNotice => {}
             // answered above
             Screen::Asked | Screen::TeamScreen | Screen::MatchBoard | Screen::MatchNotice => {}
             // [confirmed: F228 item 4, F252, F558 item 1] the keys move the list, Esc leaves, and Return toggles the watch mark.

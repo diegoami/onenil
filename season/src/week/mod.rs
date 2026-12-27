@@ -36,6 +36,7 @@ pub mod menu;
 pub mod new_players;
 pub mod pause;
 pub mod prepare;
+pub mod presentation;
 pub mod proximity;
 pub mod result;
 pub mod scene_codes;
@@ -238,6 +239,16 @@ pub fn advance_with(
     // the later steps call their stubs in the original's order once step 2 is ported
     league_round::run(world, rng, inputs)?;
     report.cup_draw = league_round::cup_screens(world);
+    // [confirmed: F475 §4, F523 §8] results and tables as `4ACD` leaves them, before later draws and finance.
+    if let Some(screens) = &report.cup_draw {
+        presentation::show(
+            presentation::Page::Results {
+                week: screens.week,
+                class: screens.class,
+            },
+            world,
+        );
+    }
     cups::run(world, rng, inputs)?;
     // 4D08 (F523 item 8): a cup week draws its next round, any other week may run a European round
     european::run(world, rng, inputs)?;
@@ -250,6 +261,10 @@ pub fn advance_with(
     squad_pass::run(world, rng, inputs)?;
     report.news = market::run_with(world, rng, inputs, hooks.best_players())?;
     crate::ask::set_week_news(&report.news);
+    // [confirmed: F220 §5, F523 §8] `3A1D` shows the news before a debt or season-save question.
+    if !report.news.is_empty() {
+        presentation::show(presentation::Page::TransferNews, world);
+    }
     managers::run(world, rng, inputs)?;
     duty::run(world, rng, inputs)?;
     // [confirmed: the listing `01EF:4E75`-`4EAD`] week 58 asks and saves before the board, and turns the season after it
