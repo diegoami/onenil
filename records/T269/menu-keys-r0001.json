@@ -1,0 +1,201 @@
+{
+  "schema": "onenil-menu-keys-x11/1",
+  "edition": "One-Nil 96",
+  "baseline": "bf03be8df1b7beee2bde0905217e76faef96a870",
+  "original_oracle": "diegoami/onenil-archaeology@ae1fc87d8de236525b2edebd2ef88c387fa55027",
+  "mature_sha256": "c15ad9f0ddde31d6333191eca0befc5aa4e3605fc43b602254c6c4364a1dd670",
+  "main": {
+    "Home": 0,
+    "End": 16,
+    "Page_Up": 0,
+    "Page_Down": 16,
+    "Left": 2,
+    "Right": 4
+  },
+  "results": {
+    "opening": 2,
+    "keys": {
+      "Home": 1,
+      "End": 5,
+      "BackSpace": 2,
+      "Page_Up": 2,
+      "Page_Down": 4
+    }
+  },
+  "statistics": {
+    "opening": 2,
+    "keys": {
+      "Delete": 2,
+      "BackSpace": 2,
+      "Page_Up": 1,
+      "Page_Down": 5
+    }
+  },
+  "team": {
+    "End": "last",
+    "Page_Up": "first",
+    "Page_Down": "last"
+  },
+  "original": {
+    "main": {
+      "Home": {
+        "row": 1,
+        "cells_sha256": "8acf98e3d989ff52296f43c321f4fba5e3e6d361ffb57ff4d57caca466493258"
+      },
+      "End": {
+        "row": 18,
+        "cells_sha256": "a3cf7da65a815b50f2894ad8249874e6b2abe692df4fd674d8c28bc70b3a86c1"
+      },
+      "PgUp": {
+        "row": 1,
+        "cells_sha256": "8acf98e3d989ff52296f43c321f4fba5e3e6d361ffb57ff4d57caca466493258"
+      },
+      "PgDn": {
+        "row": 18,
+        "cells_sha256": "a3cf7da65a815b50f2894ad8249874e6b2abe692df4fd674d8c28bc70b3a86c1"
+      },
+      "Left": {
+        "row": 4,
+        "cells_sha256": "c42de23447ab62415a4a1747f62927df8b4b52313f803c7753f28375901e248f"
+      },
+      "Right": {
+        "row": 6,
+        "cells_sha256": "686d5f4c50d4ad04f06c8c15b818a58b13a68049638c804abbc87f3dc7044eec"
+      }
+    },
+    "results": {
+      "opening": {
+        "cells_sha256": "5de9419a02dfdf13a55c7469af36a63f5435f6258315c58881d3decbe6308623",
+        "division": 2
+      },
+      "before-Home": {
+        "cells_sha256": "aab24633eaf36533d72a453858aef8a414a08d60a4523f34b2b9e0524ab6add5",
+        "division": 3
+      },
+      "Home": {
+        "cells_sha256": "fb488fa8bee13f1e7a4857cfdf8408d00198543809cf654fc2304bf4ba03104d",
+        "division": 1
+      },
+      "before-End": {
+        "cells_sha256": "aab24633eaf36533d72a453858aef8a414a08d60a4523f34b2b9e0524ab6add5",
+        "division": 3
+      },
+      "End": {
+        "cells_sha256": "9e662cab743085f86bc43a3d3506ccb78c40e9da8c1903082dee5e7751091ca0",
+        "division": 5
+      },
+      "before-Backspace": {
+        "cells_sha256": "aab24633eaf36533d72a453858aef8a414a08d60a4523f34b2b9e0524ab6add5",
+        "division": 3
+      },
+      "Backspace": {
+        "cells_sha256": "5de9419a02dfdf13a55c7469af36a63f5435f6258315c58881d3decbe6308623",
+        "division": 2
+      },
+      "before-PgUp": {
+        "cells_sha256": "aab24633eaf36533d72a453858aef8a414a08d60a4523f34b2b9e0524ab6add5",
+        "division": 3
+      },
+      "PgUp": {
+        "cells_sha256": "5de9419a02dfdf13a55c7469af36a63f5435f6258315c58881d3decbe6308623",
+        "division": 2
+      },
+      "before-PgDn": {
+        "cells_sha256": "aab24633eaf36533d72a453858aef8a414a08d60a4523f34b2b9e0524ab6add5",
+        "division": 3
+      },
+      "PgDn": {
+        "cells_sha256": "f5a70c493bbb095ba2316adcf0225b1459fe5545cb8749e7dd1ae4c248682c74",
+        "division": 4
+      }
+    },
+    "statistics": {
+      "opening": {
+        "cells_sha256": "93417d8c52fa3f012b2c56a36bc88f193dcb716aaead5f0a5cafa3fbf2e0c655",
+        "division": 2
+      },
+      "before-Delete": {
+        "cells_sha256": "5e147ff7c9ab8f01728a1308bc643da63a5c605ac43757931c277da68f9e93e1",
+        "division": 3
+      },
+      "Delete": {
+        "cells_sha256": "93417d8c52fa3f012b2c56a36bc88f193dcb716aaead5f0a5cafa3fbf2e0c655",
+        "division": 2
+      },
+      "before-Backspace": {
+        "cells_sha256": "5e147ff7c9ab8f01728a1308bc643da63a5c605ac43757931c277da68f9e93e1",
+        "division": 3
+      },
+      "Backspace": {
+        "cells_sha256": "93417d8c52fa3f012b2c56a36bc88f193dcb716aaead5f0a5cafa3fbf2e0c655",
+        "division": 2
+      },
+      "before-PgUp": {
+        "cells_sha256": "5e147ff7c9ab8f01728a1308bc643da63a5c605ac43757931c277da68f9e93e1",
+        "division": 3
+      },
+      "PgUp": {
+        "cells_sha256": "fa62b9e56e7559d4b9b4b8c60700311c2dae11837f69e034a8b4386f8cdd535b",
+        "division": 1
+      },
+      "before-PgDn": {
+        "cells_sha256": "5e147ff7c9ab8f01728a1308bc643da63a5c605ac43757931c277da68f9e93e1",
+        "division": 3
+      },
+      "PgDn": {
+        "cells_sha256": "d65713c9c7f22fcc59ac64a2519fd9438674271476e1c70e7a0cc334b18398ce",
+        "division": 5
+      }
+    },
+    "team": {
+      "first": {
+        "cells_sha256": "fddf73902dd57072b3b7a8c91565e3a1a47a59c622567c16e8de205b94d71997"
+      },
+      "last": {
+        "cells_sha256": "34ad992af956a6a4b9b7d11ed7068ff4d83b8058ad81c958a691cfce9d227a40"
+      },
+      "before-End": {
+        "cells_sha256": "656d1241551868f1df3094b47d0834df57d269b52ca0e2a454805edefa9c6303"
+      },
+      "End": {
+        "cells_sha256": "34ad992af956a6a4b9b7d11ed7068ff4d83b8058ad81c958a691cfce9d227a40"
+      },
+      "before-PgUp": {
+        "cells_sha256": "656d1241551868f1df3094b47d0834df57d269b52ca0e2a454805edefa9c6303"
+      },
+      "PgUp": {
+        "cells_sha256": "fddf73902dd57072b3b7a8c91565e3a1a47a59c622567c16e8de205b94d71997"
+      },
+      "before-PgDn": {
+        "cells_sha256": "656d1241551868f1df3094b47d0834df57d269b52ca0e2a454805edefa9c6303"
+      },
+      "PgDn": {
+        "cells_sha256": "34ad992af956a6a4b9b7d11ed7068ff4d83b8058ad81c958a691cfce9d227a40"
+      }
+    }
+  },
+  "baseline_ignored": {
+    "main": [
+      "Home",
+      "End",
+      "Page_Up",
+      "Page_Down",
+      "Left",
+      "Right"
+    ],
+    "results": [
+      "Home",
+      "End",
+      "BackSpace"
+    ],
+    "statistics": [
+      "Delete",
+      "BackSpace"
+    ],
+    "team": [
+      "End",
+      "Page_Up",
+      "Page_Down"
+    ]
+  }
+}

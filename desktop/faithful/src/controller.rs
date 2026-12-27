@@ -133,7 +133,7 @@ pub enum Key {
     U,
     C,
 }
-/// [designed: T253] The original's key for a key of the window, on the screens of a match: every one the engine names.
+/// [designed: T253] The original's keys of the match and its screens.
 fn match_key(key: Key) -> Option<onenil_season::watch::Key> {
     use onenil_season::watch::Key as Match;
     Some(match key {
@@ -162,6 +162,29 @@ fn match_key(key: Key) -> Option<onenil_season::watch::Key> {
         _ => return None,
     })
 }
+/// [confirmed: F546 §1 and §6, `0AB9:D817`] The team screen hands these keys to `232A:0EC4`.
+fn team_key(key: Key) -> Option<onenil_season::watch::Key> {
+    use onenil_season::watch::Key as Match;
+    match key {
+        Key::End => Some(Match::End),
+        Key::PageUp => Some(Match::PageUp),
+        Key::PageDown => Some(Match::PageDown),
+        _ => match_key(key),
+    }
+}
+
+/// [confirmed: F546 §1] `232A:0EC4` moves the bar over a wrapping menu. Desktop rows are zero-based.
+pub(crate) fn round_menu(key: Key, row: usize, count: usize) -> Option<usize> {
+    use onenil_season::watch::Key as Match;
+    Some(match team_key(key)? {
+        Match::Up | Match::Left => (row + count - 1) % count,
+        Match::Down | Match::Right => (row + 1) % count,
+        Match::Home | Match::PageUp => 0,
+        Match::End | Match::PageDown => count - 1,
+        _ => return None,
+    })
+}
+
 /// [designed:T78] Read-only interval bench selection state. The highlight and
 /// pending pick live here; the roster itself stays in the engine-owned snapshot.
 /// [designed:T200] The cash-flow statement as it was opened, and what its row 25 shows.
@@ -1255,7 +1278,7 @@ impl Controller {
         }
         // [designed:T253] the week waits at the team screen: its keys are the original's
         if self.screen == Screen::TeamScreen {
-            self.match_key = self.match_key.or_else(|| match_key(key));
+            self.match_key = self.match_key.or_else(|| team_key(key));
             return;
         }
         // [designed:T202] the week waits for this box: its keys answer it and do nothing else
@@ -1309,7 +1332,11 @@ impl Controller {
                 }
                 if shown.shown == Shown::Play || at.is_some_and(|at| at != At::Result) {
                     let waits = at.is_some();
-                    let pressed = match_key(key);
+                    let pressed = if at == Some(At::Screen) {
+                        team_key(key)
+                    } else {
+                        match_key(key)
+                    };
                     match (key, pressed) {
                         (Key::End, _) if !waits => {
                             shown.leave();
@@ -1448,8 +1475,6 @@ impl Controller {
                 _ => (),
             },
             Screen::Main => match key {
-                Key::Up => self.menu = (self.menu + 16) % 17,
-                Key::Down => self.menu = (self.menu + 1) % 17,
                 // [confirmed: F623 row 11, F228] Weekly fixtures: the next week's; an empty list opens nothing.
                 Key::Enter
                     if self.menu == 9
@@ -1669,7 +1694,10 @@ impl Controller {
                     self.load_requested = true;
                 }
                 Key::F10 => self.screen = Screen::Quit,
-                _ => self.unsupported(),
+                _ => match round_menu(key, self.menu, 17) {
+                    Some(row) => self.menu = row,
+                    None => self.unsupported(),
+                },
             },
             // [confirmed:T50, designed:T128] The witnessed market. The keys
             // are the original's; a bid or a contract the records do not
@@ -1846,17 +1874,21 @@ impl Controller {
             // [confirmed: F644 §3] the keys of the eleven pages
             Screen::CupResults => self.cup_key(key),
             Screen::WeekStatement => self.statement_key(key),
-            // [confirmed: F219 item 3, `232A:0EC4`] the keys step the five divisions, round; Esc leaves
-            Screen::WeekResults => match key {
-                Key::Escape => self.screen = Screen::Main,
-                Key::Up | Key::Left | Key::PageUp | Key::Delete => {
-                    self.results_league = (self.results_league + 3) % 5 + 1;
+            // [confirmed: F219 §3, F642] `06E8:0000` translates these keys before the round step.
+            Screen::WeekResults => {
+                let key = match key {
+                    Key::Escape => {
+                        self.screen = Screen::Main;
+                        return;
+                    }
+                    Key::PageUp | Key::Delete | Key::Backspace => Key::Up,
+                    Key::PageDown | Key::Enter => Key::Down,
+                    key => key,
+                };
+                if let Some(division) = round_menu(key, usize::from(self.results_league - 1), 5) {
+                    self.results_league = division as u8 + 1;
                 }
-                Key::Down | Key::Right | Key::PageDown | Key::Enter => {
-                    self.results_league = self.results_league % 5 + 1;
-                }
-                _ => {}
-            },
+            }
             Screen::Configuration if self.original_configuration() => self.configuration_key(key),
             Screen::Configuration => match key {
                 Key::Up => {

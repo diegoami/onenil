@@ -94,9 +94,12 @@ pub enum Key {
     F9,
     F10,
     R,
-    /// `T` and Home, read by the team screen's lists only.
+    /// `T` and the navigation keys of the team screen and its lists.
     T,
     Home,
+    End,
+    PageUp,
+    PageDown,
     /// The letters the squad and player screens read, and `Y` and `N` of a question. All but `r` are upper-cased before
     /// they are compared (`26C9:1986`).
     C,
@@ -125,6 +128,9 @@ impl Key {
             Key::Left => 7,
             Key::Right => 8,
             Key::Home => 9,
+            Key::End => 10,
+            Key::PageUp => 11,
+            Key::PageDown => 12,
             Key::Space => 0x20,
             Key::R => 0x52,
             Key::T => 0x54,

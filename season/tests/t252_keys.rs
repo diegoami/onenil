@@ -2,6 +2,7 @@
 use onenil_campaign::exe::Exe;
 use onenil_campaign::guest::Region;
 use onenil_campaign::world::League;
+use onenil_engine::rng::DrawRecord;
 use onenil_season::machine::Machine;
 use onenil_season::watch::{keys, watch, At, Key, KeyPoint, Moment, Seen};
 use onenil_season::week::blank_world;
@@ -591,7 +592,7 @@ fn before_the_match(
     before: Option<Key>,
     screen: &[Key],
     rows: &Arc<Mutex<Vec<Vec<u8>>>>,
-) -> (usize, Vec<u8>, Vec<u16>, usize) {
+) -> (Vec<DrawRecord>, Vec<u8>, Vec<u16>, usize) {
     let save = std::fs::read(dir.join("SAVE1.1-0")).unwrap();
     let league = League::load(dir.join("ENGL-95.DAT")).unwrap();
     let exe = Arc::new(Exe::load(dir.join("1-0.EXE")).unwrap());
@@ -625,7 +626,7 @@ fn before_the_match(
         .collect();
     let unused = left.lock().unwrap().len();
     (
-        rng.take_trace().unwrap().len(),
+        rng.take_trace().unwrap(),
         m.world.to_save_bytes(),
         squad,
         unused,
@@ -644,22 +645,37 @@ fn the_team_screen_before_kick_off_left_alone_changes_nothing() {
     for (watched, draws) in [(0, 23_006), (1, 176_134)] {
         let rows = Arc::default();
         let none = before_the_match(&dir, watched, None, None, &[], &rows);
-        assert_eq!(none.0, draws);
+        assert_eq!(none.0.len(), draws);
         let opened = before_the_match(&dir, watched, None, Some(Key::F9), &[Key::Return], &rows);
         let differ: Vec<usize> = (0..none.1.len())
             .filter(|&i| none.1[i] != opened.1[i])
             .collect();
         eprintln!(
             "watched {watched}: draws {} {}, {} bytes differ {:?}",
-            none.0,
-            opened.0,
+            none.0.len(),
+            opened.0.len(),
             differ.len(),
             &differ[..differ.len().min(40)]
         );
         assert_eq!(opened.3, 0, "the screen was asked");
         assert!(
-            (opened.0, &opened.1) == (none.0, &none.1),
+            opened.0.len() == none.0.len() && opened.1 == none.1,
             "watched {watched}"
+        );
+
+        // [confirmed: F546 and the original's `D817`] Visit both ends and return to PLAY GAME on row 3.
+        let moved = before_the_match(
+            &dir,
+            watched,
+            None,
+            Some(Key::F9),
+            &[Key::End, Key::PageUp, Key::PageDown, Key::Up, Key::Return],
+            &rows,
+        );
+        assert_eq!(moved.3, 0, "the menu read all the navigation keys");
+        assert!(
+            moved.0 == opened.0 && moved.1 == opened.1,
+            "navigation changed the draw stream or saved game with Watch match {watched}"
         );
     }
 }
