@@ -1,0 +1,11 @@
+{
+  "schema": "onenil-original-file-discovery/1",
+  "edition": "One-Nil 96",
+  "baseline": "34b8f9188173ea6a8e147a483d3d158f02078e0c",
+  "input_sha256": "6ef61bcf78af17a78cbbdc50b68839be169552464b4f2ee9eec5ea9b3740bc36",
+  "baseline_refusal": "The week needs your 1-0.EXE, which was not found; nothing changed.",
+  "override_main_raster_sha256": "ad1bd012487e8db074c1d8ce651441f10043fdb3ff58549ebde6705c4fa54916",
+  "week_one_reference": "records/T182/weeks-r0001.json",
+  "new_game_reference": "records/T212/weeks-r0001.json",
+  "missing_raster_sha256": "34d30ef8db88e6382541478664addd0f19505fe21853e943984a87595c2e3d0d"
+}

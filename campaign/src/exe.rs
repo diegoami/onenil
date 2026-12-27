@@ -256,12 +256,19 @@ impl Exe {
         if let Some(path) = std::env::var_os("ONENIL_EXE") {
             return Some(PathBuf::from(path));
         }
-        let here = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-        let cwd = std::env::current_dir().ok()?;
-        std::iter::once(here)
-            .chain(cwd.ancestors().map(Path::to_path_buf))
+        Self::cache_paths().into_iter().find(|p| p.is_file())
+    }
+
+    /// The cache paths in search order, available for diagnostics when the file is absent.
+    pub fn cache_paths() -> Vec<PathBuf> {
+        let mut roots = vec![Path::new(env!("CARGO_MANIFEST_DIR")).join("..")];
+        if let Ok(cwd) = std::env::current_dir() {
+            roots.extend(cwd.ancestors().map(Path::to_path_buf));
+        }
+        roots
+            .iter()
             .map(|d| d.join(".cache/One-Nil96/1-0.EXE"))
-            .find(|p| p.exists())
+            .collect()
     }
 
     /// The player's `1-0.EXE` beside a file of the same game (the save, the league file), found
@@ -281,6 +288,7 @@ impl Exe {
                 p.file_name()
                     .and_then(|n| n.to_str())
                     .is_some_and(|n| n.eq_ignore_ascii_case("1-0.exe"))
+                    && p.is_file()
             })
     }
 

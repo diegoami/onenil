@@ -18,7 +18,10 @@ use onenil_season::{
 };
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
-use std::sync::{Arc, Mutex};
+use std::{
+    path::Path,
+    sync::{Arc, Mutex},
+};
 
 fn pinned_receipt(text: &str, sha: &str) -> WeekReceipt {
     let digest = format!("{:x}", Sha256::digest(text.as_bytes()));
@@ -307,6 +310,22 @@ pub fn play_world_week_asking(
     // [designed: T253] with a feed the match is told to it as it is played and waits for it; nothing is kept here
     feed: Option<Arc<Feed>>,
 ) -> Result<Played, String> {
+    let exe = exe.map(Arc::new).ok_or_else(|| {
+        "The week needs your 1-0.EXE, which was not found; nothing changed.".to_owned()
+    });
+    play_world_week_with_exe(world, exe, carried, answers, game, answerer, feed)
+}
+
+/// [designed: T267] Play with the same executable the window loaded, or report its lookup error.
+pub(crate) fn play_world_week_with_exe(
+    world: &World,
+    exe: Result<Arc<Exe>, String>,
+    carried: Option<&Machine>,
+    answers: Vec<u8>,
+    game: &str,
+    answerer: Option<Answerer>,
+    feed: Option<Arc<Feed>>,
+) -> Result<Played, String> {
     let (first, second) = world.humans();
     if first != 0 && second != 0 {
         return Err(
@@ -316,15 +335,7 @@ pub fn play_world_week_asking(
     let watching = watch_match_on(world);
     let mut machine = match carried.filter(|m| still_current(m, world)) {
         Some(machine) => machine.clone(),
-        None => {
-            let exe =
-                exe.ok_or("The week needs your 1-0.EXE, which was not found; nothing changed.")?;
-            Machine::load(
-                std::sync::Arc::new(exe),
-                world.league.clone(),
-                world.save_bytes().to_vec(),
-            )?
-        }
+        None => Machine::load(exe?, world.league.clone(), world.save_bytes().to_vec())?,
     };
     take_settings(&mut machine, world);
     machine
@@ -443,12 +454,19 @@ pub fn cached_exe() -> Option<Exe> {
 /// [designed:T200, rule 17] The player's own executable with the palette beside it, for the screens drawn from them.
 pub fn cached_original() -> Option<crate::controller::Original> {
     let path = Exe::find_cached()?;
-    let colours =
-        crate::original_screen::palette(&std::fs::read(path.with_file_name("1-0.PAL")).ok()?)?;
-    Some(crate::controller::Original {
-        exe: std::sync::Arc::new(Exe::load(path).ok()?),
-        colours,
-    })
+    original_with_palette(&path, Arc::new(Exe::load(&path).ok()?)).ok()
+}
+
+/// [designed: T267] The palette comes from the same folder as the chosen executable.
+pub(crate) fn original_with_palette(
+    path: &Path,
+    exe: Arc<Exe>,
+) -> Result<crate::controller::Original, String> {
+    let palette_path = path.with_file_name("1-0.PAL");
+    let bytes = std::fs::read(&palette_path)
+        .map_err(|error| format!("cannot read {}: {error}", palette_path.display()))?;
+    let colours = crate::original_screen::palette(&bytes).ok_or("1-0.PAL is invalid")?;
+    Ok(crate::controller::Original { exe, colours })
 }
 
 /// [designed:T199, owner decision O3] F7 in a world session: the player's DOS `.1-0` written byte for byte from the world's

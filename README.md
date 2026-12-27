@@ -6,38 +6,36 @@ checked against the original through a Python harness. No byte of the original g
 repository; see [docs/artifacts.md](docs/artifacts.md). Rules: [CLAUDE.md](CLAUDE.md). Process:
 [docs/process.md](docs/process.md).
 
-## Play the native desktop build
+## Play with your One-Nil 96 files
 
-The desktop game opens the saved Blackburn campaign. Host provisioning (rustup, a sudo-free linker bundle, xdotool, the calibrated DOSBox-X) is the
-[restore-on-a-new-machine checklist](https://github.com/diegoami/onenil-archaeology/blob/main/docs/environment.md)
-in the evidence repository; each crate builds separately with
-`cargo test --manifest-path <crate>/Cargo.toml --locked`:
+Put your own `1-0.EXE`, `1-0.PAL`, league files such as `ENGL-95.DAT`, and the saved game you want to open
+in a game folder. The game files come from your One-Nil 96 installation. Use a copy of the save if you want
+to keep its current state.
+
+From the onenil checkout on Linux or WSLg with Rust and Python installed, replace the game folder below
+with your own and run these commands.
 
 ```sh
+game_dir="$HOME/games/One-Nil96"
 python3 desktop/faithful/fetch_font.py
-cargo run --release --manifest-path desktop/faithful/Cargo.toml --features software --locked
+cargo run --release --manifest-path desktop/faithful/Cargo.toml --features software --locked -- \
+  --save "$game_dir/SAVE1.1-0" --league "$game_dir/ENGL-95.DAT" --load
 ```
 
-| From the starting menu | Controls |
-| --- | --- |
-| Players | Space opens the squad. Insert switches skills and details. Esc returns. |
-| Play the PSG friendly | Enter opens preparation. Enter on **PLAY GAME** starts the match. |
-| Save or load | F7 saves the campaign. F9 opens a saved campaign. |
-| Transfer market and New staff | Select the fourth or sixth menu entry, respectively. |
-| Other teams | From the initial menu selection, press Down fourteen times, then Enter. Up and Down browse clubs. Right cycles through seven divisions and pages through EUROPEAN. Insert opens Manchester City’s recorded club view. Esc returns to the menu. |
+Choose **Play next game** and press Enter. Follow the team screen and the week's prompts, then play the
+next week from the menu. F7 saves to the loaded `.1-0` file. F9 reloads from that folder and offers a
+choice when it contains several saves.
 
-See the [campaign guide](docs/campaign-state.md) for the supported week and save paths
-and the [Other teams record](docs/tasks/T142.md) for the witnessed navigation.
+To **start a new game**, run the same command without `--load`. Answer **N** at the opening question, then
+enter a game name. Choose a league and season if the list appears, then select one player, a club and
+manager details. F7 writes the new
+`<name>.1-0` file beside the configured save path. A new game uses the league files beside `1-0.EXE`.
 
-From Windows PowerShell with WSLg, launch the already-built demo with:
+The desktop looks for `1-0.EXE` beside the save, then beside the league file, then in
+`.cache/One-Nil96`. Keep `1-0.PAL` beside the executable. To choose the executable explicitly, set
+`ONENIL_EXE` to its full path. The terminal lists the paths checked if the executable is missing.
 
-```powershell
-wsl --cd /home/diego/projects/onenil-archaeology/.cache/onenil-native --exec ./desktop/faithful/target/release/onenil-desktop --save /tmp/onenil-demo.json
-```
-
-Use your own native checkout path if it differs. The local build/font must exist;
-this launches the Linux desktop through WSLg. See the [current demo controls and
-readability proof](records/T70/README.md).
+See the [campaign guide](docs/campaign-state.md) and the [host setup checklist](https://github.com/diegoami/onenil-archaeology/blob/main/docs/environment.md).
 
 ## Development history
 
