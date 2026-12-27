@@ -1,0 +1,47 @@
+{
+  "input_sha256": "6ef61bcf78af17a78cbbdc50b68839be169552464b4f2ee9eec5ea9b3740bc36",
+  "contract_name_colour": 12,
+  "rejection_row_sha256": "7f6d7ad0da81fcb1e68bb4e0633f4d6ac04cc5c4d1eb5f3d77b10a1783265317",
+  "rejection_columns": [
+    16,
+    64
+  ],
+  "saved": {
+    "contract": "7ba91c136750691287592637f0732cdbf9b88d09de2b615cf8c8eeb107e3f32d",
+    "bid": "de651f5a4d5c0e06c6faf964f18f09b992029e1353b61958ad97bfe714df6652"
+  },
+  "frames": {
+    "contract": {
+      "contract": "561790531567be08e93fa280a2432c895f61910bb54cb2b043b70c862d5faf27"
+    },
+    "bid": {
+      "low": "a231df5d63cac2609197f7a78a4dfa4e31328275985eeafade6feb2e06ccae32",
+      "refused": "f6f3fa8ab931659622554b1b1d4a6a57c119544dcf5c07df279237ff027d03a4",
+      "after_insert": "e5f1410dde855888f3b7753ad28e857a1e5dcba27eda4809d592522fddc10108",
+      "after_price": "ecb83385f5f047bfd1bc5d5ea4dd1cec37395a9d689f14a605674830dc25bf2c"
+    },
+    "rejection": {
+      "rejection": "cfd975563d50c13bd1ab67a8322b42d325647ca37876c79a347a9fd9fde985b8"
+    }
+  },
+  "original_contract": {
+    "player": 2582,
+    "roles": [
+      6,
+      2
+    ],
+    "inks": [
+      3,
+      12
+    ],
+    "name_ink": 12,
+    "digest": "4a02fa2f7ecd4ade8856d28da6a72cc9af9db0f95babe931350cff6471da4355"
+  },
+  "original_bid": {
+    "low": "8edfbe060291b5a0ec3e3ecb1602ae6dab446a5df6c8b07cab69212b8124141b",
+    "refused": "607f60e2017ca697bab2e0c1df4b54a74719108c7eeede533c1f83e07c9c9c1c",
+    "after_insert": "922f8a74e095458418feede927921f9c992aae3a6970942b32079894641087b5",
+    "after_price": "d13b061babb18234707179bb9a0abc0741131e35038e5c372957479a50f6957b"
+  },
+  "base": "8110945ca9f58051f9f4312c0b50904ee0f1d554"
+}

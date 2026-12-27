@@ -515,6 +515,8 @@ impl MarketScreen {
         let tables = transfers::Tables::from_world(&self.machine.world)
             .ok_or("The transfer tables are missing.")?;
         if let Some(bidding) = self.bidding.as_mut() {
+            // [confirmed: `01EF:0C55`] a price key clears the refusal even at the price limit.
+            bidding.refused = false;
             bidding.offer = transfers::step_bid(&tables, bidding.offer, step);
         }
         Ok(())

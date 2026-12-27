@@ -27,9 +27,9 @@ pub fn draw(
     page.stored(exe, 0x14A0)?;
     // the cleared row 25 (`DS:145E`)
     page.stored(exe, 0x145E)?;
-    // the initial and, two cells on, the surname, in the player's colour (`1B55:724A`)
-    let position = world.u8(Region::Players8, 8 * player + 6);
-    let ink = player_panel::colour(exe, world, player, position)?;
+    // [confirmed: `0AB9:BC2D`-`BC39`] the initial and surname take the first position's ink.
+    let position = world.u8(Region::Players8, 8 * player + 7);
+    let ink = exe.ds(0x8708 + usize::from(position), 1)?[0];
     page.print(4, 59, &[world.u8(Region::Initials, player)], ink);
     let surname: Vec<u8> = world
         .league()

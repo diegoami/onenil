@@ -334,3 +334,4 @@ One line per task: `- [T<nn>](T<nn>.md): <title> (#<issue>).`
 - [T270](T270.md): Keep the page behind weekly notices (#579).
 - [T271](T271.md): Keep the player panel on a weekly offer (#579).
 - [T272](T272.md): Close own tactics with Insert (#579).
+- [T273](T273.md): Match the contract and bid notices (#579).

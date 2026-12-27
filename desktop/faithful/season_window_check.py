@@ -47,6 +47,8 @@ With `--check-offer-panel WEEK_FIVE_SAVE`, check the opening, turned and reopene
 week-six bid and tribunal windows, including an Insert on the pre-match squad list.
 With `--check-own-tactics`, open the player's tactics from the list and the player's menu, then check what
 Insert and Escape display when they return.
+With `--check-contract-bid-display`, check the player's contract ink, the refused bid and the rejection before
+kick-off. Append `contract`, `bid` or `rejection` to check only that case.
 For these checks, build with both `egui,software` and use `--egui` to select the egui window.
 """
 import argparse, ctypes as C, hashlib, json, os, shutil, struct, subprocess, tempfile, time
@@ -92,6 +94,9 @@ checks.add_argument('--check-offer-panel', type=Path, metavar='WEEK_FIVE_SAVE',
                     help='check the remembered player panel on bid and tribunal screens')
 checks.add_argument('--check-own-tactics', action='store_true',
                     help='check the two return keys from the own tactics box')
+checks.add_argument('--check-contract-bid-display', nargs='?', const='all',
+                    choices=('all', 'contract', 'bid', 'rejection'),
+                    help='check the contract name, refused bid, and pre-match rejection row')
 p.add_argument('--egui', action='store_true', help='select egui in a build with both window backends')
 p.add_argument('--watch', action='store_true', help='play with Watch match on')
 p.add_argument('--weeks', type=int, default=58)
@@ -123,7 +128,7 @@ assert not a.record.exists(), 'a record is never overwritten'
 assert not a.resume or a.work, '--resume needs --work'
 # a record named for one Watch setting is not made under the other
 assert f'-{"off" if a.watch else "on"}' not in a.record.stem, f'{a.record.name} names the other Watch setting than asked (--watch {a.watch})'
-if not (a.check_week_prompts or a.check_space or a.check_redraw or a.check_watch_off or a.check_watch_off_injury or a.check_watch_off_extra_time or a.check_week_order or a.check_honours or a.check_season_movement or a.check_original_discovery or a.check_quit or a.check_menu_keys or a.check_week_backdrops or a.check_offer_panel or a.check_own_tactics):
+if not (a.check_week_prompts or a.check_space or a.check_redraw or a.check_watch_off or a.check_watch_off_injury or a.check_watch_off_extra_time or a.check_week_order or a.check_honours or a.check_season_movement or a.check_original_discovery or a.check_quit or a.check_menu_keys or a.check_week_backdrops or a.check_offer_panel or a.check_own_tactics or a.check_contract_bid_display):
     assert not subprocess.check_output(['git', 'status', '--porcelain', '--', 'desktop/faithful', 'season', 'campaign', 'engine'], cwd=ROOT), 'commit the producer first'
 
 # the expected image of each week
@@ -1363,6 +1368,108 @@ def check_quit(tmp):
 if a.check_quit:
     with tempfile.TemporaryDirectory(prefix='onenil-quit-') as scratch:
         check_quit(Path(scratch))
+    raise SystemExit
+
+
+def check_contract_bid_display(tmp):
+    from PIL import ImageChops
+
+    oracle = json.loads((ROOT / 'records/T273/contract-bid-display-r0001.json').read_text())
+    source_dir = a.originals / 'One-Nil96'
+    assert sha((source_dir / 'SAVE1.1-0').read_bytes()) == oracle['input_sha256']
+    cases = ('contract', 'bid', 'rejection') if a.check_contract_bid_display == 'all' else (a.check_contract_bid_display,)
+    results = {}
+    try:
+        for case in cases:
+            work = tmp / case
+            work.mkdir()
+            for name in ('ENGL-95.DAT', 'SAVE1.1-0'):
+                shutil.copyfile(source_dir / name, work / name)
+            session = Session(work)
+            frames = {}
+            results[case] = dict(frames=frames)
+
+            def capture(label):
+                image = drawn_frame(session)
+                frames[label] = sha(image.tobytes())
+                image.save(a.shots / f'{case}-{label}.png')
+                return image
+
+            def menu(row):
+                for i in range(row):
+                    session.key('Down')
+                    session.wait(lambda s: s['menus'][0] == i + 1, 'main menu row')
+                session.key('Return')
+
+            def key(name, field):
+                before = session.state()[field]
+                session.key(name)
+                session.wait(lambda s: s[field] != before, name)
+
+            try:
+                set_watch(session, False)
+                if case == 'contract':
+                    menu(1)
+                    session.wait(lambda s: s['screen'] == 'Squad', 'the Players screen')
+                    for name in ('Down', 'r', 'r', 'r', 'r', 'n'):
+                        key(name, 'squad_screen')
+                    assert 'Contract' in session.state()['squad_screen']
+                    image = capture('contract')
+                    field = image.crop((58 * 18, 3 * 32, 75 * 18, 4 * 32))
+                    palette = (source_dir / '1-0.PAL').read_bytes()
+                    index = oracle['contract_name_colour'] + 1
+                    expected = tuple((v << 2) | (v >> 4) for v in palette[3 * index:3 * (index + 1)])
+                    inks = sorted(field.getcolors(field.width * field.height), reverse=True)[:2]
+                    assert len(inks) == 2 and inks[1][1] == expected, 'contract name used the wrong position colour'
+                    key('Escape', 'squad_screen')
+                elif case == 'bid':
+                    menu(3)
+                    session.wait(lambda s: s['screen'] == 'Market', 'transfer market')
+                    key('Return', 'market_screen')
+                    for _ in range(4):
+                        key('End', 'market_screen')
+                    note = (0, 768, 990, 800)
+                    before = capture('low').crop(note).tobytes()
+                    key('Return', 'market_screen')
+                    refused = capture('refused').crop(note).tobytes()
+                    assert refused != before, 'the low bid did not show a refusal'
+                    key('Insert', 'market_screen')
+                    assert capture('after_insert').crop(note).tobytes() == refused, 'Insert changed the refusal row'
+                    key('Right', 'market_screen')
+                    assert capture('after_price').crop(note).tobytes() == before, 'the price key left BID REFUSED visible'
+                    key('Escape', 'market_screen')
+                else:
+                    menu(0)
+                    session.wait(team_ready, 'the pre-match team screen')
+                    for name in ('space', 'Down', 'n', 'Return', 'Home', 'Return', 'Return', 'End', 'Return', 'Return'):
+                        pressed(session, name)
+                    image = capture('rejection').crop((0, 768, 1440, 800))
+                    cells = bytes(session.state()['team'][-160:])
+                    assert sha(cells) == oracle['rejection_row_sha256'], 'the pre-match rejection row differs from One-Nil 96'
+                    bg = max(image.getcolors(image.width * image.height))[1]
+                    bounds = ImageChops.difference(image, Image.new('RGB', image.size, bg)).getbbox()
+                    first, end = oracle['rejection_columns']
+                    assert bounds and first * 18 <= bounds[0] < (first + 1) * 18
+                    assert (end - 1) * 18 < bounds[2] <= end * 18
+                if case in oracle['saved']:
+                    session.key('Escape')
+                    session.wait(lambda s: s['screen'] == 'Main', 'the main menu')
+                    session.key('F7')
+                    session.wait(lambda s: s['message'] == 'Game saved.', 'the completed save')
+                    results[case]['save_sha256'] = sha(session.game.read_bytes())
+                    assert results[case]['save_sha256'] == oracle['saved'][case], f'{case}: completed save differs'
+                assert frames == oracle['frames'][case], f'{case}: painted frames differ'
+            finally:
+                session.close()
+    finally:
+        with a.record.open('x') as out:
+            json.dump(results, out, indent=2)
+            out.write('\n')
+
+
+if a.check_contract_bid_display:
+    with tempfile.TemporaryDirectory(prefix='onenil-contract-bid-display-') as scratch:
+        check_contract_bid_display(Path(scratch))
     raise SystemExit
 
 
