@@ -1,0 +1,24 @@
+{
+  "input_sha256": "6ef61bcf78af17a78cbbdc50b68839be169552464b4f2ee9eec5ea9b3740bc36",
+  "save_sha256": "9662b2853cc13433b6f3b070f1c494e3c04920f96d447f93fef49499f3374362",
+  "frames": {
+    "List": {
+      "skills": "5191475d08197de7345b463d536fa17bd186b2cc39579260a624608419cc1cd3",
+      "own_tactics": "6db3af520f2c7f5966cc1483c765b11f0b99afa9ca07553aa9f6221be2713a33",
+      "after_insert": "5191475d08197de7345b463d536fa17bd186b2cc39579260a624608419cc1cd3",
+      "after_escape": "16a67ee4960491c2d5fd513b86c4bb9a1f41bcbeb06309a4579b18f93a543f98"
+    },
+    "Player": {
+      "skills": "5191475d08197de7345b463d536fa17bd186b2cc39579260a624608419cc1cd3",
+      "player": "b69af7b286f683b28b45f7a54d4549cc94f21eaed8cc651cfd74142165cc1c2d",
+      "own_tactics": "6db3af520f2c7f5966cc1483c765b11f0b99afa9ca07553aa9f6221be2713a33",
+      "after_insert": "63acf4a80c99729ceb8066ff156c813f877bcc7f179b55fc36d70e5fc8417088",
+      "after_escape": "2dee652b850b5f35a24fbcd7ce579bcb8c43ba45d1b2d0c3e3056696425ba959"
+    }
+  },
+  "original_insert": {
+    "List": "1e65a73d3871c1f1384228c5d7c93bff5582f5a5b84d6960158ec7da0ab62e1b",
+    "Player": "1b93876ee865fb55ead2148d55364926196385afd6681217c9e4800d5aee335a"
+  },
+  "base": "baf085506385a7e8e74c11db49d76b38ce213d43"
+}

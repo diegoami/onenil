@@ -45,6 +45,8 @@ With `--check-week-backdrops NEWS_SAVE ACCOUNTS_SAVE JOB_SAVE`, check the manage
 seat purchase against the preceding painted page, then save and open the menu's Cashflow.
 With `--check-offer-panel WEEK_FIVE_SAVE`, check the opening, turned and reopened player panels on the actual
 week-six bid and tribunal windows, including an Insert on the pre-match squad list.
+With `--check-own-tactics`, open the player's tactics from the list and the player's menu, then check what
+Insert and Escape display when they return.
 For these checks, build with both `egui,software` and use `--egui` to select the egui window.
 """
 import argparse, ctypes as C, hashlib, json, os, shutil, struct, subprocess, tempfile, time
@@ -88,6 +90,8 @@ checks.add_argument('--check-week-backdrops', type=Path, nargs=3,
                     help='check the pages behind the weekly award, job offer and stadium notice')
 checks.add_argument('--check-offer-panel', type=Path, metavar='WEEK_FIVE_SAVE',
                     help='check the remembered player panel on bid and tribunal screens')
+checks.add_argument('--check-own-tactics', action='store_true',
+                    help='check the two return keys from the own tactics box')
 p.add_argument('--egui', action='store_true', help='select egui in a build with both window backends')
 p.add_argument('--watch', action='store_true', help='play with Watch match on')
 p.add_argument('--weeks', type=int, default=58)
@@ -119,7 +123,7 @@ assert not a.record.exists(), 'a record is never overwritten'
 assert not a.resume or a.work, '--resume needs --work'
 # a record named for one Watch setting is not made under the other
 assert f'-{"off" if a.watch else "on"}' not in a.record.stem, f'{a.record.name} names the other Watch setting than asked (--watch {a.watch})'
-if not (a.check_week_prompts or a.check_space or a.check_redraw or a.check_watch_off or a.check_watch_off_injury or a.check_watch_off_extra_time or a.check_week_order or a.check_honours or a.check_season_movement or a.check_original_discovery or a.check_quit or a.check_menu_keys or a.check_week_backdrops or a.check_offer_panel):
+if not (a.check_week_prompts or a.check_space or a.check_redraw or a.check_watch_off or a.check_watch_off_injury or a.check_watch_off_extra_time or a.check_week_order or a.check_honours or a.check_season_movement or a.check_original_discovery or a.check_quit or a.check_menu_keys or a.check_week_backdrops or a.check_offer_panel or a.check_own_tactics):
     assert not subprocess.check_output(['git', 'status', '--porcelain', '--', 'desktop/faithful', 'season', 'campaign', 'engine'], cwd=ROOT), 'commit the producer first'
 
 # the expected image of each week
@@ -1359,6 +1363,77 @@ def check_quit(tmp):
 if a.check_quit:
     with tempfile.TemporaryDirectory(prefix='onenil-quit-') as scratch:
         check_quit(Path(scratch))
+    raise SystemExit
+
+
+def check_own_tactics(tmp):
+    oracle = json.loads((ROOT / 'records/T272/own-tactics-r0001.json').read_text())
+    source_dir = a.originals / 'One-Nil96'
+    assert sha((source_dir / 'SAVE1.1-0').read_bytes()) == oracle['input_sha256']
+    results = {}
+    try:
+        for caller in ('List', 'Player'):
+            work = tmp / caller
+            work.mkdir()
+            for name in ('ENGL-95.DAT', 'SAVE1.1-0'):
+                shutil.copyfile(source_dir / name, work / name)
+            session = Session(work)
+            frames = {}
+            results[caller] = dict(frames=frames)
+
+            def key(name, mode):
+                before = session.state()['squad_screen']
+                session.key(name)
+                state = session.wait(lambda s: s['screen'] == 'Squad' and s['squad_screen'] != before, name)
+                parts = state['squad_screen'].split()
+                assert parts[2] == mode, f'{caller}: {name} left {parts[2]} open, expected {mode}'
+                assert parts[1] == '2', f'{caller}: {name} moved the selected player'
+
+            def heading(label):
+                frame = drawn_frame(session)
+                frames[label] = sha(frame.tobytes())
+                frame.save(a.shots / f'{caller}-{label}.png')
+                return frame.crop((0, 0, 990, 32)).tobytes()
+
+            try:
+                set_watch(session, False)
+                session.key('Down')
+                session.wait(lambda s: s['menus'][0] == 1, 'the Players row')
+                session.key('Return')
+                session.wait(lambda s: s['screen'] == 'Squad', 'the squad list')
+                key('Down', 'List')
+                skills = heading('skills')
+                if caller == 'Player':
+                    key('space', 'Player')
+                    heading('player')
+                key('t', 'OwnTactics')
+                details = heading('own_tactics')
+                assert details != skills
+                key('Insert', caller)
+                assert heading('after_insert') == skills, f'{caller}: Insert did not show Skills'
+                key('t', 'OwnTactics')
+                key('Escape', caller)
+                assert heading('after_escape') == details, f'{caller}: Escape did not show Details'
+                if caller == 'Player':
+                    key('Escape', 'List')
+                session.key('Escape')
+                session.wait(lambda s: s['screen'] == 'Main', 'the main menu')
+                session.key('F7')
+                session.wait(lambda s: s['message'] == 'Game saved.', 'the completed save')
+                results[caller]['save_sha256'] = sha(session.game.read_bytes())
+                assert results[caller]['save_sha256'] == oracle['save_sha256'], f'{caller}: completed save differs'
+                assert frames == oracle['frames'][caller], f'{caller}: painted pages differ'
+            finally:
+                session.close()
+    finally:
+        with a.record.open('x') as out:
+            json.dump(results, out, indent=2)
+            out.write('\n')
+
+
+if a.check_own_tactics:
+    with tempfile.TemporaryDirectory(prefix='onenil-own-tactics-') as scratch:
+        check_own_tactics(Path(scratch))
     raise SystemExit
 
 
