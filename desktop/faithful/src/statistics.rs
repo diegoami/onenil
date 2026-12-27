@@ -334,15 +334,14 @@ pub fn opening(world: &World) -> usize {
 
 /// [confirmed: F679 section 1] the division after `key`, wrapping; `None` when the key leaves.
 pub fn turned(division: usize, key: crate::controller::Key) -> Option<usize> {
-    use crate::controller::Key;
-    Some(match key {
+    use crate::controller::{round_menu, Key};
+    let key = match key {
         Key::Escape => return None,
-        Key::Enter | Key::Down | Key::Right => division % 5 + 1,
-        Key::Up | Key::Left => (division + 3) % 5 + 1,
-        Key::Home | Key::PageUp => 1,
-        Key::End | Key::PageDown => 5,
-        _ => division,
-    })
+        Key::Enter => Key::Down,
+        Key::Delete | Key::Backspace => Key::Up,
+        key => key,
+    };
+    Some(round_menu(key, division.saturating_sub(1), 5).map_or(division, |page| page + 1))
 }
 
 /// [confirmed: `01EF:1D7A`, `1C5B`, `19B7`, `198E`; F679, F147, F153] one division's page: twenty scorers on the left,

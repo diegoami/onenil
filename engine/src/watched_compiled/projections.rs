@@ -231,6 +231,9 @@ fn act(c: &mut Cpu, key: Key) -> Result<(), String> {
         // read and ignored in play
         Key::T
         | Key::Home
+        | Key::End
+        | Key::PageUp
+        | Key::PageDown
         | Key::C
         | Key::F
         | Key::H

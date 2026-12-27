@@ -39,6 +39,8 @@ With `--check-original-discovery`, launch from another folder without ONENIL_EXE
 files together, the executable beside a separate league file, the missing-file message, and a fresh game.
 With `--check-quit`, play a week and press F10 with and without Auto save. Check the original's two
 question rows, the rest of the painted menu, the exit and the file left behind.
+With `--check-menu-keys LEAGUE_SAVE`, check the main and team menus and two division browsers with
+the actual keys and painted pages. LEAGUE_SAVE is the One-Nil 96 week-28 save from T264.
 For these checks, build with both `egui,software` and use `--egui` to select the egui window.
 """
 import argparse, ctypes as C, hashlib, json, os, shutil, struct, subprocess, tempfile, time
@@ -75,6 +77,8 @@ checks.add_argument('--check-original-discovery', action='store_true',
                     help="find the player's own executable beside a save or league file")
 checks.add_argument('--check-quit', action='store_true',
                     help="check the original F10 confirmations and the saved file on exit")
+checks.add_argument('--check-menu-keys', type=Path, metavar='LEAGUE_SAVE',
+                    help='check the actual menu and division navigation keys')
 p.add_argument('--egui', action='store_true', help='select egui in a build with both window backends')
 p.add_argument('--watch', action='store_true', help='play with Watch match on')
 p.add_argument('--weeks', type=int, default=58)
@@ -106,7 +110,7 @@ assert not a.record.exists(), 'a record is never overwritten'
 assert not a.resume or a.work, '--resume needs --work'
 # a record named for one Watch setting is not made under the other
 assert f'-{"off" if a.watch else "on"}' not in a.record.stem, f'{a.record.name} names the other Watch setting than asked (--watch {a.watch})'
-if not (a.check_week_prompts or a.check_space or a.check_redraw or a.check_watch_off or a.check_watch_off_injury or a.check_watch_off_extra_time or a.check_week_order or a.check_honours or a.check_season_movement or a.check_original_discovery or a.check_quit):
+if not (a.check_week_prompts or a.check_space or a.check_redraw or a.check_watch_off or a.check_watch_off_injury or a.check_watch_off_extra_time or a.check_week_order or a.check_honours or a.check_season_movement or a.check_original_discovery or a.check_quit or a.check_menu_keys):
     assert not subprocess.check_output(['git', 'status', '--porcelain', '--', 'desktop/faithful', 'season', 'campaign', 'engine'], cwd=ROOT), 'commit the producer first'
 
 # the expected image of each week
@@ -1346,6 +1350,115 @@ def check_quit(tmp):
 if a.check_quit:
     with tempfile.TemporaryDirectory(prefix='onenil-quit-') as scratch:
         check_quit(Path(scratch))
+    raise SystemExit
+
+
+def check_menu_keys(tmp):
+    oracle = json.loads((ROOT / 'records/T269/menu-keys-r0001.json').read_text())
+    assert sha(a.check_menu_keys.read_bytes()) == oracle['mature_sha256'], 'wrong league save'
+    results = {}
+    source_dir = a.originals / 'One-Nil96'
+
+    def main_row(session, target):
+        while (before := session.state()['menus'][0]) != target:
+            forward = (target - before) % 17
+            session.key('Down' if forward <= 8 else 'Up')
+            session.wait(lambda s: s['menus'][0] != before, 'a main menu arrow')
+
+    def raster(session):
+        return sha(drawn_frame(session).tobytes())
+
+    def divisions(session, screen, row, expected):
+        pages = {}
+        session.key('Return')
+        session.wait(lambda s: s['screen'] == screen, screen)
+        for offset in range(5):
+            if offset:
+                session.key('Down')
+                session.wait(lambda s: s['raster_sha256'] != before, 'a division arrow')
+            before = session.state()['raster_sha256']
+            division = (expected['opening'] - 1 + offset) % 5 + 1
+            pages[division] = raster(session)
+        assert len(set(pages.values())) == 5, f'{screen}: fixture must draw five pages'
+        tested = {}
+        for key, division in expected['keys'].items():
+            session.key('Escape')
+            session.wait(lambda s: s['screen'] == 'Main' and s['menus'][0] == row, 'back to the menu')
+            session.key('Return')
+            session.wait(lambda s: s['screen'] == screen, screen)
+            before = session.state()['raster_sha256']
+            session.key('Down')
+            session.wait(lambda s: s['raster_sha256'] != before, 'a middle division')
+            session.key(key)
+            tested[key] = raster(session)
+            assert tested[key] == pages[division], f'{screen}: {key} did not draw division {division}'
+        session.key('Escape')
+        session.wait(lambda s: s['screen'] == 'Main', 'back to the menu')
+        return tested
+
+    try:
+        for folder, source in (('menu', a.check_menu_keys), ('team', source_dir / 'SAVE1.1-0')):
+            work = tmp / folder
+            work.mkdir()
+            shutil.copyfile(source, work / 'SAVE1.1-0')
+            shutil.copyfile(source_dir / 'ENGL-95.DAT', work / 'ENGL-95.DAT')
+            session = Session(work)
+            try:
+                if folder == 'menu':
+                    results['main'] = {}
+                    reference = {}
+                    for row in sorted(set(oracle['main'].values())):
+                        main_row(session, row)
+                        reference[row] = raster(session)
+                    assert len(set(reference.values())) == len(reference), 'menu choices must draw different bars'
+                    for key, row in oracle['main'].items():
+                        main_row(session, 3)
+                        session.key(key)
+                        screen = session.wait(lambda s: s['menus'][0] == row or s['message'],
+                                              f'the main menu response to {key}')
+                        assert screen['menus'][0] == row and not screen['message'], (
+                            f'main menu: {key} left row {screen["menus"][0]} and said {screen["message"]}')
+                        results['main'][key] = raster(session)
+                        assert results['main'][key] == reference[row], f'{key}: the main menu bar was not drawn'
+                    main_row(session, 7)
+                    results['results'] = divisions(session, 'WeekResults', 7, oracle['results'])
+                    main_row(session, 11)
+                    results['statistics'] = divisions(session, 'Statistics', 11, oracle['statistics'])
+                else:
+                    set_watch(session, False)
+                    session.key('Return')
+                    session.wait(team_ready, 'the pre-match team menu')
+                    pressed(session, 'Home')
+                    first = raster(session)
+                    pressed(session, 'Up')
+                    last = raster(session)
+                    assert first != last, 'the team menu begins and ends on different rows'
+                    results['team'] = {}
+                    for key, target in oracle['team'].items():
+                        pressed(session, 'Home')
+                        pressed(session, 'Down')
+                        pressed(session, key)
+                        results['team'][key] = raster(session)
+                        assert results['team'][key] == (first if target == 'first' else last), (
+                            f'team menu: {key} did not draw the {target} row')
+                    for key in ('Home', 'Down', 'Down'):
+                        pressed(session, key)
+                    continue_week(session, 1)
+                    session.key('F7')
+                    session.wait(lambda s: s['message'] == 'Game saved.', 'the completed week')
+                    results['team']['completed_sha256'] = sha(session.game.read_bytes())
+                    assert results['team']['completed_sha256'] == ORACLE[1], 'cursor keys changed the played week'
+            finally:
+                session.close()
+    finally:
+        with a.record.open('x') as out:
+            json.dump(results, out, indent=2)
+            out.write('\n')
+
+
+if a.check_menu_keys:
+    with tempfile.TemporaryDirectory(prefix='onenil-menu-keys-') as scratch:
+        check_menu_keys(Path(scratch))
     raise SystemExit
 
 
