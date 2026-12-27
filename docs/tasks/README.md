@@ -332,3 +332,4 @@ One line per task: `- [T<nn>](T<nn>.md): <title> (#<issue>).`
 - [T262 Watch-off injury and substitution stops](T262.md) (#566).
 - [T263 Watch-off extra time and the shoot-out](T263.md) (#566).
 - [T270](T270.md): Keep the page behind weekly notices (#579).
+- [T271](T271.md): Keep the player panel on a weekly offer (#579).

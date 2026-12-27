@@ -836,8 +836,27 @@ impl Application {
                 let mut asked = crate::asking::asked(question, world);
                 asked.page = drawn.screen(&exe, question, world, &onenil_season::ask::week_news());
                 asked.source = Some((exe.clone(), std::sync::Arc::new(world.clone())));
-                match display.send(crate::asking::Message::Question(asked)) {
-                    Ok(()) => reply_rx.recv().unwrap_or_else(|_| question.headless()),
+                use crate::player_panel::View;
+                let panel = onenil_season::ask::week_player_panel().map(|skills| {
+                    if skills {
+                        View::Skills
+                    } else {
+                        View::Details
+                    }
+                });
+                match display.send(crate::asking::Message::Question(asked, panel)) {
+                    Ok(()) => match reply_rx.recv() {
+                        Ok(crate::asking::Answer { reply, panel }) => {
+                            if let Some(view) = panel {
+                                onenil_season::ask::show_player_panel(view == View::Skills);
+                                if matches!(question, onenil_season::ask::Question::Offer { .. }) {
+                                    drawn.keep_offer(&exe, world, question, view);
+                                }
+                            }
+                            reply
+                        }
+                        Err(_) => question.headless(),
+                    },
                     Err(_) => question.headless(),
                 }
             });
@@ -974,14 +993,14 @@ impl Application {
         else {
             return;
         };
-        let mut asked = match message {
+        let (mut asked, panel) = match message {
             crate::asking::Message::Page(page) => {
                 self.controller.screen = page.screen();
                 self.controller.week_page = Some(page);
                 self.redraw = true;
                 return;
             }
-            crate::asking::Message::Question(asked) => asked,
+            crate::asking::Message::Question(asked, panel) => (asked, panel),
         };
         if let Some(page) = self.week_backdrop.as_ref() {
             let previous = self.controller.asked.as_ref().map(|d| &d.asked.question);
@@ -994,7 +1013,9 @@ impl Application {
             .is_some_and(|dialog| dialog.again(asked.clone()))
         {
             let exe = self.controller.original.as_ref().map(|o| &o.exe);
-            self.controller.asked = Some(crate::asking::Dialog::new(asked, exe.map(|e| &**e)));
+            let mut dialog = crate::asking::Dialog::new(asked, exe.map(|e| &**e));
+            dialog.keep_player_panel(panel);
+            self.controller.asked = Some(dialog);
         }
         self.controller.screen = Screen::Asked;
         self.redraw = true;
@@ -1006,15 +1027,14 @@ impl Application {
         };
         if let Some(desk) = self.desk.as_ref() {
             // the dialog is kept, in case the same question comes again
-            if let Some(page) = self
-                .controller
-                .asked
-                .as_ref()
-                .and_then(|dialog| dialog.page())
-            {
-                self.week_backdrop = Some(page);
+            let mut panel = None;
+            if let Some(dialog) = self.controller.asked.as_ref() {
+                if let Some(page) = dialog.page() {
+                    self.week_backdrop = Some(page);
+                    panel = dialog.player_panel();
+                }
             }
-            let _ = desk.replies.send(reply);
+            let _ = desk.replies.send(crate::asking::Answer { reply, panel });
         }
         self.controller.screen = Screen::Main;
     }

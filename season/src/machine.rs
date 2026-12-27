@@ -150,6 +150,10 @@ impl Machine {
             ds: &mut self.ds,
             shown: false,
         };
-        crate::week::advance_with(&mut self.world, rng, inputs, &mut hooks)
+        let report = crate::week::advance_with(&mut self.world, rng, inputs, &mut hooks)?;
+        if let Some(skills) = crate::ask::shown_player_panel() {
+            self.set_u8(0x9A2A, u8::from(skills));
+        }
+        Ok(report)
     }
 }

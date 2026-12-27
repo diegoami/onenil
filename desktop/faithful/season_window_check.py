@@ -43,6 +43,8 @@ With `--check-menu-keys LEAGUE_SAVE`, check the main and team menus and two divi
 the actual keys and painted pages. LEAGUE_SAVE is the One-Nil 96 week-28 save from T264.
 With `--check-week-backdrops NEWS_SAVE ACCOUNTS_SAVE JOB_SAVE`, check the manager award, job offer, and weekly
 seat purchase against the preceding painted page, then save and open the menu's Cashflow.
+With `--check-offer-panel WEEK_FIVE_SAVE`, check the opening, turned and reopened player panels on the actual
+week-six bid and tribunal windows, including an Insert on the pre-match squad list.
 For these checks, build with both `egui,software` and use `--egui` to select the egui window.
 """
 import argparse, ctypes as C, hashlib, json, os, shutil, struct, subprocess, tempfile, time
@@ -84,6 +86,8 @@ checks.add_argument('--check-menu-keys', type=Path, metavar='LEAGUE_SAVE',
 checks.add_argument('--check-week-backdrops', type=Path, nargs=3,
                     metavar=('NEWS_SAVE', 'ACCOUNTS_SAVE', 'JOB_SAVE'),
                     help='check the pages behind the weekly award, job offer and stadium notice')
+checks.add_argument('--check-offer-panel', type=Path, metavar='WEEK_FIVE_SAVE',
+                    help='check the remembered player panel on bid and tribunal screens')
 p.add_argument('--egui', action='store_true', help='select egui in a build with both window backends')
 p.add_argument('--watch', action='store_true', help='play with Watch match on')
 p.add_argument('--weeks', type=int, default=58)
@@ -115,7 +119,7 @@ assert not a.record.exists(), 'a record is never overwritten'
 assert not a.resume or a.work, '--resume needs --work'
 # a record named for one Watch setting is not made under the other
 assert f'-{"off" if a.watch else "on"}' not in a.record.stem, f'{a.record.name} names the other Watch setting than asked (--watch {a.watch})'
-if not (a.check_week_prompts or a.check_space or a.check_redraw or a.check_watch_off or a.check_watch_off_injury or a.check_watch_off_extra_time or a.check_week_order or a.check_honours or a.check_season_movement or a.check_original_discovery or a.check_quit or a.check_menu_keys or a.check_week_backdrops):
+if not (a.check_week_prompts or a.check_space or a.check_redraw or a.check_watch_off or a.check_watch_off_injury or a.check_watch_off_extra_time or a.check_week_order or a.check_honours or a.check_season_movement or a.check_original_discovery or a.check_quit or a.check_menu_keys or a.check_week_backdrops or a.check_offer_panel):
     assert not subprocess.check_output(['git', 'status', '--porcelain', '--', 'desktop/faithful', 'season', 'campaign', 'engine'], cwd=ROOT), 'commit the producer first'
 
 # the expected image of each week
@@ -1355,6 +1359,109 @@ def check_quit(tmp):
 if a.check_quit:
     with tempfile.TemporaryDirectory(prefix='onenil-quit-') as scratch:
         check_quit(Path(scratch))
+    raise SystemExit
+
+
+def check_offer_panel(tmp):
+    oracle = json.loads((ROOT / 'records/T271/offer-panel-r0001.json').read_text())
+    start = a.check_offer_panel.read_bytes()
+    assert sha(start) == oracle['input_sha256'], 'wrong week-five save'
+    # [measured] With the contract counter zero, the same bidder pays the tribunal's fee.
+    unsigned = bytearray(start)
+    contract = 31_371 + 15 * 2590 + 0xC  # F03 R27, Sutton's remaining weeks
+    unsigned[contract] = 0
+    assert sha(unsigned) == oracle['unsigned_input_sha256']
+    source_dir = a.originals / 'One-Nil96'
+    cases = (
+        ('bid_skills', start, False, False),
+        ('bid_details', start, True, False),
+        ('tribunal_skills', unsigned, False, False),
+        ('tribunal_details', unsigned, True, False),
+        ('bid_after_team_screen', start, False, True),
+    )
+    results = {}
+
+    def open_list(session):
+        session.key('Home')
+        session.wait(lambda s: s['menus'][0] == 0, 'the first menu row')
+        session.key('Down')
+        session.wait(lambda s: s['menus'][0] == 1, 'the Players row')
+        session.key('Return')
+        session.wait(lambda s: s['screen'] == 'Squad', 'the squad list')
+
+    try:
+        for name, initial, details, at_match in cases:
+            work = tmp / name
+            work.mkdir()
+            (work / 'SAVE1.1-0').write_bytes(initial)
+            shutil.copyfile(source_dir / 'ENGL-95.DAT', work / 'ENGL-95.DAT')
+            session = Session(work)
+            frames = {}
+            results[name] = dict(frames=frames)
+
+            def heading(label):
+                image = drawn_frame(session)
+                frames[label] = sha(image.tobytes())
+                image.save(a.shots / f'{name}-{label}.png')
+                return image.crop((0, 0, 990, 32)).tobytes()  # first 55 cells of the player's panel
+
+            def turn_panel(screen):
+                before = session.state()['raster_sha256']
+                session.key('Insert')
+                session.wait(lambda s: s['screen'] == screen and s['raster_sha256'] != before, 'Insert changes the panel')
+
+            def inspect(state):
+                if state['asked'] != 'Offer' or 'opening' in frames:
+                    return
+                assert heading('opening') == expected, f'{name}: offer forgot the previous panel'
+                turn_panel('Asked')
+                assert session.state()['asked'] == 'Offer', 'Insert answered the offer'
+                assert heading('turned') == other, f'{name}: Insert did not turn the offer panel'
+
+            try:
+                set_watch(session, False)
+                open_list(session)
+                skills = heading('skills')
+                turn_panel('Squad')
+                details_heading = heading('details')
+                assert skills != details_heading
+                if not details:
+                    turn_panel('Squad')
+                expected, other = (details_heading, skills) if details else (skills, details_heading)
+                session.key('Escape')
+                session.wait(lambda s: s['screen'] == 'Main', 'the menu after choosing a panel')
+                session.key('Home')
+                session.wait(lambda s: s['menus'][0] == 0, 'the play row')
+                if at_match:
+                    session.key('Return')
+                    session.wait(team_ready, 'the team screen before kick-off')
+                    pressed(session, 'space')
+                    pressed(session, 'Insert')
+                    pressed(session, 'Escape')
+                    expected, other = other, expected
+                    continue_week(session, 6, inspect)
+                else:
+                    play_week(session, 6, inspect)
+                assert 'turned' in frames, f'{name}: did not reach the offer'
+                session.key('F7')
+                session.wait(lambda s: s['message'] == 'Game saved.', 'the completed save')
+                results[name]['save_sha256'] = sha(session.game.read_bytes())
+                assert results[name]['save_sha256'] == oracle['cases'][name]['save_sha256'], (
+                    f'{name}: completed save differs from One-Nil 96')
+                open_list(session)
+                assert heading('reopened') == other, f'{name}: the panel choice was lost after the offer'
+                assert frames == oracle['cases'][name]['frames'], f'{name}: drawn frames differ'
+            finally:
+                session.close()
+    finally:
+        with a.record.open('x') as out:
+            json.dump(results, out, indent=2)
+            out.write('\n')
+
+
+if a.check_offer_panel:
+    with tempfile.TemporaryDirectory(prefix='onenil-offer-panel-') as scratch:
+        check_offer_panel(Path(scratch))
     raise SystemExit
 
 
