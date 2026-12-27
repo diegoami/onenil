@@ -1,0 +1,223 @@
+{
+  "task": "T263",
+  "issue": 566,
+  "baseline_commit": "106c0df4794ee73ebefeb64983b965a047a4608a",
+  "baseline_failure": "The live window goes from the regulation team screen directly to the penalty order. The result board shows a zero where One-Nil 96 shows the final penalty round.",
+  "reference": "One-Nil 96. F276, F635 and F636 at archaeology ae1fc87d8de236525b2edebd2ef88c387fa55027. The two saves were also replayed in DOSBox-X with real keys.",
+  "cup": {
+    "week": 46,
+    "input_sha256": "f23634568e47db995fd976f93ca8b25fb72db1028c1306774be6098b8148b30c",
+    "default_save_sha256": "e3f9eeb968f153012dee06e0855759861c8ae771eed5081a6a6db48ad6918306",
+    "save_sha256": "aa17c682ef30d31343788ddab19c624185938f305e1ba6727fdd5fa680b259e9",
+    "extra_interval_keys": [
+      "Down",
+      "Return",
+      "Return",
+      "Escape",
+      "Up",
+      "Return"
+    ],
+    "original_draws": {
+      "regulation_interval": 3015,
+      "extra_first": 5855,
+      "extra_interval": 7109,
+      "penalty_notice_and_order": 8390,
+      "full_time": 11195,
+      "week_end": 11357
+    },
+    "cells": {
+      "regulation": "65299c40d6932bc53b3d76974242cdec795e4705268122d887a2931f75331ece",
+      "regulation_team": "4b67e609f07c97d66ab5975c811460ec69a5fba5fa00e83a6acd96c9e8f843fd",
+      "extra_first": "8e4c6eb04cd860cdcded5b44673fa24984ff9cfef5400ab14b3de09ca892ad5c",
+      "extra_interval": "fc24c29c794b4cd5db080f0b07914e131cfaec293798a68206cadafe158e9df7",
+      "penalty_notice": "ba5f786cebc81f53be7cc5f468df26687a74d0482b18f4f0f3c580c3657c0a24",
+      "result": "3815e72f166ca0323a6446e13c69d267c6a4be189357882b7f1854518390c203",
+      "edited_extra_interval": "57949a04ee5f3cb706cf8f808e5e2edfe84b076a75417a9fc453e53db47d649b"
+    },
+    "order": [
+      "2c2f9fad473b4bc2caea85219323957dac62f777f9682a45be46bb4ed7f31d2b",
+      "758fc8374dd96b105e4467c363d2b74b80ecf74cb38bf10318f9e67b0e5774db",
+      "530d04367bdf7263277334330d505675c5e1f14b32470986aa9b2f79fd0661ad",
+      "530f1f159e446b3ecabd607ce9f0fa097335021c51384d1e9ea221d094021047",
+      "606c6fdd3577fd01f17ebb500be760cc43f36636eca9872188d2bdd746de2cce",
+      "7644de1a00ac6eb96ecbbb50531a5797cda4ef80d76cd2dcf9311ca97f3a32f8",
+      "b6e2b52ac5a07c076e1a395690b2258eb29a845f01369fc6d4959262cf65ab20",
+      "4dc57c9d9a43f389960d84b5c7c157802cd8cbb7e96b3f46eef95f86a2904f6b",
+      "a9300b626046ce120a2870e4c93f17ea900929289823c24b1be295c7efd94bcf",
+      "8d04f48fc32af48b4af1224caab2e8ef5b83e55d05f2f1c40d51e4c90df1c04c",
+      "1381e116cd62016f5a94dc70a5714a2da053c901c948818d6a80e9667ccea918"
+    ],
+    "scores": {
+      "before_penalties": [
+        1,
+        1
+      ],
+      "after_penalties": [
+        3,
+        5
+      ]
+    },
+    "result_round_display": {
+      "round": 5,
+      "attribute": 12
+    }
+  },
+  "combined": {
+    "week": 41,
+    "input_sha256": "31285558000d9d80e5eef25a04890346c1991805f43eace784f4b9e4a7d7ce6b",
+    "save_sha256": "9ce709aefff44c7630331f4e3ad0431a84e9ab781f801a39170c0450793aaf8f",
+    "injury_keys_after_extra_interval": [
+      "space",
+      "space",
+      "Down",
+      "Escape",
+      "Return"
+    ],
+    "original_stops": [
+      "regulation interval",
+      "extra-time team",
+      "extra-time interval team",
+      "injury offer and team",
+      "penalty notice and order",
+      "result"
+    ]
+  },
+  "x11": {
+    "backends": [
+      "software",
+      "egui"
+    ],
+    "resolution": [
+      1600,
+      1000
+    ],
+    "results": {
+      "cup": {
+        "drawn": {
+          "regulation": {
+            "cells_sha256": "65299c40d6932bc53b3d76974242cdec795e4705268122d887a2931f75331ece",
+            "raster_sha256": "1fb6b450eb015007998ba9fabd25e88d9b569906ce519bdd643eb68ade750f1e"
+          },
+          "regulation_team": {
+            "cells_sha256": "4b67e609f07c97d66ab5975c811460ec69a5fba5fa00e83a6acd96c9e8f843fd",
+            "raster_sha256": "4b0e4065bfd1367ca2fa5588f01f70422abca80f482eae5953bcd3c3bca6e82f"
+          },
+          "extra_first": {
+            "cells_sha256": "8e4c6eb04cd860cdcded5b44673fa24984ff9cfef5400ab14b3de09ca892ad5c",
+            "raster_sha256": "b850dc559c944167f6fef0c41a64a3e6a6f2e6c6e47844c727941ebaa3749dcc"
+          },
+          "extra_interval": {
+            "cells_sha256": "fc24c29c794b4cd5db080f0b07914e131cfaec293798a68206cadafe158e9df7",
+            "raster_sha256": "5f036b5e7e9ff554385db32a73b66ae6e2f87c33949fd2f0b45691e602220d1a"
+          },
+          "edited_extra_interval": {
+            "cells_sha256": "57949a04ee5f3cb706cf8f808e5e2edfe84b076a75417a9fc453e53db47d649b",
+            "raster_sha256": "4e913aa5176d4ac0fd2123d50076f4c53258b7b4b0d24c2fb894c7d3cf3dff5d"
+          },
+          "penalty_notice": {
+            "cells_sha256": "ba5f786cebc81f53be7cc5f468df26687a74d0482b18f4f0f3c580c3657c0a24",
+            "raster_sha256": "4dc150b0851df2e48fb482bb4ee6e812e2b38c2b8120c1e67c9cbe5385d97e39"
+          },
+          "order-01": {
+            "cells_sha256": "2c2f9fad473b4bc2caea85219323957dac62f777f9682a45be46bb4ed7f31d2b",
+            "raster_sha256": "3e839760d4c48672d48cabd874965b1862370b129addb94208fb805a427c7dfa"
+          },
+          "order-02": {
+            "cells_sha256": "758fc8374dd96b105e4467c363d2b74b80ecf74cb38bf10318f9e67b0e5774db",
+            "raster_sha256": "ab2b9028aa2ddf136d18074dcd6d678eb6df45e94e983fd6ef40960e775abc08"
+          },
+          "order-03": {
+            "cells_sha256": "530d04367bdf7263277334330d505675c5e1f14b32470986aa9b2f79fd0661ad",
+            "raster_sha256": "75b19a838c640aa4b17057acb60de80d579422b00241f53b3d682e2a5838057e"
+          },
+          "order-04": {
+            "cells_sha256": "530f1f159e446b3ecabd607ce9f0fa097335021c51384d1e9ea221d094021047",
+            "raster_sha256": "a4e8a96394bb239c75bc377a0daca9c10078a43820795016891b86e655c821ee"
+          },
+          "order-05": {
+            "cells_sha256": "606c6fdd3577fd01f17ebb500be760cc43f36636eca9872188d2bdd746de2cce",
+            "raster_sha256": "2e1488435a93b73c2f52c50905eb54a568518ec4331338bfd8d09311c5135dbb"
+          },
+          "order-06": {
+            "cells_sha256": "7644de1a00ac6eb96ecbbb50531a5797cda4ef80d76cd2dcf9311ca97f3a32f8",
+            "raster_sha256": "b3138bb65cda3efdcdc58e3427d9d0920281402785c55f68a3e470259b9a0e71"
+          },
+          "order-07": {
+            "cells_sha256": "b6e2b52ac5a07c076e1a395690b2258eb29a845f01369fc6d4959262cf65ab20",
+            "raster_sha256": "d8c5e9e592ee0f0d269cb1d9665641eca2e50bceb2622a72fe4264e52edb4672"
+          },
+          "order-08": {
+            "cells_sha256": "4dc57c9d9a43f389960d84b5c7c157802cd8cbb7e96b3f46eef95f86a2904f6b",
+            "raster_sha256": "470e11b17de57406ebee584bc94b2829b49aec97145ffa286fe6b227888a121c"
+          },
+          "order-09": {
+            "cells_sha256": "a9300b626046ce120a2870e4c93f17ea900929289823c24b1be295c7efd94bcf",
+            "raster_sha256": "7ea3f925778698e937c0711faac10847c8e71736369e11168fd91f65a22399b8"
+          },
+          "order-10": {
+            "cells_sha256": "8d04f48fc32af48b4af1224caab2e8ef5b83e55d05f2f1c40d51e4c90df1c04c",
+            "raster_sha256": "776a34ace7cbb2bb8ca94fe4d94f4a579ac8760a9e481569cd837276d4c9d2f2"
+          },
+          "order-11": {
+            "cells_sha256": "1381e116cd62016f5a94dc70a5714a2da053c901c948818d6a80e9667ccea918",
+            "raster_sha256": "37da41d274c5ff0e7014d8f10d636127012d6bb65bbe57d2028139e2512617c8"
+          },
+          "result": {
+            "cells_sha256": "3815e72f166ca0323a6446e13c69d267c6a4be189357882b7f1854518390c203",
+            "raster_sha256": "9ad1076044dfd00d440760696e7edaf383d13f570d2726446a8f3fcc9a017f1d"
+          }
+        },
+        "save_sha256": "aa17c682ef30d31343788ddab19c624185938f305e1ba6727fdd5fa680b259e9"
+      },
+      "combined": {
+        "drawn": {
+          "regulation": {
+            "cells_sha256": "edab6b6aafdab28756e8ca82efd969db6629e22c9c969aafed7fd5b805671737",
+            "raster_sha256": "9749ad4a0bc606c5c8165bff64b5b366512983b1a8d38771069ed2159f62cf8d"
+          },
+          "regulation_team": {
+            "cells_sha256": "161ccd2aba4f384541b945a00cf1d86b8abf9dea81f5323c1a9bfed66f56d374",
+            "raster_sha256": "6575f8fe02b9e31182844c83fb8037ef3c6c7c492c2cde64030e520c1370c63a"
+          },
+          "extra_first": {
+            "cells_sha256": "d350f111cadefc81755e756b58ed2989a3d41686aa3faafa1153336ca84136b7",
+            "raster_sha256": "7b34a6ea463a0ced5cc2f1d1c9ef3fe03a2397df44cb9a05e62967d1686854d2"
+          },
+          "extra_interval": {
+            "cells_sha256": "5b0d68bd2565dd5e84248551b6ac831763db4fb2ceb91665f63f77d2b5a39ab9",
+            "raster_sha256": "d1442eb689e1ddd052d3ca9847f14b4e130df5ddebb80c282123bb89d67550ba"
+          },
+          "injury_offer": {
+            "cells_sha256": "d6068d5163e1eaddd1b32f74a592db1f2e8b12243e8b936f949e6430d0e23bcb",
+            "raster_sha256": "760209a281b53fe9adf43f438692f011f3a1a86ed769bc000b038637ccad4770"
+          },
+          "injury_team": {
+            "cells_sha256": "5b0d68bd2565dd5e84248551b6ac831763db4fb2ceb91665f63f77d2b5a39ab9",
+            "raster_sha256": "d1442eb689e1ddd052d3ca9847f14b4e130df5ddebb80c282123bb89d67550ba"
+          },
+          "injury_squad": {
+            "cells_sha256": "2fc90bee9b4fb1b051d210149fe86d51cdacd438a86852926c082232f1f72254",
+            "raster_sha256": "e259682e19cfd0f43b555a8c1bc3ac9f803dcb7409435d618f4d9e7000edaa0d"
+          },
+          "injury_squad_moved": {
+            "cells_sha256": "e5832f2de89601dbb86e282f9d8cced1b758b92bcc162cd8d7e00e2221f2d614",
+            "raster_sha256": "b38d562525cdd6e4b0bae69a66240ee54e74989b83d5b4f660902e8abce24e5a"
+          },
+          "penalty_notice": {
+            "cells_sha256": "47a2ab1d58e749ce5f222c2f7eb454f23c731aaeb892eb4163e4480822743649",
+            "raster_sha256": "2167103cceb3e03694e297a831936e2923da4f7d8750c6a0d4b07ffd53536d9a"
+          },
+          "order": {
+            "cells_sha256": "9b236ff06cd1a293dc00abe4d090e8555456ca9e19141c563dee7a0c5dbca127",
+            "raster_sha256": "08338ccbafa10b615314409d74ce02f5cded225475c43b83e954d944c43201a0"
+          },
+          "result": {
+            "cells_sha256": "4d891365f38724497f558f7ab7f2059842f5a582ad2c23648606f108a2c3d21a",
+            "raster_sha256": "39cb637ae2371d27f57df010beb68eb1d89960be5fca8c7622cdd733df11a806"
+          }
+        },
+        "save_sha256": "9ce709aefff44c7630331f4e3ad0431a84e9ab781f801a39170c0450793aaf8f"
+      }
+    }
+  }
+}

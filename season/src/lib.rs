@@ -559,9 +559,12 @@ pub mod watch {
     }
 
     /// The engine's observer for a generated routine, when the week is watched.
-    pub(crate) fn engine_observer() -> Option<Observer> {
+    pub(crate) fn engine_observer(entry: Entry) -> Option<Observer> {
         let s = sink()?;
         Some(Arc::new(Mutex::new(move |seen| {
+            if entry == Entry::ShootOut {
+                crate::watch_boards::shoot_out_round(&seen);
+            }
             tell(&s, Moment::Seen(seen))
         })))
     }

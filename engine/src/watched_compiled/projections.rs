@@ -248,8 +248,14 @@ fn act(c: &mut Cpu, key: Key) -> Result<(), String> {
 // [designed] Clock counters/events remain compiled7B7B;this emits only display data.
 pub(super) fn clock_display(c: &mut Cpu) -> Result<(), String> {
     let remaining = c.read(c.r[10], c.r[4].wrapping_add(4), 16)?;
-    c.presentation
-        .push(serde_json::json!({"site":"0AB9:00D6","kind":"remaining_time","value":remaining}));
+    let mut mark =
+        serde_json::json!({"site":"0AB9:00D6","kind":"remaining_time","value":remaining});
+    // [confirmed: listing `0AB9:8358`–`836D`] A penalty displays its round in the kicking side's attribute.
+    if c.observer.is_some() && c.call_chain().last() == Some(&(0x0AB9, 0x8370)) {
+        let colour = c.peek(c.r[10], c.r[4].wrapping_add(2), 8)? as u8;
+        mark["shoot_out_colour"] = serde_json::json!(colour);
+    }
+    c.presentation.push(mark);
     c.ret(false, 4)
 }
 

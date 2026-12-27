@@ -105,9 +105,11 @@ fn stopped(routine: Routine) -> Unported {
         Routine::Slot => Unported("0AB9:7CD4"),
         Routine::Pause => Unported("0AB9:7D53"),
         Routine::Best => Unported("0AB9:B42E"),
-        Routine::TeamScreen | Routine::PreMatch | Routine::ResultScreen | Routine::InjuryScreen => {
-            Unported("0AB9:D5D6")
-        }
+        Routine::TeamScreen
+        | Routine::PreMatch
+        | Routine::ResultScreen
+        | Routine::InjuryScreen
+        | Routine::ExtraTeam { .. } => Unported("0AB9:D5D6"),
         Routine::InjuryNotice { .. } => Unported("0AB9:6A7A"),
     }
 }
@@ -168,7 +170,7 @@ fn run_at(
         Routine::SecondHalf => Routine::Half,
         other => other,
     });
-    let observer = crate::watch::engine_observer();
+    let observer = crate::watch::engine_observer(routine);
     let keys = crate::watch::engine_keys();
     let draws =
         native::run_observed(routine, ds, &mut blocks, &cells, observer, keys).map_err(|e| {
