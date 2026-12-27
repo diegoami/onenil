@@ -105,7 +105,16 @@ pub fn verdict(name: &str, said: Said) -> String {
 
 /// Draw the box of `question`; `None` for a question that has no box beside the panel.
 pub fn draw(exe: &Exe, world: &GuestWorld, question: &Question, held: &Held) -> Option<Page> {
-    let mut page = Page::default();
+    draw_on(Page::default(), exe, world, question, held)
+}
+
+pub(crate) fn draw_on(
+    mut page: Page,
+    exe: &Exe,
+    world: &GuestWorld,
+    question: &Question,
+    held: &Held,
+) -> Option<Page> {
     let panel =
         |page: &mut Page, id: u16| player_panel::draw(page, exe, world, usize::from(id), held.view);
     match question {

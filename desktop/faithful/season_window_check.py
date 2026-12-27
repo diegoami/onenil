@@ -41,6 +41,8 @@ With `--check-quit`, play a week and press F10 with and without Auto save. Check
 question rows, the rest of the painted menu, the exit and the file left behind.
 With `--check-menu-keys LEAGUE_SAVE`, check the main and team menus and two division browsers with
 the actual keys and painted pages. LEAGUE_SAVE is the One-Nil 96 week-28 save from T264.
+With `--check-week-backdrops NEWS_SAVE ACCOUNTS_SAVE JOB_SAVE`, check the manager award, job offer, and weekly
+seat purchase against the preceding painted page, then save and open the menu's Cashflow.
 For these checks, build with both `egui,software` and use `--egui` to select the egui window.
 """
 import argparse, ctypes as C, hashlib, json, os, shutil, struct, subprocess, tempfile, time
@@ -79,6 +81,9 @@ checks.add_argument('--check-quit', action='store_true',
                     help="check the original F10 confirmations and the saved file on exit")
 checks.add_argument('--check-menu-keys', type=Path, metavar='LEAGUE_SAVE',
                     help='check the actual menu and division navigation keys')
+checks.add_argument('--check-week-backdrops', type=Path, nargs=3,
+                    metavar=('NEWS_SAVE', 'ACCOUNTS_SAVE', 'JOB_SAVE'),
+                    help='check the pages behind the weekly award, job offer and stadium notice')
 p.add_argument('--egui', action='store_true', help='select egui in a build with both window backends')
 p.add_argument('--watch', action='store_true', help='play with Watch match on')
 p.add_argument('--weeks', type=int, default=58)
@@ -110,7 +115,7 @@ assert not a.record.exists(), 'a record is never overwritten'
 assert not a.resume or a.work, '--resume needs --work'
 # a record named for one Watch setting is not made under the other
 assert f'-{"off" if a.watch else "on"}' not in a.record.stem, f'{a.record.name} names the other Watch setting than asked (--watch {a.watch})'
-if not (a.check_week_prompts or a.check_space or a.check_redraw or a.check_watch_off or a.check_watch_off_injury or a.check_watch_off_extra_time or a.check_week_order or a.check_honours or a.check_season_movement or a.check_original_discovery or a.check_quit or a.check_menu_keys):
+if not (a.check_week_prompts or a.check_space or a.check_redraw or a.check_watch_off or a.check_watch_off_injury or a.check_watch_off_extra_time or a.check_week_order or a.check_honours or a.check_season_movement or a.check_original_discovery or a.check_quit or a.check_menu_keys or a.check_week_backdrops):
     assert not subprocess.check_output(['git', 'status', '--porcelain', '--', 'desktop/faithful', 'season', 'campaign', 'engine'], cwd=ROOT), 'commit the producer first'
 
 # the expected image of each week
@@ -1350,6 +1355,86 @@ def check_quit(tmp):
 if a.check_quit:
     with tempfile.TemporaryDirectory(prefix='onenil-quit-') as scratch:
         check_quit(Path(scratch))
+    raise SystemExit
+
+
+def check_week_backdrops(tmp):
+    oracle = json.loads((ROOT / 'records/T270/week-backdrops-r0001.json').read_text())
+    source_dir = a.originals / 'One-Nil96'
+    cases = dict(zip(('award_news', 'award_accounts', 'job'), a.check_week_backdrops, strict=True))
+    cases['purchase'] = source_dir / 'SAVE1.1-0'
+    results = {}
+    try:
+        for name, fixture in cases.items():
+            expected = oracle['cases'][name]
+            assert sha(fixture.read_bytes()) == expected['input_sha256'], f'{name}: wrong input save'
+            work = tmp / name
+            work.mkdir()
+            shutil.copyfile(fixture, work / 'SAVE1.1-0')
+            shutil.copyfile(source_dir / 'ENGL-95.DAT', work / 'ENGL-95.DAT')
+            session = Session(work)
+            before, frames = {}, {}
+            results[name] = dict(frames=frames)
+
+            def capture(label):
+                image = drawn_frame(session)
+                frames[label] = sha(image.tobytes())
+                image.save(a.shots / f'{name}-{label}.png')
+                return image
+
+            def inspect(state):
+                screen, question = state['screen'], state['asked']
+                if screen == 'WeekNews':
+                    before[screen] = capture(screen)
+                elif question == 'Statement':
+                    before[question] = capture(question)
+                if question and question == expected.get('question'):
+                    image = capture(question)
+                    prior = before[expected['under']]
+                    # [confirmed: F221, F625] Check the actual untouched part of the window.
+                    edge = 768 if question == 'Job' else 512
+                    top = (0, 0, 1440, edge)
+                    assert image.crop(top).tobytes() == prior.crop(top).tobytes(), (
+                        f'{name}: {question} erased {expected["under"]}')
+                if name != 'purchase' or question != 'Statement' or 'purchase' in frames:
+                    return
+                image = before[question]
+                top = (0, 0, 1440, 768)
+                for key, label in (('Insert', 'offer'), ('Return', 'purchase')):
+                    previous = session.state()['raster_sha256']
+                    session.key(key)
+                    session.wait(lambda s: s['asked'] == question and s['raster_sha256'] != previous, label)
+                    changed = capture(label)
+                    assert changed.crop(top).tobytes() == image.crop(top).tobytes(), (
+                        f'{name}: {key} changed the figures above the notice')
+
+            try:
+                set_watch(session, False)
+                play_week(session, expected['week'], inspect)
+                session.key('F7')
+                session.wait(lambda s: s['message'] == 'Game saved.', 'the completed save')
+                results[name]['save_sha256'] = sha(session.game.read_bytes())
+                assert results[name]['save_sha256'] == expected['save_sha256'], f'{name}: completed save differs'
+                if name == 'purchase':
+                    session.key('End')
+                    session.wait(lambda s: s['menus'][0] == 16, 'the Cashflow menu row')
+                    session.key('Return')
+                    session.wait(lambda s: s['screen'] == 'WeekStatement', 'the Cashflow from the menu')
+                    image = capture('menu_cashflow')
+                    assert image.crop((0, 0, 1440, 768)).tobytes() != before['Statement'].crop((0, 0, 1440, 768)).tobytes(), (
+                        'menu Cashflow still shows the weekly snapshot')
+                assert frames == expected['frames'], f'{name}: the drawn pages differ: {frames}'
+            finally:
+                session.close()
+    finally:
+        with a.record.open('x') as out:
+            json.dump(results, out, indent=2)
+            out.write('\n')
+
+
+if a.check_week_backdrops:
+    with tempfile.TemporaryDirectory(prefix='onenil-week-backdrops-') as scratch:
+        check_week_backdrops(Path(scratch))
     raise SystemExit
 
 

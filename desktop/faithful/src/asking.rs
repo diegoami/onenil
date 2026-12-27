@@ -196,6 +196,39 @@ fn with_row_25(under: Option<Page>, row: Page) -> Page {
     page
 }
 
+impl Asked {
+    /// [confirmed: F221, F625, F643] These questions change part of the working page.
+    pub(crate) fn keep_page(&mut self, under: &Page, previous: Option<&Question>) {
+        match &self.question {
+            Question::Job { .. } | Question::MonthAward => {
+                if let Some((exe, world)) = self.source.as_ref() {
+                    let held = week_boxes::Held {
+                        view: View::default(),
+                        offer: None,
+                        field: 1,
+                        wage: 0,
+                        refused: false,
+                    };
+                    self.page =
+                        week_boxes::draw_on(under.clone(), exe, world, &self.question, &held);
+                }
+            }
+            Question::Statement {
+                manager,
+                row: Some(_),
+            }
+            | Question::StadiumReady { manager }
+                if matches!(previous, Some(Question::Statement { manager: old, .. }) if old == manager) =>
+            {
+                if let Some(row) = self.page.take() {
+                    self.page = Some(with_row_25(Some(under.clone()), row));
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
 /// The original's box for `question`, when it is drawn. [designed] The rows the original leaves as they were are blank.
 pub fn page(exe: &Exe, question: &Question, world: &GuestWorld) -> Option<Page> {
     page_over(exe, question, world, &onenil_season::ask::week_news())
@@ -447,7 +480,10 @@ impl Dialog {
 
     /// The box as the original draws it, as the keys have left it.
     pub fn page(&self) -> Option<Page> {
-        let drawn = self.asked.source.as_ref().and_then(|(exe, world)| {
+        if let Some(page) = self.asked.page.as_ref() {
+            return Some(page.clone());
+        }
+        self.asked.source.as_ref().and_then(|(exe, world)| {
             let held = week_boxes::Held {
                 view: self.view,
                 offer: self.offer.as_ref(),
@@ -456,8 +492,7 @@ impl Dialog {
                 refused: self.refused,
             };
             week_boxes::draw(exe, world, &self.asked.question, &held)
-        });
-        drawn.or_else(|| self.asked.page.clone())
+        })
     }
 
     /// The contract screen's offer as the keys leave it, and the field in hand (1 to 5).
