@@ -206,7 +206,9 @@ fn the_staffs_bar_survives_the_role_and_the_menus_row_a_week() {
             | Screen::CupDraw
             | Screen::WeekNews
             | Screen::FriendlyNotice
-            | Screen::Honours => app.key(Key::Escape),
+            | Screen::Honours
+            | Screen::Promoted
+            | Screen::Relegated => app.key(Key::Escape),
             _ => {}
         }
     }

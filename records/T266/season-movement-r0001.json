@@ -1,0 +1,76 @@
+{
+  "schema": "onenil-season-movement-x11/1",
+  "edition": "One-Nil 96",
+  "baseline": "91961c460ce95953272bc560b1b8f4b68946287c",
+  "original_oracle": "diegoami/onenil-archaeology@ae1fc87d8de236525b2edebd2ef88c387fa55027",
+  "cases": {
+    "dismissal": {
+      "input_sha256": "fede5bad7cbd989178c2a2a1025aed451935814866d2aede0cc469f6e8812455",
+      "sequence": [
+        "SaveSeason",
+        "Dismissed",
+        "Promoted",
+        "Relegated"
+      ],
+      "cells_sha256": {
+        "Promoted": "9a2f3d7ce9a37cd6347038e410b430c170f7b9e3c1cb2e413a5497ea6d8685b1",
+        "Relegated": "0f629edd0af2d474dc370ea9f7960591860a0306ea9d126b0fbb9e3c030c2ea2"
+      },
+      "draws_at_movement": 566,
+      "total_draws": 10733,
+      "save_sha256": "8a08d8fba48fdd5dddfcf76e740c699e144111e461711390b20a6eef705fef3d",
+      "baseline_screens": [
+        "Asked:Statement",
+        "Asked:Offer",
+        "Asked:SaveSeason",
+        "Asked:Dismissed"
+      ],
+      "raster_sha256": {
+        "Promoted": "9655bbd2f38dcf7dd43d0ec6b4e434d2d88069ffbee194f3ec4b71c829614673",
+        "Relegated": "8979923adff17197d839f291609450a9e6b7eb248de721550b39b3e6eaa6d1ff"
+      }
+    },
+    "promotion": {
+      "input_sha256": "4de7575e23affa4b0cb38ce2373ec7d552efe79d17e3f3c2c4d34b1d711c3475",
+      "sequence": [
+        "SaveSeason",
+        "Promoted",
+        "Relegated",
+        "Honours",
+        "Retired",
+        "Retiring"
+      ],
+      "cells_sha256": {
+        "Promoted": "e894b6f14a1e85f505bbbb771aec1a70697a13db013c6cc7a8717fc6ed2eb43e",
+        "Relegated": "d98a8575f528ddcf2effc0997d49302139dab03a0ee41c65475d000c75156eea"
+      },
+      "draws_at_movement": 567,
+      "total_draws": 10726,
+      "save_sha256": "cdfd4720cd1802505646679587856ab8b22d34918e73d9deced03300f35802db",
+      "baseline_screens": [
+        "Asked:Statement",
+        "WeekNews",
+        "Asked:SaveSeason",
+        "Honours",
+        "Asked:Retired",
+        "Asked:Retiring"
+      ],
+      "raster_sha256": {
+        "Promoted": "14b752e3ecb59576155de8fe6ef50103cab1d422ced530c07357034cc6cbddfc",
+        "Relegated": "1998e2df49033a203c4e70c217be9f27891c4ca2ba526b492ef7f81755dfd245"
+      }
+    }
+  },
+  "original_keys": {
+    "promotion": [
+      "Insert",
+      "Space",
+      "Insert",
+      "Space"
+    ],
+    "dismissal": [
+      "Space",
+      "Space"
+    ]
+  }
+}
