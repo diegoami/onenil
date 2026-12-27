@@ -49,6 +49,8 @@ With `--check-own-tactics`, open the player's tactics from the list and the play
 Insert and Escape display when they return.
 With `--check-contract-bid-display`, check the player's contract ink, the refused bid and the rejection before
 kick-off. Append `contract`, `bid` or `rejection` to check only that case.
+With `--check-release-player`, check both release questions against the original's player menu and finish a held
+exchange after release. Append `cancel`, `cost` or `exchange` to check only that case.
 For these checks, build with both `egui,software` and use `--egui` to select the egui window.
 """
 import argparse, ctypes as C, hashlib, json, os, shutil, struct, subprocess, tempfile, time
@@ -97,6 +99,8 @@ checks.add_argument('--check-own-tactics', action='store_true',
 checks.add_argument('--check-contract-bid-display', nargs='?', const='all',
                     choices=('all', 'contract', 'bid', 'rejection'),
                     help='check the contract name, refused bid, and pre-match rejection row')
+checks.add_argument('--check-release-player', nargs='?', const='all', choices=('all', 'cancel', 'cost', 'exchange'),
+                    help='check the drawn release questions and finish a held exchange after release')
 p.add_argument('--egui', action='store_true', help='select egui in a build with both window backends')
 p.add_argument('--watch', action='store_true', help='play with Watch match on')
 p.add_argument('--weeks', type=int, default=58)
@@ -128,7 +132,7 @@ assert not a.record.exists(), 'a record is never overwritten'
 assert not a.resume or a.work, '--resume needs --work'
 # a record named for one Watch setting is not made under the other
 assert f'-{"off" if a.watch else "on"}' not in a.record.stem, f'{a.record.name} names the other Watch setting than asked (--watch {a.watch})'
-if not (a.check_week_prompts or a.check_space or a.check_redraw or a.check_watch_off or a.check_watch_off_injury or a.check_watch_off_extra_time or a.check_week_order or a.check_honours or a.check_season_movement or a.check_original_discovery or a.check_quit or a.check_menu_keys or a.check_week_backdrops or a.check_offer_panel or a.check_own_tactics or a.check_contract_bid_display):
+if not (a.check_week_prompts or a.check_space or a.check_redraw or a.check_watch_off or a.check_watch_off_injury or a.check_watch_off_extra_time or a.check_week_order or a.check_honours or a.check_season_movement or a.check_original_discovery or a.check_quit or a.check_menu_keys or a.check_week_backdrops or a.check_offer_panel or a.check_own_tactics or a.check_contract_bid_display or a.check_release_player):
     assert not subprocess.check_output(['git', 'status', '--porcelain', '--', 'desktop/faithful', 'season', 'campaign', 'engine'], cwd=ROOT), 'commit the producer first'
 
 # the expected image of each week
@@ -1368,6 +1372,92 @@ def check_quit(tmp):
 if a.check_quit:
     with tempfile.TemporaryDirectory(prefix='onenil-quit-') as scratch:
         check_quit(Path(scratch))
+    raise SystemExit
+
+
+def check_release_player(tmp):
+    fixture = json.loads((ROOT / 'records/T274/release-player-r0001.json').read_text())
+    cases = ('cancel', 'cost', 'exchange') if a.check_release_player == 'all' else (a.check_release_player,)
+    source_dir = a.originals / 'One-Nil96'
+    assert sha((source_dir / 'SAVE1.1-0').read_bytes()) == fixture['input_sha256']
+    results = {}
+    try:
+        for case in cases:
+            expected = fixture['cases'][case]
+            work = tmp / case
+            work.mkdir()
+            for name in ('ENGL-95.DAT', 'SAVE1.1-0'):
+                shutil.copyfile(source_dir / name, work / name)
+            session = Session(work)
+            frames = {}
+            results[case] = dict(frames=frames)
+
+            def key(name, mode):
+                before = session.state()['squad_screen']
+                session.key(name)
+                state = session.wait(lambda s: s['screen'] == 'Squad' and s['squad_screen'] != before, name)
+                assert state['squad_screen'].split()[2].split('(')[0] == mode, (name, state['squad_screen'])
+
+            def capture(label):
+                frame = drawn_frame(session)
+                frames[label] = sha(frame.tobytes())
+                frame.save(a.shots / f'{case}-{label}.png')
+                return frame
+
+            try:
+                set_watch(session, False)
+                session.key('Down')
+                session.wait(lambda s: s['menus'][0] == 1, 'the Players row')
+                session.key('Return')
+                session.wait(lambda s: s['screen'] == 'Squad', 'the squad list')
+                key('End', 'List')
+                for _ in range(20 - fixture['row']):
+                    key('Up', 'List')
+                if case == 'exchange':
+                    key('Return', 'Picked')
+                    capture('picked')
+                key('space', 'Player')
+                above_question = (0, 0, 1440, 768)
+                player = capture('player').crop(above_question).tobytes()
+                key('f', 'Release')
+                release = capture('release').crop(above_question).tobytes()
+                if case != 'exchange':
+                    assert release == player, 'Get rid of the player redrew the squad beneath the question'
+                if case != 'cancel':
+                    key('y', 'PayOff')
+                    payoff = capture('payoff').crop(above_question).tobytes()
+                    if case == 'cost':
+                        assert payoff == player, 'the pay-off question redrew the squad beneath it'
+                if case == 'exchange':
+                    key('y', 'Picked')
+                    capture('released')
+                    key('Home', 'Picked')
+                    capture('target')
+                    key('Return', 'List')
+                    capture('exchanged')
+                else:
+                    key('n', 'List')
+                    capture('cancelled')
+                session.key('Escape')
+                session.wait(lambda s: s['screen'] == 'Main', 'the main menu')
+                session.key('F7')
+                session.wait(lambda s: s['message'] == 'Game saved.', 'the completed save')
+                results[case]['save_sha256'] = sha(session.game.read_bytes())
+                assert results[case]['save_sha256'] == expected['save_sha256'], f'{case}: completed save differs from One-Nil 96'
+                if case == 'exchange':
+                    assert release == payoff == player, 'the picked player menu changed beneath the release questions'
+                assert frames == expected['raster_sha256'], f'{case}: painted frames differ'
+            finally:
+                session.close()
+    finally:
+        with a.record.open('x') as out:
+            json.dump(results, out, indent=2)
+            out.write('\n')
+
+
+if a.check_release_player:
+    with tempfile.TemporaryDirectory(prefix='onenil-release-player-') as scratch:
+        check_release_player(Path(scratch))
     raise SystemExit
 
 

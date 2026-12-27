@@ -1,0 +1,61 @@
+{
+  "schema": "onenil/t274-release-player/1",
+  "main": "2287ab643fa1739dd246bc4a49831d066768c2db",
+  "archaeology": "ae1fc87d8de236525b2edebd2ef88c387fa55027",
+  "input_sha256": "6ef61bcf78af17a78cbbdc50b68839be169552464b4f2ee9eec5ea9b3740bc36",
+  "row": 18,
+  "cases": {
+    "cancel": {
+      "save_sha256": "9662b2853cc13433b6f3b070f1c494e3c04920f96d447f93fef49499f3374362",
+      "original_cells_sha256": {
+        "player": "98e0a876414b50ed8d05184b0d375bebc0d6217de165ad79d3df9eb22bd75444",
+        "release": "efc459a3a366e805150e718cda76120ad854b897184b97ed526bec2a76372a5c",
+        "cancelled": "006e9e1def819d22e0ef2f8136a6021fab7890c26d67482c0318f02f78022afc",
+        "menu": "cebba48208df3e533b00ee0a22918a1786792bf86627d70d8e3e9f98964fba06"
+      },
+      "raster_sha256": {
+        "player": "7413a2cf69179c6bec657c210c99cfa14f443179cf7e292b8484f26bda83a30f",
+        "release": "f64eda3995c9ac1e4b1a3659cc090ba673237bda025804f9b54635831445ee28",
+        "cancelled": "074e13874b3d322f38f7940230423fadca0d796410957e0da06546cc41abbd61"
+      }
+    },
+    "cost": {
+      "save_sha256": "9662b2853cc13433b6f3b070f1c494e3c04920f96d447f93fef49499f3374362",
+      "original_cells_sha256": {
+        "player": "98e0a876414b50ed8d05184b0d375bebc0d6217de165ad79d3df9eb22bd75444",
+        "release": "efc459a3a366e805150e718cda76120ad854b897184b97ed526bec2a76372a5c",
+        "payoff": "7143b21c6e1455d5c028028a5e522f3421fc5bce62f651cd4a5f9cd3be3f4be7",
+        "cancelled": "006e9e1def819d22e0ef2f8136a6021fab7890c26d67482c0318f02f78022afc",
+        "menu": "cebba48208df3e533b00ee0a22918a1786792bf86627d70d8e3e9f98964fba06"
+      },
+      "raster_sha256": {
+        "player": "7413a2cf69179c6bec657c210c99cfa14f443179cf7e292b8484f26bda83a30f",
+        "release": "f64eda3995c9ac1e4b1a3659cc090ba673237bda025804f9b54635831445ee28",
+        "payoff": "6f9d1a6fc877c0a1bbd49fad385241973adc4214112d2d9f7964c590212f284a",
+        "cancelled": "074e13874b3d322f38f7940230423fadca0d796410957e0da06546cc41abbd61"
+      }
+    },
+    "exchange": {
+      "save_sha256": "05fe5d5fed4b0e879cf5464084aa0695c070d6a3d5e4d44fde77ccb1678bf354",
+      "original_cells_sha256": {
+        "picked": "a559e250405e167e4e247e7b4316447c9f4859edbfc8ffd532c270a41ec37f58",
+        "player": "98e0a876414b50ed8d05184b0d375bebc0d6217de165ad79d3df9eb22bd75444",
+        "release": "efc459a3a366e805150e718cda76120ad854b897184b97ed526bec2a76372a5c",
+        "payoff": "7143b21c6e1455d5c028028a5e522f3421fc5bce62f651cd4a5f9cd3be3f4be7",
+        "released": "15e39353f871c8c2cc256d221f2d18ec0207d3f745fa9ab9d0286cb8f61797bd",
+        "target": "a2be5521cd92860fe165b5cae499ec0620a582e9c9925dc359fba9883a8c0a39",
+        "exchanged": "323714a6295fbba7dfcb59c0478ccd7bf2bd6f08f9786f7f914454dcc6f39903",
+        "menu": "3ec9a67114142bcc08f2a2a8d489ce93669517ef31e102abd55106b0e5d12ce6"
+      },
+      "raster_sha256": {
+        "picked": "361518267c06b305fa24572efc3d35574304a40ab27b5e7cb70a618c49e4aef0",
+        "player": "7413a2cf69179c6bec657c210c99cfa14f443179cf7e292b8484f26bda83a30f",
+        "release": "f64eda3995c9ac1e4b1a3659cc090ba673237bda025804f9b54635831445ee28",
+        "payoff": "6f9d1a6fc877c0a1bbd49fad385241973adc4214112d2d9f7964c590212f284a",
+        "released": "0fec22b62a5c759287b290e6dc37de4d1da32e24bfc4d6dba79500c3463a1460",
+        "target": "1d0ee7aad205c88e1edbf4bd9a0b61c98392c1a75ea320cc1a1cb3c191eacdb6",
+        "exchanged": "70c22e69fff6b0cb954b6f203dd27f4cf46f2ff4d009b332a6e81e88adb2e197"
+      }
+    }
+  }
+}

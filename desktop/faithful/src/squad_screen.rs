@@ -101,6 +101,8 @@ pub struct SquadScreen {
     pub view: View,
     /// The player screen stands under the question or screen in hand.
     on_player: bool,
+    /// [confirmed: F339 and T274] The already drawn player-menu item under a release question.
+    release_menu_item: Option<usize>,
     /// The game and the list as they were when a message's key was taken: nothing under it is drawn again.
     unmoved: Option<(Box<Machine>, List)>,
     /// The picked place while a player screen or prompt is open.
@@ -134,6 +136,7 @@ impl SquadScreen {
             contract: None,
             view: View::default(),
             on_player: false,
+            release_menu_item: None,
             held: None,
             unmoved: None,
             list: List::Club,
@@ -157,6 +160,7 @@ impl SquadScreen {
             contract: None,
             view: View::default(),
             on_player: false,
+            release_menu_item: None,
             held: None,
             unmoved: None,
             list: List::Club,
@@ -220,6 +224,7 @@ impl SquadScreen {
 
     fn back(&mut self) {
         self.unmoved = None;
+        self.release_menu_item = None;
         self.mode = if self.on_player {
             Mode::Player
         } else if let Some((list, row)) = self.held.take() {
@@ -235,7 +240,7 @@ impl SquadScreen {
         let (list, row) = match self.mode {
             Mode::Picked(list, row) => Some((list, row)),
             Mode::Sell(_) | Mode::Release(_) | Mode::PayOff(_) | Mode::Notice
-                if !self.on_player =>
+                if !self.on_player && self.release_menu_item.is_none() =>
             {
                 self.held
             }
@@ -392,7 +397,7 @@ impl SquadScreen {
                 Key::Enter => {
                     let from = from + if list == List::Own { squad::OWN } else { 0 };
                     let to = Self::at(self.list, self.cursor);
-                    player::exchange(&mut self.machine.world, from, to).map_err(stopped)?;
+                    player::exchange_picked(&mut self.machine.world, from, to).map_err(stopped)?;
                     self.back();
                 }
                 Key::Escape => self.back(),
@@ -655,6 +660,7 @@ impl SquadScreen {
     /// [confirmed: F339] the eight items: the arrows, Return on one that can be chosen, and the letters of the first seven.
     fn player_key(&mut self, key: Key) -> Result<(), String> {
         let row = self.cursor;
+        let drawn_item = self.item;
         let mut upwards = true;
         let chosen = match key {
             Key::Up | Key::Left => {
@@ -705,8 +711,9 @@ impl SquadScreen {
             4 => self.take_off_market(row)?,
             5 => self.own_tactics(),
             6 => self.open_contract(row)?,
-            // the screen ends with the release, whatever is answered
+            // [confirmed: F339 and T274] Keep the drawn menu until the release routine returns.
             7 => {
+                self.release_menu_item = Some(drawn_item);
                 self.on_player = false;
                 self.ask_release(row)?;
             }
@@ -833,8 +840,13 @@ impl SquadScreen {
             page.paint(screen_row(row), 59, 14, 0x8F);
         }
         page.paint(screen_row(self.cursor), 59, 14, 0x70);
-        if self.on_player && self.contract.is_none() {
-            player_screen::draw(&mut page, &self.exe, world, under, self.view, self.item)?;
+        if self.contract.is_none() {
+            if let Some(item) = self
+                .release_menu_item
+                .or(self.on_player.then_some(self.item))
+            {
+                player_screen::draw(&mut page, &self.exe, world, under, self.view, item)?;
+            }
         }
         if let Some(contract) = &self.contract {
             // the message and the end screen stand over the terms as they were confirmed, on the fifth field
