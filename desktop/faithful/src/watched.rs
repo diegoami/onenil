@@ -87,7 +87,7 @@ pub(crate) fn short_board(exe: &Exe, before: &World, board: &ShortBoard) -> Opti
         competition: competition(exe, before, club),
         attendance: start.attendance,
         score: table.goals,
-        clock: Some(board.remaining),
+        clock: board.shoot_out_round.is_none().then_some(board.remaining),
         lines: board
             .commentary
             .iter()
@@ -100,14 +100,27 @@ pub(crate) fn short_board(exe: &Exe, before: &World, board: &ShortBoard) -> Opti
             .collect(),
         ..View::default()
     };
-    crate::match_view::statistics(
+    let mut page = crate::match_view::statistics(
         exe,
         &view,
         &table,
         board.half,
         start,
         first_leg(before, club),
-    )
+    )?;
+    if let Some((round, colour)) = board.shoot_out_round {
+        crate::match_view::draw_clock(&mut page, exe, round, colour)?;
+    }
+    Some(page)
+}
+
+/// [confirmed: F636 §5, `0AB9:8476`–`847B`] The original passes its own Pascal string to the message box.
+pub(crate) fn penalty_message(exe: &Exe, page: &mut Page) -> Option<()> {
+    let at = 0x0AB9 * 16 + 0x8422;
+    let (&length, tail) = exe.image().get(at..)?.split_first()?;
+    let message = std::str::from_utf8(tail.get(..usize::from(length))?).ok()?;
+    crate::original_screen::message_line(page, &format!("{message} : hit any key"));
+    Some(())
 }
 
 /// The cells of the 80 x 25 screen.
@@ -730,7 +743,7 @@ impl Feed {
     pub(crate) fn show_short_board(&self, kind: ShortBoardKind, page: Page) {
         let at = match kind {
             ShortBoardKind::Interval => At::Interval,
-            ShortBoardKind::Result => At::Result,
+            ShortBoardKind::PenaltyNotice | ShortBoardKind::Result => At::Result,
         };
         let cells = page
             .0

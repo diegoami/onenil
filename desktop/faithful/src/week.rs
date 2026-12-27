@@ -352,7 +352,12 @@ pub fn play_world_week_asking(
             match short {
                 Some((feed, exe, before)) => watch::short_boards(
                     move |kind, board| {
-                        if let Some(page) = crate::watched::short_board(&exe, &before, &board) {
+                        if let Some(mut page) = crate::watched::short_board(&exe, &before, &board) {
+                            if kind == watch::ShortBoardKind::PenaltyNotice
+                                && crate::watched::penalty_message(&exe, &mut page).is_none()
+                            {
+                                return;
+                            }
                             feed.show_short_board(kind, page);
                         }
                     },

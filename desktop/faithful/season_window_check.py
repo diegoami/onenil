@@ -27,6 +27,8 @@ the private original week-13 save from F667. This check uses Tesseract and a 144
 of at least 1440x900. With `--check-space` the run checks Space on the Players, Other teams, Fixture list and
 team history screens. With `--check-redraw CUP_SAVE` the run checks the pixels displayed after list navigation in
 the actual window. CUP_SAVE is a One-Nil 96 save with multiple cup pages available, such as the league24 fixture.
+With `--check-watch-off-extra-time CUP_SAVE COMBINED_SAVE`, two One-Nil 96 cup weeks check actual extra-time team
+input, the penalty notice, order, result and a late injury. Input digests are in `records/T263/watch-off-extra-r0001.json`.
 For these checks, build with both `egui,software` and use `--egui` to select the egui window.
 """
 import argparse, ctypes as C, hashlib, json, os, shutil, struct, subprocess, tempfile, time
@@ -51,6 +53,8 @@ checks.add_argument('--check-watch-off', action='store_true',
                     help='read the actual half-time and full-time boards with Watch match off')
 checks.add_argument('--check-watch-off-injury', type=Path, metavar='START_SAVE',
                     help='play the original week-12 injury with and without a substitution')
+checks.add_argument('--check-watch-off-extra-time', type=Path, nargs=2, metavar=('CUP_SAVE', 'COMBINED_SAVE'),
+                    help='play two Watch-off cup ties through extra time and penalties')
 p.add_argument('--egui', action='store_true', help='select egui in a build with both window backends')
 p.add_argument('--watch', action='store_true', help='play with Watch match on')
 p.add_argument('--weeks', type=int, default=58)
@@ -82,7 +86,7 @@ assert not a.record.exists(), 'a record is never overwritten'
 assert not a.resume or a.work, '--resume needs --work'
 # a record named for one Watch setting is not made under the other
 assert f'-{"off" if a.watch else "on"}' not in a.record.stem, f'{a.record.name} names the other Watch setting than asked (--watch {a.watch})'
-if not (a.check_week_prompts or a.check_space or a.check_redraw or a.check_watch_off or a.check_watch_off_injury):
+if not (a.check_week_prompts or a.check_space or a.check_redraw or a.check_watch_off or a.check_watch_off_injury or a.check_watch_off_extra_time):
     assert not subprocess.check_output(['git', 'status', '--porcelain', '--', 'desktop/faithful', 'season', 'campaign', 'engine'], cwd=ROOT), 'commit the producer first'
 
 # the expected image of each week
@@ -815,6 +819,163 @@ def check_watch_off_injury(tmp):
 if a.check_watch_off_injury:
     with tempfile.TemporaryDirectory(prefix='onenil-watch-off-injury-') as scratch:
         check_watch_off_injury(Path(scratch))
+    raise SystemExit
+
+
+def check_watch_off_extra_time(tmp):
+    """[confirmed: F276, F635, F636] The original's extra halves, penalty order and an injury during extra time."""
+    oracle = json.loads((ROOT / 'records/T263/watch-off-extra-r0001.json').read_text())
+    results = {}
+
+    def opening(name, start):
+        ref = oracle[name]
+        data = start.read_bytes()
+        assert sha(data) == ref['input_sha256'], f"use the original week {ref['week'] - 1} save for {name}"
+        work = tmp / name
+        work.mkdir()
+        (work / 'SAVE1.1-0').write_bytes(data)
+        shutil.copyfile(a.originals / 'One-Nil96' / 'ENGL-95.DAT', work / 'ENGL-95.DAT')
+        return Session(work)
+
+    def capture(name, label, session, state):
+        key = 'match_board' if state['screen'] in ('MatchBoard', 'MatchNotice') else 'team'
+        frame = drawn_frame(session)
+        frame.save(a.shots / f'{name}-{label}.png')
+        cells = sha(bytes(state[key]))
+        results[name]['drawn'][label] = dict(cells_sha256=cells, raster_sha256=sha(frame.tobytes()))
+        if name == 'cup' and not label.startswith('order-'):
+            expected = oracle[name]['cells'][label]
+            assert cells == expected, f'{name} {label}: {cells} differs from original {expected}'
+        return cells
+
+    def next_wait(session, previous=None):
+        return session.wait(
+            lambda s: s['screen'] in ('TeamScreen', 'MatchBoard', 'MatchNotice')
+            and s['wait'] and s['wait'] != previous, 'the next stop in the cup tie')
+
+    def saved(name, session):
+        continue_week(session, oracle[name]['week'])
+        session.key('F7')
+        session.wait(lambda s: s['message'] == 'Game saved.', 'the completed save')
+        digest = sha(session.game.read_bytes())
+        results[name]['save_sha256'] = digest
+        assert digest == oracle[name]['save_sha256'], f'{name}: the completed save differs: {digest}'
+
+    def cup(session):
+        state = next_wait(session)
+        assert state['screen'] == 'MatchBoard' and state['wait'].startswith('Interval'), state['wait']
+        capture('cup', 'regulation', session, state)
+        session.key('space')
+        for stage in ('regulation_team', 'extra_first', 'extra_interval'):
+            state = next_wait(session, state['wait'])
+            assert state['screen'] == 'TeamScreen' and state['wait'].startswith('Screen'), (stage, state['wait'])
+            capture('cup', stage, session, state)
+            if stage == 'extra_interval':
+                *change, resume = oracle['cup']['extra_interval_keys']
+                for key in change:
+                    state = pressed(session, key)
+                capture('cup', 'edited_extra_interval', session, state)
+            else:
+                resume = 'Return'
+            pressed(session, resume, may_leave=True)
+        state = next_wait(session, state['wait'])
+        assert state['screen'] == 'MatchBoard' and state['wait'].startswith('Result'), state['wait']
+        capture('cup', 'penalty_notice', session, state)
+        session.key('space')
+        for i, expected in enumerate(oracle['cup']['order'], 1):
+            state = next_wait(session, state['wait'])
+            assert state['screen'] == 'TeamScreen' and state['wait'].startswith('Order'), (i, state['wait'])
+            cells = capture('cup', f'order-{i:02}', session, state)
+            assert cells == expected, f'penalty order {i}: {cells} differs from original {expected}'
+            session.key('Return')
+        state = next_wait(session, state['wait'])
+        assert state['screen'] == 'MatchBoard' and state['wait'].startswith('Result'), state['wait']
+        capture('cup', 'result', session, state)
+
+    def combined(session):
+        previous, team_count, orders = None, 0, 0
+        regulation = penalty = opened_injury = False
+        deadline = time.monotonic() + 900
+        while time.monotonic() < deadline:
+            state = next_wait(session, previous)
+            previous = state['wait']
+            if state['screen'] == 'MatchNotice':
+                if team_count == 3 and not opened_injury:
+                    capture('combined', 'injury_offer', session, state)
+                    offer, open_squad, down, leave, resume = oracle['combined']['injury_keys_after_extra_interval']
+                    session.key(offer)
+                    state = next_wait(session, previous)
+                    assert state['screen'] == 'TeamScreen' and state['wait'].startswith('Screen'), state['wait']
+                    capture('combined', 'injury_team', session, state)
+                    squad = pressed(session, open_squad)
+                    before = capture('combined', 'injury_squad', session, squad)
+                    moved = pressed(session, down)
+                    after = capture('combined', 'injury_squad_moved', session, moved)
+                    assert before != after, 'Down did not change the selected player'
+                    frames = results['combined']['drawn']
+                    assert (frames['injury_squad']['raster_sha256'] != frames['injury_squad_moved']['raster_sha256']), \
+                        'Down did not redraw the injury squad'
+                    state = pressed(session, leave)
+                    previous = state['wait']
+                    pressed(session, resume, may_leave=True)
+                    opened_injury = True
+                else:
+                    session.key('Escape')
+            elif state['screen'] == 'TeamScreen':
+                if previous.startswith('Order'):
+                    assert penalty and opened_injury, 'penalty order before the notice or injury team'
+                    orders += 1
+                    if orders == 1:
+                        capture('combined', 'order', session, state)
+                    session.key('Return')
+                else:
+                    assert regulation and previous.startswith('Screen') and team_count < 3, previous
+                    stage = ('regulation_team', 'extra_first', 'extra_interval')[team_count]
+                    capture('combined', stage, session, state)
+                    team_count += 1
+                    pressed(session, 'Return', may_leave=True)
+            elif previous.startswith('Interval'):
+                assert not regulation, 'another regulation board'
+                capture('combined', 'regulation', session, state)
+                regulation = True
+                session.key('space')
+            elif orders:
+                capture('combined', 'result', session, state)
+                assert orders == 9, orders
+                return
+            else:
+                assert opened_injury and not penalty and previous.startswith('Result'), previous
+                capture('combined', 'penalty_notice', session, state)
+                penalty = True
+                session.key('space')
+        raise AssertionError('the combined week never finished the match')
+
+    try:
+        for name, start, visit in zip(('cup', 'combined'), a.check_watch_off_extra_time, (cup, combined)):
+            session = opening(name, start)
+            results[name] = {'drawn': {}}
+            try:
+                set_watch(session, False)
+                session.key('Return')
+                session.wait(team_ready, 'the opening team screen')
+                team_screen(session, oracle[name]['week'], [])
+                visit(session)
+                saved(name, session)
+            finally:
+                session.close()
+        for name, result in results.items():
+            expected = oracle['x11']['results'][name]['drawn']
+            for label, frame in result['drawn'].items():
+                assert frame == expected[label], f'{name} {label}: the actual window frame differs from the recorded frame'
+    finally:
+        with a.record.open('x') as out:
+            json.dump(results, out, indent=2)
+            out.write('\n')
+
+
+if a.check_watch_off_extra_time:
+    with tempfile.TemporaryDirectory(prefix='onenil-watch-off-extra-') as scratch:
+        check_watch_off_extra_time(Path(scratch))
     raise SystemExit
 
 

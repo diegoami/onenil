@@ -119,7 +119,7 @@ pub fn sentence(exe: &Exe, line: &Line) -> Option<Vec<u8>> {
 
 /// [confirmed: F638 §3, `00D6`] the digits of the clock: the segments a character lights (`DS:08DC + 10 segment + c`) at
 /// the places `DS:095A`; a bar is four cells, an upright two, one under the other. The tens show only for two digits.
-fn clock(page: &mut Page, exe: &Exe, value: u16) -> Option<()> {
+pub(crate) fn draw_clock(page: &mut Page, exe: &Exe, value: u16, attribute: u8) -> Option<()> {
     let shown = value.to_string().into_bytes();
     let tens = (shown.len() == 2).then(|| (shown[0], 29));
     for (character, column) in tens.into_iter().chain([(*shown.last()?, 35)]) {
@@ -134,12 +134,12 @@ fn clock(page: &mut Page, exe: &Exe, value: u16) -> Option<()> {
             if segment < 4 {
                 for i in 0..4 {
                     let (row, column) = at(cell + i);
-                    page.print(row, column, &[0xDF], 3);
+                    page.print(row, column, &[0xDF], attribute);
                 }
             } else {
                 for (cell, code) in [(cell - 1, 0xDC), (cell + 79, 0xDB)] {
                     let (row, column) = at(cell);
-                    page.print(row, column, &[code], 3);
+                    page.print(row, column, &[code], attribute);
                 }
             }
         }
@@ -355,7 +355,7 @@ pub fn draw(exe: &Exe, view: &View) -> Option<Page> {
     right(&mut page, 4, 19, view.score[0].to_string().as_bytes(), 0x70);
     right(&mut page, 3, 27, view.attendance.to_string().as_bytes(), 6);
     if let Some(value) = view.clock {
-        clock(&mut page, exe, value)?;
+        draw_clock(&mut page, exe, value, 3)?;
     }
     for (line, row) in view.lines.iter().rev().take(3).zip([4, 3, 2]) {
         let colour = view.colours[usize::from(line.side & 1)];

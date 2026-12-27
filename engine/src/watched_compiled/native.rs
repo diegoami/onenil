@@ -278,6 +278,10 @@ pub enum Routine {
     },
     /// [confirmed: F636 §1] `0AB9:D5D6(1)`, the team screen at `6BC6`.
     InjuryScreen,
+    /// [confirmed: F276, listing `7EA4`, `7ECF`] `0AB9:D5D6(1)` at the start of an extra-time half.
+    ExtraTeam {
+        first: bool,
+    },
 }
 
 /// What a run cannot know and the machine must say.
@@ -518,6 +522,18 @@ pub fn run_observed(
                     0x6BB7,
                 )
             }),
+        Routine::ExtraTeam { first } => {
+            c.in_screen = true;
+            c.push(1).and_then(|()| {
+                c.invoke(
+                    super::action_graph::p_0ab9_d5d6,
+                    false,
+                    0x0AB9,
+                    0xD5D6,
+                    if first { 0x7EA7 } else { 0x7ED2 },
+                )
+            })
+        }
         Routine::InjuryScreen => c.push(1).and_then(|()| {
             c.invoke(
                 super::action_graph::p_0ab9_d5d6,

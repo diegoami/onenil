@@ -6,6 +6,7 @@ use std::cell::RefCell;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ShortBoardKind {
     Interval,
+    PenaltyNotice,
     Result,
 }
 
@@ -13,6 +14,8 @@ pub struct ShortBoard {
     pub match_details: MatchStart,
     pub statistics: Seen,
     pub remaining: u16,
+    /// The last penalty round and the attribute the original drew it in.
+    pub shoot_out_round: Option<(u16, u8)>,
     pub half: Option<[u8; 2]>,
     /// Commentary in screen order. Each record has a template, side and the two surnames.
     pub commentary: Vec<(u8, u8, String, String)>,
@@ -22,6 +25,7 @@ struct Presentation {
     show: Box<dyn FnMut(ShortBoardKind, ShortBoard)>,
     result: Option<ShortBoard>,
     injury: Option<(ShortBoard, u16)>,
+    shoot_out_round: Option<(u16, u8)>,
 }
 
 thread_local! {
@@ -45,9 +49,45 @@ pub fn short_boards<R>(
         show: Box::new(show),
         result: None,
         injury: None,
+        shoot_out_round: None,
     };
     let _restore = Restore(PRESENTATION.with(|p| p.borrow_mut().replace(presentation)));
     run()
+}
+
+pub(crate) fn presenting() -> bool {
+    PRESENTATION.with(|p| p.borrow().is_some())
+}
+
+/// [confirmed: F636 §5, `0AB9:846C`–`8480`] The original appends the penalty announcement and pauses on
+/// the drawn score before zeroing it for the kicks. The board projects that event without writing the queue.
+pub(crate) fn penalty_notice(world: &GuestWorld, ds: &[u8]) {
+    if ds[0xD1CB] == 0 {
+        return;
+    }
+    PRESENTATION.with(|p| {
+        if let Some(p) = p.borrow_mut().as_mut() {
+            let mut board = snapshot(world, ds);
+            board
+                .commentary
+                .push((0x3D, 1, String::new(), String::new()));
+            (p.show)(ShortBoardKind::PenaltyNotice, board);
+        }
+    });
+}
+
+/// Keep the final clock display sent by the existing shoot-out routine.
+pub(crate) fn shoot_out_round(seen: &Seen) {
+    let Seen::Mark(mark) = seen else { return };
+    let (Some(round), Some(colour)) = (mark["value"].as_u64(), mark["shoot_out_colour"].as_u64())
+    else {
+        return;
+    };
+    PRESENTATION.with(|p| {
+        if let Some(p) = p.borrow_mut().as_mut() {
+            p.shoot_out_round = Some((round as u16, colour as u8));
+        }
+    });
 }
 
 pub(crate) fn interval(world: &GuestWorld, ds: &[u8]) {
@@ -61,7 +101,9 @@ pub(crate) fn interval(world: &GuestWorld, ds: &[u8]) {
 pub(crate) fn keep_result(world: &GuestWorld, ds: &[u8]) {
     PRESENTATION.with(|p| {
         if let Some(p) = p.borrow_mut().as_mut() {
-            p.result = Some(snapshot(world, ds));
+            let mut board = snapshot(world, ds);
+            board.shoot_out_round = p.shoot_out_round.take();
+            p.result = Some(board);
         }
     });
 }
@@ -123,6 +165,7 @@ fn snapshot(world: &GuestWorld, ds: &[u8]) -> ShortBoard {
         match_details: match_details(world, ds),
         statistics: onenil_engine::watched_compiled::native::statistics_seen(ds),
         remaining: word(0xD0AE),
+        shoot_out_round: None,
         half: (ds[0xD0C7] != 0xFF).then(|| [ds[0xD0C6], ds[0xD0C7]]),
         commentary,
     }

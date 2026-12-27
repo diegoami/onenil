@@ -116,6 +116,7 @@ pub fn second_half(
         world.set_u8(Region::Clubs58, at, (score[1] << 4).wrapping_add(score[0]));
         ds[0xD0B6] = 0;
         if decider(world, club, week)? {
+            crate::watch_boards::penalty_notice(world, ds);
             generated::run(world, ds, rng, Entry::ShootOut)?;
             winner(world, ds, club, week);
         }
@@ -190,7 +191,11 @@ pub fn extra_start(
     }
     ds[0xD0BA] = 1;
     if ds[0xD1CB] != 0 {
-        screen(world, ds)?;
+        if crate::watch_boards::presenting() {
+            generated::run(world, ds, rng, Entry::ExtraTeam { first })?;
+        } else {
+            screen(world, ds)?;
+        }
     }
     // `7E73` takes the side `D0AD`, `7EBE` the other
     let side = if first {
