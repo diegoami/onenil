@@ -120,7 +120,7 @@ fn setting(c: &Cpu, at: u16, or: u8) -> u8 {
 }
 
 /// [confirmed: the listing `24BC:05C8`-`0634`] The message's row: `string` over the whole width `[DS:E0DC]`, centred
-/// where `[DS:E0DE]` is set, in the colour `[DS:A334]`, at the row `[DS:DE82]`. Returns the row's offset in the buffer and
+/// when `[DS:E0DE]` is zero, in the colour `[DS:A334]`, at the row `[DS:DE82]`. Returns the row's offset in the buffer and
 /// what it held.
 pub(super) fn message_row(c: &mut Cpu, buffer: (u16, u16), string: &[u8]) -> (u16, [u8; 160]) {
     // [designed: T252] the screen's width and rows are the program's start's, not held here: 0 is the 80 x 25 screen
@@ -132,7 +132,7 @@ pub(super) fn message_row(c: &mut Cpu, buffer: (u16, u16), string: &[u8]) -> (u1
     let row = u16::from(cell(0xDE82, 25));
     let attribute = setting(c, 0xA334, 0x0F);
     let length = string.len().min(width);
-    let left = if setting(c, 0xE0DE, 0) != 0 {
+    let left = if setting(c, 0xE0DE, 0) == 0 {
         (width - length) / 2
     } else {
         0
