@@ -29,19 +29,37 @@ fn picked(world: &GuestWorld, row: usize) -> Option<(u8, usize)> {
     (id != 0).then_some((club, id))
 }
 
-/// [confirmed: F335 item 6, `0AB9:C3C6`] Return on a player and then on a place (which may be empty): the two words are
-/// exchanged, within a list or across the two ([`super::squad::OWN`]), and the club's eleven sorted again
-/// (`1B55:7777`). `false` when the first row is empty.
+/// [confirmed: F335 item 6, `0AB9:C3C6`] Pick a player and exchange with another place in one action.
+/// An empty row cannot start a pickup.
 pub fn exchange(world: &mut GuestWorld, from: usize, to: usize) -> Result<bool, Unported> {
-    let Some((club, id)) = picked(world, from) else {
+    let Some((club, _)) = picked(world, from) else {
         return Ok(false);
     };
+    exchange_slots(world, club, from, to)
+}
+
+/// [confirmed: F335 item 6, `0AB9:C3C6`, and T274] Return with the pickup flag set exchanges the two
+/// slots and sorts the first eleven. A release can have emptied the picked slot in the meantime.
+pub fn exchange_picked(world: &mut GuestWorld, from: usize, to: usize) -> Result<bool, Unported> {
+    let Some((_, club)) = turn(world) else {
+        return Ok(false);
+    };
+    exchange_slots(world, club, from, to)
+}
+
+fn exchange_slots(
+    world: &mut GuestWorld,
+    club: u8,
+    from: usize,
+    to: usize,
+) -> Result<bool, Unported> {
     let (Some((r1, a1)), Some((r2, a2))) = (slot(world, club, from), slot(world, club, to)) else {
         return Ok(false);
     };
+    let id = world.u16(r1, a1);
     let other = world.u16(r2, a2);
     world.set_u16(r1, a1, other);
-    world.set_u16(r2, a2, id as u16);
+    world.set_u16(r2, a2, id);
     computer_team::sort_club(world, club).map_err(|_| Unported("1B55:7777"))?;
     Ok(true)
 }
