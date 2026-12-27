@@ -31,6 +31,8 @@ With `--check-watch-off-extra-time CUP_SAVE COMBINED_SAVE`, two One-Nil 96 cup w
 input, the penalty notice, order, result and a late injury. Input digests are in `records/T263/watch-off-extra-r0001.json`.
 With `--check-week-order LEAGUE_SAVE CUP_SAVE ROLLOVER_SAVE`, X11 checks the rendered league, cup and seasonal
 page order against `records/T264/week-order-r0001.json`.
+With `--check-honours CUP_SAVE TITLE_SAVE PROMOTION_SAVE`, check the congratulations page and its place
+in each run against the original One-Nil 96 cells in `records/T265/honours-r0001.json`.
 For these checks, build with both `egui,software` and use `--egui` to select the egui window.
 """
 import argparse, ctypes as C, hashlib, json, os, shutil, struct, subprocess, tempfile, time
@@ -59,6 +61,8 @@ checks.add_argument('--check-watch-off-extra-time', type=Path, nargs=2, metavar=
                     help='play two Watch-off cup ties through extra time and penalties')
 checks.add_argument('--check-week-order', type=Path, nargs=3, metavar=('LEAGUE_SAVE', 'CUP_SAVE', 'ROLLOVER_SAVE'),
                     help='check the actual sequence of league, cup and season-end pages')
+checks.add_argument('--check-honours', type=Path, nargs=3, metavar=('CUP_SAVE', 'TITLE_SAVE', 'PROMOTION_SAVE'),
+                    help='check the congratulations page for a cup, a title and promotion')
 p.add_argument('--egui', action='store_true', help='select egui in a build with both window backends')
 p.add_argument('--watch', action='store_true', help='play with Watch match on')
 p.add_argument('--weeks', type=int, default=58)
@@ -90,7 +94,7 @@ assert not a.record.exists(), 'a record is never overwritten'
 assert not a.resume or a.work, '--resume needs --work'
 # a record named for one Watch setting is not made under the other
 assert f'-{"off" if a.watch else "on"}' not in a.record.stem, f'{a.record.name} names the other Watch setting than asked (--watch {a.watch})'
-if not (a.check_week_prompts or a.check_space or a.check_redraw or a.check_watch_off or a.check_watch_off_injury or a.check_watch_off_extra_time or a.check_week_order):
+if not (a.check_week_prompts or a.check_space or a.check_redraw or a.check_watch_off or a.check_watch_off_injury or a.check_watch_off_extra_time or a.check_week_order or a.check_honours):
     assert not subprocess.check_output(['git', 'status', '--porcelain', '--', 'desktop/faithful', 'season', 'campaign', 'engine'], cwd=ROOT), 'commit the producer first'
 
 # the expected image of each week
@@ -419,7 +423,7 @@ def continue_week(session, week, inspect=None):
                 session.key('Return')
         elif screen == 'Asked':
             session.key(ANSWERS[s['asked']])
-        elif screen in ('CupDraw', 'FriendlyNotice', 'WeekNews'):
+        elif screen in ('CupDraw', 'FriendlyNotice', 'Honours', 'WeekNews'):
             session.key('Escape')
             session.wait(lambda next_state: (next_state['screen'], next_state['raster_sha256'])
                          != (screen, s['raster_sha256']), f'{screen} to take its key')
@@ -1040,6 +1044,67 @@ def check_week_order(tmp):
         with a.record.open('x') as out:
             json.dump(results, out, indent=2)
             out.write('\n')
+
+
+def check_honours(tmp):
+    oracle = json.loads((ROOT / 'records/T265/honours-r0001.json').read_text())
+    results = {}
+    try:
+        for name, start in zip(('cup', 'title', 'promotion'), a.check_honours, strict=True):
+            expected = oracle['cases'][name]
+            assert sha(start.read_bytes()) == expected['input_sha256'], f'{name}: wrong input save'
+            work = tmp / name
+            work.mkdir()
+            shutil.copyfile(start, work / 'SAVE1.1-0')
+            shutil.copyfile(a.originals / 'One-Nil96/ENGL-95.DAT', work / 'ENGL-95.DAT')
+            session = Session(work)
+            sequence, drawn = [], []
+            results[name] = dict(sequence=sequence, honours=drawn)
+
+            def inspect(state):
+                screen, question = state['screen'], state['asked']
+                if screen == 'MatchBoard' and (state['wait'] or '').startswith('Result'):
+                    stage = 'full time'
+                elif screen == 'CupDraw':
+                    stage = 'cup results'
+                elif screen == 'Asked' and question in ('Statement', 'SaveSeason', 'Retired', 'Retiring'):
+                    stage = question
+                elif screen == 'Honours':
+                    stage = 'honours'
+                    image = drawn_frame(session)
+                    time.sleep(.15)
+                    assert session.state()['screen'] == 'Honours', 'the page did not wait for a key'
+                    assert image.tobytes() == drawn_frame(session).tobytes(), 'the page changed before its key'
+                    cells = bytes(session.state()['week_page_cells'])
+                    assert len(cells) == 4000
+                    drawn.append(dict(cells_sha256=sha(cells), raster_sha256=sha(image.tobytes())))
+                    image.save(a.shots / f'{name}-honours.png')
+                else:
+                    return
+                if stage not in sequence:
+                    sequence.append(stage)
+
+            try:
+                set_watch(session, False)
+                play_week(session, expected['week'], inspect)
+                session.key('F7')
+                session.wait(lambda s: s['message'] == 'Game saved.', 'the completed save')
+                results[name]['save_sha256'] = sha(session.game.read_bytes())
+                assert sequence == expected['sequence'], f'{name}: actual screen order {sequence}'
+                assert drawn == [expected['honours']], f'{name}: the drawn congratulations page differs: {drawn}'
+                assert results[name]['save_sha256'] == expected['save_sha256'], f'{name}: completed save differs'
+            finally:
+                session.close()
+    finally:
+        with a.record.open('x') as out:
+            json.dump(results, out, indent=2)
+            out.write('\n')
+
+
+if a.check_honours:
+    with tempfile.TemporaryDirectory(prefix='onenil-honours-') as scratch:
+        check_honours(Path(scratch))
+    raise SystemExit
 
 
 if a.check_week_order:

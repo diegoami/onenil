@@ -1283,6 +1283,7 @@ impl Application {
             "wait":wait,
             "team":c.team.as_ref().filter(|_|c.screen == Screen::TeamScreen),
             "match_board":c.team.as_ref().filter(|_|matches!(c.screen, Screen::MatchBoard | Screen::MatchNotice)),
+            "week_page_cells":c.week_page.as_ref().map(|p|p.page.0.iter().flat_map(|&(code, attribute)|[code,attribute]).collect::<Vec<_>>()),
             "asked":c.asked.as_ref().filter(|_|c.screen == Screen::Asked).map(|d|format!("{:?}",d.asked.question).split([' ','{','(']).next().unwrap_or_default().to_owned()),
             "staff_screen":c.staff_screen.as_ref().map(|s|format!("{} {} {:?} {:?} {}",s.revision,s.role,s.place,s.mode,s.message)),
             "teams_screen":c.teams_screen.as_ref().map(|t|format!("{} {} {} {}",t.revision,t.top,t.row,t.message)),

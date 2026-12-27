@@ -1753,6 +1753,7 @@ impl Renderer {
         match c.screen {
             // drawn above from the player's own files
             Screen::CupResults => self.text(0, 24, "Cup results: Esc.", TEXT, GROUND, 80),
+            Screen::Honours => {}
             Screen::CupDraw | Screen::FriendlyNotice => {
                 self.text(0, 24, "Cup results: a key goes on.", TEXT, GROUND, 80)
             }

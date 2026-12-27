@@ -1,0 +1,178 @@
+{
+  "schema": "onenil-honours-x11/1",
+  "edition": "One-Nil 96",
+  "baseline": "ee72de9f8bd174f26316a4ef4e16a5dd25f3d649",
+  "original_oracle": "diegoami/onenil-archaeology@ae1fc87d8de236525b2edebd2ef88c387fa55027",
+  "cases": {
+    "cup": {
+      "week": 37,
+      "input_sha256": "d7003422fef03a0a3e90860694721891555d5517c4c87f0126a94825953d147a",
+      "save_sha256": "e44874c06e20ee25255d369eff6d7aeb62cf164d34fe342b4ba1b9c572100063",
+      "sequence": [
+        "full time",
+        "honours",
+        "cup results",
+        "Statement"
+      ],
+      "original_sequence": [
+        {
+          "label": "full time",
+          "cells_sha256": "1565c8bbba42d97ff88f3492b09cd2a8ef9221ed9bbde97c9a93999dac5988c9",
+          "rng_draws": 6243
+        },
+        {
+          "label": "honours",
+          "cells_sha256": "24b1734d2456ade33646044a9547533c7d79323f5a7107ff1fd6606daa14f1bf",
+          "rng_draws": 6243
+        },
+        {
+          "label": "cup results",
+          "cells_sha256": "e6fa55415a95cd0c76adb3cab516d3725a14e73b85462514d75d95e62577573f",
+          "rng_draws": 6243
+        },
+        {
+          "label": "Statement",
+          "cells_sha256": "e9c11c7bb7e743d5511cb849fc0bf241103ea5db436c41c006cace8dca3a3c68",
+          "rng_draws": 6243
+        }
+      ],
+      "original_total_draws": 6382,
+      "honours": {
+        "cells_sha256": "24b1734d2456ade33646044a9547533c7d79323f5a7107ff1fd6606daa14f1bf",
+        "raster_sha256": "914c791e091f511cbfe4cf9b76fa84d2e8da5e1299432021002bd23149a4ee89"
+      },
+      "baseline_screens": [
+        "TeamScreen",
+        "MatchBoard",
+        "MatchNotice",
+        "CupDraw",
+        "Asked:Statement",
+        "WeekNews",
+        "Asked:MonthAward",
+        "refused: Blackburn R has an ineligible player in the first team : hit any key"
+      ]
+    },
+    "title": {
+      "week": 58,
+      "input_sha256": "bb2a206409a70c3553a6b0fe4a63f30ce2adbddc5f68c7bd9fe0b0afad48f0f9",
+      "save_sha256": "1a3284bbea7e0a44b6266690374511262e611f55c9a963e327da3867c33055c7",
+      "sequence": [
+        "Statement",
+        "SaveSeason",
+        "honours",
+        "Retired",
+        "Retiring"
+      ],
+      "original_sequence": [
+        {
+          "label": "Statement",
+          "cells_sha256": "d1ddf2e3c5e4e64d99164636ac2f816730efd0dd60f8125ec714bdd4f8825de2",
+          "rng_draws": 1
+        },
+        {
+          "label": "SaveSeason",
+          "cells_sha256": "94e12fcbf075f278052ddcfb69986f935ee5c5e7a8efbcb48359c4f2065d62d9",
+          "rng_draws": 130
+        },
+        {
+          "label": "promoted clubs",
+          "cells_sha256": "a2fa15bc21a79484cd1038f12fe21b33ce750eed45a3376f07f4583433c15691",
+          "rng_draws": 538
+        },
+        {
+          "label": "relegated clubs",
+          "cells_sha256": "03104956fa9703f7c27892bf243e51abcf59419642a136b11f27e26dd35ea9c0",
+          "rng_draws": 538
+        },
+        {
+          "label": "honours",
+          "cells_sha256": "3cd7f80cd6ee83c8a8628dc156aebd545f0316808f13461c5ae7e321d5a6b117",
+          "rng_draws": 538
+        },
+        {
+          "label": "Retired",
+          "cells_sha256": "6265119293fd26117c1d02a7d4dc4dd72c71823e64b2c415a929efe8d710a352",
+          "rng_draws": 1396
+        },
+        {
+          "label": "Retiring",
+          "cells_sha256": "5cd088535489e71099dae9c84e45aa8ff754490c806d1090a58c92361bad99f6",
+          "rng_draws": 1420
+        }
+      ],
+      "original_total_draws": 10692,
+      "honours": {
+        "cells_sha256": "3cd7f80cd6ee83c8a8628dc156aebd545f0316808f13461c5ae7e321d5a6b117",
+        "raster_sha256": "514d3922ea15ce18c5a1b33ce8fcf252cc736897de91fb41d9a2799c396d532d"
+      },
+      "baseline_screens": [
+        "Asked:Statement",
+        "WeekNews",
+        "Asked:SaveSeason",
+        "Asked:Retired",
+        "Asked:Retiring"
+      ]
+    },
+    "promotion": {
+      "week": 58,
+      "input_sha256": "4de7575e23affa4b0cb38ce2373ec7d552efe79d17e3f3c2c4d34b1d711c3475",
+      "save_sha256": "cdfd4720cd1802505646679587856ab8b22d34918e73d9deced03300f35802db",
+      "sequence": [
+        "Statement",
+        "SaveSeason",
+        "honours",
+        "Retired",
+        "Retiring"
+      ],
+      "original_sequence": [
+        {
+          "label": "Statement",
+          "cells_sha256": "10943d19b0e31fdccac6b37b5905b55e5bb36ac88f69b844d6969ac9a206f107",
+          "rng_draws": 0
+        },
+        {
+          "label": "SaveSeason",
+          "cells_sha256": "5652ce50c6eb6b1887e9e05afa8b85615739b86ee47656b28d1fd0299771c01b",
+          "rng_draws": 145
+        },
+        {
+          "label": "promoted clubs",
+          "cells_sha256": "e894b6f14a1e85f505bbbb771aec1a70697a13db013c6cc7a8717fc6ed2eb43e",
+          "rng_draws": 567
+        },
+        {
+          "label": "relegated clubs",
+          "cells_sha256": "d98a8575f528ddcf2effc0997d49302139dab03a0ee41c65475d000c75156eea",
+          "rng_draws": 567
+        },
+        {
+          "label": "honours",
+          "cells_sha256": "2a8e037c86818b9685a0acd398791d785146919266dfb865d8a1670aedec79c9",
+          "rng_draws": 567
+        },
+        {
+          "label": "Retired",
+          "cells_sha256": "c31dc7e3ef83fbd8a348810445dd7a0ccf43b1187ad68428052776563522e87c",
+          "rng_draws": 2278
+        },
+        {
+          "label": "Retiring",
+          "cells_sha256": "d6f4024ae7daa736574bd432f2d0ff80329cf8bdd7cf8fcddd465e68cfe0123c",
+          "rng_draws": 2286
+        }
+      ],
+      "original_total_draws": 10726,
+      "honours": {
+        "cells_sha256": "2a8e037c86818b9685a0acd398791d785146919266dfb865d8a1670aedec79c9",
+        "raster_sha256": "e4755414171a512701207d9cb4a03055fb1b27deb8e0ad8a6847177f698ae088"
+      },
+      "baseline_screens": [
+        "Asked:Statement",
+        "WeekNews",
+        "Asked:SaveSeason",
+        "Asked:Retired",
+        "Asked:Retiring"
+      ]
+    }
+  }
+}

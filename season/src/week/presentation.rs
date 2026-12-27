@@ -8,6 +8,15 @@ pub enum Page {
     Draw { kind: u8 },
     Friendly { week: u8, home: u8, away: u8 },
     TransferNews,
+    Honours { club: u8, award: Honour },
+}
+
+/// [confirmed: F487 §2] The three lines `6F7F` can pass to the congratulations page.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Honour {
+    Cup { kind: u8, week: u8 },
+    Division { level: u8 },
+    Promotion,
 }
 
 type Presenter = Rc<dyn Fn(Page, &GuestWorld)>;
