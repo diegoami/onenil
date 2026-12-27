@@ -90,6 +90,7 @@ pub enum TeamsRequest {
 }
 
 const NO_NEXT_GAME: &str = "No game this week : hit any key";
+const NO_LEAGUE_RESULTS: &str = "No league results to see : hit any key";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Key {
@@ -631,14 +632,18 @@ impl Controller {
             let question = crate::original_screen::code_text(&exe.exe, offset)?;
             let question = format!("{}? (Y/N)", String::from_utf8_lossy(&question));
             crate::original_screen::message_line(&mut page, &question);
-        } else if self.no_next_game_notice() {
-            crate::original_screen::message_line(&mut page, &self.message);
+        } else if let Some(notice) = self.original_main_notice() {
+            crate::original_screen::message_line(&mut page, notice);
         }
         Some(page)
     }
 
-    pub(crate) fn no_next_game_notice(&self) -> bool {
-        self.screen == Screen::Main && self.notice && self.message == NO_NEXT_GAME
+    pub(crate) fn original_main_notice(&self) -> Option<&str> {
+        let message = self.message.as_str();
+        (self.screen == Screen::Main
+            && self.notice
+            && matches!(message, NO_NEXT_GAME | NO_LEAGUE_RESULTS))
+        .then_some(message)
     }
 
     /// [confirmed: F623 row 4, F295, onenil-archaeology 88078834] Open the club from the active manager's next fixture.
@@ -789,7 +794,9 @@ impl Controller {
         };
         let week = world.week();
         if week == 0 || original.exe.ds(0xA26A + usize::from(week), 1) != Some(&[0]) {
-            self.message = "No league results to see".into();
+            // [confirmed: F676] The row waits for one key before control returns to the main menu.
+            self.notice = true;
+            self.message = NO_LEAGUE_RESULTS.into();
             return;
         }
         let club = world.managed_club();
@@ -1593,6 +1600,8 @@ impl Controller {
                     self.exhibition = false;
                     self.screen = Screen::Preparation;
                 }
+                // [confirmed: F466 §2] E has no action on the original main menu.
+                Key::Exhibition if self.editor.campaign.is_original_world() => {}
                 Key::Exhibition => {
                     self.exhibition = true;
                     self.screen = Screen::Preparation;

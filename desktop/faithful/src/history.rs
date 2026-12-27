@@ -334,19 +334,10 @@ impl Controller {
     /// The page of the season's screens, with the colours to show it in; `None` without the player's executable.
     pub fn season_page(&self) -> Option<(Page, [u32; 16])> {
         let (world, original) = (self.editor.campaign.world()?, self.original.as_ref()?);
-        // the question and the notice are one row over the screen that was there
-        let under = || {
-            crate::original_screen::main_menu(
-                &original.exe,
-                world,
-                &self.game_name,
-                1,
-                self.remembered.club_view,
-            )
-        };
         let page = match self.season {
             Season::NoHistory => {
-                let mut page = under()?;
+                // [confirmed: F241] The notice sits over the current menu, with its selected row.
+                let mut page = self.main_page()?;
                 no_history_row(&mut page);
                 page
             }

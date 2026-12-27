@@ -1,0 +1,60 @@
+{
+  "schema": "onenil/t275-main-menu-notices/1",
+  "main": "52600300fec6c6a100c6d2aadf38989882d4643a",
+  "archaeology": "ae1fc87d8de236525b2edebd2ef88c387fa55027",
+  "input_sha256": "6ef61bcf78af17a78cbbdc50b68839be169552464b4f2ee9eec5ea9b3740bc36",
+  "save_sha256": "dc70e038770896c1de6d3fc5acf232a92c3fb8fc9b890ccd809516945d0fefea",
+  "cases": {
+    "history": {
+      "row": 13,
+      "original_cells": {
+        "before": "494c925ed85f0bb04ce7e51d16f2690d4f1bc89d6ff0a9b39f73c09703a04dc6",
+        "notice": "f2040d1447193ecd78fc427848fe4a559c327b7b555f09bf899eb91df1bbb1f6",
+        "dismissed": "494c925ed85f0bb04ce7e51d16f2690d4f1bc89d6ff0a9b39f73c09703a04dc6",
+        "navigated": "ec1d2b7a23e7498ba0306ee258bb77bced75fe33626f76825d7a675e54aef5a5"
+      },
+      "original_notice_sha256": "59b20ca335cba6a6ba0fd175072b9e38059b121f9d264fe49293f98d40efdd47",
+      "notice_columns": [
+        6,
+        73
+      ],
+      "raster_sha256": {
+        "before": "1efe987cfce269eec09016621a96e98aeea2e47c0eee07b12e6146b9bfca6b92",
+        "notice": "94b22a7703d0bc21b6329a5eae25b3a972bf0fce9f1e3f39039c127a4e204517",
+        "dismissed": "1efe987cfce269eec09016621a96e98aeea2e47c0eee07b12e6146b9bfca6b92",
+        "navigated": "3edf3bcd34719ba5b429a29c46aad0da990729bc7822c8aba907ea8f1c667b78"
+      }
+    },
+    "results": {
+      "row": 7,
+      "original_cells": {
+        "before": "f6f25968465cd5ffa6e7c3f6495a578587086fb2af868ee92eedc3209e76a8c3",
+        "notice": "4bb1cdf2d7dfe0ff1b24e20eb2504c82ccf5ebe99739299691b4e3b12022ae26",
+        "dismissed": "f6f25968465cd5ffa6e7c3f6495a578587086fb2af868ee92eedc3209e76a8c3",
+        "navigated": "c0eca114aa31929147b4613a4bc422ab496d4d2403265c28145e947a80cb368f"
+      },
+      "original_notice_sha256": "94bb0bc21665c8d49fe0c30bfbde62d20fc24ab3e3603e904f9721b81137fa74",
+      "notice_columns": [
+        21,
+        59
+      ],
+      "raster_sha256": {
+        "before": "51cf7cdaa089ee77a434f2823d253e76afc0295c8b37b1db08e7d68d452ebcb9",
+        "notice": "70b5eefb0d5962f7c32657388e3f7ccbf56c4eba0b1eef257ee419c51714dcf9",
+        "dismissed": "51cf7cdaa089ee77a434f2823d253e76afc0295c8b37b1db08e7d68d452ebcb9",
+        "navigated": "19fa1deb6491e8c1a2e33f77a798bec34df40563a921e36f37bd713ba8d01347"
+      }
+    },
+    "exhibition": {
+      "row": 0,
+      "original_cells": {
+        "before": "2eb6ffb296cb2e54b46b8601735d202f54b81cca195335933858e0385cc1b952",
+        "after_e": "2eb6ffb296cb2e54b46b8601735d202f54b81cca195335933858e0385cc1b952"
+      },
+      "raster_sha256": {
+        "before": "ad1bd012487e8db074c1d8ce651441f10043fdb3ff58549ebde6705c4fa54916",
+        "after_e": "ad1bd012487e8db074c1d8ce651441f10043fdb3ff58549ebde6705c4fa54916"
+      }
+    }
+  }
+}
