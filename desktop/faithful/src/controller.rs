@@ -67,7 +67,20 @@ pub enum Screen {
     /// [designed:T209] A new game's prompts (`new_game.rs`).
     NewGame,
     Quit,
+    QuitSave,
 }
+
+impl Screen {
+    /// [confirmed: F239 §2] `1B55:0E40` asks the two questions through the original's row-25 printer.
+    pub(crate) fn quit_prompt(self) -> Option<(usize, &'static str)> {
+        match self {
+            Self::Quit => Some((0x0E04, "Are you sure you want to quit? (Y/N)")),
+            Self::QuitSave => Some((0x0E22, "Do you want to save this game? (Y/N)")),
+            _ => None,
+        }
+    }
+}
+
 /// The main menu and season viewer's entry points into the clubs' browser.
 #[derive(Debug, Clone, Copy)]
 pub enum TeamsRequest {
@@ -591,7 +604,11 @@ impl Controller {
             let row = self.remembered.configuration_menu + 1;
             crate::original_screen::configuration(&mut page, &exe.exe, world, row)?;
         }
-        if self.no_next_game_notice() {
+        if let Some((offset, _)) = self.screen.quit_prompt() {
+            let question = crate::original_screen::code_text(&exe.exe, offset)?;
+            let question = format!("{}? (Y/N)", String::from_utf8_lossy(&question));
+            crate::original_screen::message_line(&mut page, &question);
+        } else if self.no_next_game_notice() {
             crate::original_screen::message_line(&mut page, &self.message);
         }
         Some(page)
@@ -2213,9 +2230,28 @@ impl Controller {
                 _ => self.unsupported(),
             },
             Screen::Season => self.season_key(key),
+            // [confirmed: F239 §2, F520 §2] Auto save answers the second question for the player.
             Screen::Quit => match key {
-                Key::Y => self.close_requested = true,
+                Key::Y
+                    if self
+                        .editor
+                        .campaign
+                        .world()
+                        .is_some_and(crate::week::auto_save_on) =>
+                {
+                    self.save_requested = true;
+                    self.close_requested = true;
+                }
+                Key::Y => self.screen = Screen::QuitSave,
                 Key::N | Key::Escape => self.screen = Screen::Main,
+                _ => (),
+            },
+            Screen::QuitSave => match key {
+                Key::Y => {
+                    self.save_requested = true;
+                    self.close_requested = true;
+                }
+                Key::N | Key::Escape => self.close_requested = true,
                 _ => (),
             },
         }

@@ -1489,14 +1489,15 @@ impl Renderer {
     /// [designed:T200] The main menu of a loaded game, as the original draws it; a message, when there is one, goes over the
     /// bottom row.
     fn original_main(&mut self, c: &Controller) -> bool {
-        if c.screen != Screen::Main {
+        let quitting = c.screen.quit_prompt().is_some();
+        if c.screen != Screen::Main && !quitting {
             return false;
         }
         let (Some(exe), Some(page)) = (c.original.as_ref(), c.main_page()) else {
             return false;
         };
         self.page(&page, &exe.colours);
-        if !c.no_next_game_notice() {
+        if !quitting && !c.no_next_game_notice() {
             self.status_line(c, exe.colours[14], exe.colours[0]);
         }
         true
@@ -2032,7 +2033,7 @@ impl Renderer {
             Screen::WeekNews => self.text(0, 24, "Transfer news: any key.", TEXT, GROUND, 80),
             Screen::WeekResults => self.text(0, 24, "League results: Esc.", TEXT, GROUND, 80),
             Screen::WeekFixtures => self.text(0, 24, "Weekly fixtures: Esc.", TEXT, GROUND, 80),
-            Screen::Main | Screen::Configuration | Screen::Quit => {
+            Screen::Main | Screen::Configuration | Screen::Quit | Screen::QuitSave => {
                 self.sheet("main");
                 self.team_panel(c);
                 self.text(70, 1, &c.game_name, TEXT, GROUND, 8);
@@ -2198,9 +2199,8 @@ impl Renderer {
                 if c.screen == Screen::Configuration {
                     self.configuration_panel(c);
                 }
-                if c.screen == Screen::Quit {
-                    self.rect(180, 144, 360, 80, 0);
-                    self.text(22, 10, "Quit? Y / N", CYAN, 0, 36);
+                if let Some((_, question)) = c.screen.quit_prompt() {
+                    self.text(0, 24, &format!("{question:^80}"), CYAN, GROUND, 80);
                 }
             }
         }

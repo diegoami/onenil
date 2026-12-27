@@ -37,6 +37,8 @@ With `--check-season-movement DISMISSAL_SAVE PROMOTION_SAVE`, check the two move
 against the original cells and order in `records/T266/season-movement-r0001.json`.
 With `--check-original-discovery`, launch from another folder without ONENIL_EXE. Check the installed
 files together, the executable beside a separate league file, the missing-file message, and a fresh game.
+With `--check-quit`, play a week and press F10 with and without Auto save. Check the original's two
+question rows, the rest of the painted menu, the exit and the file left behind.
 For these checks, build with both `egui,software` and use `--egui` to select the egui window.
 """
 import argparse, ctypes as C, hashlib, json, os, shutil, struct, subprocess, tempfile, time
@@ -71,6 +73,8 @@ checks.add_argument('--check-season-movement', type=Path, nargs=2, metavar=('DIS
                     help='check the two division movement pages at rollover')
 checks.add_argument('--check-original-discovery', action='store_true',
                     help="find the player's own executable beside a save or league file")
+checks.add_argument('--check-quit', action='store_true',
+                    help="check the original F10 confirmations and the saved file on exit")
 p.add_argument('--egui', action='store_true', help='select egui in a build with both window backends')
 p.add_argument('--watch', action='store_true', help='play with Watch match on')
 p.add_argument('--weeks', type=int, default=58)
@@ -102,7 +106,7 @@ assert not a.record.exists(), 'a record is never overwritten'
 assert not a.resume or a.work, '--resume needs --work'
 # a record named for one Watch setting is not made under the other
 assert f'-{"off" if a.watch else "on"}' not in a.record.stem, f'{a.record.name} names the other Watch setting than asked (--watch {a.watch})'
-if not (a.check_week_prompts or a.check_space or a.check_redraw or a.check_watch_off or a.check_watch_off_injury or a.check_watch_off_extra_time or a.check_week_order or a.check_honours or a.check_season_movement or a.check_original_discovery):
+if not (a.check_week_prompts or a.check_space or a.check_redraw or a.check_watch_off or a.check_watch_off_injury or a.check_watch_off_extra_time or a.check_week_order or a.check_honours or a.check_season_movement or a.check_original_discovery or a.check_quit):
     assert not subprocess.check_output(['git', 'status', '--porcelain', '--', 'desktop/faithful', 'season', 'campaign', 'engine'], cwd=ROOT), 'commit the producer first'
 
 # the expected image of each week
@@ -1245,6 +1249,103 @@ def check_original_discovery(tmp):
 if a.check_original_discovery:
     with tempfile.TemporaryDirectory(prefix='onenil-original-discovery-') as scratch:
         check_original_discovery(Path(scratch))
+    raise SystemExit
+
+
+def check_quit(tmp):
+    oracle = json.loads((ROOT / 'records/T268/quit-r0001.json').read_text())
+    source_dir = a.originals / 'One-Nil96'
+    image = bytearray((source_dir / 'SAVE1.1-0').read_bytes())
+    # F248's Auto save byte. The original run uses the same unsaved-week input.
+    image[144042 + 0xF4] = 0
+    assert sha(image) == oracle['input_sha256'], 'wrong original save'
+    results = {}
+    try:
+        for name in ('cancel', 'save', 'discard', 'autosave', 'failed-write'):
+            work = tmp / name
+            work.mkdir()
+            (work / 'SAVE1.1-0').write_bytes(image)
+            shutil.copyfile(source_dir / 'ENGL-95.DAT', work / 'ENGL-95.DAT')
+            session = Session(work)
+            result = results[name] = dict(pages={})
+            expected = oracle['cases']['save' if name == 'failed-write' else name]
+
+            def read_prompt(screen, label, menu):
+                session.wait(lambda s: s['screen'] == screen, label)
+                frame = drawn_frame(session)
+                frame.save(a.shots / f'{name}-{label}.png')
+                assert frame.crop((0, 0, 1440, 768)).tobytes() == menu, f'{name}: F10 replaced the main menu'
+                cells = bytes(session.state()['quit_row_cells'])
+                assert len(cells) == 160
+                result['pages'][label] = dict(row_sha256=sha(cells), raster_sha256=sha(frame.tobytes()))
+                assert sha(cells) == expected['rows'][label], f'{name}: {label} row differs: {result["pages"][label]}'
+                return frame
+
+            try:
+                set_watch(session, False)
+                play_week(session, 1)
+                assert session.game.read_bytes() == image, 'week one was saved before F10'
+                if name == 'autosave':
+                    session.key('Up')
+                    session.key('Up')
+                    session.wait(lambda s: s['menus'][0] == 15, 'the configuration row')
+                    session.key('Return')
+                    session.wait(lambda s: s['screen'] == 'Configuration', 'the game configuration')
+                    for key in ('Home', 'Down', 'Down', 'Return', 'Escape', 'Down', 'Down'):
+                        session.key(key)
+                    session.wait(lambda s: s['screen'] == 'Main' and s['menus'][0] == 0, 'the play row')
+                else:
+                    session.key('Down')
+                    session.wait(lambda s: s['menus'][0] == 1, 'the players row')
+                    session.key('Up')
+                    session.wait(lambda s: s['menus'][0] == 0, 'the play row')
+                frame = drawn_frame(session)
+                menu = frame.crop((0, 0, 1440, 768)).tobytes()
+                session.key('F10')
+                prompt = read_prompt('Quit', 'quit', menu)
+                session.key('Return')
+                assert drawn_frame(session).tobytes() == prompt.tobytes(), 'Return answered the quit question'
+                if name == 'cancel':
+                    session.key('Escape')
+                    session.wait(lambda s: s['screen'] == 'Main', 'the same menu after Escape')
+                    assert drawn_frame(session).tobytes() == frame.tobytes(), 'the menu changed after cancelling'
+                    assert session.process.poll() is None
+                else:
+                    session.key('y')
+                    if name != 'autosave':
+                        read_prompt('QuitSave', 'save', menu)
+                        assert session.game.read_bytes() == image, 'the game was saved before the second answer'
+                        if name == 'failed-write':
+                            # Force only the atomic temporary write to fail, leaving the old save in place.
+                            blocked = session.game.with_suffix('.1-0.new')
+                            blocked.mkdir()
+                            session.key('y')
+                            session.wait(lambda s: s['screen'] == 'Main' and s['message'].startswith('Save refused:'),
+                                         'the failed save to leave the window open')
+                            assert session.game.read_bytes() == image, 'the failed write changed the previous save'
+                            assert session.process.poll() is None
+                            blocked.rmdir()
+                            session.key('F10')
+                            session.wait(lambda s: s['screen'] == 'Quit', 'the retried quit')
+                            session.key('y')
+                            session.wait(lambda s: s['screen'] == 'QuitSave', 'the retried save')
+                            session.key('y')
+                        else:
+                            session.key('n' if name == 'discard' else 'y')
+                    assert session.process.wait(timeout=20) == 0, session.stderr.read_text()
+                result['file_sha256'] = sha(session.game.read_bytes())
+                assert result['file_sha256'] == expected['file_sha256'], f'{name}: saved game differs'
+            finally:
+                session.close()
+    finally:
+        with a.record.open('x') as out:
+            json.dump(results, out, indent=2)
+            out.write('\n')
+
+
+if a.check_quit:
+    with tempfile.TemporaryDirectory(prefix='onenil-quit-') as scratch:
+        check_quit(Path(scratch))
     raise SystemExit
 
 

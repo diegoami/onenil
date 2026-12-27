@@ -1,0 +1,50 @@
+{
+  "schema": "onenil-quit-x11/1",
+  "edition": "One-Nil 96",
+  "baseline": "4f4b28014608c1f4c0a2ff643f301376094a65cf",
+  "original_oracle": "diegoami/onenil-archaeology@ae1fc87d8de236525b2edebd2ef88c387fa55027",
+  "input_sha256": "07c942529c399b6c18a4b6be551e97f292eb6c39e559558d4d00625fb8bb6d5f",
+  "original_draws": 23006,
+  "baseline_closed_after_first_yes": true,
+  "baseline_left_initial_save": true,
+  "cases": {
+    "cancel": {
+      "exit": false,
+      "file_sha256": "07c942529c399b6c18a4b6be551e97f292eb6c39e559558d4d00625fb8bb6d5f",
+      "rows": {
+        "quit": "8122b7a29c5e2fd484df807244c0ea76c487bb5c3ead136cc31dae2285c9cbf2"
+      },
+      "original_menu_sha256": "8aebf82c97db6839a833e126eba3f083ed38c7db4575041c165d288759158b9e",
+      "original_above_row_25_sha256": "7f7afea71748c3178b7d3a6ae1d351d1d7941f3648b7ec942da1e42450d2472a"
+    },
+    "save": {
+      "exit": true,
+      "file_sha256": "8613e7d7f52010a36e4cf13f6bc90a5d2c211ee71b5524ff4cac2a786c2fabd0",
+      "rows": {
+        "quit": "8122b7a29c5e2fd484df807244c0ea76c487bb5c3ead136cc31dae2285c9cbf2",
+        "save": "5c9f4ea77b8b637c3966539771486bb78fd58859fd6771e051fda55ce1637aa4"
+      },
+      "original_menu_sha256": "8aebf82c97db6839a833e126eba3f083ed38c7db4575041c165d288759158b9e",
+      "original_above_row_25_sha256": "7f7afea71748c3178b7d3a6ae1d351d1d7941f3648b7ec942da1e42450d2472a"
+    },
+    "discard": {
+      "exit": true,
+      "file_sha256": "07c942529c399b6c18a4b6be551e97f292eb6c39e559558d4d00625fb8bb6d5f",
+      "rows": {
+        "quit": "8122b7a29c5e2fd484df807244c0ea76c487bb5c3ead136cc31dae2285c9cbf2",
+        "save": "5c9f4ea77b8b637c3966539771486bb78fd58859fd6771e051fda55ce1637aa4"
+      },
+      "original_menu_sha256": "8aebf82c97db6839a833e126eba3f083ed38c7db4575041c165d288759158b9e",
+      "original_above_row_25_sha256": "7f7afea71748c3178b7d3a6ae1d351d1d7941f3648b7ec942da1e42450d2472a"
+    },
+    "autosave": {
+      "exit": true,
+      "file_sha256": "c453de8da5236edd9d4c2eca35d95e1f74f37ee2a3ee5f59415f3e38044a285b",
+      "rows": {
+        "quit": "8122b7a29c5e2fd484df807244c0ea76c487bb5c3ead136cc31dae2285c9cbf2"
+      },
+      "original_menu_sha256": "8aebf82c97db6839a833e126eba3f083ed38c7db4575041c165d288759158b9e",
+      "original_above_row_25_sha256": "7f7afea71748c3178b7d3a6ae1d351d1d7941f3648b7ec942da1e42450d2472a"
+    }
+  }
+}
