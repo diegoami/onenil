@@ -35,6 +35,8 @@ With `--check-honours CUP_SAVE TITLE_SAVE PROMOTION_SAVE`, check the congratulat
 in each run against the original One-Nil 96 cells in `records/T265/honours-r0001.json`.
 With `--check-season-movement DISMISSAL_SAVE PROMOTION_SAVE`, check the two movement lists at rollover
 against the original cells and order in `records/T266/season-movement-r0001.json`.
+With `--check-original-discovery`, launch from another folder without ONENIL_EXE. Check the installed
+files together, the executable beside a separate league file, the missing-file message, and a fresh game.
 For these checks, build with both `egui,software` and use `--egui` to select the egui window.
 """
 import argparse, ctypes as C, hashlib, json, os, shutil, struct, subprocess, tempfile, time
@@ -67,6 +69,8 @@ checks.add_argument('--check-honours', type=Path, nargs=3, metavar=('CUP_SAVE', 
                     help='check the congratulations page for a cup, a title and promotion')
 checks.add_argument('--check-season-movement', type=Path, nargs=2, metavar=('DISMISSAL_SAVE', 'PROMOTION_SAVE'),
                     help='check the two division movement pages at rollover')
+checks.add_argument('--check-original-discovery', action='store_true',
+                    help="find the player's own executable beside a save or league file")
 p.add_argument('--egui', action='store_true', help='select egui in a build with both window backends')
 p.add_argument('--watch', action='store_true', help='play with Watch match on')
 p.add_argument('--weeks', type=int, default=58)
@@ -98,7 +102,7 @@ assert not a.record.exists(), 'a record is never overwritten'
 assert not a.resume or a.work, '--resume needs --work'
 # a record named for one Watch setting is not made under the other
 assert f'-{"off" if a.watch else "on"}' not in a.record.stem, f'{a.record.name} names the other Watch setting than asked (--watch {a.watch})'
-if not (a.check_week_prompts or a.check_space or a.check_redraw or a.check_watch_off or a.check_watch_off_injury or a.check_watch_off_extra_time or a.check_week_order or a.check_honours or a.check_season_movement):
+if not (a.check_week_prompts or a.check_space or a.check_redraw or a.check_watch_off or a.check_watch_off_injury or a.check_watch_off_extra_time or a.check_week_order or a.check_honours or a.check_season_movement or a.check_original_discovery):
     assert not subprocess.check_output(['git', 'status', '--porcelain', '--', 'desktop/faithful', 'season', 'campaign', 'engine'], cwd=ROOT), 'commit the producer first'
 
 # the expected image of each week
@@ -181,21 +185,24 @@ steps, keys, weeks = [], [], []
 
 
 class Session:
-    def __init__(self, tmp, save='SAVE1.1-0', load=True):
+    def __init__(self, tmp, save='SAVE1.1-0', load=True, *, league=None, local_exe=False):
         self.tmp = tmp
         self.game = tmp / save
+        league = league if league is not None else tmp / 'ENGL-95.DAT'
         self.statepath = tmp / 'state.json'
         self.statepath.unlink(missing_ok=True)
         self.stderr = tmp / 'stderr.txt'
         # the executable and the league files beside it
         env = {**os.environ, 'ONENIL_EXE': str((a.originals / 'One-Nil96' / '1-0.EXE').resolve()),
                'ONENIL_NEW_GAME_CLOCKS': CLOCKS}
+        if local_exe:
+            env.pop('ONENIL_EXE', None)
         with self.stderr.open('a') as err:
             self.process = subprocess.Popen(
                 [str(a.binary.resolve()), '--root', str(ROOT), '--font', str(a.font.resolve()), '--save', str(tmp / save),
-                 '--league', str(tmp / 'ENGL-95.DAT'), *(['--load'] if load else []),
+                 '--league', str(league), *(['--load'] if load else []),
                  *(['--egui'] if a.egui else []), '--observe', str(self.statepath)],
-                stderr=err, stdout=subprocess.DEVNULL, env=env)
+                stderr=err, stdout=subprocess.DEVNULL, env=env, cwd=tmp if local_exe else None)
         self.window = None
         end = time.monotonic() + 20
         while self.window is None and time.monotonic() < end:
@@ -445,7 +452,7 @@ def continue_week(session, week, inspect=None):
     return s, seen
 
 
-def start_new_game(session):
+def start_new_game(session, choose_season=True):
     """The prompts with a typed game name and set A's choices, or the club `--club` names."""
     stage = lambda name: session.wait(lambda s: (s.get('new_game') or '').startswith(name), name)
     session.key('n')
@@ -453,9 +460,10 @@ def start_new_game(session):
     for letter in 'gatef':
         session.key(letter)
     session.key('Return')
-    stage('Seasons')
-    session.key('Down')
-    session.key('Return')
+    if choose_season:
+        stage('Seasons')
+        session.key('Down')
+        session.key('Return')
     stage('Players')
     session.key('Return')
     stage('Club')
@@ -1162,6 +1170,81 @@ def check_season_movement(tmp):
 if a.check_season_movement:
     with tempfile.TemporaryDirectory(prefix='onenil-season-movement-') as scratch:
         check_season_movement(Path(scratch))
+    raise SystemExit
+
+
+def check_original_discovery(tmp):
+    source_dir = a.originals / 'One-Nil96'
+    original_week = json.loads((ROOT / 'records/T182/weeks-r0001.json').read_text())['weeks'][0]
+    reference = json.loads((ROOT / 'records/T267/original-discovery-r0001.json').read_text())
+    assert sha((source_dir / 'SAVE1.1-0').read_bytes()) == reference['input_sha256'], 'wrong original save'
+    expected_new = next(row['original_image_sha256'] for row in
+                        json.loads((ROOT / 'records/T212/weeks-r0001.json').read_text())['rows']
+                        if row['set'] == 'A' and row['week'] == 0)
+    results = {}
+    try:
+        for name in ('installed', 'beside-save', 'beside-league', 'missing', 'new-game'):
+            work, saves, leagues = (tmp / name / part for part in ('work', 'saves', 'leagues'))
+            for folder in (work, saves, leagues):
+                folder.mkdir(parents=True)
+            league = (saves if name == 'installed' else leagues) / 'ENGL-95.DAT'
+            shutil.copyfile(source_dir / league.name, league)
+            save = saves / 'SAVE1.1-0'
+            if name != 'new-game':
+                shutil.copyfile(source_dir / save.name, save)
+            if name != 'missing':
+                # The league-side case also exercises DOS filenames extracted in lowercase.
+                program = saves if name == 'beside-save' else league.parent
+                shutil.copyfile(source_dir / '1-0.EXE', program /
+                                ('1-0.exe' if name == 'beside-league' else '1-0.EXE'))
+                shutil.copyfile(source_dir / '1-0.PAL', program / '1-0.PAL')
+            session = Session(work, save=save, load=name != 'new-game', league=league, local_exe=True)
+            results[name] = {}
+            try:
+                if name == 'missing':
+                    session.key('Return')
+                    state = session.wait(lambda s: '1-0.EXE' in s['message'], 'the executable refusal')
+                    frame = drawn_frame(session)
+                    frame.save(a.shots / 'missing.png')
+                    assert sha(frame.tobytes()) == reference['missing_raster_sha256'], (
+                        'the drawn missing-file message differs')
+                    results[name]['message'] = state['message'].split(' Searched:')[0]
+                    assert 'beside save or league' in state['message'], state['message']
+                    assert str(saves / '1-0.EXE') in state['message'], state['message']
+                    assert str(leagues / '1-0.EXE') in state['message'], state['message']
+                    assert '.cache/One-Nil96/1-0.EXE' in state['message'], state['message']
+                    assert save.read_bytes() == (source_dir / save.name).read_bytes(), 'the game changed'
+                elif name == 'new-game':
+                    new_name = start_new_game(session, choose_season=False)
+                    drawn_frame(session).save(a.shots / 'new-game.png')
+                    session.key('F7')
+                    session.wait(lambda s: s['message'] == 'Game saved.', 'the new save')
+                    results[name]['save_sha256'] = sha((saves / new_name).read_bytes())
+                    assert results[name]['save_sha256'] == expected_new, results[name]
+                else:
+                    before = drawn_frame(session)
+                    before.save(a.shots / f'{name}.png')
+                    assert sha(before.tobytes()) == reference['override_main_raster_sha256'], (
+                        f'{name}: the drawn menu differs from the original-file override')
+                    set_watch(session, False)
+                    _, screens = play_week(session, 1)
+                    assert 'TeamScreen' in screens and 'MatchBoard' in screens, screens
+                    session.key('F7')
+                    session.wait(lambda s: s['message'] == 'Game saved.', 'the completed save')
+                    results[name].update(main_raster_sha256=sha(before.tobytes()), screens=screens,
+                                         save_sha256=sha(session.game.read_bytes()))
+                    assert results[name]['save_sha256'] == original_week['oracle_image_sha256'], results[name]
+            finally:
+                session.close()
+    finally:
+        with a.record.open('x') as out:
+            json.dump(results, out, indent=2)
+            out.write('\n')
+
+
+if a.check_original_discovery:
+    with tempfile.TemporaryDirectory(prefix='onenil-original-discovery-') as scratch:
+        check_original_discovery(Path(scratch))
     raise SystemExit
 
 

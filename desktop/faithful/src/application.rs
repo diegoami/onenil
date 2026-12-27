@@ -7,6 +7,7 @@ use crate::{
 use onenil_campaign::exe::Exe;
 use std::{
     path::PathBuf,
+    sync::Arc,
     time::{Duration, Instant},
 };
 /// The program's start and the moment a new game is asked for, each as hour and minute.
@@ -72,7 +73,7 @@ impl Application {
         }
         controller.game_name = game_name(&save_path);
         Self::take_watch_match(&mut controller);
-        Ok(Self {
+        let mut app = Self {
             controller,
             root,
             save_path,
@@ -89,7 +90,11 @@ impl Application {
             notice_shown: None,
             last_step: Instant::now(),
             redraw: true,
-        })
+        };
+        if app.controller.editor.campaign.is_original_world() {
+            let _ = app.load_original_exe();
+        }
+        Ok(app)
     }
 
     fn original_save(path: &std::path::Path) -> bool {
@@ -143,12 +148,48 @@ impl Application {
     fn take_watch_match(controller: &mut Controller) {
         if let Some(world) = controller.editor.campaign.world() {
             controller.watch_match = crate::week::watch_match_on(world);
-            // [designed:T200] the executable the screens are drawn from, once a session
-            if controller.original.is_none() {
-                controller.original = crate::week::cached_original();
-            }
         }
     }
+    /// [designed: T267] An explicit override wins, then a local installation, then the configured cache paths.
+    fn original_path(&self) -> Result<PathBuf, String> {
+        if let Some(path) = std::env::var_os("ONENIL_EXE") {
+            return Ok(path.into());
+        }
+        let files =
+            std::iter::once(self.save_path.as_path()).chain(self.original_league.as_deref());
+        if let Some(path) = files.clone().find_map(Exe::find_beside) {
+            return Ok(path);
+        }
+        let caches = Exe::cache_paths();
+        if let Some(path) = caches.iter().find(|p| p.is_file()) {
+            return Ok(path.clone());
+        }
+        let searched = files
+            .map(|file| file.with_file_name("1-0.EXE"))
+            .chain(caches)
+            .map(|path| path.display().to_string())
+            .collect::<Vec<_>>()
+            .join(", ");
+        let beside = if self.original_league.is_some() {
+            "save or league"
+        } else {
+            "save"
+        };
+        Err(format!("1-0.EXE missing beside {beside} and in .cache/One-Nil96 (nothing changed). Searched: {searched}"))
+    }
+
+    fn load_original_exe(&mut self) -> Result<Arc<Exe>, String> {
+        if let Some(original) = &self.controller.original {
+            return Ok(original.exe.clone());
+        }
+        let path = self.original_path()?;
+        let exe = Arc::new(Exe::load(&path).map_err(|error| {
+            format!("Could not open 1-0.EXE (nothing changed). See terminal for the path. {error}")
+        })?);
+        self.controller.original = crate::week::original_with_palette(&path, exe.clone()).ok();
+        Ok(exe)
+    }
+
     /// [designed:T199] A week is being played; the window repaints until `update` has taken it.
     pub fn week_playing(&self) -> bool {
         self.week_job.is_some()
@@ -156,9 +197,13 @@ impl Application {
     /// [designed:T209] The prompts over the player's own files: the executable the rebuild reads, the league files beside
     /// it, and the clock of the moment for the two seeds (F399).
     fn begin_new_game(&mut self) {
-        let Some(path) = Exe::find_cached() else {
-            self.controller.message = "A new game needs your 1-0.EXE and its league files.".into();
-            return;
+        let path = match self.original_path() {
+            Ok(path) => path,
+            Err(error) => {
+                eprintln!("{error}");
+                self.controller.message = error;
+                return;
+            }
         };
         let seconds = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -184,14 +229,9 @@ impl Application {
         // [designed:T260] a new game is a fresh program: the cells at their start values
         self.controller.remembered = Default::default();
         self.controller.menu = 0;
-        let loaded = Exe::load(exe).and_then(|loaded| {
-            let palette =
-                std::fs::read(exe.with_file_name("1-0.PAL")).map_err(|e| e.to_string())?;
-            let colours =
-                crate::original_screen::palette(&palette).ok_or("1-0.PAL is cut short")?;
-            Ok((std::sync::Arc::new(loaded), colours))
-        });
-        let (exe, colours) = match loaded {
+        let loaded = Exe::load(exe)
+            .and_then(|loaded| crate::week::original_with_palette(exe, Arc::new(loaded)));
+        let original = match loaded {
             Ok(loaded) => loaded,
             Err(e) => {
                 self.controller.message = format!("A new game could not start: {e}");
@@ -199,10 +239,8 @@ impl Application {
             }
         };
         self.cancel_workers();
-        self.controller.original = Some(crate::controller::Original {
-            exe: exe.clone(),
-            colours,
-        });
+        let exe = original.exe.clone();
+        self.controller.original = Some(original);
         // [confirmed: the run from the program's entry, `t260_newgame.rs`] the prompt opens with the program's own name
         let name = "Save1".to_owned();
         self.controller.new_game = Some(Box::new(crate::new_game::NewGame::new(
@@ -725,6 +763,10 @@ impl Application {
                 self.controller.job_id += 1;
                 self.controller.game_name = game_name(&path);
                 self.save_path = path;
+                self.controller.original = None;
+                if original {
+                    let _ = self.load_original_exe();
+                }
                 self.controller.screen = Screen::Main;
                 self.controller.load_entries.clear();
                 self.save_candidates.clear();
@@ -757,6 +799,10 @@ impl Application {
             return;
         };
         let world = world.clone();
+        let exe = self.load_original_exe();
+        if let Err(error) = &exe {
+            eprintln!("{error}");
+        }
         // [designed:T260] the week's machine holds the remembered cells: its team screen reads the bar and the panel
         let carried = match self.managed() {
             Some((Ok(machine), _)) => Some(machine),
@@ -802,9 +848,9 @@ impl Application {
         self.live = feed.clone().map(|feed| (feed, world.clone()));
         self.week_job = Some(std::thread::spawn(move || {
             let play = || {
-                crate::week::play_world_week_asking(
+                crate::week::play_world_week_with_exe(
                     &world,
-                    crate::week::cached_exe(),
+                    exe,
                     carried.as_ref(),
                     Vec::new(),
                     &game,
