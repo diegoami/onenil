@@ -1,0 +1,191 @@
+{
+ "task": "T204",
+ "compared": {
+  "original": {
+   "rows": 0,
+   "equal": 0
+  },
+  "native": {
+   "rows": 0,
+   "equal": 0
+  }
+ },
+ "producer": "c93a661c821876f131367ae6f4641f53899ac1be",
+ "display": "Xvfb, XTest keys",
+ "watch": true,
+ "new_game": true,
+ "reload_at": null,
+ "clocks": "12:06,10:06",
+ "club": 7,
+ "source_save_sha256": null,
+ "differing": [],
+ "weeks": [
+  {
+   "week": 0,
+   "screens": [],
+   "sha256": "28d77eea3c81b263cd2d711f5be3aed9e78c6a886a8436321af3021a8782394e",
+   "expected_sha256": null,
+   "expected_from": null,
+   "seconds": null,
+   "keys": [
+    "n",
+    "g",
+    "a",
+    "t",
+    "e",
+    "f",
+    "Return",
+    "Down",
+    "Return",
+    "Return",
+    "Right",
+    "Right",
+    "Right",
+    "Right",
+    "Down",
+    "Down",
+    "Down",
+    "Down",
+    "Down",
+    "Down",
+    "Down",
+    "Down",
+    "Down",
+    "Down",
+    "Down",
+    "Down",
+    "Down",
+    "Down",
+    "Down",
+    "Return",
+    "Return",
+    "Return",
+    "F7"
+   ],
+   "exchanges": []
+  },
+  {
+   "week": 1,
+   "screens": [
+    "TeamScreen",
+    "Watched",
+    "Asked:Statement",
+    "Asked:TenWeeks",
+    "WeekNews"
+   ],
+   "sha256": "bc17363918679d34e6434e8d0f922d3eb2068c495e067f247577e99429fc8f7e",
+   "expected_sha256": null,
+   "expected_from": null,
+   "seconds": 7.1,
+   "keys": [
+    "Return",
+    "Return",
+    "End",
+    "Return",
+    "Return",
+    "Escape",
+    "n",
+    "Escape",
+    "F7"
+   ],
+   "exchanges": []
+  },
+  {
+   "week": 2,
+   "screens": [
+    "TeamScreen",
+    "Watched",
+    "Asked:Statement",
+    "WeekNews"
+   ],
+   "sha256": "915738f15592cb039d54ec3a122c0feb20d8887972cad315da1415c7a2023ebc",
+   "expected_sha256": null,
+   "expected_from": null,
+   "seconds": 6.3,
+   "keys": [
+    "Return",
+    "Return",
+    "End",
+    "Return",
+    "Return",
+    "Escape",
+    "Escape",
+    "F7"
+   ],
+   "exchanges": []
+  },
+  {
+   "week": 3,
+   "screens": [
+    "TeamScreen",
+    "Watched",
+    "Asked:Statement",
+    "WeekNews",
+    "refused: Rangers has an ineligible player in the first team : hit any key"
+   ],
+   "sha256": "2bc468fec0f462d5a5a8551078870274f98ad9fc4452747b3b9f8a1ea758bbfb",
+   "expected_sha256": null,
+   "expected_from": null,
+   "seconds": 8.8,
+   "keys": [
+    "Return",
+    "Return",
+    "Return",
+    "space",
+    "Down",
+    "Down",
+    "Down",
+    "Down",
+    "Down",
+    "Down",
+    "Down",
+    "Down",
+    "Down",
+    "Down",
+    "Return",
+    "Down",
+    "Return",
+    "Escape",
+    "Return",
+    "End",
+    "Return",
+    "Return",
+    "Escape",
+    "Escape",
+    "F7"
+   ],
+   "exchanges": [
+    [
+     11,
+     12
+    ]
+   ]
+  },
+  {
+   "week": 4,
+   "screens": [
+    "TeamScreen",
+    "Watched",
+    "Asked:Statement",
+    "WeekNews"
+   ],
+   "sha256": "934a58671885c4fc174ae6146178799d11c664821147343e5a71b9853c20176c",
+   "expected_sha256": null,
+   "expected_from": null,
+   "seconds": 6.1,
+   "keys": [
+    "Return",
+    "Return",
+    "End",
+    "Return",
+    "Return",
+    "Escape",
+    "Escape",
+    "F7"
+   ],
+   "exchanges": []
+  }
+ ],
+ "steps": [],
+ "keys": 83
+}

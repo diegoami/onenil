@@ -1,0 +1,164 @@
+{
+ "task": "T204",
+ "compared": {
+  "original": {
+   "rows": 0,
+   "equal": 0
+  },
+  "native": {
+   "rows": 0,
+   "equal": 0
+  }
+ },
+ "producer": "c93a661c821876f131367ae6f4641f53899ac1be",
+ "display": "Xvfb, XTest keys",
+ "watch": true,
+ "new_game": true,
+ "reload_at": null,
+ "clocks": "12:01,10:01",
+ "club": 2,
+ "source_save_sha256": null,
+ "differing": [],
+ "weeks": [
+  {
+   "week": 0,
+   "screens": [],
+   "sha256": "09e25c46c432345e3d3a11d910fdb8f9c2c49999019a822de6b2aa23dba66f1f",
+   "expected_sha256": null,
+   "expected_from": null,
+   "seconds": null,
+   "keys": [
+    "n",
+    "g",
+    "a",
+    "t",
+    "e",
+    "f",
+    "Return",
+    "Down",
+    "Return",
+    "Return",
+    "Right",
+    "Right",
+    "Right",
+    "Right",
+    "Down",
+    "Down",
+    "Down",
+    "Down",
+    "Down",
+    "Down",
+    "Down",
+    "Down",
+    "Down",
+    "Down",
+    "Down",
+    "Down",
+    "Down",
+    "Return",
+    "Return",
+    "Return",
+    "F7"
+   ],
+   "exchanges": []
+  },
+  {
+   "week": 1,
+   "screens": [
+    "TeamScreen",
+    "Watched",
+    "Asked:Statement",
+    "WeekNews"
+   ],
+   "sha256": "0fddc8259271be53782a3c542bde4efd32d04b689987a95eaa3fb0c3d4e8335d",
+   "expected_sha256": null,
+   "expected_from": null,
+   "seconds": 6.3,
+   "keys": [
+    "Return",
+    "Return",
+    "End",
+    "Return",
+    "Return",
+    "Escape",
+    "Escape",
+    "F7"
+   ],
+   "exchanges": []
+  },
+  {
+   "week": 2,
+   "screens": [
+    "TeamScreen",
+    "Watched",
+    "Asked:Statement",
+    "WeekNews"
+   ],
+   "sha256": "55f4397f1bc5430f60399eff9bff66444e6e42b3b030def6ab46f844d40ccec7",
+   "expected_sha256": null,
+   "expected_from": null,
+   "seconds": 6.3,
+   "keys": [
+    "Return",
+    "Return",
+    "End",
+    "Return",
+    "Return",
+    "Escape",
+    "Escape",
+    "F7"
+   ],
+   "exchanges": []
+  },
+  {
+   "week": 3,
+   "screens": [
+    "TeamScreen",
+    "Watched",
+    "Asked:Statement",
+    "WeekNews"
+   ],
+   "sha256": "86b281c7ca7eddac132f00ac4c05039aa58da7443b1bfb7dded44d2eb329523f",
+   "expected_sha256": null,
+   "expected_from": null,
+   "seconds": 6.7,
+   "keys": [
+    "Return",
+    "Return",
+    "End",
+    "Return",
+    "Return",
+    "Escape",
+    "Escape",
+    "F7"
+   ],
+   "exchanges": []
+  },
+  {
+   "week": 4,
+   "screens": [
+    "TeamScreen",
+    "Watched",
+    "Asked:Statement",
+    "WeekNews"
+   ],
+   "sha256": "2ccfd762e94e4220a8f1abe4b8e41093cfd19ec99c3af85a9b928ec052d6b0c1",
+   "expected_sha256": null,
+   "expected_from": null,
+   "seconds": 6.3,
+   "keys": [
+    "Return",
+    "Return",
+    "End",
+    "Return",
+    "Return",
+    "Escape",
+    "Escape",
+    "F7"
+   ],
+   "exchanges": []
+  }
+ ],
+ "steps": [],
+ "keys": 63
+}

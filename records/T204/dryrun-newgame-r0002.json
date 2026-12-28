@@ -1,0 +1,179 @@
+{
+ "task": "T204",
+ "compared": {
+  "original": {
+   "rows": 5,
+   "equal": 5
+  },
+  "native": {
+   "rows": 0,
+   "equal": 0
+  }
+ },
+ "producer": "c93a661c821876f131367ae6f4641f53899ac1be",
+ "display": "Xvfb, XTest keys",
+ "watch": false,
+ "new_game": true,
+ "reload_at": null,
+ "clocks": null,
+ "club": null,
+ "source_save_sha256": null,
+ "differing": [],
+ "weeks": [
+  {
+   "week": 0,
+   "screens": [],
+   "sha256": "b23bfd1e72ff1c9d195582f26381caf6e40493710bef9395e39da9ad3f606bd9",
+   "expected_sha256": "b23bfd1e72ff1c9d195582f26381caf6e40493710bef9395e39da9ad3f606bd9",
+   "expected_from": "original",
+   "seconds": null,
+   "keys": [
+    "n",
+    "g",
+    "a",
+    "t",
+    "e",
+    "f",
+    "Return",
+    "Down",
+    "Return",
+    "Return",
+    "Down",
+    "Down",
+    "Down",
+    "Down",
+    "Down",
+    "Down",
+    "Down",
+    "Down",
+    "Down",
+    "Down",
+    "Down",
+    "Return",
+    "Return",
+    "Return",
+    "F7"
+   ],
+   "exchanges": []
+  },
+  {
+   "week": 1,
+   "screens": [
+    "TeamScreen",
+    "MatchBoard",
+    "Asked:Statement",
+    "Asked:Offer",
+    "WeekNews"
+   ],
+   "sha256": "e502e5b54a4eb8aebedad692bda2a05a4f447770a359bebc209301101c4b3480",
+   "expected_sha256": "e502e5b54a4eb8aebedad692bda2a05a4f447770a359bebc209301101c4b3480",
+   "expected_from": "original",
+   "seconds": 2.9,
+   "keys": [
+    "Up",
+    "Up",
+    "Return",
+    "Return",
+    "Escape",
+    "Down",
+    "Down",
+    "Return",
+    "Return",
+    "space",
+    "Return",
+    "space",
+    "Escape",
+    "n",
+    "Escape",
+    "F7"
+   ],
+   "exchanges": []
+  },
+  {
+   "week": 2,
+   "screens": [
+    "TeamScreen",
+    "MatchBoard",
+    "Asked:Statement",
+    "Asked:Contract",
+    "Asked:ContractTold",
+    "Asked:ContractOver",
+    "WeekNews"
+   ],
+   "sha256": "6fa552955566c2d9c1c5c30da21331c49acc333b2539080650d0d6cd77d5b589",
+   "expected_sha256": "6fa552955566c2d9c1c5c30da21331c49acc333b2539080650d0d6cd77d5b589",
+   "expected_from": "original",
+   "seconds": 5.0,
+   "keys": [
+    "Return",
+    "Return",
+    "space",
+    "Return",
+    "space",
+    "Escape",
+    "Return",
+    "Return",
+    "Return",
+    "Return",
+    "Return",
+    "Escape",
+    "Escape",
+    "Escape",
+    "F7"
+   ],
+   "exchanges": []
+  },
+  {
+   "week": 3,
+   "screens": [
+    "TeamScreen",
+    "MatchBoard",
+    "Asked:Statement",
+    "WeekNews"
+   ],
+   "sha256": "030a77c932ba41860e2f2b3307b522a873c279f273e44e11cf3226b76927211e",
+   "expected_sha256": "030a77c932ba41860e2f2b3307b522a873c279f273e44e11cf3226b76927211e",
+   "expected_from": "original",
+   "seconds": 2.5,
+   "keys": [
+    "Return",
+    "Return",
+    "space",
+    "Return",
+    "space",
+    "Escape",
+    "Escape",
+    "F7"
+   ],
+   "exchanges": []
+  },
+  {
+   "week": 4,
+   "screens": [
+    "TeamScreen",
+    "MatchBoard",
+    "Asked:Statement",
+    "Asked:TenWeeks",
+    "WeekNews"
+   ],
+   "sha256": "d6b4cea16c7288933e45ac5c34c686a3d1e9270c98aeafd00efe0c5b1ab19eeb",
+   "expected_sha256": "d6b4cea16c7288933e45ac5c34c686a3d1e9270c98aeafd00efe0c5b1ab19eeb",
+   "expected_from": "original",
+   "seconds": 2.9,
+   "keys": [
+    "Return",
+    "Return",
+    "space",
+    "Return",
+    "space",
+    "Escape",
+    "n",
+    "Escape",
+    "F7"
+   ],
+   "exchanges": []
+  }
+ ],
+ "steps": [],
+ "keys": 73
+}
