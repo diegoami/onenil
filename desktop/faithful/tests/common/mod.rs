@@ -1,5 +1,7 @@
 //! [designed:T261] For a window test that plays a week it is not about: the answers to the week's boards, notices and
 //! pages, and the limit no wait may pass.
+//! Each test program takes what it needs of this module, so what one leaves unused is no warning.
+#![allow(dead_code)]
 use onenil_desktop::{
     application::Application,
     controller::{Key, Screen},
