@@ -1,0 +1,18 @@
+#!/bin/sh
+set -eu
+
+game=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+set -- --root "$game" --font "$game/share/PxPlus_IBM_VGA_8x16.ttf" "$@"
+
+# [designed: T281] An explicit save is still resolved from the caller's directory.
+for argument do
+    if [ "$argument" = --save ]; then
+        exec "$game/bin/onenil-desktop" "$@"
+    fi
+done
+
+case "${XDG_DATA_HOME:-}" in
+    /*) data_home=$XDG_DATA_HOME ;;
+    *) data_home="${HOME:?Set HOME or an absolute XDG_DATA_HOME}/.local/share" ;;
+esac
+exec "$game/bin/onenil-desktop" --save "$data_home/onenil/SAVE1.json" "$@"

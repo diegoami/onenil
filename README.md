@@ -6,6 +6,12 @@ checked against the original through a Python harness. No byte of the original g
 repository; see [docs/artifacts.md](docs/artifacts.md). Rules: [CLAUDE.md](CLAUDE.md). Process:
 [docs/process.md](docs/process.md).
 
+## Portable Linux playtest
+
+On Debian 13 x86-64, build the archive with `tools/build_linux_playtest.sh onenil-linux-x86_64.tar.gz`.
+The archive runs outside the checkout and includes the supplied Blackburn–PSG campaign.
+The [launch guide](desktop/faithful/playtest/README.md) covers saving and using your own One-Nil 96 files.
+
 ## Play with your One-Nil 96 files
 
 Put your own `1-0.EXE`, `1-0.PAL`, league files such as `ENGL-95.DAT`, and the saved game you want to open
