@@ -708,7 +708,11 @@ fn a_refused_line_up_waits_for_the_human_before_kick_off() {
         "{}",
         text(&rows[1])
     );
-    assert_eq!(page_digest(&rows[1]), "fdf79eabf1069889");
+    // [confirmed: archaeology F696, `runs/T715/row-r0001.json` (11b341ba), a run of the original: the row's sha256
+    // 6428c365eb2659b6..., `DS:E0DE` 0, so centred (`24BC:05E8`) with 6 blanks on each side; the same text so placed in
+    // `runs/T106/session-r0002/step-0014` and `0016`, `r0003` and `r0004/step-0013`, `r0013/step-0043`,
+    // `runs/T56/session-r0001/step-0093` and `runs/T61/session-r0001/step-0011`]
+    assert_eq!(page_digest(&rows[1]), "6428c365eb2659b6");
     assert_eq!(rows[2], rows[0], "the row is put back");
     assert_eq!(picked.3, 0, "every key asked for");
     let shipped = std::fs::read(dir.join("SAVE1.1-0")).unwrap();
