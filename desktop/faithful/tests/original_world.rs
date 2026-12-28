@@ -178,13 +178,25 @@ fn mixed_chooser_and_invalid_load_preserve_live_state() {
 #[test]
 fn league_matching_is_unique_and_a_missing_explicit_dos_save_never_seeds() {
     let fixture = Fixture::new();
-    let (save, _) = fixture.write_world();
+    let (save, league) = fixture.write_world();
     let app = Application::new(fixture.0.clone(), save.clone(), true).unwrap();
     assert!(app.controller.editor.campaign.is_original_world());
     std::fs::write(fixture.0.join("OTHER.DAT"), league_bytes()).unwrap();
-    let app = Application::new(fixture.0.clone(), save, true).unwrap();
-    assert!(!app.controller.editor.campaign.is_original_world());
-    assert!(app.controller.message.contains("more than one"));
+    let error = Application::new(fixture.0.clone(), save, true)
+        .err()
+        .expect("an ambiguous DOS league must abort direct load");
+    assert!(error.contains("more than one"), "{error}");
+
+    let invalid = fixture.0.join("INVALID.1-0");
+    let bytes = b"ENG";
+    std::fs::write(&invalid, bytes).unwrap();
+    let error = Application::new_with_league(fixture.0.clone(), invalid.clone(), true, Some(league))
+        .err()
+        .expect("an invalid DOS save must abort direct load");
+    assert!(error.contains("Load refused"), "{error}");
+    assert!(error.contains(invalid.to_str().unwrap()), "{error}");
+    assert_eq!(std::fs::read(&invalid).unwrap(), bytes);
+
     let missing = fixture.0.join("MISSING.1-0");
     let mut app = Application::new(fixture.0.clone(), missing, false).unwrap();
     app.startup();
