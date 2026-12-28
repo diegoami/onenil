@@ -56,6 +56,7 @@ exchange after release. Append `cancel`, `cost` or `exchange` to check only that
 With `--check-main-menu-notices`, check Seasonal history, empty league results and E on the loaded main menu.
 Append `history`, `results` or `exhibition` to check only that case.
 With `--check-archived-squads ARCHIVE_DIR`, visit the original first rollover's archive and verify the squad controls.
+With `--check-archive-panels LIVE_WITH_CLUB ARCHIVE_DIR`, check Insert and the remembered viewer panel.
 For these checks, build with both `egui,software` and use `--egui` to select the egui window.
 """
 import argparse, ctypes as C, hashlib, json, os, shutil, struct, subprocess, tempfile, time
@@ -113,6 +114,8 @@ checks.add_argument('--check-main-menu-notices', nargs='?', const='all',
                     help='check the two main-menu notices and E in a loaded original game')
 checks.add_argument('--check-archived-squads', type=Path, metavar='ARCHIVE_DIR',
                     help='check the squad routes in a saved 1994/95 season and in a live game')
+checks.add_argument('--check-archive-panels', type=Path, nargs=2, metavar=('LIVE_WITH_CLUB', 'ARCHIVE_DIR'),
+                    help='check the drawn past-season viewer panels and their shared mode')
 p.add_argument('--egui', action='store_true', help='select egui in a build with both window backends')
 p.add_argument('--watch', action='store_true', help='play with Watch match on')
 p.add_argument('--weeks', type=int, default=58)
@@ -144,7 +147,7 @@ assert not a.record.exists(), 'a record is never overwritten'
 assert not a.resume or a.work, '--resume needs --work'
 # a record named for one Watch setting is not made under the other
 assert f'-{"off" if a.watch else "on"}' not in a.record.stem, f'{a.record.name} names the other Watch setting than asked (--watch {a.watch})'
-if not (a.check_week_prompts or a.check_space or a.check_redraw or a.check_watch_off or a.check_watch_off_injury or a.check_watch_off_extra_time or a.check_week_order or a.check_honours or a.check_season_movement or a.check_original_discovery or a.check_quit or a.check_menu_keys or a.check_week_backdrops or a.check_offer_panel or a.check_own_tactics or a.check_contract_bid_display or a.check_release_player or a.check_main_menu_notices or a.check_archived_squads):
+if not (a.check_week_prompts or a.check_space or a.check_redraw or a.check_watch_off or a.check_watch_off_injury or a.check_watch_off_extra_time or a.check_week_order or a.check_honours or a.check_season_movement or a.check_original_discovery or a.check_quit or a.check_menu_keys or a.check_week_backdrops or a.check_offer_panel or a.check_own_tactics or a.check_contract_bid_display or a.check_release_player or a.check_main_menu_notices or a.check_archived_squads or a.check_archive_panels):
     assert not subprocess.check_output(['git', 'status', '--porcelain', '--', 'desktop/faithful', 'season', 'campaign', 'engine'], cwd=ROOT), 'commit the producer first'
 
 # the expected image of each week
@@ -1321,6 +1324,135 @@ def check_quit(tmp):
 if a.check_quit:
     with tempfile.TemporaryDirectory(prefix='onenil-quit-') as scratch:
         check_quit(Path(scratch))
+    raise SystemExit
+
+
+def check_archive_panels(tmp):
+    live_with_club, archive_dir = a.check_archive_panels
+    live = 'SAVE1.1-0'
+    first, last = 'SAVE1.95', 'SAVE1.97'
+    fixture = {
+        live: '3507cc4940c06c7e992be216f2f1b97db0b43295fafe127b8f442ded047d616d',
+        first: '7a72fc1575a3ff42d5b0533cc3ee1c514304687d363d182cac44f8f2d4307c58',
+        last: '458db19e9edab011909fe953b763174b0ff15ad0f2373faa35c048c8ec93f19d',
+    }
+    for name, digest in fixture.items():
+        assert sha((archive_dir / name).read_bytes()) == digest, f'{name}: use the audited three-season career'
+    assert sha(live_with_club.read_bytes()) == '13a98f575baaddffe0fcabda32a27b45d30e0e603edf28e3a9ceaa34fe185037'
+    frames = {}
+
+    def copy_game(label, save, archives=()):
+        folder = tmp / label
+        folder.mkdir()
+        shutil.copyfile(save, folder / live)
+        shutil.copyfile(a.originals / 'One-Nil96/ENGL-95.DAT', folder / 'ENGL-95.DAT')
+        for name in archives:
+            shutil.copyfile(archive_dir / name, folder / name)
+        return folder
+
+    def capture(session, name):
+        image = drawn_frame(session)
+        image.save(a.shots / f'{name}.png')
+        row = dict(full=sha(image.tobytes()), middle=sha(image.crop((22 * 18, 32, 55 * 18, 22 * 32)).tobytes()),
+                   right=sha(image.crop((58 * 18, 0, 1440, 800)).tobytes()))
+        frames[name] = row
+        return row
+
+    def history(session):
+        session.key('Home')
+        for _ in range(13):
+            session.key('Down')
+        session.wait(lambda s: s['menus'][0] == 13, 'Seasonal history')
+        session.key('Return')
+        session.wait(lambda s: s['screen'] == 'Season', 'history list')
+
+    def leave_to(session, screen):
+        session.key('Escape')
+        session.wait(lambda s: s['screen'] == screen, f'back to {screen}')
+
+    def assert_same_files(session, before):
+        session.key('F7')
+        session.wait(lambda s: s['message'] == 'Game saved.', 'save')
+        assert {name: sha((session.tmp / name).read_bytes()) for name in before} == before
+
+    # Render the same club and season as an ordinary live game. Its Insert cycle is already supported.
+    session = Session(copy_game('panel-reference', archive_dir / first))
+    try:
+        reference = {}
+        for panel in ('team', 'club', 'staff'):
+            reference[panel] = capture(session, f'live-reference-{panel}')['middle']
+            session.key('Insert')
+        assert len(set(reference.values())) == 3
+    finally:
+        session.close()
+
+    session = Session(copy_game('with-club', live_with_club, (first,)))
+    try:
+        before = {name: sha((session.tmp / name).read_bytes()) for name in (live, first)}
+        live_before = capture(session, 'live-team')
+        history(session)
+        session.key('Return')
+        session.wait(lambda s: s['campaign']['club']['id'] == 130, 'load the archived club')
+        opening = capture(session, 'archive-team')
+        session.key('Insert')
+        information = capture(session, 'archive-club')
+        assert opening['middle'] != information['middle'], 'Insert left the archive panel unchanged'
+        assert opening['middle'] == reference['team'] and information['middle'] == reference['club']
+        assert opening['right'] == information['right'], 'Insert moved or repainted the menu'
+
+        session.key('Return')
+        session.wait(lambda s: s['screen'] == 'LeagueTables', 'archived league tables')
+        leave_to(session, 'Season')
+        assert capture(session, 'archive-after-table') == information
+        session.key('Escape')
+        session.wait(lambda s: s['campaign']['club']['id'] == 121, 'restore the current club')
+        leave_to(session, 'Main')
+        assert session.state()['club_view'] == 1
+        assert capture(session, 'live-after-viewer')['middle'] != live_before['middle']
+        history(session)
+        session.key('Return')
+        session.wait(lambda s: s['campaign']['club']['id'] == 130, 'reopen the archived club')
+        assert capture(session, 'archive-reopened') == information
+        session.key('Insert')
+        staff = capture(session, 'archive-staff')
+        assert staff['middle'] == reference['staff'] and staff['right'] == opening['right']
+        session.key('Insert')
+        assert capture(session, 'archive-wrapped') == opening
+        session.key('Escape')
+        session.wait(lambda s: s['campaign']['club']['id'] == 121, 'restore the current club again')
+        leave_to(session, 'Main')
+        assert_same_files(session, before)
+    finally:
+        session.close()
+
+    session = Session(copy_game('without-club', archive_dir / live, (first, last)))
+    try:
+        history(session)
+        list_raster = session.state()['raster_sha256']
+        session.key('Return')
+        session.wait(lambda s: s['raster_sha256'] != list_raster, 'open the no-club archive')
+        assert session.state()['club_view'] == 3, 'initial shared panel'
+        no_club = capture(session, 'without-club')
+        session.key('Insert')
+        assert capture(session, 'without-club-insert') == no_club
+        assert session.state()['club_view'] == 1, 'Insert did not advance the mode while without a club'
+        session.key('Escape')
+        session.key('End')
+        session.key('Return')
+        session.wait(lambda s: s['campaign']['club']['id'] == 130, 'open the older archive with a club')
+        assert capture(session, 'older-club')['middle'] == reference['club']
+        session.key('Escape')
+        session.wait(lambda s: s['campaign']['club']['id'] == 0, 'restore the current no-club save')
+        leave_to(session, 'Main')
+        assert_same_files(session, fixture)
+    finally:
+        session.close()
+    a.record.write_text(json.dumps(frames, indent=2) + '\n')
+
+
+if a.check_archive_panels:
+    with tempfile.TemporaryDirectory(prefix='onenil-archive-panels-') as scratch:
+        check_archive_panels(Path(scratch))
     raise SystemExit
 
 

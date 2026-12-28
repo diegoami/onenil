@@ -37,7 +37,8 @@ fn the_menu_is_the_originals_screen_at_every_key() {
         let mut cursor = 1;
         let keys = record["keys"].as_array().unwrap();
         for (i, want) in screens.as_array().unwrap().iter().enumerate() {
-            let page = viewer_menu(&exe, &world, "SAVE1", cursor).unwrap();
+            // The T203 grid record opens on the club-information panel.
+            let page = viewer_menu(&exe, &world, "SAVE1", cursor, 1).unwrap();
             let cells: Vec<u8> = page.0.iter().flat_map(|c| [c.0, c.1]).collect();
             if let Some(dir) = std::env::var_os("ONENIL_T200_PAGES") {
                 let file = format!("{}-{i}.bin", name.replace(' ', "-").replace(',', ""));

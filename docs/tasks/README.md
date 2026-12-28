@@ -337,3 +337,4 @@ One line per task: `- [T<nn>](T<nn>.md): <title> (#<issue>).`
 - [T273](T273.md): Match the contract and bid notices (#579).
 - [T276 Make every native playback speed useful](T276.md) (#274).
 - [T277 Restore the archived club browser and view-only squads](T277.md) (#604).
+- [T278 Cycle the past-season viewer panel with Insert](T278.md) (#605).

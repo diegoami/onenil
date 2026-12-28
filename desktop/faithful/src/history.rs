@@ -284,6 +284,11 @@ impl Controller {
             Key::Down | Key::Right => to(row % VIEWER_ROWS + 1),
             Key::Home | Key::PageUp => to(1),
             Key::End | Key::PageDown => to(VIEWER_ROWS),
+            // [confirmed: F244 and F253, archaeology ae1fc87d] Insert advances the shared mode, also without a club.
+            Key::Insert => {
+                self.remembered.club_view =
+                    crate::original_screen::next_view(self.remembered.club_view);
+            }
             Key::Escape => self.leave_past(cursor),
             Key::Enter => match row {
                 1 => {
@@ -348,9 +353,13 @@ impl Controller {
                 missing_row(&mut page);
                 page
             }
-            Season::Viewer { row, .. } => {
-                crate::original_screen::viewer_menu(&original.exe, world, &self.game_name, row)?
-            }
+            Season::Viewer { row, .. } => crate::original_screen::viewer_menu(
+                &original.exe,
+                world,
+                &self.game_name,
+                row,
+                self.remembered.club_view,
+            )?,
         };
         Some((page, original.colours))
     }
