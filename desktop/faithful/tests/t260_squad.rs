@@ -176,8 +176,11 @@ fn check_picked_visit(
         let hash = format!("{:x}", Sha256::digest(&bytes));
         if hash != step["sha"].as_str().unwrap() {
             if let Some(dir) = std::env::var_os("ONENIL_T260_SHOW") {
-                std::fs::write(std::path::Path::new(&dir).join(format!("{name}-{i:02}")), bytes)
-                    .unwrap();
+                std::fs::write(
+                    std::path::Path::new(&dir).join(format!("{name}-{i:02}")),
+                    bytes,
+                )
+                .unwrap();
             }
             mismatches.push((i, code, screen.mode, hash));
         }
