@@ -53,6 +53,7 @@ With `--check-release-player`, check both release questions against the original
 exchange after release. Append `cancel`, `cost` or `exchange` to check only that case.
 With `--check-main-menu-notices`, check Seasonal history, empty league results and E on the loaded main menu.
 Append `history`, `results` or `exhibition` to check only that case.
+With `--check-archived-squads ARCHIVE_DIR`, visit the original first rollover's archive and verify the squad controls.
 For these checks, build with both `egui,software` and use `--egui` to select the egui window.
 """
 import argparse, ctypes as C, hashlib, json, os, shutil, struct, subprocess, tempfile, time
@@ -106,6 +107,8 @@ checks.add_argument('--check-release-player', nargs='?', const='all', choices=('
 checks.add_argument('--check-main-menu-notices', nargs='?', const='all',
                     choices=('all', 'history', 'results', 'exhibition'),
                     help='check the two main-menu notices and E in a loaded original game')
+checks.add_argument('--check-archived-squads', type=Path, metavar='ARCHIVE_DIR',
+                    help='check the squad routes in a saved 1994/95 season and in a live game')
 p.add_argument('--egui', action='store_true', help='select egui in a build with both window backends')
 p.add_argument('--watch', action='store_true', help='play with Watch match on')
 p.add_argument('--weeks', type=int, default=58)
@@ -137,7 +140,7 @@ assert not a.record.exists(), 'a record is never overwritten'
 assert not a.resume or a.work, '--resume needs --work'
 # a record named for one Watch setting is not made under the other
 assert f'-{"off" if a.watch else "on"}' not in a.record.stem, f'{a.record.name} names the other Watch setting than asked (--watch {a.watch})'
-if not (a.check_week_prompts or a.check_space or a.check_redraw or a.check_watch_off or a.check_watch_off_injury or a.check_watch_off_extra_time or a.check_week_order or a.check_honours or a.check_season_movement or a.check_original_discovery or a.check_quit or a.check_menu_keys or a.check_week_backdrops or a.check_offer_panel or a.check_own_tactics or a.check_contract_bid_display or a.check_release_player or a.check_main_menu_notices):
+if not (a.check_week_prompts or a.check_space or a.check_redraw or a.check_watch_off or a.check_watch_off_injury or a.check_watch_off_extra_time or a.check_week_order or a.check_honours or a.check_season_movement or a.check_original_discovery or a.check_quit or a.check_menu_keys or a.check_week_backdrops or a.check_offer_panel or a.check_own_tactics or a.check_contract_bid_display or a.check_release_player or a.check_main_menu_notices or a.check_archived_squads):
     assert not subprocess.check_output(['git', 'status', '--porcelain', '--', 'desktop/faithful', 'season', 'campaign', 'engine'], cwd=ROOT), 'commit the producer first'
 
 # the expected image of each week
@@ -1377,6 +1380,150 @@ def check_quit(tmp):
 if a.check_quit:
     with tempfile.TemporaryDirectory(prefix='onenil-quit-') as scratch:
         check_quit(Path(scratch))
+    raise SystemExit
+
+
+def check_archived_squads(tmp):
+    source_dir = a.check_archived_squads
+    live, archive = 'SAVE1.1-0', 'SAVE1.95'
+    fixture = {
+        live: '8a08d8fba48fdd5dddfcf76e740c699e144111e461711390b20a6eef705fef3d',
+        archive: '7a72fc1575a3ff42d5b0533cc3ee1c514304687d363d182cac44f8f2d4307c58',
+    }
+    for name, digest in fixture.items():
+        assert sha((source_dir / name).read_bytes()) == digest, f'{name}: use the T692 first rollover with Y'
+    results = {}
+
+    def copy_game(label, save):
+        folder = tmp / label
+        folder.mkdir()
+        shutil.copyfile(source_dir / save, folder / live)
+        shutil.copyfile(a.originals / 'One-Nil96/ENGL-95.DAT', folder / 'ENGL-95.DAT')
+        return folder
+
+    def capture(session, name):
+        image = drawn_frame(session)
+        image.save(a.shots / f'{name}.png')
+        results[name] = sha(image.tobytes())
+        return image
+
+    def menu(session, row, screen):
+        session.key('Home')
+        for _ in range(row):
+            session.key('Down')
+        session.wait(lambda s: s['menus'][0] == row, f'main menu row {row}')
+        session.key('Return')
+        session.wait(lambda s: s['screen'] == screen, screen)
+
+    def browser_key(session, key):
+        previous = session.state()['teams_screen']
+        session.key(key)
+        session.wait(lambda s: s['teams_screen'] != previous, f'{key} in the club browser')
+
+    def leave_to(session, screen):
+        session.key('Escape')
+        session.wait(lambda s: s['screen'] == screen, f'back to {screen}')
+
+    def save(session):
+        session.key('F7')
+        session.wait(lambda s: s['message'] == 'Game saved.', 'save')
+        return sha(session.game.read_bytes())
+
+    # [measured: T277] Crop the text inside each legend, clear of the border.
+    def has_job_legend(image):
+        return len(image.crop((54, 706, 324, 734)).getcolors()) > 1
+
+    def has_buy_legend(image):
+        return len(image.crop((0, 768, 252, 800)).getcolors()) > 1
+
+    # Load the same season as a live game to check the ordinary editing and buying controls.
+    session = Session(copy_game('live', archive))
+    try:
+        menu(session, 1, 'Squad')
+        capture(session, 'live-squad')
+        session.key('Return')
+        session.wait(lambda s: 'Picked' in (s['squad_screen'] or ''), 'live squad picks up the player')
+        capture(session, 'live-picked')
+        assert results['live-picked'] != results['live-squad']
+        session.key('Escape')
+        session.wait(lambda s: 'List' in (s['squad_screen'] or ''), 'live squad list')
+        leave_to(session, 'Main')
+
+        menu(session, 14, 'Teams')
+        browser_key(session, 'Down')
+        assert has_job_legend(capture(session, 'live-clubs')), 'live club browser lost the job legend'
+        leave_to(session, 'Main')
+
+        menu(session, 10, 'Teams')
+        browser_key(session, 'Down')
+        browser_key(session, 'space')
+        assert has_buy_legend(capture(session, 'live-fixture-squad')), 'live fixture lost the buy legend'
+        browser_key(session, 'Return')
+        capture(session, 'live-bid')
+        assert results['live-bid'] != results['live-fixture-squad'], 'live fixture squad did not take Return'
+    finally:
+        session.close()
+
+    visited = copy_game('visited', live)
+    shutil.copyfile(source_dir / archive, visited / archive)
+    session = Session(visited)
+    try:
+        menu(session, 13, 'Season')
+        capture(session, 'year')
+        session.key('Return')
+        session.wait(lambda s: s['campaign']['club']['id'] == 130, 'load the archived club')
+        for row, name in [(5, 'archived-clubs'), (2, 'archived-fixtures')]:
+            session.key('Home')
+            for _ in range(row):
+                session.key('Down')
+            capture(session, f'{name}-row')
+            session.key('Return')
+            opened = session.wait(lambda s: s['screen'] != 'Season', name, 5)
+            capture(session, f'{name}-initial')
+            assert opened['screen'] == 'Teams', f'{name} opened {opened["screen"]}, expected the club browser'
+            browser_key(session, 'Down')
+            club = capture(session, name)
+            assert results[name] != results[f'{name}-initial'], 'Down did not move to another team'
+            if name == 'archived-clubs':
+                assert not has_job_legend(club), 'the archived club browser offers a job'
+                browser_key(session, 'Return')
+                capture(session, 'archived-no-job')
+                assert results['archived-no-job'] == results[name], 'Return opened a job application'
+            browser_key(session, 'space')
+            assert not has_buy_legend(capture(session, f'{name}-squad')), 'the archived squad offers to buy'
+            browser_key(session, 'Return')
+            capture(session, f'{name}-no-bid')
+            assert results[f'{name}-no-bid'] == results[f'{name}-squad'], 'Return edited the archived squad'
+            browser_key(session, 'Escape')
+            capture(session, f'{name}-back')
+            assert results[f'{name}-back'] == results[name], 'Escape did not return to the same club'
+            leave_to(session, 'Season')
+            capture(session, f'{name}-return')
+            assert results[f'{name}-return'] == results[f'{name}-row'], 'the viewer lost its selected row'
+        session.key('Escape')
+        session.wait(lambda s: s['campaign']['club']['id'] == 0, 'restore the active save')
+        leave_to(session, 'Main')
+        assert save(session) == fixture[live]
+        session.key('Home')
+        play_week(session, 59)
+        results['next_after_visit'] = save(session)
+        assert sha((visited / archive).read_bytes()) == fixture[archive], 'the archive changed on disk'
+    finally:
+        session.close()
+
+    session = Session(copy_game('untouched', live))
+    try:
+        play_week(session, 59)
+        results['next_without_visit'] = save(session)
+        assert results['next_without_visit'] == results['next_after_visit']
+    finally:
+        session.close()
+    a.record.write_text(json.dumps(results, indent=2) + '\n')
+
+
+if a.check_archived_squads:
+    with tempfile.TemporaryDirectory(prefix='onenil-archived-squads-') as scratch:
+        check_archived_squads(Path(scratch))
     raise SystemExit
 
 

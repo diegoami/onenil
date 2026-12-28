@@ -304,7 +304,8 @@ impl Controller {
                     self.histories = Some(crate::team_history::Histories::default());
                     self.screen = Screen::TeamHistory;
                 }
-                6 => self.players(),
+                // [confirmed: F244, archaeology ae1fc87d] Squads opens the club browser over the archived season.
+                6 => self.teams_requested = Some(TeamsRequest::OtherTeams),
                 7 => self.leave_past(cursor),
                 _ => (),
             },
