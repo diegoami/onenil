@@ -331,9 +331,22 @@ impl Player {
                     println!("  asked {question:?} -> {k:?}");
                     self.app.key(k);
                 }
+                // [confirmed: F635] with Watch off the match shows its boards and its notices; each takes a key, and the
+                // team screens between are played on as they stand by the arm above
+                Screen::MatchBoard => self.app.key(Key::Space),
+                Screen::MatchNotice => self.app.key(Key::Escape),
+                // the week's own pages, answered as the window's runner answers them
+                Screen::CupDraw | Screen::FriendlyNotice | Screen::Honours | Screen::WeekNews
+                    if self.app.week_playing() =>
+                {
+                    self.app.key(Key::Escape)
+                }
+                Screen::Promoted | Screen::Relegated if self.app.week_playing() => {
+                    self.app.key(Key::Space)
+                }
                 Screen::Main => {}
                 _ if !self.app.week_playing() => self.app.key(Key::Enter),
-                _ => std::thread::sleep(Duration::from_millis(1)),
+                other => panic!("unknown screen while the week plays: {other:?}"),
             }
         }
         seen_team
