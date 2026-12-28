@@ -1,6 +1,8 @@
 //! T202: the week's questions in the window. The keys of each box [confirmed: F625, F648, F624]; with the player's
 //! originals, the shipped game's week 6 (the offer for player 2590, O11): answered N it is the headless week, answered Y
 //! he is sold, once.
+mod common;
+
 use onenil_campaign::guest::Region;
 use onenil_desktop::{
     application::Application,
@@ -164,12 +166,12 @@ fn week_six(name: &str) -> Option<(Folder, Application)> {
 fn week(app: &mut Application, answer: Option<Key>) -> Vec<Question> {
     let mut asked = Vec::new();
     app.key(Key::Enter);
+    let limit = common::Limit::new();
     while app.week_playing() {
         std::thread::sleep(std::time::Duration::from_millis(1));
         app.update();
-        if app.controller.week_page.is_some() {
-            app.key(Key::Escape);
-        }
+        limit.check(app);
+        common::answer_week_screen(app);
         // [F624 §2.3] the team screen before the match: left by its first item
         if app.controller.screen == Screen::TeamScreen {
             app.key(Key::Enter);
@@ -198,6 +200,7 @@ fn week(app: &mut Application, answer: Option<Key>) -> Vec<Question> {
         }
     }
     while app.controller.screen != Screen::Main {
+        limit.check(app);
         app.key(Key::Enter);
     }
     assert!(
@@ -407,12 +410,16 @@ fn signing_a_trialist_matches_the_original_week() {
         match app.controller.screen {
             Screen::Main if !app.week_playing() => break,
             Screen::TeamScreen => app.key(Key::Enter),
-            Screen::CupDraw
+            Screen::MatchBoard
+            | Screen::MatchNotice
+            | Screen::CupDraw
             | Screen::WeekNews
             | Screen::FriendlyNotice
             | Screen::Honours
             | Screen::Promoted
-            | Screen::Relegated => app.key(Key::Escape),
+            | Screen::Relegated => {
+                common::answer_week_screen(&mut app);
+            }
             Screen::Asked => {
                 let question = app
                     .controller

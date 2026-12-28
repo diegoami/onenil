@@ -1,6 +1,8 @@
 //! T199: PLAY NEXT GAME in a world session runs the native week (milestone 1, the advance).
 //! Synthetic worlds only (no original byte); the week of a synthetic world stops at a routine not ported yet, or at the
 //! missing executable, and that stop is a stated refusal that leaves the session's world exactly as it was.
+mod common;
+
 use onenil_campaign::world::{World, SAVE_SIZE};
 use onenil_desktop::{
     application::Application,
@@ -277,12 +279,12 @@ fn watch_match_is_the_games_own_setting() {
 /// PLAY NEXT GAME, then the window's updates until the week is in.
 fn next_game(app: &mut Application) {
     app.key(Key::Enter);
+    let limit = common::Limit::new();
     while app.week_playing() {
         std::thread::sleep(std::time::Duration::from_millis(1));
         app.update();
-        if app.controller.week_page.is_some() {
-            app.key(Key::Escape);
-        }
+        limit.check(app);
+        common::answer_week_screen(app);
         // [F624 §2.3] the team screen before the match: left by its first item
         if app.controller.screen == Screen::TeamScreen {
             app.key(Key::Enter);
@@ -431,12 +433,12 @@ fn a_week_being_played_takes_no_keys() {
         (app.controller.menu, app.controller.save_requested),
         (0, false)
     );
+    let limit = common::Limit::new();
     while app.week_playing() {
         std::thread::sleep(std::time::Duration::from_millis(1));
         app.update();
-        if app.controller.week_page.is_some() {
-            app.key(Key::Escape);
-        }
+        limit.check(&app);
+        common::answer_week_screen(&mut app);
         // [F624 §2.3] the team screen before the match: left by its first item
         if app.controller.screen == Screen::TeamScreen {
             app.key(Key::Enter);

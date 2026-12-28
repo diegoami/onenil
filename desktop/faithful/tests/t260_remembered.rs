@@ -1,5 +1,7 @@
 //! [designed:T260] What the screens remember between two visits (archaeology F700), through the window's keys: each cell
 //! starts at the program's value, is changed on one visit and stands on the next. Skipped without the player's own files.
+mod common;
+
 use onenil_campaign::exe::Exe;
 use onenil_desktop::{
     application::Application,
@@ -195,21 +197,17 @@ fn the_staffs_bar_survives_the_role_and_the_menus_row_a_week() {
     visit(&mut app, 15, &[Key::Enter, Key::Escape]);
     app.controller.menu = 0;
     app.key(Key::Enter);
-    let end = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    let limit = common::Limit::new();
     while app.week_playing() {
-        assert!(std::time::Instant::now() < end);
+        limit.check(&app);
         std::thread::sleep(std::time::Duration::from_millis(1));
         app.update();
-        match app.controller.screen {
-            Screen::TeamScreen => app.key(Key::Enter),
-            Screen::Asked
-            | Screen::CupDraw
-            | Screen::WeekNews
-            | Screen::FriendlyNotice
-            | Screen::Honours
-            | Screen::Promoted
-            | Screen::Relegated => app.key(Key::Escape),
-            _ => {}
+        if !common::answer_week_screen(&mut app) {
+            match app.controller.screen {
+                Screen::TeamScreen => app.key(Key::Enter),
+                Screen::Asked => app.key(Key::Escape),
+                _ => {}
+            }
         }
     }
     app.update();

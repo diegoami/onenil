@@ -1,5 +1,7 @@
 //! T260 (Done when 1 and 2, the scout and the market): archaeology's recorded visits of `runs/T658` and `runs/T663` given
 //! as the window's keys, then PLAY NEXT GAME, end in the originals' images. Skipped without the player's own files.
+mod common;
+
 use onenil_campaign::exe::Exe;
 use onenil_desktop::{
     application::Application,
@@ -49,25 +51,17 @@ fn key(name: &str) -> Key {
 fn week(app: &mut Application) {
     app.controller.menu = 0;
     app.key(Key::Enter);
-    let end = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    let limit = common::Limit::new();
     while app.week_playing() {
-        assert!(
-            std::time::Instant::now() < end,
-            "{:?}",
-            app.controller.screen
-        );
+        limit.check(app);
         std::thread::sleep(std::time::Duration::from_millis(1));
         app.update();
-        match app.controller.screen {
-            Screen::TeamScreen => app.key(Key::Enter),
-            Screen::Asked
-            | Screen::CupDraw
-            | Screen::WeekNews
-            | Screen::FriendlyNotice
-            | Screen::Honours
-            | Screen::Promoted
-            | Screen::Relegated => app.key(Key::Escape),
-            _ => {}
+        if !common::answer_week_screen(app) {
+            match app.controller.screen {
+                Screen::TeamScreen => app.key(Key::Enter),
+                Screen::Asked => app.key(Key::Escape),
+                _ => {}
+            }
         }
     }
     app.update();
