@@ -55,6 +55,76 @@ fn fulltime(c: &mut Controller) {
     }
     assert_eq!(c.screen, Screen::FullTime);
 }
+
+#[test]
+fn playback_levels_change_pace_without_changing_the_match() {
+    let (interval, completion) = original();
+    for owned_interval in [true, false] {
+        for level in [1, 12, 24] {
+            let mut c = preparing(false);
+            if owned_interval {
+                assert!(c.accept_interval(c.job_id, interval.clone()));
+            } else {
+                assert!(c.accept_timeline(c.job_id, completion.timeline.clone()));
+            }
+            assert_eq!(c.screen, Screen::Pitch);
+            while c.speed > level {
+                c.key(Key::Left);
+            }
+            while c.speed < level {
+                c.key(Key::Right);
+            }
+            for _ in 0..24 {
+                c.tick();
+            }
+            assert_eq!(
+                c.match_view().unwrap().cursor,
+                4 * usize::from(level),
+                "level {level}, owned interval {owned_interval}"
+            );
+            while c.speed < 24 {
+                c.key(Key::Right);
+            }
+            halftime(&mut c);
+            let interval_at = if owned_interval {
+                interval.frames.len()
+            } else {
+                completion
+                    .timeline
+                    .frames
+                    .iter()
+                    .position(|frame| frame.events.iter().any(|event| event.kind == "half-time"))
+                    .unwrap()
+                    + 1
+            };
+            assert_eq!(c.match_view().unwrap().cursor, interval_at);
+            c.key(Key::Enter);
+            c.key(Key::Enter);
+            if owned_interval {
+                assert!(c.accept_continuation(c.job_id, completion.clone()));
+            }
+            c.key(Key::Left);
+            fulltime(&mut c);
+            let shown = c.match_view().unwrap();
+            let expected: Vec<_> = completion
+                .timeline
+                .setup_events
+                .iter()
+                .chain(completion.timeline.frames.iter().flat_map(|f| &f.events))
+                .cloned()
+                .collect();
+            assert_eq!(shown.events, expected);
+            let score = completion.timeline.frames.last().unwrap().view.score;
+            assert_eq!(shown.view().score, score);
+            c.key(Key::Enter);
+            assert_eq!(
+                c.editor.campaign.played_fixture.as_ref().unwrap().score,
+                score.map(|goals| goals as u16)
+            );
+        }
+    }
+}
+
 #[test]
 fn desktop_reached_interval_continuation_preserves_state_and_posts_once() {
     for edited in [false, true] {
