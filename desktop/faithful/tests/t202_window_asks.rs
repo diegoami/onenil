@@ -233,13 +233,20 @@ fn image(app: &Application) -> Vec<u8> {
 
 #[test]
 fn an_offer_answered_in_the_window() {
-    let Some((_a, mut headless)) = week_six("headless") else {
+    let Some((_a, headless)) = week_six("headless") else {
         eprintln!("skipped: no originals (ONENIL_ORIGINALS or .cache)");
         return;
     };
-    // without the player's screens the week asks nobody
-    headless.controller.original = None;
-    assert!(week(&mut headless, None).is_empty());
+    // [designed:T261] the week with the headless week's own answers, played off the window: the window finds the
+    // player's screens again when a week starts (T267), so none of its weeks asks nobody
+    let exe = onenil_campaign::exe::Exe::find_cached().unwrap();
+    let (headless, _, _) = onenil_desktop::week::play_world_week(
+        headless.controller.editor.campaign.world().unwrap(),
+        Some(onenil_campaign::exe::Exe::load(&exe).unwrap()),
+        None,
+    )
+    .unwrap();
+    let headless = headless.save_bytes().to_vec();
 
     let (_b, mut no) = week_six("no").unwrap();
     let asked = week(&mut no, Some(Key::N));
@@ -247,7 +254,7 @@ fn an_offer_answered_in_the_window() {
         matches!(asked[..], [Question::Offer { player: 2590, .. }]),
         "{asked:?}"
     );
-    assert!(image(&no) == image(&headless), "N is not the headless week");
+    assert!(image(&no) == headless, "N is not the headless week");
 
     let (_c, mut yes) = week_six("yes").unwrap();
     let asked = week(&mut yes, Some(Key::Y));
