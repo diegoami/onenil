@@ -106,3 +106,63 @@ fn the_team_screen_does_not_come_back_after_the_week_has_answered() {
     assert!(sent && answered);
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+/// Watch off has boards and team screens of its own between the halves: each stands until the week answers its key, and
+/// none comes back after a box or a page of the week's.
+#[test]
+fn with_watch_off_each_board_stands_and_none_comes_back() {
+    let Some(path) = onenil_campaign::exe::Exe::find_cached() else {
+        eprintln!("skipped: no originals");
+        return;
+    };
+    let folder = path.parent().unwrap();
+    let dir = std::env::temp_dir().join(format!("onenil-team-off-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut save = std::fs::read(folder.join("SAVE1.1-0")).unwrap();
+    save[onenil_campaign::guest::Region::State.offset() + 0xF2] = 0;
+    std::fs::write(dir.join("SAVE1.1-0"), save).unwrap();
+    std::fs::copy(folder.join("ENGL-95.DAT"), dir.join("ENGL-95.DAT")).unwrap();
+    let mut app = Application::new(dir.clone(), dir.join("SAVE1.1-0"), true).unwrap();
+    let end = Instant::now() + Duration::from_secs(60);
+    let mut boards = 0;
+    for _week in 0..3 {
+        app.controller.screen = Screen::Main;
+        app.controller.menu = 0;
+        app.key(Key::Enter);
+        // the screen the last key was given on, until a box or a page of the week's comes
+        let mut answered = false;
+        while app.week_playing() {
+            assert!(Instant::now() < end, "{:?}", app.controller.screen);
+            std::thread::sleep(Duration::from_millis(1));
+            app.update();
+            match app.controller.screen {
+                Screen::TeamScreen | Screen::MatchBoard | Screen::MatchNotice => {
+                    if app.controller.screen == Screen::MatchBoard {
+                        boards += 1;
+                    }
+                    answered = false;
+                    let page = app.controller.team.clone();
+                    app.key(Key::Enter);
+                    if app.controller.screen == Screen::Main {
+                        assert_eq!(app.controller.standing_team(), page.as_ref());
+                    }
+                }
+                Screen::Main => {
+                    if answered {
+                        assert!(app.controller.standing_team().is_none());
+                    }
+                }
+                _ => {
+                    answered = true;
+                    app.key(if app.controller.screen == Screen::Asked {
+                        Key::Escape
+                    } else {
+                        Key::Enter
+                    });
+                }
+            }
+        }
+    }
+    assert!(boards > 0, "a short match shows its boards");
+    std::fs::remove_dir_all(dir).unwrap();
+}
