@@ -403,7 +403,7 @@ impl Application {
                 // [confirmed: `0AB9:AD43`] the browser's squad has the own squad's bar, `DS:037E`
                 use crate::teams_screen::TeamsScreen;
                 let cursor = usize::from(machine.u8(crate::squad_screen::BAR)).clamp(1, 20);
-                let teams = match request {
+                let mut teams = match request {
                     TeamsRequest::OtherTeams => {
                         TeamsScreen::open(machine, exe, view, cursor, panel)
                     }
@@ -414,6 +414,7 @@ impl Application {
                         TeamsScreen::open_opponent(machine, exe, view, cursor, panel, club)
                     }
                 };
+                teams.archived = self.controller.live.is_some();
                 self.controller.teams_screen = Some(Box::new(teams));
                 self.controller.screen = Screen::Teams;
                 self.controller.message.clear();
@@ -434,7 +435,8 @@ impl Application {
             let cursor = usize::from(machine.u8(crate::squad_screen::BAR)).clamp(1, 20);
             crate::teams_screen::TeamsScreen::open_club(machine, exe, view, cursor, panel, club)
         }) {
-            Ok(Some(teams)) => {
+            Ok(Some(mut teams)) => {
+                teams.archived = self.controller.live.is_some();
                 self.controller.teams_screen = Some(Box::new(teams));
                 self.controller.screen = Screen::Teams;
                 self.controller.message.clear();

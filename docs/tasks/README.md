@@ -336,3 +336,4 @@ One line per task: `- [T<nn>](T<nn>.md): <title> (#<issue>).`
 - [T272](T272.md): Close own tactics with Insert (#579).
 - [T273](T273.md): Match the contract and bid notices (#579).
 - [T276 Make every native playback speed useful](T276.md) (#274).
+- [T277 Restore the archived club browser and view-only squads](T277.md) (#604).

@@ -89,6 +89,8 @@ pub struct TeamsScreen {
     /// [confirmed: F679 section 3] opened for one club's squad from the team histories: leaving it leaves the screen.
     pub from_history: bool,
     allows_jobs: bool,
+    /// [confirmed: F244, archaeology ae1fc87d] The viewer flag disables jobs and squad bids.
+    pub(crate) archived: bool,
     pub mode: Mode,
     pub message: String,
     pub revision: u32,
@@ -167,6 +169,7 @@ impl TeamsScreen {
             weeks: None,
             from_history: false,
             allows_jobs: true,
+            archived: false,
             mode: Mode::Browse,
             message: String::new(),
             revision: 0,
@@ -259,7 +262,7 @@ impl TeamsScreen {
     fn offers(&self) -> bool {
         let club = self.club();
         let humans = (0..2).any(|k| self.machine.world.u8(Region::HumanClubs, k) == club);
-        self.allows_jobs && self.place() <= APPLY && !humans
+        !self.archived && self.allows_jobs && self.place() <= APPLY && !humans
     }
 
     fn name_of(&self, club: u8) -> String {
@@ -359,7 +362,7 @@ impl TeamsScreen {
     /// Whether the squad in view is another club's, whose players can be bought.
     fn buys(&self) -> bool {
         let own = self.own();
-        own != 0 && own != self.club()
+        !self.archived && own != 0 && own != self.club()
     }
 
     fn player(&self, row: usize) -> u16 {
