@@ -800,8 +800,9 @@ impl Renderer {
                 1,
                 24,
                 &format!(
-                    "Players: numbers   Space: commentary   Esc/Enter: bench   Left/Right: speed {}",
-                    c.speed
+                    "Players: numbers  Space: commentary  Esc/Enter: bench  Left/Right: speed {}/{}",
+                    c.speed,
+                    crate::controller::MAX_PLAYBACK_SPEED
                 ),
                 TEXT,
                 GROUND,

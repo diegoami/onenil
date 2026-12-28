@@ -91,6 +91,8 @@ pub enum TeamsRequest {
 
 const NO_NEXT_GAME: &str = "No game this week : hit any key";
 const NO_LEAGUE_RESULTS: &str = "No league results to see : hit any key";
+pub(crate) const MAX_PLAYBACK_SPEED: u8 = 24;
+const MAX_PITCH_FRAMES_PER_TICK: usize = 4;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Key {
@@ -290,6 +292,8 @@ pub struct Controller {
     pub game_name: String,
     pub close_requested: bool,
     pub speed: u8,
+    /// [designed: T276] Fraction of a seeded pitch frame, in units of 1 / MAX_PLAYBACK_SPEED.
+    pitch_frame_credit: usize,
     /// [confirmed:T49 W031] The configuration panel's Watch match choice.
     pub watch_match: bool,
     /// [designed:T200, rule 17] The player's own executable, for the screens drawn from it.
@@ -391,6 +395,7 @@ impl Default for Controller {
             game_name: "SAVE1".into(),
             close_requested: false,
             speed: 23,
+            pitch_frame_credit: 0,
             watch_match: true,
             original: None,
             results_league: 1,
@@ -498,6 +503,7 @@ impl Controller {
         match IntervalPlayback::new(prefix) {
             Ok(playback) => {
                 self.interval_playback = Some(playback);
+                self.pitch_frame_credit = 0;
                 self.prepare_requested = false;
                 self.screen = Screen::Pitch;
                 true
@@ -1050,6 +1056,7 @@ impl Controller {
             return self.accept_error(id, e);
         }
         self.playback = Some(playback);
+        self.pitch_frame_credit = 0;
         self.prepare_requested = false;
         self.screen = Screen::Pitch;
         true
@@ -1239,12 +1246,19 @@ impl Controller {
         if self.screen != Screen::Pitch {
             return;
         }
+        // [designed: T276] Each of the 24 levels is a fraction of the seeded pitch's maximum rate.
+        // Keep the remaining fraction across steps so the slowest levels take effect too.
+        let divisor = usize::from(MAX_PLAYBACK_SPEED);
+        let credit = self.pitch_frame_credit + MAX_PITCH_FRAMES_PER_TICK * usize::from(self.speed);
+        self.pitch_frame_credit = credit % divisor;
+        let frames = credit / divisor;
+        if frames == 0 {
+            return;
+        }
         let phase = if let Some(p) = self.interval_playback.as_mut() {
-            p.step(usize::from(self.speed.saturating_sub(20)).max(1))
-                .map(|_| p.phase)
+            p.step(frames).map(|_| p.phase)
         } else if let Some(p) = self.playback.as_mut() {
-            p.step(usize::from(self.speed.saturating_sub(20)).max(1))
-                .map(|_| p.phase)
+            p.step(frames).map(|_| p.phase)
         } else {
             return;
         };
@@ -1356,7 +1370,7 @@ impl Controller {
                                 shown.turn_view(key == Key::Down);
                             }
                             if !waits && key == Key::Right {
-                                self.speed = self.speed.saturating_add(1).min(24);
+                                self.speed = self.speed.saturating_add(1).min(MAX_PLAYBACK_SPEED);
                             } else if !waits && key == Key::Left {
                                 self.speed = self.speed.saturating_sub(1).max(1);
                             }
@@ -1374,7 +1388,7 @@ impl Controller {
                 _ => key,
             };
             match key {
-                Key::Right => self.speed = self.speed.saturating_add(1).min(24),
+                Key::Right => self.speed = self.speed.saturating_add(1).min(MAX_PLAYBACK_SPEED),
                 Key::Left => self.speed = self.speed.saturating_sub(1).max(1),
                 // [confirmed: F638 §6.2, the board's "display" keys; F647] how the players show
                 Key::Up | Key::Down => {
@@ -2099,7 +2113,7 @@ impl Controller {
                     self.preparation_menu = 2;
                     self.screen = Screen::Bench;
                 }
-                Key::Right => self.speed = self.speed.saturating_add(1).min(24),
+                Key::Right => self.speed = self.speed.saturating_add(1).min(MAX_PLAYBACK_SPEED),
                 Key::Left => self.speed = self.speed.saturating_sub(1).max(1),
                 _ => self.unsupported(),
             },
