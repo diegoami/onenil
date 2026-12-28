@@ -16,7 +16,9 @@ and the file's digest is set beside the expected image of that week where there 
 `records/T193`, Watch off, and past them `records/T204/original-weeks-r0001.json`, the weeks 37 to 126 of one career of
 archaeology's F687; `records/T212`, the new game) or the native career's (`records/T210/career-r0004.jsonl`, Watch
 on; `records/T204/watched-original.json` says which of its weeks the original has also given). A week that differs is listed, and the run goes on. The record holds
-keys, weeks, screens and digests only; screenshots go to `--shots`, outside git (rule 14).
+keys, weeks, screens and digests only (per week the keys sent and the exchanges of the eleven, as places); screenshots go
+to `--shots`, outside git (rule 14). One key is sent for each thing the window shows, and again only after 60 s without a
+change; the screen before a match is answered as `season_team_screen.py` says.
 
 With `--work DIR` the game is played there and each week is appended to `DIR/progress.jsonl` as it ends. A run that stops
 is taken up with the same command and `--resume`: a new window loads the game saved after the last week written there and
@@ -60,6 +62,8 @@ import argparse, ctypes as C, hashlib, json, os, shutil, struct, subprocess, tem
 from pathlib import Path
 from PIL import Image, ImageOps
 from season_provenance import source, watched_original
+import season_team_screen
+from season_team_screen import PLAYING, bar, cell, exchange, pressed, refusal, team_ready
 
 ROOT = Path(__file__).resolve().parents[2]
 p = argparse.ArgumentParser()
@@ -219,7 +223,9 @@ SOURCE = {week: source(a.watch, week, digest, TABLE) for week, digest in ORACLE.
 
 a.shots.mkdir(parents=True, exist_ok=True)
 a.record.parent.mkdir(parents=True, exist_ok=True)
-steps, keys, weeks = [], [], []
+steps, keys, weeks, exchanges = [], [], [], []
+# a key the window has not answered in this long is sent again
+RESEND = 60
 
 
 class Session:
@@ -325,35 +331,6 @@ if a.watch:
         pick = row.get('declared_pick')
         if pick:
             PICKS[row['week']] = (pick['out']['place'], pick['in']['place'])
-ROWS = {k: k + 1 + (k > 11) + (k > 14) for k in range(1, 21)}
-
-
-def team_ready(state):
-    return state['screen'] == 'TeamScreen' and state['wait'] is not None and state['team'] is not None
-
-
-def pressed(session, name, *, may_leave=False):
-    """Press one team-screen key and wait until the game has handled it."""
-    before = session.wait(team_ready, 'a team-screen key wait')['wait']
-    session.key(name)
-    # [derived: T253] Main can be visible briefly while the key travels to the worker.
-    return session.wait(
-        lambda s: (team_ready(s) and s['wait'] != before)
-        or (may_leave and s['screen'] != 'TeamScreen'
-            and (s['screen'] != 'Main' or s['message'] != 'Playing the week ...')),
-        f'the team screen response to {name}',
-    )
-
-def cell(page, row, column):
-    at = 2 * (80 * (row - 1) + column - 1)
-    return page[at], page[at + 1]
-
-
-def bar(page):
-    """The squad row under the list's bar."""
-    return next(k for k, row in ROWS.items() if cell(page, row, 62)[1] == 0x70)
-
-
 def unavailable(session):
     """Who of the manager's squad cannot play (`1B55:4F89`: the signed fitness below 1, or a card or duty bit), by surname,
     from the game saved after the last week and the league file's name pool."""
@@ -373,57 +350,9 @@ def unavailable(session):
     return held
 
 
-def squad(session):
-    """Each occupied row of the screen's list and whether its player cannot play (the list draws some in their
-    position's colour)."""
-    page, out, known = session.state()['team'], {}, unavailable(session)
-    for k, row in ROWS.items():
-        name = ''.join(chr(cell(page, row, c)[0]) for c in range(62, 73) if cell(page, row, c)[0] >= 32).strip()
-        if name:
-            out[k] = known[name]
-    return out
-
-
-def exchange(session, out, into):
-    """Return on a row, then on the row to take its place."""
-    for target in (out, into):
-        while (at := bar(session.state()['team'])) != target:
-            pressed(session, 'Down' if at < target else 'Up')
-        pressed(session, 'Return')
-
-
-def refusal(s):
-    """The refusal line of the team screen's row 25 (`0AB9:D29E`), else nothing."""
-    if s['screen'] != 'TeamScreen':
-        return ''
-    line = ''.join(chr(c) for c in s['team'][2 * 80 * 24::2] if 32 <= c < 127).strip()
-    return line if line.endswith('hit any key') else ''
-
-
 def team_screen(session, week, said, inspect=None):
-    """[F624 section 2.3] PLAY GAME; a refused eleven gets owner O8's repair at the screen's player list (the first starter
-    who cannot play, else the first empty place, for the first of the bench who can), then O15's declared pick."""
-    s = pressed(session, 'Return', may_leave=True)
-    # the screen stands again for what follows too (extra time, another match): only the refusal is repaired
-    if not refusal(s):
-        return s
-    said.append(refusal(s))
-    if inspect is not None:
-        inspect(s)
-    pressed(session, 'Return')
-    pressed(session, 'space')
-    for _ in range(12):
-        held = squad(session)
-        out = next((k for k in range(1, 12) if held.get(k)), None) or next((k for k in range(1, 12) if k not in held), None)
-        if out is None:
-            break
-        exchange(session, out, next(k for k in range(12, 21) if held.get(k) is False))
-    if week in PICKS:
-        exchange(session, *PICKS[week])
-    pressed(session, 'Escape')
-    s = pressed(session, 'Return', may_leave=True)
-    assert not refusal(s), f'week {week}: the eleven is still refused after the repair: {refusal(s)}'
-    return s
+    """The team screen's keys (`season_team_screen`), with this run's injuries, declared picks and record of exchanges."""
+    return season_team_screen.team_screen(session, week, said, unavailable, PICKS.get(week), exchanges, inspect)
 
 
 def play_week(session, week, inspect=None):
@@ -436,10 +365,20 @@ def play_week(session, week, inspect=None):
 
 def continue_week(session, week, inspect=None):
     """Finish a week that has already started."""
-    seen, said, done = [], [], None
+    seen, said = [], []
+    last, sent = None, 0.0
+
+    def once(shown, name):
+        # the window takes a key a frame or more later: the same state read again asks for no second one, which could
+        # answer the next box, or from the main menu start the next week before the save
+        nonlocal last, sent
+        if shown != last or time.monotonic() - sent > RESEND:
+            session.key(name)
+            last, sent = shown, time.monotonic()
+
     deadline = time.monotonic() + 1800
     while time.monotonic() < deadline:
-        s = session.wait(lambda s: s['message'] != 'Playing the week ...' or s['screen'] != 'Main', 'the week', 900)
+        s = session.wait(lambda s: s['message'] != PLAYING or s['screen'] != 'Main', 'the week', 900)
         screen = s['screen']
         if screen == 'Main':
             if s['message'].startswith('Week played'):
@@ -454,34 +393,36 @@ def continue_week(session, week, inspect=None):
         if inspect is not None:
             inspect(s)
         if screen == 'TeamScreen':
-            team_screen(session, week, said, inspect)
+            if team_ready(s):
+                team_screen(session, week, said, inspect)
+                last = None
         elif screen in ('MatchNotice', 'MatchBoard'):
             session.key('Escape' if screen == 'MatchNotice' else 'space')
             session.wait(lambda next_state: (next_state['screen'], next_state['wait']) != (screen, s['wait']),
                          f'{screen} to take its key')
         elif screen == 'Watched':
             shown, wait = (s.get('watched') or {}).get('shown'), s.get('wait')
-            if wait and wait != done:
+            which = (s.get('watched') or {}).get('match')
+            if wait:
                 # a screen or an order of the match is left as it stands; a notice passes
-                done = wait
-                session.key('Escape' if wait.startswith('Notice') else 'Return')
+                once(('wait', wait), 'Escape' if wait.startswith('Notice') else 'Return')
             elif shown == 'Play':
                 # asks for the result; the original reads no such key
-                session.key('End')
+                once(('play', which), 'End')
             else:
-                session.key('Return')
+                once(('shown', shown, which), 'Return')
         elif screen == 'Asked':
-            session.key(ANSWERS[s['asked']])
+            once((screen, s['asked'], s.get('raster_sha256')), ANSWERS[s['asked']])
         elif screen in ('CupDraw', 'FriendlyNotice', 'Honours', 'Promoted', 'Relegated', 'WeekNews'):
             session.key('space' if screen in ('Promoted', 'Relegated') else 'Escape')
             session.wait(lambda next_state: (next_state['screen'], next_state['raster_sha256'])
                          != (screen, s['raster_sha256']), f'{screen} to take its key')
         elif screen == 'Season':
             # week 58 asks before it is played: N (the seasonal game is not kept)
-            session.key('n')
+            once((screen, s.get('raster_sha256')), 'n')
         else:
             # the week's own pages
-            session.key('Return')
+            once((screen, s.get('raster_sha256')), 'Return')
         time.sleep(.2)
     else:
         raise AssertionError(f'week {week} never reached the menu')
@@ -2218,6 +2159,8 @@ with tempfile.TemporaryDirectory(prefix='onenil-t204-') as scratch:
         source_sha = sha((tmp / 'SAVE1.1-0').read_bytes())
         progress.write_text(json.dumps(dict(run=run, source_save_sha256=source_sha)) + '\n')
     weeks.extend(done)
+    # where the next week's keys and exchanges begin
+    marks = [0, 0]
     differing = [w['week'] for w in weeks if w['expected_sha256'] not in (None, w['sha256'])]
 
     def saved(session, game):
@@ -2234,7 +2177,9 @@ with tempfile.TemporaryDirectory(prefix='onenil-t204-') as scratch:
             print('week 1 image', digest[:8], '; Watch off row', rows['off'][:8], '; Watch on row', rows['on'][:8])
             assert digest != rows['off' if a.watch else 'on'], 'week 1 is the other Watch setting\'s image'
         weeks.append(dict(week=week, screens=seen, sha256=digest, expected_sha256=want, expected_from=SOURCE.get(week),
-                          seconds=started and round(time.monotonic() - started, 1)))
+                          seconds=started and round(time.monotonic() - started, 1),
+                          keys=keys[marks[0]:], exchanges=exchanges[marks[1]:]))
+        marks[:] = len(keys), len(exchanges)
         with progress.open('a') as out:
             out.write(json.dumps(weeks[-1]) + '\n')
         print('week', week, digest[:8], 'expected', (want or '-')[:8], flush=True)
@@ -2279,5 +2224,5 @@ with tempfile.TemporaryDirectory(prefix='onenil-t204-') as scratch:
             display='Xvfb, XTest keys', watch=a.watch, new_game=a.new_game, reload_at=a.reload_at,
             clocks=a.clocks, club=a.club,
             source_save_sha256=None if a.new_game else source_sha, differing=differing, weeks=weeks, steps=steps,
-            keys=len(keys)), indent=1) + '\n')
+            keys=sum(len(w.get('keys', ())) for w in weeks)), indent=1) + '\n')
     print('differing', differing, 'compared', compared)
