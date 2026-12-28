@@ -60,6 +60,7 @@ impl Application {
 
     /// [designed:T165] A DOS save takes an explicit league, or resolves one
     /// unique header-matching sibling DAT at load time. Native JSON is unchanged.
+    /// [designed:T280] A refused direct load ends startup before the file can be a save target.
     pub fn new_with_league(
         root: PathBuf,
         save_path: PathBuf,
@@ -68,10 +69,8 @@ impl Application {
     ) -> Result<Self, String> {
         let mut controller = Controller::default();
         if load {
-            if let Err(e) = Self::load_editor(&mut controller.editor, &save_path, &original_league)
-            {
-                controller.message = format!("Load refused: {e}");
-            }
+            Self::load_editor(&mut controller.editor, &save_path, &original_league)
+                .map_err(|error| format!("Load refused for {}: {error}", save_path.display()))?;
         }
         controller.game_name = game_name(&save_path);
         Self::take_watch_match(&mut controller);

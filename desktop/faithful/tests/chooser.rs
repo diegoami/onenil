@@ -44,8 +44,44 @@ fn empty_single_and_direct_load() {
     a.choose_save();
     assert_eq!(a.controller.editor.campaign, saved);
     assert_eq!(a.controller.screen, Screen::Main);
-    let direct = Application::new(f.0.clone(), f.0.join("SAVE1.json"), true).unwrap();
+    let path = f.0.join("SAVE1.json");
+    let mut direct = Application::new(f.0.clone(), path.clone(), true).unwrap();
     assert_eq!(direct.controller.editor.campaign, saved);
+    direct
+        .controller
+        .editor
+        .campaign
+        .set_position(2582, 3)
+        .unwrap();
+    direct.key(Key::F7);
+    assert_eq!(
+        Campaign::load(&path).unwrap(),
+        direct.controller.editor.campaign
+    );
+}
+
+#[test]
+fn direct_load_refuses_invalid_native_saves_before_they_can_be_overwritten() {
+    let f = Fixture::new();
+    let path = f.0.join("SAVE1.json");
+    let mut unsupported = Campaign::initial().unwrap();
+    unsupported.version = 9;
+    for (bytes, cause) in [
+        (b"{".to_vec(), "EOF"),
+        (
+            serde_json::to_vec(&unsupported).unwrap(),
+            "unsupported native campaign schema/version",
+        ),
+    ] {
+        std::fs::write(&path, &bytes).unwrap();
+        let error = Application::new(f.0.clone(), path.clone(), true)
+            .err()
+            .expect("a failed direct load must not start a fresh campaign");
+        assert!(error.contains("Load refused"), "{error}");
+        assert!(error.contains(path.to_str().unwrap()), "{error}");
+        assert!(error.contains(cause), "{error}");
+        assert_eq!(std::fs::read(&path).unwrap(), bytes);
+    }
 }
 
 #[test]
