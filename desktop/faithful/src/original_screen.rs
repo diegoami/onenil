@@ -999,10 +999,19 @@ pub fn next_view(view: u8) -> u8 {
     }
 }
 
+/// [confirmed: F253 and F244, archaeology ae1fc87d] The live and archived menus share the middle panel's mode.
+fn menu_club_view(page: &mut Page, exe: &Exe, world: &World, club: u8, view: u8) -> Option<()> {
+    match view {
+        2 => staff_view(page, exe, world, club),
+        3 => team_view(page, exe, world, club),
+        _ => club_view(page, exe, world, club, false),
+    }
+}
+
 /// [confirmed: F241 item 5.6, F623, `0006:1553-1687`] the menu of the viewer of a past season over its world: the left panel
-/// and the club (view 1) or the sacked notice, the highlight on the viewer's row `cursor` (from 1, of 7). `game` is the current
-/// game's name, which the load leaves.
-pub fn viewer_menu(exe: &Exe, world: &World, game: &str, cursor: usize) -> Option<Page> {
+/// and the middle panel in the shared `view`, or the sacked notice, with the highlight on row `cursor` (from 1, of 7).
+/// `game` is the current game's name, which the load leaves.
+pub fn viewer_menu(exe: &Exe, world: &World, game: &str, cursor: usize, view: u8) -> Option<Page> {
     let image = world.save_bytes();
     let state = &image[Region::State.offset()..];
     let turn = usize::from(state[4]);
@@ -1026,7 +1035,7 @@ pub fn viewer_menu(exe: &Exe, world: &World, game: &str, cursor: usize) -> Optio
     if club != 0 {
         page.stored(exe, 0x132E)?;
         page.stored(exe, 0x6346)?;
-        club_view(&mut page, exe, world, club, false)?;
+        menu_club_view(&mut page, exe, world, club, view)?;
     } else {
         page.stored(exe, 0x5066)?;
         match state[0x18 + turn] {
@@ -1095,11 +1104,7 @@ pub fn main_menu(exe: &Exe, world: &World, game: &str, cursor: usize, view: u8) 
         left_panel(&mut page, exe, world, turn, club)?;
         page.stored(exe, 0x132E)?;
         page.stored(exe, 0x6346)?;
-        match view {
-            2 => staff_view(&mut page, exe, world, club)?,
-            3 => team_view(&mut page, exe, world, club)?,
-            _ => club_view(&mut page, exe, world, club, false)?,
-        }
+        menu_club_view(&mut page, exe, world, club, view)?;
         page.stored(exe, 0x132E)?;
     } else {
         page.stored(exe, 0x5066)?;

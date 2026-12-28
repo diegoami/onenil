@@ -580,7 +580,8 @@ fn the_viewers_menu_is_the_originals() {
             "d7452a4e9a724efd6ba01bbb9c249b0c946530354475490fcb7e3211cb0c3729",
         ),
     ] {
-        let page = viewer_menu(&exe, &made_up(club, 0), "EXAMPLE", 1).unwrap();
+        // The F623 record shows the club-information panel.
+        let page = viewer_menu(&exe, &made_up(club, 0), "EXAMPLE", 1, 1).unwrap();
         let mut body = Vec::new();
         for &(row, column, cells, attribute_only) in runs {
             for c in column..column + cells {
