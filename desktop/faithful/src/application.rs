@@ -188,7 +188,15 @@ impl Application {
         let exe = Arc::new(Exe::load(&path).map_err(|error| {
             format!("Could not open 1-0.EXE (nothing changed). See terminal for the path. {error}")
         })?);
-        self.controller.original = crate::week::original_with_palette(&path, exe.clone()).ok();
+        // [designed: T282] A loaded world can display with fallback colors, with the palette error visible.
+        match crate::week::original_with_palette(&path, exe.clone()) {
+            Ok(original) => self.controller.original = Some(original),
+            Err(error) => {
+                eprintln!("{error}");
+                self.controller.message =
+                    "Using fallback colors. Check 1-0.PAL beside 1-0.EXE.".into();
+            }
+        }
         Ok(exe)
     }
 
@@ -773,9 +781,6 @@ impl Application {
                 self.controller.game_name = game_name(&path);
                 self.save_path = path;
                 self.controller.original = None;
-                if original {
-                    let _ = self.load_original_exe();
-                }
                 self.controller.screen = Screen::Main;
                 self.controller.load_entries.clear();
                 self.save_candidates.clear();
@@ -785,6 +790,9 @@ impl Application {
                 } else {
                     "Native campaign restored.".into()
                 };
+                if original {
+                    let _ = self.load_original_exe();
+                }
             }
             Err(e) => self.controller.message = format!("Load refused: {e}"),
         }
@@ -1334,12 +1342,10 @@ impl Application {
     fn startup_load(&mut self) {
         if self.save_path.exists() {
             self.restore(self.save_path.clone());
-            if self.controller.screen != Screen::Startup {
-                self.controller.message = if self.controller.editor.campaign.is_original_world() {
-                    "Original world loaded (F7 saves it to its .1-0 file, byte for byte).".into()
-                } else {
-                    "Saved campaign loaded.".into()
-                };
+            if self.controller.screen != Screen::Startup
+                && !self.controller.editor.campaign.is_original_world()
+            {
+                self.controller.message = "Saved campaign loaded.".into();
             }
         } else if Self::original_save(&self.save_path) {
             self.controller.message =

@@ -23,6 +23,8 @@ absolute path. Otherwise it is `~/.local/share/onenil/SAVE1.json`.
 The supplied campaign is a short playtest. For the full single-manager career,
 use your own One-Nil 96 files. Keep `1-0.EXE`, `1-0.PAL`, and the league file
 beside a writable copy of your `.1-0` save. F7 saves to that copy.
+If the menu reports fallback colors, the terminal shows the palette path
+and what went wrong.
 
 ```sh
 ./onenil-linux-x86_64/onenil --load --save "/path/to/One-Nil96/SAVE1.1-0" \

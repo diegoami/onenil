@@ -91,19 +91,39 @@ impl Page {
     }
 }
 
+pub(crate) const PALETTE_BYTES: usize = 256 * 3;
+
 /// [derived: the colours of the captured original main screen (`assets/cells.json`) against its attributes] The sixteen text
 /// colours from the player's `1-0.PAL` (768 bytes of six-bit red, green, blue): attribute colour `n` shows entry `n + 1`.
 pub fn palette(file: &[u8]) -> Option<[u32; 16]> {
+    if file.len() != PALETTE_BYTES || file.iter().any(|&component| component > 63) {
+        return None;
+    }
     let wide = |v: u8| u32::from((v << 2) | (v >> 4));
     let mut colours = [0; 16];
     for (n, colour) in colours.iter_mut().enumerate() {
-        let entry = file.get(3 * (n + 1)..3 * (n + 2))?;
-        if entry.iter().any(|&v| v > 63) {
-            return None;
-        }
+        let entry = &file[3 * (n + 1)..3 * (n + 2)];
         *colour = (wide(entry[0]) << 16) | (wide(entry[1]) << 8) | wide(entry[2]);
     }
     Some(colours)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::palette;
+
+    #[test]
+    fn palette_is_a_complete_six_bit_rgb_table() {
+        let mut bytes = vec![0; 768];
+        bytes[3..6].copy_from_slice(&[63, 16, 1]);
+        assert_eq!(palette(&bytes).unwrap()[0], 0xff4104);
+        assert!(palette(&bytes[..51]).is_none());
+        bytes.push(0);
+        assert!(palette(&bytes).is_none());
+        bytes.pop();
+        bytes[767] = 64;
+        assert!(palette(&bytes).is_none());
+    }
 }
 
 /// The bytes of a name the world decoded from the game's files (one byte a character).
