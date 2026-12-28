@@ -6,6 +6,7 @@ use crate::match_view::{Figure, Line, Style, View};
 use crate::original_screen::Page;
 use onenil_campaign::{exe::Exe, guest::Region, world::World};
 use onenil_season::watch::{
+    self as watch,
     At, Key, KeyPoint, MatchEnd, MatchStart, Moment, Seen, ShortBoard, ShortBoardKind,
 };
 use onenil_season::week::generated::Entry;
@@ -615,6 +616,8 @@ impl std::fmt::Debug for Fed {
 /// the turns of the twenty-two, whose score is read at its end and written back onto its steps. A key the match reads
 /// acts that much after what was on the screen.
 const PASS: usize = 22;
+/// [derived: F640, F499] `24BC:19A6(10)`: 180 ticks of the 18.2 Hz clock.
+const PICK_TIME: Duration = Duration::from_millis(9_900);
 
 impl Default for Feed {
     fn default() -> Self {
@@ -697,6 +700,11 @@ impl Feed {
                 // [confirmed: F636 §3; the listing `7EA4`, `7ECF`] the original shows the team screen at half time and at each
                 // half of extra time; `F9`, which its menu ignores, opens it
                 (!fed.free).then_some(Key::F9)
+            }
+            // [confirmed: F640] the captain and taker screen waits about ten seconds (180 ticks of the BIOS clock) and
+            // then closes with the player it opened on: no key is given when the time runs out
+            At::Screen if watch::timed_wait() => {
+                self.wait_for_key(fed, at, page.unwrap_or_default(), Some(PICK_TIME))
             }
             At::Screen | At::Order | At::Notice => {
                 // [designed] the rest asked for: a screen is left by its first item

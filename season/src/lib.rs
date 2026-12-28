@@ -315,7 +315,7 @@ pub mod watch {
 
     pub use crate::watch_boards::{short_boards, take_injury_board, ShortBoard, ShortBoardKind};
     pub use onenil_engine::watched_compiled::native::{
-        screen_squad, At, Key, Keys, Observer, Poll, Seen, SquadPlace,
+        screen_squad, timed_wait, At, Key, Keys, Observer, Poll, Seen, SquadPlace,
     };
 
     /// A player of a side at kick-off.

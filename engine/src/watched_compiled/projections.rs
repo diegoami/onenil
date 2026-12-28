@@ -27,6 +27,9 @@ fn sound_request(c: &mut Cpu, burst: bool) -> Result<(), String> {
 /// `18 * DS:E0DA * n` ticks, writing only its own locals: with no key, time passes and no draw or state but the clock
 /// changes. [designed] The season machine has neither key nor clock, so on its path the call returns at once.
 pub(super) fn delay_wait(c: &mut Cpu) -> Result<(), String> {
+    if c.call_chain().last() == Some(&PICK_DELAY) {
+        pick_wait(c)?;
+    }
     // [confirmed: F636 §1, F637, the listing `6AF9`-`6B0E`] the offered substitution's notice: a key that comes while it
     // waits is left in the program's queue (`DS:DE8E`, `DE90`) for the poll that follows; [designed] the source is asked
     // once, as the wait starts
@@ -39,6 +42,37 @@ pub(super) fn delay_wait(c: &mut Cpu) -> Result<(), String> {
     }
     c.ret(true, 2)
 }
+/// [confirmed: F357, F640] The wait of the captain and taker screen `0AB9:B6BD` (`B98B`, after `19A6(10)`), and the
+/// routine's span: its other key reads (the pitch view's, `099B`) return into it.
+const PICK_DELAY: (u16, u16) = (0x0AB9, 0xB98B);
+fn in_pick_screen(chain: &[(u16, u16)]) -> bool {
+    chain
+        .iter()
+        .any(|&(cs, ip)| cs == 0x0AB9 && (0xB6BD..0xBAD9).contains(&ip))
+}
+
+/// [confirmed: F640, the states `…, no key` and `a key already waiting`] The screen waits about ten seconds for a key: a
+/// key is left in the program's queue (`DS:DE8E`, `DE90`), where `0C58` finds it and `099B` takes it; with none the screen
+/// closes and the player it opened on keeps the duty. [designed] The source is told the wait is timed ([`timed_wait`]).
+fn pick_wait(c: &mut Cpu) -> Result<(), String> {
+    let ds = c.r[11];
+    // [derived] the screen reads the key as a word (`DE88`), and every key's high byte is 0: in a run of the original the
+    // byte `DE89` holds that 0 from the keys before, which a run here may not have written
+    c.write(ds, 0xDE89, 8, 0)?;
+    if c.keys.is_none() || c.read(ds, 0xDE8E, 16)? != 0 {
+        return Ok(());
+    }
+    super::native::set_timed_wait(true);
+    let key = poll(c, At::Screen);
+    super::native::set_timed_wait(false);
+    if let Some(key) = key? {
+        c.write(ds, 0xDE90, 16, key.code())?;
+        c.write(ds, 0xDE8E, 16, 1)?;
+        c.reset_root_budget();
+    }
+    Ok(())
+}
+
 /// [designed: owner, 2026-12-25, O16] The game takes a mouse to be present, as in every run of the original it is
 /// compared with.
 const MOUSE_PRESENT: bool = true;
@@ -773,6 +807,10 @@ pub(super) fn menu_fixture_title(c: &mut Cpu) -> Result<(), String> {
 // option3 at sourceD8A2/D8A6. No keys are supplied during watched gameplay ticks.
 pub(super) fn continue_menu_key(c: &mut Cpu) -> Result<(), String> {
     let chain = c.call_chain();
+    // [designed: T282] so are the captain and taker screen's
+    if c.keys.is_some() && in_pick_screen(&chain) {
+        return screen_key(c);
+    }
     // [designed: T252] with a key source, the team screen's waits are the human's: opened from a key point (`in_screen`),
     // or by the stoppage (`6B2F`'s call at `6BC6`), and the notice's read of its queued key (`6B07`)
     if c.keys.is_some()

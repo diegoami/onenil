@@ -181,6 +181,20 @@ pub enum At {
     Result,
 }
 
+thread_local! {
+    static TIMED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+pub(super) fn set_timed_wait(on: bool) {
+    TIMED.with(|t| t.set(on));
+}
+
+/// [designed: T282] Inside the key source: whether this wait is the captain and taker screen's, which the original gives
+/// about ten seconds (`24BC:19A6(10)`, F640); no key then closes the screen.
+pub fn timed_wait() -> bool {
+    TIMED.with(std::cell::Cell::get)
+}
+
 /// [designed: T252] Asked at every key point, with the text page the player sees (80 x 25 cells of a character and an
 /// attribute byte; nothing in play); `None` is no key. It may block: the match waits.
 pub type Keys = Arc<Mutex<dyn FnMut(Poll, &[u8]) -> Option<Key> + Send>>;
