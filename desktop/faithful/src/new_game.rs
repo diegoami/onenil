@@ -704,6 +704,8 @@ impl NewGame {
             }
             Stage::Made | Stage::Ended(_) => return None,
         }
+        // [designed: O5] what the window itself refuses or cannot read is said on row 25
+        crate::original_screen::message_line(&mut page, &self.message);
         Some(page)
     }
 

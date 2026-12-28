@@ -1879,14 +1879,7 @@ impl Renderer {
                     0x000080,
                     54,
                 );
-                self.text(
-                    0,
-                    24,
-                    "Y-load   N-new game (not implemented in this rebuild)",
-                    CYAN,
-                    0x000080,
-                    60,
-                );
+                self.text(0, 24, "Y-load   N-new game", CYAN, 0x000080, 60);
             }
             Screen::SavedGames => {
                 self.sheet("saved-games");

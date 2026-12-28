@@ -1433,13 +1433,11 @@ impl Controller {
             return;
         }
         match self.screen {
-            // [confirmed: W001] Y loads the saved game; [confirmed: W002] N continues
-            // to new-game setup, which this rebuild does not implement. The
-            // original's invalid-key behaviour is unvisited, so other keys are ignored.
             Screen::NewGame | Screen::Squad | Screen::Market | Screen::Hiring | Screen::Teams => {}
+            // [confirmed: F236 items 4 and 5] five keys: `Y` loads, `N` and Escape are No
             Screen::Startup => match key {
                 Key::Y => self.startup_load_requested = true,
-                Key::N => self.startup_new_requested = true,
+                Key::N | Key::Escape => self.startup_new_requested = true,
                 _ => (),
             },
             // [confirmed: W033] Down moves to DIVISION ONE, Up returns; the
