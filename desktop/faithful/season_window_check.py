@@ -55,6 +55,7 @@ With `--check-main-menu-notices`, check Seasonal history, empty league results a
 Append `history`, `results` or `exhibition` to check only that case.
 With `--check-archived-squads ARCHIVE_DIR`, visit the original first rollover's archive and verify the squad controls.
 With `--check-archive-panels LIVE_WITH_CLUB ARCHIVE_DIR`, check Insert and the remembered viewer panel.
+With `--check-job-announcement PRIOR_SAVE`, check the incoming job notice and the next week's decision.
 For these checks, build with both `egui,software` and use `--egui` to select the egui window.
 """
 import argparse, ctypes as C, hashlib, json, os, shutil, struct, subprocess, tempfile, time
@@ -112,6 +113,8 @@ checks.add_argument('--check-archived-squads', type=Path, metavar='ARCHIVE_DIR',
                     help='check the squad routes in a saved 1994/95 season and in a live game')
 checks.add_argument('--check-archive-panels', type=Path, nargs=2, metavar=('LIVE_WITH_CLUB', 'ARCHIVE_DIR'),
                     help='check the drawn past-season viewer panels and their shared mode')
+checks.add_argument('--check-job-announcement', type=Path, metavar='PRIOR_SAVE',
+                    help="check the incoming job notice and the following week's decision")
 p.add_argument('--egui', action='store_true', help='select egui in a build with both window backends')
 p.add_argument('--watch', action='store_true', help='play with Watch match on')
 p.add_argument('--weeks', type=int, default=58)
@@ -143,7 +146,7 @@ assert not a.record.exists(), 'a record is never overwritten'
 assert not a.resume or a.work, '--resume needs --work'
 # a record named for one Watch setting is not made under the other
 assert f'-{"off" if a.watch else "on"}' not in a.record.stem, f'{a.record.name} names the other Watch setting than asked (--watch {a.watch})'
-if not (a.check_week_prompts or a.check_space or a.check_redraw or a.check_watch_off or a.check_watch_off_injury or a.check_watch_off_extra_time or a.check_week_order or a.check_honours or a.check_season_movement or a.check_original_discovery or a.check_quit or a.check_menu_keys or a.check_week_backdrops or a.check_offer_panel or a.check_own_tactics or a.check_contract_bid_display or a.check_release_player or a.check_main_menu_notices or a.check_archived_squads or a.check_archive_panels):
+if not (a.check_week_prompts or a.check_space or a.check_redraw or a.check_watch_off or a.check_watch_off_injury or a.check_watch_off_extra_time or a.check_week_order or a.check_honours or a.check_season_movement or a.check_original_discovery or a.check_quit or a.check_menu_keys or a.check_week_backdrops or a.check_offer_panel or a.check_own_tactics or a.check_contract_bid_display or a.check_release_player or a.check_main_menu_notices or a.check_archived_squads or a.check_archive_panels or a.check_job_announcement):
     assert not subprocess.check_output(['git', 'status', '--porcelain', '--', 'desktop/faithful', 'season', 'campaign', 'engine'], cwd=ROOT), 'commit the producer first'
 
 # the expected image of each week
@@ -314,7 +317,7 @@ def set_watch(session, on):
 
 # the headless week's reply to each box (O10-O13), as keys: a contract is offered as proposed (Return on each field), a
 # question is answered N, a notice or a trial is left with Escape
-ANSWERS = {'Contract': 'Return', 'Offer': 'n', 'Job': 'n', 'TenWeeks': 'n', 'KeepYouth': 'n', 'SaveSeason': 'n',
+ANSWERS = {'Contract': 'Return', 'Offer': 'n', 'Job': 'n', 'JobAnnouncement': 'Escape', 'TenWeeks': 'n', 'KeepYouth': 'n', 'SaveSeason': 'n',
            'Trial': 'Escape', 'Debt': 'Escape', 'Retiring': 'Escape', 'Retired': 'Escape', 'Dismissed': 'Escape',
            'AssistantLeaves': 'Escape', 'MonthAward': 'Escape', 'Statement': 'Escape', 'StadiumReady': 'Escape',
            'ContractTold': 'Escape', 'ContractOver': 'Escape', 'YouthSigned': 'Escape'}
@@ -1383,6 +1386,76 @@ def check_quit(tmp):
 if a.check_quit:
     with tempfile.TemporaryDirectory(prefix='onenil-quit-') as scratch:
         check_quit(Path(scratch))
+    raise SystemExit
+
+
+def check_job_announcement(tmp):
+    start = '3fa0fa561bcdf6d34f761a7719fcda8ad4cf7835ca79c4d0cb604250ee65a780'
+    assert sha(a.check_job_announcement.read_bytes()) == start, 'use the original career after advance 169'
+    shutil.copyfile(a.check_job_announcement, tmp / 'SAVE1.1-0')
+    shutil.copyfile(a.originals / 'One-Nil96/ENGL-95.DAT', tmp / 'ENGL-95.DAT')
+    results = {}
+    session = Session(tmp)
+
+    footer = (0, 768, 1440, 800)
+
+    def capture(name, expected_footer=None):
+        deadline = time.monotonic() + 10
+        image = drawn_frame(session)
+        # The observer can report the question before the window has drawn its row.
+        while expected_footer and sha(image.crop(footer).tobytes()) != expected_footer:
+            image.save(a.shots / f'{name}.png')
+            assert time.monotonic() < deadline, f'{name}: the expected footer was not drawn'
+            time.sleep(.02)
+            image = drawn_frame(session)
+        image.save(a.shots / f'{name}.png')
+        results[name] = sha(image.tobytes())
+        return image
+
+    def save():
+        session.key('F7')
+        session.wait(lambda s: s['message'] == 'Game saved.', 'save')
+        return sha(session.game.read_bytes())
+
+    try:
+        assert not session.state()['watch_match']
+        opening = capture('before')
+        session.key('Return')
+        s = session.wait(lambda s: s['screen'] == 'Asked' or s['message'].startswith('Week played'),
+                         'the job announcement', 15)
+        assert s['asked'] == 'JobAnnouncement', f'advance 170 reached {s["screen"]} without the job announcement'
+        # [measured: T279] The drawn Watford announcement and the later decision have distinct rows.
+        notice = capture('announcement', 'c8fd54d89184af41f972033383ac3567b753bf68a50e558c7dc941f7d7b7f04f')
+        top = (0, 0, 1440, 768)
+        assert opening.crop(top).tobytes() == notice.crop(top).tobytes(), 'the menu behind the notice changed'
+        for key in ('Return', 'y', 'n'):
+            session.key(key)
+            assert session.state()['asked'] == 'JobAnnouncement', f'{key} dismissed the job announcement'
+            assert capture(f'after-{key}').tobytes() == notice.tobytes(), f'{key} changed the notice'
+        assert sha(session.game.read_bytes()) == start, 'the pending week saved before Escape'
+        session.key('Escape')
+        session.wait(lambda s: s['screen'] == 'Main' and s['message'].startswith('Week played'),
+                     'Escape dismisses the notice')
+        capture('dismissed')
+        assert results['dismissed'] != results['announcement']
+        results['notice_save'] = save()
+        assert results['notice_save'] == 'a3c087d5afbb09a721be10761c44b003be07766e79ec4dc7045f84a75e51cd53'
+
+        def inspect(state):
+            if state['asked'] == 'Job':
+                capture('decision', '927d7869aa4c2fb9c02d2884dff193b9f0709df3811823ffbafd268550e72cc2')
+        _, seen = play_week(session, 171, inspect)
+        assert 'Asked:Job' in seen and 'decision' in results
+        results['decision_save'] = save()
+        assert results['decision_save'] == '65c6f3293ac67a2dd476a02658dd50e7f8cc6eefb05b2aeaa6dfa1257813fb02'
+    finally:
+        session.close()
+    a.record.write_text(json.dumps(results, indent=2) + '\n')
+
+
+if a.check_job_announcement:
+    with tempfile.TemporaryDirectory(prefix='onenil-job-announcement-') as scratch:
+        check_job_announcement(Path(scratch))
     raise SystemExit
 
 

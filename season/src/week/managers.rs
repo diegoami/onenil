@@ -20,8 +20,8 @@
 //!
 //! [derived: archaeology `runtime/emul/match.py`, the week oracles press `n` at every `(Y/N)` question; O11 is the same key for
 //! the transfer question] The headless week answers **N** to the job offer's question (`01EF:3A21`): the byte clears. A yes is
-//! the move `01EF:38C0` (F255; `menu::job::take_job`, T257). [designed: owner O12] a headless week answers N. The announcement
-//! `39F7` and the window are screens.
+//! the move `01EF:38C0` (F255; `menu::job::take_job`, T257). [designed: owner O12] a headless week answers N.
+//! [confirmed: F625, archaeology ae1fc87d] A newly stored nonzero offer announces itself at `39F7` and waits for Escape.
 use super::finance;
 use crate::{GameRng, Inputs, Unported};
 use onenil_campaign::guest::{GuestWorld, LeagueRegion, Region};
@@ -294,6 +294,16 @@ pub fn jobs(world: &mut GuestWorld, rng: &mut GameRng) -> Result<(), Unported> {
         if offered {
             let club = pick(world, rng, i)?;
             world.set_u8(Region::State, 0x18 + i, club);
+            // [confirmed: F625, archaeology ae1fc87d] 3B41–3B4C announces an offer after storing its nonzero club.
+            if club != 0 {
+                crate::ask::notice(
+                    crate::ask::Question::JobAnnouncement {
+                        manager: i as u8,
+                        club,
+                    },
+                    world,
+                );
+            }
         }
     }
     Ok(())
