@@ -51,6 +51,8 @@ With `--check-contract-bid-display`, check the player's contract ink, the refuse
 kick-off. Append `contract`, `bid` or `rejection` to check only that case.
 With `--check-release-player`, check both release questions against the original's player menu and finish a held
 exchange after release. Append `cancel`, `cost` or `exchange` to check only that case.
+With `--check-main-menu-notices`, check Seasonal history, empty league results and E on the loaded main menu.
+Append `history`, `results` or `exhibition` to check only that case.
 For these checks, build with both `egui,software` and use `--egui` to select the egui window.
 """
 import argparse, ctypes as C, hashlib, json, os, shutil, struct, subprocess, tempfile, time
@@ -101,6 +103,9 @@ checks.add_argument('--check-contract-bid-display', nargs='?', const='all',
                     help='check the contract name, refused bid, and pre-match rejection row')
 checks.add_argument('--check-release-player', nargs='?', const='all', choices=('all', 'cancel', 'cost', 'exchange'),
                     help='check the drawn release questions and finish a held exchange after release')
+checks.add_argument('--check-main-menu-notices', nargs='?', const='all',
+                    choices=('all', 'history', 'results', 'exhibition'),
+                    help='check the two main-menu notices and E in a loaded original game')
 p.add_argument('--egui', action='store_true', help='select egui in a build with both window backends')
 p.add_argument('--watch', action='store_true', help='play with Watch match on')
 p.add_argument('--weeks', type=int, default=58)
@@ -132,7 +137,7 @@ assert not a.record.exists(), 'a record is never overwritten'
 assert not a.resume or a.work, '--resume needs --work'
 # a record named for one Watch setting is not made under the other
 assert f'-{"off" if a.watch else "on"}' not in a.record.stem, f'{a.record.name} names the other Watch setting than asked (--watch {a.watch})'
-if not (a.check_week_prompts or a.check_space or a.check_redraw or a.check_watch_off or a.check_watch_off_injury or a.check_watch_off_extra_time or a.check_week_order or a.check_honours or a.check_season_movement or a.check_original_discovery or a.check_quit or a.check_menu_keys or a.check_week_backdrops or a.check_offer_panel or a.check_own_tactics or a.check_contract_bid_display or a.check_release_player):
+if not (a.check_week_prompts or a.check_space or a.check_redraw or a.check_watch_off or a.check_watch_off_injury or a.check_watch_off_extra_time or a.check_week_order or a.check_honours or a.check_season_movement or a.check_original_discovery or a.check_quit or a.check_menu_keys or a.check_week_backdrops or a.check_offer_panel or a.check_own_tactics or a.check_contract_bid_display or a.check_release_player or a.check_main_menu_notices):
     assert not subprocess.check_output(['git', 'status', '--porcelain', '--', 'desktop/faithful', 'season', 'campaign', 'engine'], cwd=ROOT), 'commit the producer first'
 
 # the expected image of each week
@@ -1372,6 +1377,90 @@ def check_quit(tmp):
 if a.check_quit:
     with tempfile.TemporaryDirectory(prefix='onenil-quit-') as scratch:
         check_quit(Path(scratch))
+    raise SystemExit
+
+
+def check_main_menu_notices(tmp):
+    from PIL import ImageChops
+
+    fixture = json.loads((ROOT / 'records/T275/main-menu-notices-r0001.json').read_text())
+    cases = ('history', 'results', 'exhibition') if a.check_main_menu_notices == 'all' else (a.check_main_menu_notices,)
+    source_dir = a.originals / 'One-Nil96'
+    assert sha((source_dir / 'SAVE1.1-0').read_bytes()) == fixture['input_sha256']
+    results = {}
+    try:
+        for case in cases:
+            work = tmp / case
+            work.mkdir()
+            for name in ('ENGL-95.DAT', 'SAVE1.1-0'):
+                shutil.copyfile(source_dir / name, work / name)
+            session = Session(work)
+            frames = {}
+            results[case] = dict(frames=frames)
+            expected = fixture['cases'][case]
+            row = expected['row']
+
+            def capture(label):
+                frame = drawn_frame(session)
+                frames[label] = sha(frame.tobytes())
+                frame.save(a.shots / f'{case}-{label}.png')
+                return frame
+
+            try:
+                set_watch(session, False)
+                session.key('Home')
+                session.wait(lambda s: s['menus'][0] == 0, 'the Play next game row')
+                for i in range(row):
+                    session.key('Down')
+                    session.wait(lambda s: s['menus'][0] == i + 1, 'main menu row')
+                before = capture('before')
+                if case == 'exhibition':
+                    session.key('e')
+                    after = capture('after_e')
+                    assert session.state()['screen'] == 'Main' and after.tobytes() == before.tobytes(), \
+                        'E left the loaded game menu'
+                else:
+                    session.key('Return')
+                    if case == 'history':
+                        session.wait(lambda s: s['screen'] == 'Season', 'the seasonal history notice')
+                    else:
+                        session.wait(lambda s: 'No league results to see' in s['message'], 'the empty league results notice')
+                    notice = capture('notice')
+                    top = (0, 0, 1440, 768)
+                    assert notice.crop(top).tobytes() == before.crop(top).tobytes(), (
+                        f'{case}: the notice moved the menu highlight'
+                    )
+                    assert notice.tobytes() != before.tobytes(), 'the notice did not appear'
+                    session.key('Down')
+                    session.wait(lambda s: s['screen'] == 'Main' and not s['message'], 'the notice to dismiss')
+                    after = capture('dismissed')
+                    assert after.tobytes() == before.tobytes() and session.state()['menus'][0] == row, \
+                        'the notice dismissal also moved the menu highlight'
+                    session.key('Down')
+                    session.wait(lambda s: s['menus'][0] == row + 1, 'the second Down to move the menu highlight')
+                    assert capture('navigated').tobytes() != before.tobytes(), 'the second Down did not redraw the menu'
+                    footer = notice.crop((0, 768, 1440, 800))
+                    background = Image.new('RGB', footer.size, footer.getpixel((0, 0)))
+                    bounds = ImageChops.difference(footer, background).getbbox()
+                    first, end = expected['notice_columns']
+                    assert bounds and first * 18 <= bounds[0] < (first + 1) * 18, f'{case}: original notice start'
+                    assert (end - 1) * 18 < bounds[2] <= end * 18, f'{case}: original notice end'
+                session.key('F7')
+                session.wait(lambda s: s['message'] == 'Game saved.', 'the completed save')
+                results[case]['save_sha256'] = sha(session.game.read_bytes())
+                assert results[case]['save_sha256'] == fixture['save_sha256'], f'{case}: completed save differs from One-Nil 96'
+                assert frames == expected['raster_sha256'], f'{case}: painted frames differ'
+            finally:
+                session.close()
+    finally:
+        with a.record.open('x') as out:
+            json.dump(results, out, indent=2)
+            out.write('\n')
+
+
+if a.check_main_menu_notices:
+    with tempfile.TemporaryDirectory(prefix='onenil-main-menu-notices-') as scratch:
+        check_main_menu_notices(Path(scratch))
     raise SystemExit
 
 

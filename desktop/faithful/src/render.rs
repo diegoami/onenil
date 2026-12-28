@@ -1497,7 +1497,7 @@ impl Renderer {
             return false;
         };
         self.page(&page, &exe.colours);
-        if !quitting && !c.no_next_game_notice() {
+        if !quitting && c.original_main_notice().is_none() {
             self.status_line(c, exe.colours[14], exe.colours[0]);
         }
         true
