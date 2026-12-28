@@ -60,6 +60,12 @@ pub fn asked(question: &Question, world: &GuestWorld) -> Asked {
             });
             lines
         }
+        Question::JobAnnouncement { club: id, .. } => {
+            vec![format!(
+                "{} want you as their manager. Press Escape.",
+                club(*id)
+            )]
+        }
         Question::Job { club: id, .. } => vec![
             format!("{} want you as their manager.", club(*id)),
             "Do you accept? (Y/N)".into(),
@@ -200,7 +206,7 @@ impl Asked {
     /// [confirmed: F221, F625, F643] These questions change part of the working page.
     pub(crate) fn keep_page(&mut self, under: &Page, previous: Option<&Question>) {
         match &self.question {
-            Question::Job { .. } | Question::MonthAward => {
+            Question::Job { .. } | Question::JobAnnouncement { .. } | Question::MonthAward => {
                 if let Some((exe, world)) = self.source.as_ref() {
                     let held = week_boxes::Held {
                         view: View::default(),
@@ -610,9 +616,9 @@ impl Dialog {
             // [confirmed: F648 §4, F643] only Esc closes the debt notice and the finished work's
             // [confirmed: F643] the statement takes one key, and `INS` opens the stadium work; `F5`'s print is not built
             Question::Statement { .. } => Some(Reply::Key(crate::cashflow::code(key))),
-            Question::Debt { .. } | Question::StadiumReady { .. } => {
-                (key == Key::Escape).then_some(Reply::Key(0x1B))
-            }
+            Question::Debt { .. }
+            | Question::StadiumReady { .. }
+            | Question::JobAnnouncement { .. } => (key == Key::Escape).then_some(Reply::Key(0x1B)),
             Question::Retiring { .. }
             | Question::Retired { .. }
             | Question::Dismissed { .. }
