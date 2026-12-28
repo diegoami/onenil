@@ -262,6 +262,8 @@ pub struct Controller {
     pub teams_screen: Option<Box<crate::teams_screen::TeamsScreen>>,
     pub market_screen: Option<Box<crate::market_screen::MarketScreen>>,
     pub load_requested: bool,
+    /// [designed:T282] The original's list of saved games is the one open: its first name in view and the bar's row.
+    pub saved_list: Option<(usize, usize)>,
     /// [designed:T199] PLAY NEXT GAME asked in a world session; the application runs the native week.
     pub play_week_requested: bool,
     /// [designed:T201] The cup results' page, 1 to 11.
@@ -378,6 +380,7 @@ impl Default for Controller {
             teams_screen: None,
             market_screen: None,
             load_requested: false,
+            saved_list: None,
             play_week_requested: false,
             cup_page: 1,
             week_page: None,
@@ -1479,6 +1482,18 @@ impl Controller {
                 Key::Escape => self.screen = Screen::Main,
                 _ => (),
             },
+            // [confirmed: F238 item 5] the original's list: the selector's six keys, Return; every other key, Escape
+            // among them, changes nothing
+            Screen::SavedGames if self.saved_list.is_some() => {
+                if let Some((top, bar)) = self.saved_list.as_mut() {
+                    if key == Key::Enter {
+                        self.load_index = *top + *bar - 2;
+                        self.load_requested = true;
+                    } else {
+                        crate::new_game::list_key(key, self.load_entries.len(), top, bar);
+                    }
+                }
+            }
             // [designed] Clamp at list edges; W006 establishes interior movement only.
             Screen::SavedGames => match key {
                 Key::Up => self.load_index = self.load_index.saturating_sub(1),

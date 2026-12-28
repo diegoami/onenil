@@ -778,6 +778,7 @@ impl Application {
                 }
                 self.controller.screen = Screen::Main;
                 self.controller.load_entries.clear();
+                self.controller.saved_list = None;
                 self.save_candidates.clear();
                 self.controller.clear_match();
                 self.controller.message = if original {
@@ -1338,6 +1339,11 @@ impl Application {
     /// exists yet, Y opens that seed. An existing but invalid save is refused
     /// and never silently replaced by the seed.
     fn startup_load(&mut self) {
+        // [confirmed: F238] a game of the original's is chosen from the `*.1-0` files of the folder
+        if Self::original_save(&self.save_path) {
+            self.original_list();
+            return;
+        }
         if self.save_path.exists() {
             self.restore(self.save_path.clone());
             if self.controller.screen != Screen::Startup {
@@ -1347,13 +1353,55 @@ impl Application {
                     "Saved campaign loaded.".into()
                 };
             }
-        } else if Self::original_save(&self.save_path) {
-            self.controller.message =
-                "Load refused: the configured original save does not exist.".into();
         } else {
             self.controller.editor = crate::editor::Editor::default();
             self.controller.screen = Screen::Main;
             self.controller.message = "Supplied campaign loaded (no native save yet).".into();
+        }
+    }
+    /// [confirmed: F238 items 3 and 4, `1B55:03A5`, `02A9`, `0258`] The saved games of the folder, each by its file's
+    /// name up to the first point, at most 12 characters and 40 files: none is said, one is loaded at once, more are
+    /// listed. [designed] In the order of the names: the original takes the DOS directory's.
+    fn original_list(&mut self) {
+        let directory = self
+            .save_path
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or(std::path::Path::new("."));
+        let mut saves: Vec<(String, PathBuf)> = std::fs::read_dir(directory)
+            .into_iter()
+            .flatten()
+            .filter_map(Result::ok)
+            .map(|entry| entry.path())
+            .filter(|path| path.is_file() && Self::original_save(path))
+            .filter_map(|path| {
+                let file = path.file_name()?.to_str()?;
+                let name = file.split('.').next()?.chars().take(12).collect();
+                Some((name, path))
+            })
+            .collect();
+        saves.sort();
+        saves.truncate(40);
+        match &saves[..] {
+            [] => self.controller.message = "Cannot find any saved games".into(),
+            [(_, only)] => self.load_at_start(only.clone()),
+            _ => {
+                // the title under the list is the player's own executable's
+                let _ = self.load_original_exe();
+                self.controller.load_entries = saves.iter().map(|save| save.0.clone()).collect();
+                self.save_candidates = saves.into_iter().map(|save| save.1).collect();
+                self.controller.load_index = 0;
+                self.controller.saved_list = Some((1, 1));
+                self.controller.screen = Screen::SavedGames;
+                self.controller.message.clear();
+            }
+        }
+    }
+    fn load_at_start(&mut self, path: PathBuf) {
+        self.restore(path);
+        if self.controller.screen != Screen::Startup {
+            self.controller.message =
+                "Original world loaded (F7 saves it to its .1-0 file, byte for byte).".into();
         }
     }
     /// [designed] Optional read-only diagnostic snapshot; never accepts state or commands.

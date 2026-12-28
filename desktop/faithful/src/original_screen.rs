@@ -1119,3 +1119,22 @@ pub fn main_menu(exe: &Exe, world: &World, game: &str, cursor: usize, view: u8) 
     }
     Some(page)
 }
+
+/// [confirmed: F238 items 3 and 5, `1B55:03A5`] The saved-game list over the title: the box of the lists, its help
+/// `saved game`, nine names from the entry `top` and the bar on the row `bar`, both from 1.
+pub fn saved_games(
+    exe: &Exe,
+    names: &[String],
+    (top, bar): (usize, usize),
+) -> Option<Page> {
+    let mut page = Page::default();
+    for screen in [0x6AE8, 0x8238, 0x4366] {
+        page.stored(exe, screen)?;
+    }
+    for (k, name) in names.iter().skip(top.saturating_sub(1)).take(9).enumerate() {
+        let name: Vec<u8> = name.chars().map(|c| c as u8).collect();
+        page.print(15 + k, 28, &name, 0x1F);
+    }
+    page.paint(14 + bar, 27, 18, 0x70);
+    Some(page)
+}

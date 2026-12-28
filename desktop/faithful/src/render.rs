@@ -1713,6 +1713,18 @@ impl Renderer {
                 return;
             }
         }
+        // [designed:T282] the original's list of saved games, over its title
+        if c.screen == Screen::SavedGames {
+            if let (Some(at), Some(original)) = (c.saved_list, c.original.as_ref()) {
+                if let Some(mut page) =
+                    crate::original_screen::saved_games(&original.exe, &c.load_entries, at)
+                {
+                    crate::original_screen::message_over(&mut page, &c.message);
+                    self.page(&page, &original.colours);
+                    return;
+                }
+            }
+        }
         // [designed:T209] the new game's screens are pages of their own (`new_game.rs`)
         if c.screen == Screen::NewGame {
             let colours = c.original.as_ref().map(|o| o.colours);
