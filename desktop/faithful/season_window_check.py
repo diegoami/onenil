@@ -377,7 +377,7 @@ def play_week(session, week, inspect=None):
     return continue_week(session, week, inspect)
 
 
-def continue_week(session, week, inspect=None, *, watch_result='Return'):
+def continue_week(session, week, inspect=None):
     """Finish a week that has already started."""
     seen, said = [], []
     last, sent = None, 0.0
@@ -419,9 +419,8 @@ def continue_week(session, week, inspect=None, *, watch_result='Return'):
             which = (s.get('watched') or {}).get('match')
             if wait:
                 # a screen or an order of the match is left as it stands; a notice passes
-                answer = 'Escape' if wait.startswith('Notice') else 'Return'
-                if wait.startswith('Result'):
-                    answer = watch_result
+                # [confirmed: F635] Return on the result opens the bench and then returns here.
+                answer = 'Escape' if wait.startswith(('Notice', 'Result')) else 'Return'
                 once(('wait', wait), answer)
             elif shown == 'Play':
                 # asks for the result; the original reads no such key
@@ -762,7 +761,7 @@ def check_substitution_banner(tmp):
                 break
         else:
             raise AssertionError('the original substitution announcement was not drawn')
-        continue_week(session, 2, watch_result='Escape')
+        continue_week(session, 2)
         session.key('F7')
         session.wait(lambda s: s['message'] == 'Game saved.', 'the completed week')
         completed = sha(session.game.read_bytes())
