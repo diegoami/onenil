@@ -190,20 +190,61 @@ fn league_matching_is_unique_and_a_missing_explicit_dos_save_never_seeds() {
     let invalid = fixture.0.join("INVALID.1-0");
     let bytes = b"ENG";
     std::fs::write(&invalid, bytes).unwrap();
-    let error = Application::new_with_league(fixture.0.clone(), invalid.clone(), true, Some(league))
-        .err()
-        .expect("an invalid DOS save must abort direct load");
+    let error =
+        Application::new_with_league(fixture.0.clone(), invalid.clone(), true, Some(league))
+            .err()
+            .expect("an invalid DOS save must abort direct load");
     assert!(error.contains("Load refused"), "{error}");
     assert!(error.contains(invalid.to_str().unwrap()), "{error}");
     assert_eq!(std::fs::read(&invalid).unwrap(), bytes);
 
     let missing = fixture.0.join("MISSING.1-0");
+    let error = Application::new(fixture.0.clone(), missing, true)
+        .err()
+        .expect("a missing explicit DOS save must abort direct load");
+    assert!(error.contains("Load refused"), "{error}");
+}
+
+#[test]
+fn startup_y_lists_original_saves_and_loads_the_selection() {
+    let fixture = Fixture::new();
+    let (other, _) = fixture.write_world();
+    let missing = fixture.0.join("MISSING.1-0");
+    std::fs::write(fixture.0.join("AAA.json"), b"not a DOS save").unwrap();
+    let mut app = Application::new(fixture.0.clone(), missing.clone(), false).unwrap();
+    app.startup();
+    app.key(Key::Y);
+    assert_eq!(app.controller.screen, Screen::Main);
+    assert_eq!(app.save_path, other);
+
+    let selected = fixture.0.join("SELECTED.1-0");
+    std::fs::write(&selected, save_bytes()).unwrap();
     let mut app = Application::new(fixture.0.clone(), missing, false).unwrap();
+    app.startup();
+    app.key(Key::Y);
+    assert_eq!(app.controller.screen, Screen::SavedGames);
+    assert_eq!(app.controller.load_entries, ["OTHER", "SELECTED"]);
+    app.key(Key::End);
+    app.key(Key::Escape);
+    assert_eq!(app.controller.screen, Screen::SavedGames);
+    assert_eq!(app.controller.load_index, 1);
+    app.key(Key::Enter);
+    assert_eq!(app.controller.screen, Screen::Main);
+    assert_eq!(app.save_path, selected);
+}
+
+#[test]
+fn startup_y_with_no_original_saves_keeps_the_opening_question() {
+    let fixture = Fixture::new();
+    std::fs::write(fixture.0.join("NATIVE.json"), b"not a DOS save").unwrap();
+    let missing = fixture.0.join("MISSING.1-0");
+    let mut app = Application::new(fixture.0.clone(), missing.clone(), false).unwrap();
     app.startup();
     app.key(Key::Y);
     assert_eq!(app.controller.screen, Screen::Startup);
     assert!(!app.controller.editor.campaign.is_original_world());
-    assert!(app.controller.message.contains("does not exist"));
+    assert_eq!(app.controller.message, "Cannot find any saved games");
+    assert!(!missing.exists());
 }
 
 #[test]

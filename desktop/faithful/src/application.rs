@@ -709,9 +709,13 @@ impl Application {
             self.live_id = None;
         }
     }
-    /// [designed] Discover regular native JSON saves in the configured directory.
-    /// [confirmed] W001/W006: one save directly, otherwise first selected list.
+    /// [designed] The desktop chooser offers native and original saves.
     pub fn choose_save(&mut self) {
+        self.choose_saves(false);
+    }
+
+    /// [confirmed: F238] Startup Y offers only original saves, at most 40, and opens a lone save directly.
+    fn choose_saves(&mut self, original_startup: bool) {
         let directory = self
             .save_path
             .parent()
@@ -727,18 +731,24 @@ impl Application {
             for entry in entries {
                 let entry = entry.map_err(|e| e.to_string())?;
                 let path = entry.path();
-                if entry.file_type().map_err(|e| e.to_string())?.is_file()
-                    && path.extension().is_some_and(|s| {
-                        s.eq_ignore_ascii_case("json") || s.eq_ignore_ascii_case("1-0")
-                    })
+                let native = !original_startup
+                    && path
+                        .extension()
+                        .is_some_and(|s| s.eq_ignore_ascii_case("json"));
+                if (Self::original_save(&path) || native)
+                    && entry.file_type().map_err(|e| e.to_string())?.is_file()
                 {
                     paths.push(path);
-                    if paths.len() > 1024 {
+                    if !original_startup && paths.len() > 1024 {
                         return Err("more than 1024 native/original save files".into());
                     }
                 }
             }
+            // [designed] Keep the chooser's order by name across host filesystems.
             paths.sort_by_key(|p| (save_entry_name(p).to_lowercase(), p.clone()));
+            if original_startup {
+                paths.truncate(40);
+            }
             Ok(paths)
         })();
         let paths = match discovered {
@@ -748,13 +758,33 @@ impl Application {
                 return;
             }
         };
-        self.controller.load_entries = paths.iter().map(|p| save_entry_name(p)).collect();
+        self.controller.load_entries = paths
+            .iter()
+            .map(|p| {
+                if original_startup {
+                    let name = game_name(p);
+                    name.split('.')
+                        .next()
+                        .unwrap_or_default()
+                        .chars()
+                        .take(12)
+                        .collect()
+                } else {
+                    save_entry_name(p)
+                }
+            })
+            .collect();
         self.controller.load_index = 0;
+        self.controller.startup_save_view = None;
         self.save_candidates = paths;
         match self.save_candidates.len() {
             0 => {
-                self.controller.message =
-                    "No native or original saves in the configured directory.".into()
+                self.controller.message = if original_startup {
+                    "Cannot find any saved games"
+                } else {
+                    "No native or original saves in the configured directory."
+                }
+                .into();
             }
             1 => self.restore(self.save_candidates[0].clone()),
             _ => {
@@ -762,6 +792,7 @@ impl Application {
                 self.controller.clear_match();
                 self.controller.job_id += 1;
                 self.controller.screen = Screen::SavedGames;
+                self.controller.startup_save_view = original_startup.then_some((1, 1));
                 self.controller.message.clear();
             }
         }
@@ -783,6 +814,7 @@ impl Application {
                 self.controller.original = None;
                 self.controller.screen = Screen::Main;
                 self.controller.load_entries.clear();
+                self.controller.startup_save_view = None;
                 self.save_candidates.clear();
                 self.controller.clear_match();
                 self.controller.message = if original {
@@ -1341,21 +1373,18 @@ impl Application {
         self.controller.screen = Screen::Startup;
         self.controller.message.clear();
     }
-    /// [confirmed: W001] Y opens the saved game directly. The shipped native
-    /// analogue of SAVE1.1-0 is the supplied-campaign seed: when no native save
-    /// exists yet, Y opens that seed. An existing but invalid save is refused
-    /// and never silently replaced by the seed.
+    /// [confirmed: F238] An original launch searches its save directory.
+    /// [designed] A native launch opens its configured save or the supplied campaign.
     fn startup_load(&mut self) {
-        if self.save_path.exists() {
+        if Self::original_save(&self.save_path) {
+            self.choose_saves(true);
+        } else if self.save_path.exists() {
             self.restore(self.save_path.clone());
             if self.controller.screen != Screen::Startup
                 && !self.controller.editor.campaign.is_original_world()
             {
                 self.controller.message = "Saved campaign loaded.".into();
             }
-        } else if Self::original_save(&self.save_path) {
-            self.controller.message =
-                "Load refused: the configured original save does not exist.".into();
         } else {
             self.controller.editor = crate::editor::Editor::default();
             self.controller.screen = Screen::Main;
