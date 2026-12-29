@@ -285,6 +285,8 @@ pub struct Controller {
     /// [designed:T253] The team screen's page before a match, and the key pressed on it for the week to take.
     pub team: Option<Vec<u8>>,
     pub match_key: Option<onenil_season::watch::Key>,
+    /// [designed] The key has gone to the week, which has not answered yet.
+    pub team_sent: bool,
     /// [designed:T253] Play without the team screen before the match, the eleven put right as an unasked week does (O8).
     pub skip_team_screen: bool,
     pub load_entries: Vec<String>,
@@ -389,6 +391,7 @@ impl Default for Controller {
             match_shown: false,
             team: None,
             match_key: None,
+            team_sent: false,
             skip_team_screen: false,
             load_entries: Vec::new(),
             load_index: 0,
@@ -2317,6 +2320,14 @@ impl Controller {
     /// [designed:T209] Space belongs to the text input while a name is being entered.
     pub fn typing_name(&self) -> bool {
         self.screen == Screen::NewGame && self.new_game.as_ref().is_some_and(|game| game.typing())
+    }
+
+    /// [designed] The team screen's page while the week has not answered its key: it is drawn over the menu, which the
+    /// window otherwise is by then.
+    pub fn standing_team(&self) -> Option<&Vec<u8>> {
+        self.team
+            .as_ref()
+            .filter(|_| self.team_sent && self.screen == Screen::Main)
     }
 
     /// [designed:T209, T260] The name editor and screens with case-sensitive character shortcuts.
