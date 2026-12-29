@@ -244,7 +244,12 @@ fn substitution(
     answer: Option<Key>,
     swap: &[Key],
     half_time: Option<Key>,
-) -> (usize, Vec<u16>, usize) {
+) -> (
+    Vec<onenil_engine::rng::DrawRecord>,
+    Vec<u16>,
+    usize,
+    Vec<u8>,
+) {
     use Key::{Esc, Return, Space};
     let save = std::fs::read(dir.join("SAVE1.1-0")).unwrap();
     let league = League::load(dir.join("ENGL-95.DAT")).unwrap();
@@ -264,6 +269,7 @@ fn substitution(
             At::Play => (point.n == 100).then_some(Esc),
             At::Screen => screen.pop_front(),
             At::Notice => {
+                assert_eq!(point.poll.notice_seconds, Some(4));
                 let page = onenil_season::watch::screen().unwrap();
                 assert_eq!(page_digest(&page[160 * 24..]), "84f7b390c8e5c242");
                 let mut n = count.lock().unwrap();
@@ -281,7 +287,12 @@ fn substitution(
         .map(|k| m.world.u16(Region::Clubs62, at + 2 * k))
         .collect();
     let offered = *notices.lock().unwrap();
-    (rng.take_trace().unwrap().len(), squad, offered)
+    (
+        rng.take_trace().unwrap(),
+        squad,
+        offered,
+        m.world.to_save_bytes(),
+    )
 }
 
 /// [confirmed: archaeology F634 §3, F636 §1 (a request draws nothing; with no key or Escape at the notice no screen
@@ -294,18 +305,26 @@ fn a_substitution_is_asked_for_offered_at_a_stoppage_and_made() {
     };
     let dir = root.join("One-Nil96");
     use Key::{Down, Esc, Return, Space};
-    let (draws, squad, offered) = substitution(&dir, None, &[], None);
-    assert_eq!(draws, 176_134);
+    let (draws, squad, offered, save) = substitution(&dir, None, &[], None);
+    assert_eq!(draws.len(), 176_134);
     assert!(offered > 1, "offered again at each stoppage");
-    let (same, unchanged, _) = substitution(&dir, Some(Esc), &[], None);
-    assert_eq!((same, &unchanged), (draws, &squad));
+    let (same, unchanged, _, same_save) = substitution(&dir, Some(Esc), &[], None);
+    assert!(
+        same == draws,
+        "the same draws in order with Escape or without a key"
+    );
+    assert_eq!(unchanged, squad);
+    assert!(
+        same_save == save,
+        "the same saved game with Escape or without a key"
+    );
     // Space, ten Downs, Return, Down, Return: places 11 and 12
     let mut swap = vec![Space];
     swap.extend([Down; 10]);
     swap.extend([Return, Down, Return, Esc, Return]);
-    let (other, after, offered) = substitution(&dir, Some(Return), &swap, None);
+    let (other, after, offered, _) = substitution(&dir, Some(Return), &swap, None);
     assert_eq!(offered, 1, "made, so not offered again");
-    assert_ne!(other, draws);
+    assert_ne!(other.len(), draws.len());
     assert_ne!(after[..11], squad[..11]);
     assert!(
         after[..11].contains(&squad[11]),
@@ -318,8 +337,12 @@ fn a_substitution_is_asked_for_offered_at_a_stoppage_and_made() {
             Return => swap.clone(),
             _ => [swap.clone(), vec![Return]].concat(),
         };
-        let (opened, side, _) = substitution(&dir, Some(Return), &swap_and_open, Some(open));
-        assert_eq!((opened, side), (other, after.clone()), "{open:?}");
+        let (opened, side, _, _) = substitution(&dir, Some(Return), &swap_and_open, Some(open));
+        assert_eq!(
+            (opened.len(), side),
+            (other.len(), after.clone()),
+            "{open:?}"
+        );
     }
 }
 

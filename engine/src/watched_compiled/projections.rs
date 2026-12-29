@@ -138,6 +138,12 @@ fn poll(c: &mut Cpu, at: At) -> Result<Option<Key>, String> {
         remaining: c.peek(ds, 0xD0AE, 16)?,
         score: [c.peek(ds, 0xD0C4, 8)? as u8, c.peek(ds, 0xD0C5, 8)? as u8],
         at,
+        // [confirmed: F499, F636] The word pushed at `6AF5` follows the far return address.
+        notice_seconds: if at == At::Notice {
+            Some(c.peek(c.r[10], c.r[4].wrapping_add(4), 16)?)
+        } else {
+            None
+        },
     };
     let mut source = keys.lock().map_err(|_| "the key source panicked")?;
     // [designed: T252] what the player is looking at: the pitch's own page under the timed notice, else the page

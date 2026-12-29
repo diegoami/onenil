@@ -347,3 +347,4 @@ One line per task: `- [T<nn>](T<nn>.md): <title> (#<issue>).`
 - [T285 Open the commentary list during watched play](T285.md) (#303).
 - [T286 Keep the halftime board after stopping watched play](T286.md) (#303).
 - [T287 Draw the opponent's substitution announcement](T287.md) (#303).
+- [T288 Let a watched substitution notice time out](T288.md) (#303).
