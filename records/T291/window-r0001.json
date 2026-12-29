@@ -1,6 +1,13 @@
 {
   "task": "T291",
-  "source": "a67daaadf5c912279d09b47ddf9e14ba1831096c",
+  "source": "04815e6580a598e2480f34128b20ae5bcf0d1133",
+  "tested_source_before_restack": "a67daaadf5c912279d09b47ddf9e14ba1831096c",
+  "production_trees_after_restack": {
+    "engine/src": "6e6a7dd0c25947ec5dfddabde652cc0d6473b0f6",
+    "campaign/src": "8c5f8189a8e65d300aaad9cb72f01a38101e6aca",
+    "season/src": "5b5c437b2f1b68e05400d438b1edbaf9315a6784",
+    "desktop/faithful/src": "bd55a78890073b680aac55c99bc985ec7a958513"
+  },
   "check": "season_window_check.py --check-quit-watched",
   "baseline": {
     "commit": "da6e9b65e96dc3bda83803db83073770f89c18eb",
