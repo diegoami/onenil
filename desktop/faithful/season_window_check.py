@@ -904,14 +904,18 @@ def check_team_match_statistics(tmp):
 
         def play(s):
             watched = s.get('watched') or {}
-            return s['screen'] == 'Watched' and watched.get('shown') == 'Play' and not s['wait']
+            return (s['screen'] == 'Watched' and watched.get('shown') == 'Play'
+                    and not s['wait'] and watched.get('at', 0) > 22)
 
         def check_menu(label, screen):
             def press(name):
-                wait = session.state()['wait']
+                state = session.state()
                 session.key(name)
+                # The worker can report its new wait before the window redraws it.
                 session.wait(lambda s: s['screen'] == screen and (s['wait'] or '').startswith('Screen')
-                             and s['wait'] != wait, f'{label} team menu to take {name}')
+                             and s['wait'] != state['wait'] and s['raster_sha256'] != state['raster_sha256'],
+                             f'{label} to redraw after {name}', 10)
+                time.sleep(.4)
 
             before = drawn_frame(session).tobytes()
             press('Up')
@@ -935,6 +939,7 @@ def check_team_match_statistics(tmp):
         session.key('Escape')
         session.wait(lambda s: s['screen'] == 'Watched' and (s['wait'] or '').startswith('Screen'),
                      'the watched team screen')
+        time.sleep(.4)
         check_menu('watched', 'Watched')
         session.key('Return')
         session.wait(play, 'watched play after the team screen')
