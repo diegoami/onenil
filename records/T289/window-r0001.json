@@ -1,0 +1,92 @@
+{
+  "task": "T289",
+  "source": "8c581c01a451e4ab16fdf0b0044b884ed826a3e2",
+  "tested_source_before_restack": "929309b51e4369b19c1b8f45362afa61bc119a79",
+  "production_trees_after_restack": {
+    "engine/src": "8ad35fa855cd87a5cd075ed031fb103e861f88c6",
+    "campaign/src": "8c5f8189a8e65d300aaad9cb72f01a38101e6aca",
+    "season/src": "4cc99cf88a4c398037f92bd92413450a81119b0f",
+    "desktop/faithful/src": "3bf1ae24fcbd658c5ed0aaefc13315f896778250"
+  },
+  "check": "season_window_check.py --check-chairman-overrules WEEK_FIVE_SAVE",
+  "baseline": {
+    "commit": "da6e9b65e96dc3bda83803db83073770f89c18eb",
+    "result": "no veto after the refusal over the limit"
+  },
+  "checks": [
+    "the ordinary refusal retains the player without a veto",
+    "the veto draws over the same bid panel",
+    "Insert dismisses the veto and the sale proceeds",
+    "both weeks match the baseline saves"
+  ],
+  "backends": {
+    "software": {
+      "within_limit": {
+        "input_sha256": "d17a7abbb72d6810dd4b23cb93b90419a9f47ecee5ce17e9830533c10d8bfd5d",
+        "completed_sha256": "9b14398a8990ec88d6b0d0a9b61f4f0a0afae4fb2889e672f75e9202bba2cdc6",
+        "sold": false,
+        "veto_sha256": null,
+        "offer_panel_sha256": "c6772e4624398241f8e3626903e6c9903f0095ae0ab9f7f910113e936f43e821",
+        "screens": [
+          "TeamScreen",
+          "MatchBoard",
+          "CupDraw",
+          "Asked:Statement",
+          "Asked:Offer",
+          "WeekNews"
+        ]
+      },
+      "overdrawn": {
+        "input_sha256": "3d3c299b49ade8feba8b22fbbaf83e86f275ac1081c2570487080dbb44de8dbd",
+        "completed_sha256": "497b1804cde2b05cc11e8192897cf11d1362bee434b065cf269cf1e498a40f14",
+        "sold": true,
+        "veto_sha256": "3d873e1a74140189bb4208b64fb317b7f72a1d3341ad4315f7c7409eb16e8207",
+        "offer_panel_sha256": "c6772e4624398241f8e3626903e6c9903f0095ae0ab9f7f910113e936f43e821",
+        "screens": [
+          "TeamScreen",
+          "MatchBoard",
+          "CupDraw",
+          "Asked:Statement",
+          "Asked:Offer",
+          "Asked:ChairmanOverrules",
+          "WeekNews",
+          "Asked:Debt"
+        ]
+      }
+    },
+    "egui": {
+      "within_limit": {
+        "input_sha256": "d17a7abbb72d6810dd4b23cb93b90419a9f47ecee5ce17e9830533c10d8bfd5d",
+        "completed_sha256": "9b14398a8990ec88d6b0d0a9b61f4f0a0afae4fb2889e672f75e9202bba2cdc6",
+        "sold": false,
+        "veto_sha256": null,
+        "offer_panel_sha256": "c6772e4624398241f8e3626903e6c9903f0095ae0ab9f7f910113e936f43e821",
+        "screens": [
+          "TeamScreen",
+          "MatchBoard",
+          "CupDraw",
+          "Asked:Statement",
+          "Asked:Offer",
+          "WeekNews"
+        ]
+      },
+      "overdrawn": {
+        "input_sha256": "3d3c299b49ade8feba8b22fbbaf83e86f275ac1081c2570487080dbb44de8dbd",
+        "completed_sha256": "497b1804cde2b05cc11e8192897cf11d1362bee434b065cf269cf1e498a40f14",
+        "sold": true,
+        "veto_sha256": "3d873e1a74140189bb4208b64fb317b7f72a1d3341ad4315f7c7409eb16e8207",
+        "offer_panel_sha256": "c6772e4624398241f8e3626903e6c9903f0095ae0ab9f7f910113e936f43e821",
+        "screens": [
+          "TeamScreen",
+          "MatchBoard",
+          "CupDraw",
+          "Asked:Statement",
+          "Asked:Offer",
+          "Asked:ChairmanOverrules",
+          "WeekNews",
+          "Asked:Debt"
+        ]
+      }
+    }
+  }
+}

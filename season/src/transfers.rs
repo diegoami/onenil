@@ -352,8 +352,12 @@ pub fn sale(
         crate::ask::notice(question, world);
         false
     };
-    if kept && !managers::over_the_facility(world, m) {
-        return Ok(false);
+    if kept {
+        if !managers::over_the_facility(world, m) {
+            return Ok(false);
+        }
+        // [confirmed: F648 §1, `06E8:38DF`–`38EA`] A key dismisses the notice before the sale proceeds.
+        crate::ask::notice(crate::ask::Question::ChairmanOverrules, world);
     }
     best_records(world, pid, seller);
     push_log(world, m, pid, seller, buyer, amount);
