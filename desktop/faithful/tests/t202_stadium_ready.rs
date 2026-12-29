@@ -1,5 +1,7 @@
 //! [designed:T202] The week's "stadium finished" notice, whole, against the original's own statement routine
 //! (`tools/t202_stadium_ready_record.py`, `records/T202/stadium-r0001.json`).
+mod common;
+
 use onenil_campaign::{
     exe::Exe,
     guest::{GuestWorld, Region},
@@ -261,16 +263,22 @@ fn play_stadium_week(app: &mut Application, accept_bid: bool, team_keys: &[Key])
                 let snapshot = app.snapshot();
                 let wait = snapshot["wait"].as_str();
                 if let Some(wait) = wait.filter(|wait| Some(*wait) != previous_wait.as_deref()) {
-                    app.key(team_keys.next().expect("unexpected team-screen wait"));
+                    // [derived] a week with Watch off opens team screens while its match is played: once the scripted
+                    // keys are used, such a screen is left by its first item
+                    app.key(team_keys.next().unwrap_or(Key::Enter));
                     previous_wait = Some(wait.to_owned());
                 }
             }
-            Screen::CupDraw
+            Screen::MatchBoard
+            | Screen::MatchNotice
+            | Screen::CupDraw
             | Screen::WeekNews
             | Screen::FriendlyNotice
             | Screen::Honours
             | Screen::Promoted
-            | Screen::Relegated => app.key(Key::Escape),
+            | Screen::Relegated => {
+                common::answer_week_screen(app);
+            }
             Screen::Asked => {
                 let question = app
                     .controller

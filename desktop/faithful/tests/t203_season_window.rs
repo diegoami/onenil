@@ -2,6 +2,8 @@
 //! worlds are made up here, as archaeology `runs/T650/states.py` makes them; the expected digests are composed from the
 //! original's recorded screens (`runs/T650/{question,list,pages}-r0001.json`). The pages are drawn with the player's own
 //! `1-0.EXE` (skipped without it, rule 14).
+mod common;
+
 use onenil_campaign::{
     exe::Exe,
     world::{League, SAVE_SIZE},
@@ -445,12 +447,12 @@ fn the_window_keeps_the_season_of_post_league30_after_y_and_not_after_n() {
             app.controller.screen = Screen::Main;
             app.controller.menu = 0;
             app.key(Key::Enter);
+            let limit = common::Limit::new();
             while app.week_playing() {
                 std::thread::sleep(std::time::Duration::from_millis(20));
                 app.update();
-                if app.controller.week_page.is_some() {
-                    app.key(Key::Escape);
-                }
+                limit.check(&app);
+                common::answer_week_screen(&mut app);
                 // [F624 §2.3] the team screen before the match: left by its first item
                 if app.controller.screen == Screen::TeamScreen {
                     app.key(Key::Enter);

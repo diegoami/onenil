@@ -1,6 +1,8 @@
 //! T202: the week's questions in the window. The keys of each box [confirmed: F625, F648, F624]; with the player's
 //! originals, the shipped game's week 6 (the offer for player 2590, O11): answered N it is the headless week, answered Y
 //! he is sold, once.
+mod common;
+
 use onenil_campaign::guest::Region;
 use onenil_desktop::{
     application::Application,
@@ -164,12 +166,12 @@ fn week_six(name: &str) -> Option<(Folder, Application)> {
 fn week(app: &mut Application, answer: Option<Key>) -> Vec<Question> {
     let mut asked = Vec::new();
     app.key(Key::Enter);
+    let limit = common::Limit::new();
     while app.week_playing() {
         std::thread::sleep(std::time::Duration::from_millis(1));
         app.update();
-        if app.controller.week_page.is_some() {
-            app.key(Key::Escape);
-        }
+        limit.check(app);
+        common::answer_week_screen(app);
         // [F624 §2.3] the team screen before the match: left by its first item
         if app.controller.screen == Screen::TeamScreen {
             app.key(Key::Enter);
@@ -198,6 +200,7 @@ fn week(app: &mut Application, answer: Option<Key>) -> Vec<Question> {
         }
     }
     while app.controller.screen != Screen::Main {
+        limit.check(app);
         app.key(Key::Enter);
     }
     assert!(
@@ -230,13 +233,20 @@ fn image(app: &Application) -> Vec<u8> {
 
 #[test]
 fn an_offer_answered_in_the_window() {
-    let Some((_a, mut headless)) = week_six("headless") else {
+    let Some((_a, headless)) = week_six("headless") else {
         eprintln!("skipped: no originals (ONENIL_ORIGINALS or .cache)");
         return;
     };
-    // without the player's screens the week asks nobody
-    headless.controller.original = None;
-    assert!(week(&mut headless, None).is_empty());
+    // [designed:T261] the week with the headless week's own answers, played off the window: the window finds the
+    // player's screens again when a week starts (T267), so none of its weeks asks nobody
+    let exe = onenil_campaign::exe::Exe::find_cached().unwrap();
+    let (headless, _, _) = onenil_desktop::week::play_world_week(
+        headless.controller.editor.campaign.world().unwrap(),
+        Some(onenil_campaign::exe::Exe::load(&exe).unwrap()),
+        None,
+    )
+    .unwrap();
+    let headless = headless.save_bytes().to_vec();
 
     let (_b, mut no) = week_six("no").unwrap();
     let asked = week(&mut no, Some(Key::N));
@@ -244,7 +254,7 @@ fn an_offer_answered_in_the_window() {
         matches!(asked[..], [Question::Offer { player: 2590, .. }]),
         "{asked:?}"
     );
-    assert!(image(&no) == image(&headless), "N is not the headless week");
+    assert!(image(&no) == headless, "N is not the headless week");
 
     let (_c, mut yes) = week_six("yes").unwrap();
     let asked = week(&mut yes, Some(Key::Y));
@@ -407,12 +417,16 @@ fn signing_a_trialist_matches_the_original_week() {
         match app.controller.screen {
             Screen::Main if !app.week_playing() => break,
             Screen::TeamScreen => app.key(Key::Enter),
-            Screen::CupDraw
+            Screen::MatchBoard
+            | Screen::MatchNotice
+            | Screen::CupDraw
             | Screen::WeekNews
             | Screen::FriendlyNotice
             | Screen::Honours
             | Screen::Promoted
-            | Screen::Relegated => app.key(Key::Escape),
+            | Screen::Relegated => {
+                common::answer_week_screen(&mut app);
+            }
             Screen::Asked => {
                 let question = app
                     .controller

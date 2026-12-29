@@ -1,6 +1,8 @@
 //! T202: the week's other questions reached through the window. With the player's originals, each state is the shipped
 //! game (or `saves/post-league30`) with a declared edit that brings the question about; the window shows the box, takes
 //! the original's key and the week posts the effect. [designed] The edited states are not witnessed in the original.
+mod common;
+
 use onenil_campaign::guest::Region;
 use onenil_desktop::{
     application::Application,
@@ -77,11 +79,16 @@ fn week(app: &mut Application, keys: impl Fn(&Question) -> Option<Vec<Key>>) -> 
     app.controller.screen = Screen::Main;
     app.controller.menu = 0;
     app.key(Key::Enter);
+    let limit = common::Limit::new();
     while app.week_playing() {
         std::thread::sleep(std::time::Duration::from_millis(1));
         app.update();
-        if app.controller.week_page.is_some() {
-            app.key(Key::Escape);
+        limit.check(app);
+        common::answer_week_screen(app);
+        // [derived] a match with Watch off still opens team screens while it is played: `skip_team_screen` leaves out
+        // only the one before it. Left by the first item
+        if app.controller.screen == Screen::TeamScreen {
+            app.key(Key::Enter);
         }
         if app.controller.screen == Screen::Asked {
             let question = app
