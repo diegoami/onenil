@@ -1,0 +1,46 @@
+{
+  "task": "T288",
+  "source": "3e1e9d17d3adbb675be04d3c330befe8cdc6873b",
+  "check": "season_window_check.py --check-substitution-timeout",
+  "baseline": {
+    "commit": "da6e9b65e96dc3bda83803db83073770f89c18eb",
+    "result": "no resumption after six seconds with no key"
+  },
+  "checks": [
+    "the offered notice is drawn and expires in about four seconds",
+    "play resumes without a key",
+    "Return on the next offer opens the team screen"
+  ],
+  "backends": {
+    "software": {
+      "keys": [
+        "Return",
+        "Return",
+        "Escape",
+        "space",
+        "Return",
+        "Escape",
+        "Return",
+        "Return"
+      ],
+      "seconds": 4.022,
+      "timeout_sha256": "24366fc9d9c146110dd5e29681ab893660e9deebac6ad720d2acc485100b1f73",
+      "return_sha256": "24366fc9d9c146110dd5e29681ab893660e9deebac6ad720d2acc485100b1f73"
+    },
+    "egui": {
+      "keys": [
+        "Return",
+        "Return",
+        "Escape",
+        "space",
+        "Return",
+        "Escape",
+        "Return",
+        "Return"
+      ],
+      "seconds": 4.063,
+      "timeout_sha256": "24366fc9d9c146110dd5e29681ab893660e9deebac6ad720d2acc485100b1f73",
+      "return_sha256": "24366fc9d9c146110dd5e29681ab893660e9deebac6ad720d2acc485100b1f73"
+    }
+  }
+}
