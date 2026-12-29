@@ -888,10 +888,9 @@ mod tests {
             assert_eq!((c.r[4], c.r[5], c.r[11]), (regs[4], regs[5], regs[11]));
             assert!(c.draws.is_empty());
             assert!(c.events.is_empty());
-            assert_eq!(
-                c.presentation.last().unwrap()["kind"],
-                "replacement_announcement"
-            );
+            let announcement = c.presentation.last().unwrap();
+            assert_eq!(announcement["kind"], "replacement_announcement");
+            assert_eq!(announcement["colours"][1], original["style_after"]);
             for (at, (old, new)) in before.iter().zip(c.e.image.iter()).enumerate() {
                 if !(stack - 4096..stack).contains(&at) && !(ds + 0xDD64..ds + 0xDD66).contains(&at)
                 {
