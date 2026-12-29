@@ -867,7 +867,7 @@ pub struct Playback {
     pub style: Style,
     /// The save's view byte as the display keys step it, 0 to 4 (`Style::VIEWS`).
     view: u8,
-    /// The list of the match's events over the result, by its lowest event (from 1).
+    /// The list of the match's events over the pitch or result, by its lowest event (from 1).
     events: Scroll,
     /// The save the week started from.
     before: Option<Arc<World>>,
@@ -890,7 +890,7 @@ pub struct Scroll {
 }
 
 impl Scroll {
-    /// A key at the result screen, `said` events told: Space opens the list on the newest, where there is one; while it
+    /// A key for `said` events told: Space opens the list on the newest, where there is one; while it
     /// is open every key is its own, Esc and Return closing it. The answer says whether the key was the list's.
     pub fn key(&mut self, key: Pressed, said: usize) -> bool {
         let Some(newest) = self.newest else {
@@ -1055,6 +1055,9 @@ impl Playback {
     }
     /// Where the live match waits for a key, once the window has shown it up to there.
     pub fn waits(&self) -> Option<(At, Vec<u8>, usize)> {
+        if self.listing() {
+            return None;
+        }
         let waits = self.live_feed()?.waits()?;
         (matches!(self.shown, Shown::Play | Shown::Result) && self.at >= self.last())
             .then_some(waits)
@@ -1125,6 +1128,10 @@ impl Playback {
     }
     /// `steps` further on, stopping at half time's screen and at the result.
     pub fn forward(&mut self, steps: usize) {
+        // [confirmed: F634 §2, F378] The list holds the displayed frame until it is closed.
+        if self.listing() {
+            return;
+        }
         // the result screen was left: on to the statistics once the week has told them
         if self.shown == Shown::Result && self.leaving && !self.is_live() {
             self.leaving = false;
@@ -1215,22 +1222,25 @@ impl Playback {
         }
         let view = self.view(speed);
         match self.shown {
-            Shown::Play => crate::match_view::draw(exe, &view),
-            Shown::Result => {
-                let page = crate::match_view::result(exe, &view)?;
-                match self.events.newest {
-                    Some(newest) => self.with(|of| {
-                        crate::match_view::events(
-                            exe,
-                            &view,
-                            page,
-                            &of.lines,
-                            newest,
-                            self.events.least,
-                        )
-                    }),
-                    None => Some(page),
-                }
+            Shown::Play | Shown::Result => {
+                let page = if self.shown == Shown::Result {
+                    crate::match_view::result(exe, &view)
+                } else {
+                    crate::match_view::draw(exe, &view)
+                }?;
+                let Some(newest) = self.events.newest else {
+                    return Some(page);
+                };
+                self.with(|of| {
+                    crate::match_view::events(
+                        exe,
+                        &view,
+                        page,
+                        &of.lines,
+                        newest,
+                        self.events.least,
+                    )
+                })
             }
             Shown::Statistics(number) => self.with(|of| {
                 let table = of.statistics.get(number)?;
@@ -1257,11 +1267,13 @@ impl Playback {
     pub fn listing(&self) -> bool {
         self.events.newest.is_some()
     }
-    /// [confirmed: `0AB9:E1AB`] a key at the result: the list of the match's events is its own. The answer says whether
-    /// the key was the list's.
+    /// [confirmed: F634 §2, `0AB9:E1AB`] Space opens the list during play or at the result. The list takes its own keys.
     pub fn events_key(&mut self, key: Pressed) -> bool {
-        if self.shown != Shown::Result && self.events.newest.is_none() {
-            return false;
+        if !self.listing() && self.shown != Shown::Result {
+            let pitch = self.shown == Shown::Play && !self.skipping;
+            if key != Pressed::Space || !pitch || self.waits().is_some_and(|w| w.0 != At::Play) {
+                return false;
+            }
         }
         let said = self.with(|of| of.steps.get(self.at).map_or(0, |step| step.said));
         self.events.key(key, said)
