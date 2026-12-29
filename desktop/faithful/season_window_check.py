@@ -59,6 +59,7 @@ With `--check-archived-squads ARCHIVE_DIR`, visit the original first rollover's 
 With `--check-archive-panels LIVE_WITH_CLUB ARCHIVE_DIR`, check Insert and the remembered viewer panel.
 With `--check-job-announcement PRIOR_SAVE`, check the incoming job notice and the next week's decision.
 With `--check-watched-events`, open the commentary list during watched play and check it in the X11 window.
+With `--check-stop-watching`, press R in the first half and verify the interval board still takes its own key.
 For these checks, build with both `egui,software` and use `--egui` to select the egui window.
 """
 import argparse, ctypes as C, hashlib, json, os, shutil, struct, subprocess, tempfile, time
@@ -80,6 +81,7 @@ checks.add_argument('--check-week-prompts', type=Path, metavar='JOB_SAVE',
                help='read the team notices and job offer from the actual window')
 checks.add_argument('--check-space', action='store_true', help='check the screens opened by pressing Space')
 checks.add_argument('--check-watched-events', action='store_true', help='check the commentary list during watched play')
+checks.add_argument('--check-stop-watching', action='store_true', help='check the halftime board after R')
 checks.add_argument('--check-redraw', type=Path, metavar='CUP_SAVE',
                     help='check the actual window after changes to lists and settings')
 checks.add_argument('--check-watch-off', action='store_true',
@@ -131,7 +133,7 @@ p.add_argument('--new-game', action='store_true', help='start from the opening q
 p.add_argument('--clocks', help="a new game of its own: the program's start and the builder's seeding, H:M,H:M")
 p.add_argument('--club', type=int, help="a new game of its own: the club's number, one of the browser's eighty")
 a = p.parse_args()
-a.watch = a.watch or a.check_watched_events
+a.watch = a.watch or a.check_watched_events or a.check_stop_watching
 assert (a.clocks is None) == (a.club is None), '--clocks and --club go together'
 assert a.clocks is None or a.new_game, '--clocks is for --new-game'
 OWN = a.clocks is not None
@@ -153,7 +155,7 @@ assert not a.record.exists(), 'a record is never overwritten'
 assert not a.resume or a.work, '--resume needs --work'
 # a record named for one Watch setting is not made under the other
 assert f'-{"off" if a.watch else "on"}' not in a.record.stem, f'{a.record.name} names the other Watch setting than asked (--watch {a.watch})'
-if not (a.check_week_prompts or a.check_space or a.check_watched_events or a.check_redraw or a.check_watch_off or a.check_watch_off_injury or a.check_watch_off_extra_time or a.check_week_order or a.check_honours or a.check_season_movement or a.check_original_discovery or a.check_quit or a.check_menu_keys or a.check_week_backdrops or a.check_offer_panel or a.check_own_tactics or a.check_contract_bid_display or a.check_release_player or a.check_main_menu_notices or a.check_archived_squads or a.check_archive_panels or a.check_job_announcement):
+if not (a.check_week_prompts or a.check_space or a.check_watched_events or a.check_stop_watching or a.check_redraw or a.check_watch_off or a.check_watch_off_injury or a.check_watch_off_extra_time or a.check_week_order or a.check_honours or a.check_season_movement or a.check_original_discovery or a.check_quit or a.check_menu_keys or a.check_week_backdrops or a.check_offer_panel or a.check_own_tactics or a.check_contract_bid_display or a.check_release_player or a.check_main_menu_notices or a.check_archived_squads or a.check_archive_panels or a.check_job_announcement):
     assert not subprocess.check_output(['git', 'status', '--porcelain', '--', 'desktop/faithful', 'season', 'campaign', 'engine'], cwd=ROOT), 'commit the producer first'
 
 # the expected image of each week
@@ -650,6 +652,58 @@ def check_watched_events(tmp):
         session.close()
     with a.record.open('x') as out:
         json.dump(dict(keys=keys, completed_sha256=completed), out, indent=2)
+        out.write('\n')
+
+
+def check_stop_watching(tmp):
+    """[confirmed: F635 §4, F672 §1] R leaves watching and keeps the interval and team screen."""
+    for name in ('SAVE1.1-0', 'ENGL-95.DAT'):
+        shutil.copyfile(a.originals / 'One-Nil96' / name, tmp / name)
+    session = Session(tmp)
+    try:
+        set_watch(session, True)
+        session.key('Return')
+        session.wait(team_ready, 'the pre-match team screen')
+        team_screen(session, 1, [])
+
+        def pitch_in_first_half(state):
+            watched = state.get('watched') or {}
+            return (state['screen'] == 'Watched' and not state['wait'] and watched.get('shown') == 'Play'
+                    and watched.get('lines', 0) >= 19 and (watched.get('clock') or 0) > 45)
+
+        def shown(state):
+            return (state.get('watched') or {}).get('shown', '')
+
+        session.wait(pitch_in_first_half, 'the watched pitch in the first half')
+        session.key('r')
+        first = session.wait(lambda s: shown(s).startswith('Statistics'), 'the interval statistics')
+        assert shown(first) == 'Statistics(0)'
+        frame = drawn_frame(session)
+        assert 'key' in drawn_bottom_row(session, 'r-interval').lower(), 'the interval has no key prompt'
+        time.sleep(.4)
+        assert drawn_frame(session).tobytes() == frame.tobytes(), 'the interval left without a key'
+        session.key('Return')
+        session.wait(lambda s: s['screen'] == 'Watched' and (s['wait'] or '').startswith('Screen'),
+                     'the team screen after the interval board')
+        later = {}
+
+        def inspect(state):
+            if shown(state).startswith('Statistics') and shown(state) not in later:
+                drawn = drawn_frame(session)
+                later[shown(state)] = sha(drawn.tobytes())
+                assert 'key' in drawn_bottom_row(session, 'r-full-time').lower(), 'full time has no key prompt'
+
+        continue_week(session, 1, inspect)
+        assert list(later) == ['Statistics(1)'], f'expected just the full-time board, saw {list(later)}'
+        session.key('F7')
+        session.wait(lambda s: s['message'] == 'Game saved.', 'the completed week')
+        completed = sha(session.game.read_bytes())
+    finally:
+        session.close()
+    with a.record.open('x') as out:
+        json.dump(dict(keys=keys, completed_sha256=completed, interval_raster_sha256=sha(frame.tobytes()),
+                       full_time_raster_sha256=later['Statistics(1)']),
+                  out, indent=2)
         out.write('\n')
 
 
@@ -2401,6 +2455,12 @@ if a.check_space:
 if a.check_watched_events:
     with tempfile.TemporaryDirectory(prefix='onenil-watched-events-') as scratch:
         check_watched_events(Path(scratch))
+    raise SystemExit
+
+
+if a.check_stop_watching:
+    with tempfile.TemporaryDirectory(prefix='onenil-stop-watching-') as scratch:
+        check_stop_watching(Path(scratch))
     raise SystemExit
 
 

@@ -1,0 +1,41 @@
+{
+  "schema": "onenil/stop-watching-window/1",
+  "baseline_commit": "da6e9b65e96dc3bda83803db83073770f89c18eb",
+  "baseline": "R statistics waited for a key, then the team screen appeared without its interval board",
+  "start_save_sha256": "6ef61bcf78af17a78cbbdc50b68839be169552464b4f2ee9eec5ea9b3740bc36",
+  "runs": {
+    "software": {
+      "keys": [
+        "Return",
+        "Return",
+        "r",
+        "Return",
+        "Return",
+        "End",
+        "Return",
+        "Escape",
+        "Escape",
+        "F7"
+      ],
+      "completed_sha256": "876bddd7d4c7d0ed0cae150cf6927a4bf25262a2feacdadca0e4c2cb7bd2e7bb",
+      "interval_raster_sha256": "37f6fb129ace2621114c2c4bc2132f92925dd51e8b5fb6b2828650584cd84409",
+      "full_time_raster_sha256": "d1d5b9b9e73f4640d084fa218ef7730420a697074f636fcf8c3343da0caa4a2a"
+    },
+    "egui": {
+      "keys": [
+        "Return",
+        "Return",
+        "r",
+        "Return",
+        "Return",
+        "Return",
+        "Escape",
+        "Escape",
+        "F7"
+      ],
+      "completed_sha256": "9a249bf261fd6935dca4a4567bdeea8fa9a9ab198318aa5e5fee68d7a3c9f858",
+      "interval_raster_sha256": "e2003667e59e005d4550d66412aa11f34c9044bfb0f972ec30d46ea279e81dd6",
+      "full_time_raster_sha256": "77096992f89ae1fefeece1cc57884b98f0c06e485440ab35ad2cb593e736d6ac"
+    }
+  }
+}

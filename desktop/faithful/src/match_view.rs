@@ -208,8 +208,7 @@ pub fn events(
 /// [confirmed: `runs/T640/table-r0001.json`; `DS:DD64` := 4] the attribute of a goal's minute and of `P` and `og`.
 const MINUTE: u8 = 4;
 
-/// [confirmed: F383, F635 §4, the listing `1998:045C`-`080x`] the statistics screen of half time or full time over the
-/// view.
+/// [confirmed: F383, F635 §4, the listing `1998:045C`-`080x`] statistics over the match view.
 pub fn statistics(
     exe: &Exe,
     view: &View,
@@ -219,8 +218,9 @@ pub fn statistics(
     first_leg: Option<u8>,
 ) -> Option<Page> {
     let mut page = draw(exe, view)?;
-    // the prompt ("press any key"), then the screen
-    page.stored(exe, 0x4EDA)?;
+    if !table.without_prompt {
+        page.stored(exe, 0x4EDA)?;
+    }
     page.stored(exe, 0x35AC)?;
     right(
         &mut page,
