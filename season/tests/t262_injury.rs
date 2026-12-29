@@ -112,6 +112,7 @@ fn a_forced_notice_opens_the_team_screen_even_without_a_key() {
                             At::Interval => Some(Key::F9),
                             At::Notice => {
                                 let (_, seconds) = watch::take_injury_board().unwrap();
+                                assert_eq!(point.poll.notice_seconds, Some(seconds));
                                 if seconds == 10 {
                                     let page = watch::screen().unwrap();
                                     let line: Vec<_> = page[3840..]
