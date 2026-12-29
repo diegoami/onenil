@@ -1331,7 +1331,7 @@ impl Controller {
             use crate::watched::Shown;
             // [confirmed: F634 §2, `0AB9:E1AB`, `0B53`] the window draws and scrolls the event list over play or the result.
             if let Some(shown) = self.watched.as_mut() {
-                if shown.events_key(key) {
+                if shown.dismiss_replacement() || shown.events_key(key) {
                     return;
                 }
             }

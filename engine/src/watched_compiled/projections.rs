@@ -995,7 +995,8 @@ pub(super) fn replacement_announcement(c: &mut Cpu) -> Result<(), String> {
         return Err("announcement requires no pending external key".into());
     }
     c.enter(0x1A0)?;
-    for (player, ret) in [(second, 0xAE16), (first, 0xAE4E)] {
+    let mut colours = [0; 2];
+    for (colour, (player, ret)) in colours.iter_mut().zip([(second, 0xAE16), (first, 0xAE4E)]) {
         let (offset, segment) = c.far(ds, 0xD7BA)?;
         let role = c.read(
             segment,
@@ -1009,9 +1010,13 @@ pub(super) fn replacement_announcement(c: &mut Cpu) -> Result<(), String> {
         c.push(role)?;
         c.invoke(super::action_graph::p_1b55_724a, true, 0x1B55, 0x724A, ret)?;
         c.pc = (0x232A, 0x043B);
-        c.write(ds, 0xDD64, 16, c.r[0] & 255)?;
+        *colour = c.r[0] as u8;
+        c.write(ds, 0xDD64, 16, u16::from(*colour))?;
     }
-    c.presentation.push(serde_json::json!({"site":"0AB9:ADD0","kind":"replacement_announcement","first_player":first,"second_player":second,"duration_seconds":2}));
+    c.presentation.push(serde_json::json!({
+        "site": "0AB9:ADD0", "kind": "replacement_announcement",
+        "first_player": first, "second_player": second, "colours": colours, "duration_seconds": 2
+    }));
     c.r[4] = c.r[5];
     c.r[5] = c.pop()?;
     c.ret(false, 4)

@@ -1,0 +1,52 @@
+{
+  "task": "T287",
+  "check": "season_window_check.py --check-substitution-banner WEEK_ONE_SAVE",
+  "source": "88480edc8c04e9bbdd60ca798b49394b543e1f1c",
+  "baseline": {
+    "commit": "da6e9b65e96dc3bda83803db83073770f89c18eb",
+    "software": "the original substitution announcement was not drawn"
+  },
+  "original_start_sha256": "f3aa2e4f076891fca47ca686664502a0f69ed79bdd67de0910bf0ed932225e29",
+  "opponent_substitution_after_turn": 75790,
+  "expected_completed_sha256": "c0c3a6a336e4cc8c53f947fff6f4058a0fd3e37b3977fa9a1fc5863f154c4e7e",
+  "expected_completed_source": "records/T210/career-r0004.jsonl, week 2",
+  "checks": [
+    "the window pixels draw the original on for line",
+    "the frame holds for at least one second",
+    "the match finishes in the exact recorded save"
+  ],
+  "backends": {
+    "software": {
+      "keys": [
+        "Return",
+        "Return",
+        "Return",
+        "Return",
+        "End",
+        "Return",
+        "Return",
+        "Escape",
+        "Escape",
+        "F7"
+      ],
+      "banner_sha256": "403f8d00877d00d540d264a531dda9888790aee278298dc185ba295cde185dc7",
+      "completed_sha256": "c0c3a6a336e4cc8c53f947fff6f4058a0fd3e37b3977fa9a1fc5863f154c4e7e"
+    },
+    "egui": {
+      "keys": [
+        "Return",
+        "Return",
+        "Return",
+        "Return",
+        "End",
+        "Return",
+        "Return",
+        "Escape",
+        "Escape",
+        "F7"
+      ],
+      "banner_sha256": "403f8d00877d00d540d264a531dda9888790aee278298dc185ba295cde185dc7",
+      "completed_sha256": "c0c3a6a336e4cc8c53f947fff6f4058a0fd3e37b3977fa9a1fc5863f154c4e7e"
+    }
+  }
+}

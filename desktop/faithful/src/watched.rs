@@ -12,7 +12,7 @@ use onenil_season::week::generated::Entry;
 use serde_json::Value;
 use std::collections::VecDeque;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// The match as it stands after one turn or pass: what it changed on the pitch, and the board.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -286,9 +286,20 @@ pub struct Match {
     pub statistics: Vec<Statistics>,
     /// The latest nonblocking board after R, separate from the interval and result.
     skipping_statistics: Option<Statistics>,
+    replacements: Vec<ReplacementLine>,
     /// The pitch before every `EVERY`th step.
     frames: Vec<Vec<u32>>,
     pitch: Pitch,
+}
+
+/// [confirmed: F389, F499, F690] The timed substitution line over the live pitch.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct ReplacementLine {
+    after: usize,
+    incoming: Vec<u8>,
+    outgoing: Vec<u8>,
+    colours: [u8; 2],
+    duration: Duration,
 }
 
 /// [confirmed: F638 §6.4] `DS:0D32`: where an official or a mark is put away.
@@ -334,6 +345,7 @@ impl Match {
             frames: Vec::new(),
             statistics: Vec::new(),
             skipping_statistics: None,
+            replacements: Vec::new(),
             pitch: Pitch::default(),
         }
     }
@@ -346,6 +358,19 @@ impl Match {
             .find(|player| player.id == id)
             .map(|player| player.surname.chars().map(|c| c as u8).collect())
             .unwrap_or_default()
+    }
+
+    fn replacement(&mut self, mark: &Value) {
+        let incoming = self.surname(number(&mark["second_player"]) as u16);
+        let outgoing = self.surname(number(&mark["first_player"]) as u16);
+        let colours = [0, 1].map(|i| number(&mark["colours"][i]) as u8);
+        self.replacements.push(ReplacementLine {
+            after: self.steps.len(),
+            incoming,
+            outgoing,
+            colours,
+            duration: Duration::from_secs(number(&mark["duration_seconds"])),
+        });
     }
 
     /// A match made of the given steps, as a test builds one.
@@ -876,6 +901,8 @@ pub struct Playback {
     view: u8,
     /// The list of the match's events over the pitch or result, by its lowest event (from 1).
     events: Scroll,
+    next_replacement: usize,
+    replacement_until: Option<Instant>,
     /// The save the week started from.
     before: Option<Arc<World>>,
     pub shown: Shown,
@@ -1030,6 +1057,8 @@ impl Playback {
             style: Style::default(),
             view: 0,
             events: Scroll::default(),
+            next_replacement: 0,
+            replacement_until: None,
             before: None,
             shown: Shown::Play,
             passed: 0,
@@ -1062,7 +1091,7 @@ impl Playback {
     }
     /// Where the live match waits for a key, once the window has shown it up to there.
     pub fn waits(&self) -> Option<(At, Vec<u8>, usize)> {
-        if self.listing() {
+        if self.listing() || self.replacement_until.is_some() {
             return None;
         }
         let waits = self.live_feed()?.waits()?;
@@ -1133,11 +1162,26 @@ impl Playback {
             })
         })?
     }
+    /// [confirmed: F389] Any key dismisses the original timed line without reaching play.
+    pub(crate) fn dismiss_replacement(&mut self) -> bool {
+        if self.replacement_until.take().is_none() {
+            return false;
+        }
+        self.next_replacement += 1;
+        true
+    }
+
     /// `steps` further on, stopping at half time's screen and at the result.
     pub fn forward(&mut self, steps: usize) {
         // [confirmed: F634 §2, F378] The list holds the displayed frame until it is closed.
         if self.listing() {
             return;
+        }
+        if let Some(until) = self.replacement_until {
+            if Instant::now() < until {
+                return;
+            }
+            self.dismiss_replacement();
         }
         // the result screen was left: on to the statistics once the week has told them
         if self.shown == Shown::Result && self.leaving && !self.is_live() {
@@ -1155,7 +1199,22 @@ impl Playback {
             return;
         }
         let to = self.at.saturating_add(steps).min(self.last());
-        match self.interval() {
+        let interval = self.interval();
+        let next = self.live_feed().and_then(|_| {
+            self.with(|of| {
+                of.replacements
+                    .get(self.next_replacement)
+                    .map(|line| (line.after.saturating_sub(1), line.duration))
+            })
+        });
+        if let Some((at, duration)) = next {
+            if at <= interval.map_or(to, |(_, half)| to.min(half)) {
+                self.at = self.at.max(at);
+                self.replacement_until = Some(Instant::now() + duration);
+                return;
+            }
+        }
+        match interval {
             Some((number, at)) if to >= at => {
                 (self.at, self.shown) = (at, Shown::Statistics(number));
             }
@@ -1206,6 +1265,8 @@ impl Playback {
             return false;
         }
         (self.which, self.at, self.passed) = (self.which + 1, 0, 0);
+        self.next_replacement = 0;
+        self.replacement_until = None;
         self.stopped = false;
         self.shown = Shown::Play;
         true
@@ -1228,6 +1289,19 @@ impl Playback {
             }
         }
         let view = self.view(speed);
+        if self.replacement_until.is_some() {
+            return self.with(|of| {
+                let line = of.replacements.get(self.next_replacement)?;
+                let page = crate::match_view::draw(exe, &view)?;
+                crate::match_view::replacement_notice(
+                    exe,
+                    page,
+                    &line.incoming,
+                    &line.outgoing,
+                    line.colours,
+                )
+            });
+        }
         if self.shown == Shown::Play && self.stopped {
             let board = self.with(|of| {
                 let table = of.skipping_statistics.as_ref()?;
@@ -1364,6 +1438,9 @@ impl Recorder {
                         } else {
                             current.statistics.push(board);
                         }
+                    }
+                    Seen::Mark(mark) if mark["kind"] == "replacement_announcement" => {
+                        current.replacement(&mark);
                     }
                     Seen::Mark(_) => {}
                 }

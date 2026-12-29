@@ -60,6 +60,7 @@ With `--check-archive-panels LIVE_WITH_CLUB ARCHIVE_DIR`, check Insert and the r
 With `--check-job-announcement PRIOR_SAVE`, check the incoming job notice and the next week's decision.
 With `--check-watched-events`, open the commentary list during watched play and check it in the X11 window.
 With `--check-stop-watching`, press R in the first half and verify the interval board still takes its own key.
+With `--check-substitution-banner WEEK_ONE_SAVE`, check the computer substitution in the next watched week.
 For these checks, build with both `egui,software` and use `--egui` to select the egui window.
 """
 import argparse, ctypes as C, hashlib, json, os, shutil, struct, subprocess, tempfile, time
@@ -82,6 +83,8 @@ checks.add_argument('--check-week-prompts', type=Path, metavar='JOB_SAVE',
 checks.add_argument('--check-space', action='store_true', help='check the screens opened by pressing Space')
 checks.add_argument('--check-watched-events', action='store_true', help='check the commentary list during watched play')
 checks.add_argument('--check-stop-watching', action='store_true', help='check the halftime board after R')
+checks.add_argument('--check-substitution-banner', type=Path, metavar='WEEK_ONE_SAVE',
+                    help='check the computer substitution in the second watched week')
 checks.add_argument('--check-redraw', type=Path, metavar='CUP_SAVE',
                     help='check the actual window after changes to lists and settings')
 checks.add_argument('--check-watch-off', action='store_true',
@@ -133,7 +136,7 @@ p.add_argument('--new-game', action='store_true', help='start from the opening q
 p.add_argument('--clocks', help="a new game of its own: the program's start and the builder's seeding, H:M,H:M")
 p.add_argument('--club', type=int, help="a new game of its own: the club's number, one of the browser's eighty")
 a = p.parse_args()
-a.watch = a.watch or a.check_watched_events or a.check_stop_watching
+a.watch = a.watch or a.check_watched_events or a.check_stop_watching or bool(a.check_substitution_banner)
 assert (a.clocks is None) == (a.club is None), '--clocks and --club go together'
 assert a.clocks is None or a.new_game, '--clocks is for --new-game'
 OWN = a.clocks is not None
@@ -155,7 +158,7 @@ assert not a.record.exists(), 'a record is never overwritten'
 assert not a.resume or a.work, '--resume needs --work'
 # a record named for one Watch setting is not made under the other
 assert f'-{"off" if a.watch else "on"}' not in a.record.stem, f'{a.record.name} names the other Watch setting than asked (--watch {a.watch})'
-if not (a.check_week_prompts or a.check_space or a.check_watched_events or a.check_stop_watching or a.check_redraw or a.check_watch_off or a.check_watch_off_injury or a.check_watch_off_extra_time or a.check_week_order or a.check_honours or a.check_season_movement or a.check_original_discovery or a.check_quit or a.check_menu_keys or a.check_week_backdrops or a.check_offer_panel or a.check_own_tactics or a.check_contract_bid_display or a.check_release_player or a.check_main_menu_notices or a.check_archived_squads or a.check_archive_panels or a.check_job_announcement):
+if not (a.check_week_prompts or a.check_space or a.check_watched_events or a.check_stop_watching or a.check_substitution_banner or a.check_redraw or a.check_watch_off or a.check_watch_off_injury or a.check_watch_off_extra_time or a.check_week_order or a.check_honours or a.check_season_movement or a.check_original_discovery or a.check_quit or a.check_menu_keys or a.check_week_backdrops or a.check_offer_panel or a.check_own_tactics or a.check_contract_bid_display or a.check_release_player or a.check_main_menu_notices or a.check_archived_squads or a.check_archive_panels or a.check_job_announcement):
     assert not subprocess.check_output(['git', 'status', '--porcelain', '--', 'desktop/faithful', 'season', 'campaign', 'engine'], cwd=ROOT), 'commit the producer first'
 
 # the expected image of each week
@@ -416,7 +419,9 @@ def continue_week(session, week, inspect=None):
             which = (s.get('watched') or {}).get('match')
             if wait:
                 # a screen or an order of the match is left as it stands; a notice passes
-                once(('wait', wait), 'Escape' if wait.startswith('Notice') else 'Return')
+                # [confirmed: F635] Return on the result opens the bench and then returns here.
+                answer = 'Escape' if wait.startswith(('Notice', 'Result')) else 'Return'
+                once(('wait', wait), answer)
             elif shown == 'Play':
                 # asks for the result; the original reads no such key
                 once(('play', which), 'End')
@@ -704,6 +709,67 @@ def check_stop_watching(tmp):
         json.dump(dict(keys=keys, completed_sha256=completed, interval_raster_sha256=sha(frame.tobytes()),
                        full_time_raster_sha256=later['Statistics(1)']),
                   out, indent=2)
+        out.write('\n')
+
+
+def check_substitution_banner(tmp):
+    """[confirmed: F389, F499, F690] The computer substitution draws its timed line over the live pitch."""
+    shutil.copyfile(a.check_substitution_banner, tmp / 'SAVE1.1-0')
+    assert sha((tmp / 'SAVE1.1-0').read_bytes()) == ORACLE[1], 'use the recorded first watched week'
+    shutil.copyfile(a.originals / 'One-Nil96/ENGL-95.DAT', tmp / 'ENGL-95.DAT')
+    session = Session(tmp)
+    try:
+        set_watch(session, True)
+        session.key('Return')
+        session.wait(team_ready, 'the second week team screen')
+        team_screen(session, 2, [])
+        # T249's recorded opponent substitution occurs after this turn.
+        frame = 75790
+        deadline = time.monotonic() + 260
+        answered = set()
+        samples = {}
+        while time.monotonic() < deadline:
+            state = session.state()
+            watched = state.get('watched') or {}
+            at = watched.get('at', 0)
+            around = frame - 150 <= at <= frame + 150
+            if state['screen'] == 'Watched' and watched.get('shown') == 'Play':
+                if around:
+                    footer = drawn_frame(session).crop((0, 768, 1440, 800))
+                    digest = sha(footer.tobytes())
+                    now = time.monotonic()
+                    sample = samples.setdefault(digest, dict(image=footer, first=now, last=now))
+                    sample['last'] = now
+                if at > frame + 150:
+                    break
+            wait = state.get('wait')
+            shown = watched.get('shown', '')
+            if state['screen'] == 'Watched' and not around and (wait or shown.startswith('Statistics')):
+                signature = (wait, shown)
+                if signature not in answered:
+                    answered.add(signature)
+                    session.key('Escape' if (wait or '').startswith('Notice') else 'Return')
+            time.sleep(.025)
+        else:
+            raise AssertionError('the window did not play past the recorded substitution frame')
+        for i, (banner, sample) in enumerate(samples.items()):
+            # [confirmed: 96 DS:2EB8] The template puts "on for" between columns 29 and 38.
+            words = sample['image'].crop((29 * 18, 0, 37 * 18, 32))
+            text = read_drawn_text(words, f'substitution-footer-{i}')
+            if ' '.join(text.lower().split()) == 'on for':
+                assert sample['last'] - sample['first'] >= 1, 'the timed line left too soon'
+                break
+        else:
+            raise AssertionError('the original substitution announcement was not drawn')
+        continue_week(session, 2)
+        session.key('F7')
+        session.wait(lambda s: s['message'] == 'Game saved.', 'the completed week')
+        completed = sha(session.game.read_bytes())
+        assert completed == ORACLE[2], 'the substitution line changed the played week'
+    finally:
+        session.close()
+    with a.record.open('x') as out:
+        json.dump(dict(keys=keys, banner_sha256=banner, completed_sha256=completed), out, indent=2)
         out.write('\n')
 
 
@@ -2461,6 +2527,12 @@ if a.check_watched_events:
 if a.check_stop_watching:
     with tempfile.TemporaryDirectory(prefix='onenil-stop-watching-') as scratch:
         check_stop_watching(Path(scratch))
+    raise SystemExit
+
+
+if a.check_substitution_banner:
+    with tempfile.TemporaryDirectory(prefix='onenil-substitution-banner-') as scratch:
+        check_substitution_banner(Path(scratch))
     raise SystemExit
 
 

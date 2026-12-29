@@ -165,6 +165,20 @@ pub fn result(exe: &Exe, view: &View) -> Option<Page> {
     Some(page)
 }
 
+/// [confirmed: F389, F690] `ADD0` draws the replacement and the outgoing player's surnames in row 25.
+pub(crate) fn replacement_notice(
+    exe: &Exe,
+    mut page: Page,
+    incoming: &[u8],
+    outgoing: &[u8],
+    colours: [u8; 2],
+) -> Option<Page> {
+    page.stored(exe, 0x2EB8)?;
+    right(&mut page, 25, 29, incoming, colours[0]);
+    page.print(25, 38, outgoing, colours[1]);
+    Some(page)
+}
+
 /// [confirmed: `0AB9:0B53`, `09BD`] the list of the match's events over the screen: the stored box `DS:1A1C`, on the
 /// side away from the ball (`DS:0976` by the sign of `CF47`), its help row `DS:1A82`, and seventeen rows, 7 to 23, the
 /// event `newest` (from 1) on the lowest and older ones above it. A row with no event is blank, over one cell more
