@@ -1,0 +1,11 @@
+{
+  "schema": "onenil/watched-event-list-window/1",
+  "baseline_commit": "da6e9b65e96dc3bda83803db83073770f89c18eb",
+  "baseline_result": "Space leaves the pitch advancing in software and egui",
+  "start_save_sha256": "6ef61bcf78af17a78cbbdc50b68839be169552464b4f2ee9eec5ea9b3740bc36",
+  "backends": ["software", "egui"],
+  "keys": ["Return", "Return", "Space", "Home", "Down", "End", "R", "Escape", "Space", "Return", "End", "Return", "Return", "Escape", "Escape", "F7"],
+  "result": "pitch held, controls drawn, history scrolled and restored, both exits resume play",
+  "completed_sha256": "f3aa2e4f076891fca47ca686664502a0f69ed79bdd67de0910bf0ed932225e29",
+  "expected": "records/T210/career-r0004.jsonl, week 1"
+}

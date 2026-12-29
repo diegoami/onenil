@@ -344,3 +344,4 @@ One line per task: `- [T<nn>](T<nn>.md): <title> (#<issue>).`
 - [T282 Report an unavailable One-Nil 96 palette](T282.md) (#612).
 - [T283 Restore the startup save and new-game prompts](T283.md) (#303).
 - [T284 Let the manager choose captain and takers in watched play](T284.md) (#303).
+- [T285 Open the commentary list during watched play](T285.md) (#303).

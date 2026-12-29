@@ -1329,8 +1329,7 @@ impl Controller {
         // [confirmed: F635 §4] the statistics of half time and of full time take any key, the result row any key too.
         if self.screen == Screen::Watched {
             use crate::watched::Shown;
-            // [confirmed: `0AB9:E1AB`, `0B53`] the list of the match's events is the window's to draw and scroll, over
-            // a result already computed or one the match waits at
+            // [confirmed: F634 §2, `0AB9:E1AB`, `0B53`] the window draws and scrolls the event list over play or the result.
             if let Some(shown) = self.watched.as_mut() {
                 if shown.events_key(key) {
                     return;
