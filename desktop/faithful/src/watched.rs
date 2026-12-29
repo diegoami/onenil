@@ -975,13 +975,9 @@ pub(crate) fn selection_page(cells: &[u8]) -> Option<Page> {
         b"Enter: choose    Esc: keep    C: computer chooses    Ins: details",
         0x0b,
     );
-    let captain = duty.windows(7).any(|word| word == b"CAPTAIN");
-    let more = if captain {
-        b"F5: print prompt".as_slice()
-    } else {
-        b"Space: view pitch    F5: print prompt".as_slice()
-    };
-    page.print(25, 4, more, 0x07);
+    if !duty.windows(7).any(|word| word == b"CAPTAIN") {
+        page.print(25, 4, b"Space: view pitch", 0x07);
+    }
     Some(page)
 }
 

@@ -50,7 +50,6 @@ impl eframe::App for Candidate {
                     egui::Key::Tab if !modifiers.shift => Some(Key::Tab),
                     egui::Key::Delete => Some(Key::Delete),
                     egui::Key::Backspace => Some(Key::Backspace),
-                    egui::Key::F5 => Some(Key::F5),
                     egui::Key::F7 => Some(Key::F7),
                     egui::Key::F9 => Some(Key::F9),
                     egui::Key::F10 => Some(Key::F10),

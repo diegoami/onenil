@@ -86,7 +86,6 @@ pub fn run(
                 }
                 NativeKey::Delete => Some(Key::Delete),
                 NativeKey::Backspace => Some(Key::Backspace),
-                NativeKey::F5 => Some(Key::F5),
                 NativeKey::F7 => Some(Key::F7),
                 NativeKey::F9 => Some(Key::F9),
                 NativeKey::F10 => Some(Key::F10),

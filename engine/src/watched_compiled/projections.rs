@@ -256,8 +256,7 @@ fn act(c: &mut Cpu, key: Key) -> Result<(), String> {
         | Key::U
         | Key::Y
         | Key::Ins
-        | Key::P
-        | Key::F5 => {}
+        | Key::P => {}
     }
     Ok(())
 }
@@ -788,7 +787,7 @@ pub(super) fn menu_fixture_title(c: &mut Cpu) -> Result<(), String> {
 // option3 at sourceD8A2/D8A6. No keys are supplied during watched gameplay ticks.
 pub(super) fn continue_menu_key(c: &mut Cpu) -> Result<(), String> {
     let chain = c.call_chain();
-    // [confirmed: F640] The selector reads its queued key, or waits at its pitch and print prompts.
+    // [confirmed: F640] The selector reads its queued key or waits while the pitch is shown.
     if c.keys.is_some()
         && chain
             .iter()
