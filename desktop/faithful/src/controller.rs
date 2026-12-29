@@ -1341,6 +1341,14 @@ impl Controller {
                 use onenil_season::watch::{At, Key as Match};
                 let wait = shown.waits().map(|(at, _, number)| (at, number));
                 let at = wait.map(|(at, _)| at);
+                // [confirmed: F634 §2] F10 at a poll in play exits the program immediately.
+                if key == Key::F10
+                    && shown.shown == Shown::Play
+                    && matches!(at, None | Some(At::Play))
+                {
+                    self.close_requested = true;
+                    return;
+                }
                 // [confirmed: F672 §4] the result screen's keys: `Return` the team screen, `Space` the events (above), any
                 // other leaves. The window's own keys stay its own
                 if at == Some(At::Result)
