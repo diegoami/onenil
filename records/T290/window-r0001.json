@@ -1,6 +1,13 @@
 {
   "task": "T290",
-  "source": "49cbd33167d0996b7c78ac64e8c89a03febcb682",
+  "source": "307f42724077a9b52df5159b9ac7fcfcd28ddcec",
+  "tested_source_before_restack": "49cbd33167d0996b7c78ac64e8c89a03febcb682",
+  "production_trees_after_restack": {
+    "engine/src": "6e6a7dd0c25947ec5dfddabde652cc0d6473b0f6",
+    "campaign/src": "8c5f8189a8e65d300aaad9cb72f01a38101e6aca",
+    "season/src": "5b5c437b2f1b68e05400d438b1edbaf9315a6784",
+    "desktop/faithful/src": "8f81748df7fd6b9de0962dd4ce6c918f8359425e"
+  },
   "check": "season_window_check.py --check-team-match-statistics",
   "baseline": {
     "commit": "da6e9b65e96dc3bda83803db83073770f89c18eb",
