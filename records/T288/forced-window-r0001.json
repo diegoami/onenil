@@ -1,0 +1,30 @@
+{
+  "task": "T288",
+  "source": "3e1e9d17d3adbb675be04d3c330befe8cdc6873b",
+  "backend": "software",
+  "original_reference": "F636 \u00a71 forced notice and the original-backed T262 injury test",
+  "setup": "The test executable sets the goalkeeper fitness to zero after the halftime team screen while a substitution is pending. The production executable has no such intervention.",
+  "result": "The no-goalkeeper line is drawn and the team screen opens without a key after the delay.",
+  "window": {
+    "keys": [
+      "Return",
+      "Return",
+      "Escape",
+      "space",
+      "Return",
+      "Escape",
+      "Return",
+      "Escape",
+      "Escape",
+      "Escape",
+      "Escape",
+      "Escape",
+      "Return",
+      "Return"
+    ],
+    "seconds": 9.871,
+    "notice_sha256": "35386afa37950234c97840cf667bfe3375139d6d97818bcece4054b40dd9c444",
+    "next_wait": "Screen 13",
+    "intervention": "set keeper fitness to zero after half time"
+  }
+}
