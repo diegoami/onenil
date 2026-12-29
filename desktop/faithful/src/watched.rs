@@ -1441,7 +1441,9 @@ impl Recorder {
                         secondary,
                         ..
                     } => current.say(code, side, player, secondary),
-                    Seen::Mark(mark) if mark["kind"] == "statistics" => {
+                    Seen::Mark(mark)
+                        if mark["kind"] == "statistics" && mark["team_menu"] != true =>
+                    {
                         let board = Statistics::told(&mark, current.steps.len());
                         if board.without_prompt {
                             current.skipping_statistics = Some(board);

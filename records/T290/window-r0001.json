@@ -1,0 +1,79 @@
+{
+  "task": "T290",
+  "source": "307f42724077a9b52df5159b9ac7fcfcd28ddcec",
+  "tested_source_before_restack": "49cbd33167d0996b7c78ac64e8c89a03febcb682",
+  "production_trees_after_restack": {
+    "engine/src": "6e6a7dd0c25947ec5dfddabde652cc0d6473b0f6",
+    "campaign/src": "8c5f8189a8e65d300aaad9cb72f01a38101e6aca",
+    "season/src": "5b5c437b2f1b68e05400d438b1edbaf9315a6784",
+    "desktop/faithful/src": "8f81748df7fd6b9de0962dd4ce6c918f8359425e"
+  },
+  "check": "season_window_check.py --check-team-match-statistics",
+  "baseline": {
+    "commit": "da6e9b65e96dc3bda83803db83073770f89c18eb",
+    "result": "the team screen did not draw the statistics"
+  },
+  "expected_completed_sha256": "f3aa2e4f076891fca47ca686664502a0f69ed79bdd67de0910bf0ed932225e29",
+  "checks": [
+    "the pre-match and watched team menus draw match statistics and a key prompt",
+    "the dismissal key leaves the team cursor on Match stats",
+    "the following key reaches the team menu",
+    "the week saves to the recorded digest"
+  ],
+  "backends": {
+    "software": {
+      "keys": [
+        "Return",
+        "Up",
+        "Return",
+        "Down",
+        "Down",
+        "Return",
+        "Escape",
+        "Up",
+        "Return",
+        "Down",
+        "Down",
+        "Return",
+        "End",
+        "Return",
+        "Return",
+        "Escape",
+        "Escape",
+        "F7"
+      ],
+      "board_sha256": {
+        "pre-match": "a5ea14ead45256c4c2b66f0c9039fe4cfc9a0d68b8d2eb7f11f8ba2b29db06af",
+        "watched": "7bdf6c3c33a1ce972f275c2ab4f1d897fe285efed12d5c34c18287abc77b808e"
+      },
+      "completed_sha256": "f3aa2e4f076891fca47ca686664502a0f69ed79bdd67de0910bf0ed932225e29"
+    },
+    "egui": {
+      "keys": [
+        "Return",
+        "Up",
+        "Return",
+        "Down",
+        "Down",
+        "Return",
+        "Escape",
+        "Up",
+        "Return",
+        "Down",
+        "Down",
+        "Return",
+        "End",
+        "Return",
+        "Return",
+        "Escape",
+        "Escape",
+        "F7"
+      ],
+      "board_sha256": {
+        "pre-match": "a5ea14ead45256c4c2b66f0c9039fe4cfc9a0d68b8d2eb7f11f8ba2b29db06af",
+        "watched": "7bdf6c3c33a1ce972f275c2ab4f1d897fe285efed12d5c34c18287abc77b808e"
+      },
+      "completed_sha256": "f3aa2e4f076891fca47ca686664502a0f69ed79bdd67de0910bf0ed932225e29"
+    }
+  }
+}

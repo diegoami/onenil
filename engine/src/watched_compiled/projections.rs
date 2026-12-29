@@ -321,11 +321,22 @@ pub(super) fn statistics_display(c: &mut Cpu) -> Result<(), String> {
     let elapsed = c.read(ds, 0xD0B2, 16)?;
     let mut mark = serde_json::json!({"site":"1998:045C","kind":"statistics","mode":mode,"wait":wait!=0,"live_goals":goals,"elapsed":elapsed});
     let segment = 16 * usize::from(ds);
-    super::native::statistics(&c.e.image[segment..segment + 0x10000], &mut mark);
+    let data = &c.e.image[segment..segment + 0x10000];
+    super::native::statistics(data, &mut mark);
+    // [confirmed: F624 §2.3 and `0AB9:D89B`] The team menu shows a one-key statistics board of its own.
+    let team_menu = c.call_chain().last() == Some(&(0x0AB9, 0xD8A0));
+    let team_statistics = team_menu.then(|| data.to_vec());
+    if team_menu {
+        mark["team_menu"] = serde_json::json!(true);
+    }
     c.presentation.push(mark);
     // the screen waits for a key (`099B`) before it returns
     if from_screen && wait != 0 {
-        poll(c, At::Screen)?.ok_or("the statistics wait for a key")?;
+        let key = match team_statistics {
+            Some(snapshot) => super::native::with_team_statistics(snapshot, || poll(c, At::Screen)),
+            None => poll(c, At::Screen),
+        }?;
+        key.ok_or("the statistics wait for a key")?;
     }
     c.pc = (0x1998, 0x0812);
     c.write(ds, 0xDE88, 8, 0)?; // Original0812 clears the consumed presentation key.
