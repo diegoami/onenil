@@ -1,0 +1,45 @@
+{
+  "task": "T291",
+  "source": "a67daaadf5c912279d09b47ddf9e14ba1831096c",
+  "check": "season_window_check.py --check-quit-watched",
+  "baseline": {
+    "commit": "da6e9b65e96dc3bda83803db83073770f89c18eb",
+    "result": "F10 left the window open at the 0AB9:7C3F error"
+  },
+  "checks": [
+    "F10 on the live pitch closes cleanly",
+    "the save stays byte-for-byte unchanged",
+    "the previous main screen reopens"
+  ],
+  "main_menu_quit_cases_in_both_backends": [
+    "cancel",
+    "save",
+    "discard",
+    "autosave",
+    "failed-write"
+  ],
+  "backends": {
+    "software": {
+      "keys": [
+        "Return",
+        "Return",
+        "F10"
+      ],
+      "exit_status": 0,
+      "saved_sha256": "6ef61bcf78af17a78cbbdc50b68839be169552464b4f2ee9eec5ea9b3740bc36",
+      "pitch_sha256": "1fe85958918ef277ee9d648fd129878af9dff8c0cc1fe7e16936ed09357840cf",
+      "reopened_sha256": "ad1bd012487e8db074c1d8ce651441f10043fdb3ff58549ebde6705c4fa54916"
+    },
+    "egui": {
+      "keys": [
+        "Return",
+        "Return",
+        "F10"
+      ],
+      "exit_status": 0,
+      "saved_sha256": "6ef61bcf78af17a78cbbdc50b68839be169552464b4f2ee9eec5ea9b3740bc36",
+      "pitch_sha256": "58cafc85831f2a2b94efe0144701f91224172aae912983d69a260e5a4e6c59f8",
+      "reopened_sha256": "ad1bd012487e8db074c1d8ce651441f10043fdb3ff58549ebde6705c4fa54916"
+    }
+  }
+}
