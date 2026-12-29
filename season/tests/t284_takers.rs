@@ -60,7 +60,8 @@ fn a_manual_captain_choice_leads_to_kickoff_and_a_finished_week() {
             let word = |at| u16::from_le_bytes([ds[at], ds[at + 1]]);
             let side = (0..2).find(|side| word(0xD6E4 + 2 * side) == club).unwrap();
             let player = chosen_player.load(Ordering::Relaxed);
-            assert_ne!(player, 0, "the choice was made before half time");
+            // The original's Down and Return chose this captain, recorded in T284.
+            assert_eq!(player, 2591);
             assert_eq!(word(0xCF5E + 10 * side), player);
             inspected.store(true, Ordering::Relaxed);
         },
@@ -104,7 +105,7 @@ fn a_manual_captain_choice_leads_to_kickoff_and_a_finished_week() {
     assert_eq!(machine.world.u8(Region::State, 0), start_week + 1);
 }
 
-// [confirmed: 96, shipped English save with manual selection] The original opened the captain and
+// [confirmed: records/T284/original-r0001.json, shipped English save with manual selection] The original opened the captain and
 // goal-kick choices and was given Escape at both. F640 says that a timeout also keeps the holder.
 #[test]
 fn keeping_the_captain_and_goal_kick_taker_matches_the_original_week() {
