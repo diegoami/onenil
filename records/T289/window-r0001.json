@@ -1,6 +1,13 @@
 {
   "task": "T289",
-  "source": "929309b51e4369b19c1b8f45362afa61bc119a79",
+  "source": "8c581c01a451e4ab16fdf0b0044b884ed826a3e2",
+  "tested_source_before_restack": "929309b51e4369b19c1b8f45362afa61bc119a79",
+  "production_trees_after_restack": {
+    "engine/src": "8ad35fa855cd87a5cd075ed031fb103e861f88c6",
+    "campaign/src": "8c5f8189a8e65d300aaad9cb72f01a38101e6aca",
+    "season/src": "4cc99cf88a4c398037f92bd92413450a81119b0f",
+    "desktop/faithful/src": "3bf1ae24fcbd658c5ed0aaefc13315f896778250"
+  },
   "check": "season_window_check.py --check-chairman-overrules WEEK_FIVE_SAVE",
   "baseline": {
     "commit": "da6e9b65e96dc3bda83803db83073770f89c18eb",
