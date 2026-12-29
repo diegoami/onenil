@@ -3,7 +3,7 @@ use onenil_campaign::{exe::Exe, guest::Region, world::League};
 use onenil_season::{
     guest_rng,
     machine::Machine,
-    watch::{keys, screen, At, Key},
+    watch::{around_team_screen, keys, screen, At, Key},
     week::menu,
     Inputs,
 };
@@ -11,7 +11,7 @@ use sha2::{Digest, Sha256};
 use std::{
     path::PathBuf,
     sync::{
-        atomic::{AtomicBool, AtomicUsize, Ordering},
+        atomic::{AtomicBool, AtomicU16, AtomicUsize, Ordering},
         Arc,
     },
 };
@@ -40,50 +40,66 @@ fn a_manual_captain_choice_leads_to_kickoff_and_a_finished_week() {
         return;
     };
     let start_week = machine.world.u8(Region::State, 0);
+    let club = u16::from(machine.world.u8(Region::HumanClubs, 0));
+    let first_eleven: [u16; 11] = std::array::from_fn(|place| {
+        machine
+            .world
+            .u16(Region::Clubs62, 62 * (usize::from(club) - 1) + 2 * place)
+    });
     let mut focused = None;
-    let mut chosen = false;
-    let kicked_off = Arc::new(AtomicBool::new(false));
-    let played = Arc::clone(&kicked_off);
-    keys(
-        move |point| match point.poll.at {
-            At::PreMatch => Some(Key::F9),
-            At::Play => {
-                if chosen {
-                    played.store(true, Ordering::Relaxed);
-                }
-                None
+    let chosen_player = Arc::new(AtomicU16::new(0));
+    let chosen = Arc::clone(&chosen_player);
+    let retained = Arc::new(AtomicBool::new(false));
+    let inspected = Arc::clone(&retained);
+    around_team_screen(
+        move |returned, _, ds| {
+            if returned || inspected.load(Ordering::Relaxed) {
+                return;
             }
-            At::Selection if !chosen => {
-                let page = screen().expect("the captain choice shows a page");
-                let row = (1..=11)
-                    .find(|row| page[2 * (80 * row + 58) + 1] == 0x70)
-                    .expect("a captain is highlighted");
-                assert_eq!(
-                    &page[2 * (19 * 80 + 62)..][..14]
-                        .iter()
-                        .step_by(2)
-                        .copied()
-                        .collect::<Vec<_>>(),
-                    b"CAPTAIN"
-                );
-                if let Some(first) = focused {
-                    assert_eq!(row, first % 11 + 1);
-                    chosen = true;
-                    Some(Key::Return)
-                } else {
-                    focused = Some(row);
-                    Some(Key::Down)
-                }
-            }
-            At::Screen => Some(Key::Return),
-            _ => None,
+            // [confirmed: F328] The captain is the first word of the human side's five duties.
+            let word = |at| u16::from_le_bytes([ds[at], ds[at + 1]]);
+            let side = (0..2).find(|side| word(0xD6E4 + 2 * side) == club).unwrap();
+            let player = chosen_player.load(Ordering::Relaxed);
+            assert_ne!(player, 0, "the choice was made before half time");
+            assert_eq!(word(0xCF5E + 10 * side), player);
+            inspected.store(true, Ordering::Relaxed);
         },
-        || machine.advance(&mut guest_rng(), &Inputs::default()),
+        || {
+            keys(
+                move |point| match point.poll.at {
+                    At::PreMatch | At::Interval => Some(Key::F9),
+                    At::Selection if chosen.load(Ordering::Relaxed) == 0 => {
+                        let page = screen().expect("the captain choice shows a page");
+                        let row = (1..=11)
+                            .find(|row| page[2 * (80 * row + 58) + 1] == 0x70)
+                            .expect("a captain is highlighted");
+                        let duty: Vec<_> = page[2 * (19 * 80 + 62)..][..14]
+                            .iter()
+                            .step_by(2)
+                            .copied()
+                            .collect();
+                        assert_eq!(duty.as_slice(), b"CAPTAIN");
+                        if let Some(first) = focused {
+                            assert_eq!(row, first % 11 + 1);
+                            assert_ne!(first_eleven[row - 1], first_eleven[first - 1]);
+                            chosen.store(first_eleven[row - 1], Ordering::Relaxed);
+                            Some(Key::Return)
+                        } else {
+                            focused = Some(row);
+                            Some(Key::Down)
+                        }
+                    }
+                    At::Screen => Some(Key::Return),
+                    _ => None,
+                },
+                || machine.advance(&mut guest_rng(), &Inputs::default()),
+            )
+        },
     )
     .unwrap();
     assert!(
-        kicked_off.load(Ordering::Relaxed),
-        "the captain was chosen before play continued"
+        retained.load(Ordering::Relaxed),
+        "the chosen captain reached half time"
     );
     assert_eq!(machine.world.u8(Region::State, 0), start_week + 1);
 }
@@ -92,6 +108,7 @@ fn a_manual_captain_choice_leads_to_kickoff_and_a_finished_week() {
 // goal-kick choices and was given Escape at both. F640 says that a timeout also keeps the holder.
 #[test]
 fn keeping_the_captain_and_goal_kick_taker_matches_the_original_week() {
+    let mut escape_trace = None;
     for key in [Some(Key::Esc), None] {
         let Some(mut machine) = manual_selection_week() else {
             return;
@@ -128,7 +145,16 @@ fn keeping_the_captain_and_goal_kick_taker_matches_the_original_week() {
         .unwrap();
         menu::return_to_menu(&mut machine.world);
         assert_eq!(choices.load(Ordering::Relaxed), 2);
-        assert_eq!(rng.take_trace().unwrap().len(), 176_134);
+        let trace = rng.take_trace().unwrap();
+        assert_eq!(trace.len(), 176_134);
+        if let Some(reference) = &escape_trace {
+            assert!(
+                reference == &trace,
+                "timeout preserves the ordered trace from Escape"
+            );
+        } else {
+            escape_trace = Some(trace);
+        }
         assert_eq!(
             format!("{:x}", Sha256::digest(machine.world.to_save_bytes())),
             "19d7ac39d8a6cb2c9293bb7a9221b366ec08c8cc56a0cbc708d0518774440a6b",
