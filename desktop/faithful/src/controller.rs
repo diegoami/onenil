@@ -291,6 +291,8 @@ pub struct Controller {
     pub skip_team_screen: bool,
     pub load_entries: Vec<String>,
     pub load_index: usize,
+    /// The original startup seeker's first visible item and selected row, both from 1.
+    pub startup_save_view: Option<(usize, usize)>,
     pub game_name: String,
     pub close_requested: bool,
     pub speed: u8,
@@ -395,6 +397,7 @@ impl Default for Controller {
             skip_team_screen: false,
             load_entries: Vec::new(),
             load_index: 0,
+            startup_save_view: None,
             game_name: "SAVE1".into(),
             close_requested: false,
             speed: 23,
@@ -1433,13 +1436,11 @@ impl Controller {
             return;
         }
         match self.screen {
-            // [confirmed: W001] Y loads the saved game; [confirmed: W002] N continues
-            // to new-game setup, which this rebuild does not implement. The
-            // original's invalid-key behaviour is unvisited, so other keys are ignored.
             Screen::NewGame | Screen::Squad | Screen::Market | Screen::Hiring | Screen::Teams => {}
+            // [confirmed: F236] Y answers Yes, N and Escape answer No.
             Screen::Startup => match key {
                 Key::Y => self.startup_load_requested = true,
-                Key::N => self.startup_new_requested = true,
+                Key::N | Key::Escape => self.startup_new_requested = true,
                 _ => (),
             },
             // [confirmed: W033] Down moves to DIVISION ONE, Up returns; the
@@ -1481,7 +1482,16 @@ impl Controller {
                 Key::Escape => self.screen = Screen::Main,
                 _ => (),
             },
-            // [designed] Clamp at list edges; W006 establishes interior movement only.
+            // [confirmed: F238] The startup list uses the season selector's keys.
+            Screen::SavedGames if self.startup_save_view.is_some() => {
+                if key == Key::Enter {
+                    self.load_requested = true;
+                } else if let Some((top, row)) = self.startup_save_view.as_mut() {
+                    crate::new_game::list_key(key, self.load_entries.len(), top, row);
+                    self.load_index = *top + *row - 2;
+                }
+            }
+            // [designed] The desktop shortcut chooser keeps its own controls.
             Screen::SavedGames => match key {
                 Key::Up => self.load_index = self.load_index.saturating_sub(1),
                 Key::Down => {
@@ -2422,17 +2432,19 @@ mod startup_tests {
     use super::*;
 
     #[test]
-    fn the_startup_question_accepts_only_y_and_n() {
+    fn the_startup_question_accepts_y_n_and_escape() {
         let mut c = Controller::default();
         c.screen = Screen::Startup;
         c.key(Key::Enter);
         c.key(Key::Space);
-        c.key(Key::Escape);
         assert_eq!(c.screen, Screen::Startup);
         assert!(!c.startup_load_requested && !c.startup_new_requested);
-        c.key(Key::N);
-        assert!(c.startup_new_requested && !c.startup_load_requested);
-        assert_eq!(c.screen, Screen::Startup);
+        for key in [Key::N, Key::Escape] {
+            c.startup_new_requested = false;
+            c.key(key);
+            assert!(c.startup_new_requested && !c.startup_load_requested);
+            assert_eq!(c.screen, Screen::Startup);
+        }
         let mut c = Controller::default();
         c.screen = Screen::Startup;
         c.key(Key::Y);
