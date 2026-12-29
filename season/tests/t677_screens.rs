@@ -94,7 +94,7 @@ impl Script {
                 let k = self.result;
                 self.take(|at| at.get("result").is_some_and(|v| number(v) == k))
             }
-            At::PreMatch => None,
+            At::PreMatch | At::Selection => None,
         };
         // an unanswered team screen is left; extra time's walk to PLAY GAME by themselves
         found.or_else(|| (p.poll.at == At::Screen && self.intervals < 2).then_some(Key::Return))

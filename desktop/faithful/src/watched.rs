@@ -598,6 +598,8 @@ struct Fed {
     waits: Option<(At, Vec<u8>)>,
     /// How many screens' waits, kick orders and notices the match has come to.
     waited: usize,
+    /// The timed selection most recently handed to the renderer.
+    selection_visible: Option<usize>,
     /// The poll in play at which the match waits for a key, for a key that belongs to a point of the match.
     hold: Option<Hold>,
 }
@@ -630,6 +632,7 @@ impl Default for Feed {
                 keys: VecDeque::new(),
                 waits: None,
                 waited: 0,
+                selection_visible: None,
                 hold: None,
             }),
             moved: Condvar::new(),
@@ -698,6 +701,16 @@ impl Feed {
                 // half of extra time; `F9`, which its menu ignores, opens it
                 (!fed.free).then_some(Key::F9)
             }
+            At::Selection if !fed.watching => None,
+            At::Selection => {
+                // [confirmed: F640] Each choice has a fresh 180-tick wait at about 18.2 Hz.
+                self.wait_for_key(
+                    fed,
+                    at,
+                    page.unwrap_or_default(),
+                    Some(Duration::from_millis(9_900)),
+                )
+            }
             At::Screen | At::Order | At::Notice => {
                 // [designed] the rest asked for: a screen is left by its first item
                 self.wait_for_key(fed, at, page.unwrap_or_default(), None)
@@ -726,6 +739,16 @@ impl Feed {
         fed.waits = Some((at, page));
         fed.waited += 1;
         let waiting = |fed: &mut Fed| fed.keys.is_empty() && !fed.free;
+        if at == At::Selection {
+            // Playback can still be showing the preceding play. Start the delay once it reaches this choice.
+            let number = fed.waited;
+            fed = self
+                .moved
+                .wait_while(fed, |fed| {
+                    waiting(fed) && fed.selection_visible != Some(number)
+                })
+                .unwrap_or_else(PoisonError::into_inner);
+        }
         let mut fed = match timeout {
             Some(time) => {
                 self.moved
@@ -740,6 +763,14 @@ impl Feed {
         };
         fed.waits = None;
         fed.keys.pop_front()
+    }
+
+    fn show_selection(&self, number: usize) {
+        let mut fed = self.state();
+        if fed.selection_visible != Some(number) {
+            fed.selection_visible = Some(number);
+            self.moved.notify_all();
+        }
     }
 
     pub(crate) fn show_short_board(&self, kind: ShortBoardKind, page: Page) {
@@ -894,6 +925,64 @@ pub enum Shown {
     Statistics(usize),
     /// [confirmed: F327, F635 §4, `E008`] the match over, the result row under the pitch, waiting for a key.
     Result,
+}
+
+/// [confirmed: F640] Read the selector's duty, players and focus from its cells.
+/// [designed: T284] Lay out the squad and player information in a desktop panel.
+fn selection_page(cells: &[u8]) -> Option<Page> {
+    if cells.len() != 2 * CELLS {
+        return None;
+    }
+    let at = |row: usize, column: usize| 2 * ((row - 1) * 80 + column - 1);
+    let mut page = Page::default();
+    let duty: Vec<_> = (62..=73).map(|col| cells[at(20, col)]).collect();
+    page.print(2, 4, b"Select for", 0x0f);
+    page.print(2, 15, &duty, 0x0b);
+    page.print(4, 4, b"Starting eleven", 0x0b);
+    page.print(4, 32, b"Player information", 0x0b);
+    for (place, source_row) in (2..=12).enumerate() {
+        let dest_row = place + 6;
+        let selected = cells[at(source_row, 59) + 1] == 0x70;
+        let name: Vec<_> = (62..=74).map(|col| cells[at(source_row, col)]).collect();
+        let colour = if selected {
+            0x70
+        } else {
+            cells[at(source_row, 62) + 1]
+        };
+        page.print(dest_row, 4, format!("{:2}.", place + 1).as_bytes(), colour);
+        page.print(dest_row, 8, &name, colour);
+        if selected {
+            page.paint(dest_row, 4, 19, colour);
+        }
+    }
+    for dest_row in 6..=22 {
+        let source_row = dest_row - 3;
+        let details: Vec<_> = (3..=48)
+            .map(|column| cells[at(source_row, column)])
+            .map(|glyph| {
+                if (0xB0..=0xDF).contains(&glyph) {
+                    b' '
+                } else {
+                    glyph
+                }
+            })
+            .collect();
+        page.print(dest_row, 32, &details, 0x07);
+    }
+    page.print(
+        24,
+        4,
+        b"Enter: choose    Esc: keep    C: computer chooses    Ins: details",
+        0x0b,
+    );
+    let captain = duty.windows(7).any(|word| word == b"CAPTAIN");
+    let more = if captain {
+        b"F5: print prompt".as_slice()
+    } else {
+        b"Space: view pitch    F5: print prompt".as_slice()
+    };
+    page.print(25, 4, more, 0x07);
+    Some(page)
 }
 
 impl Playback {
@@ -1117,6 +1206,11 @@ impl Playback {
     }
     /// The screen as it stands, by the player's own `1-0.EXE`.
     pub fn page(&self, exe: &Exe, speed: u8) -> Option<Page> {
+        if let Some((At::Selection, cells, number)) = self.waits() {
+            let page = selection_page(&cells);
+            self.live_feed()?.show_selection(number);
+            return page;
+        }
         // [designed: T253] a screen of the original's own, as it wrote it
         if let Some((At::Screen | At::Order | At::Notice, cells, _)) = self.waits() {
             if cells.len() == 2 * CELLS {

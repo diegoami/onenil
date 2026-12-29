@@ -27,6 +27,20 @@ fn sound_request(c: &mut Cpu, burst: bool) -> Result<(), String> {
 /// `18 * DS:E0DA * n` ticks, writing only its own locals: with no key, time passes and no draw or state but the clock
 /// changes. [designed] The season machine has neither key nor clock, so on its path the call returns at once.
 pub(super) fn delay_wait(c: &mut Cpu) -> Result<(), String> {
+    // [confirmed: F640, `0AB9:B984`–`B994`] B6BD's delay ends at a key or, without a key, keeps the incumbent.
+    // A buffered key is already available to the guest's following `0C58` and `099B`.
+    if c.call_chain().last() == Some(&(0x0AB9, 0xB98B)) {
+        let ds = c.r[11];
+        c.write(ds, 0xDE89, 8, 0)?;
+        if c.read(ds, 0xDE8E, 16)? == 0 {
+            if let Some(key) = poll(c, At::Selection)? {
+                c.write(ds, 0xDE90, 16, key.code())?;
+                c.write(ds, 0xDE8E, 16, 1)?;
+                c.reset_root_budget();
+            }
+        }
+        return c.ret(true, 2);
+    }
     // [confirmed: F636 §1, F637, the listing `6AF9`-`6B0E`] the offered substitution's notice: a key that comes while it
     // waits is left in the program's queue (`DS:DE8E`, `DE90`) for the poll that follows; [designed] the source is asked
     // once, as the wait starts
@@ -242,7 +256,8 @@ fn act(c: &mut Cpu, key: Key) -> Result<(), String> {
         | Key::U
         | Key::Y
         | Key::Ins
-        | Key::P => {}
+        | Key::P
+        | Key::F5 => {}
     }
     Ok(())
 }
@@ -773,6 +788,14 @@ pub(super) fn menu_fixture_title(c: &mut Cpu) -> Result<(), String> {
 // option3 at sourceD8A2/D8A6. No keys are supplied during watched gameplay ticks.
 pub(super) fn continue_menu_key(c: &mut Cpu) -> Result<(), String> {
     let chain = c.call_chain();
+    // [confirmed: F640] The selector reads its queued key, or waits at its pitch and print prompts.
+    if c.keys.is_some()
+        && chain
+            .iter()
+            .any(|&(cs, ip)| cs == 0x0AB9 && (0xB6BD..0xBAD9).contains(&ip))
+    {
+        return screen_key(c);
+    }
     // [designed: T252] with a key source, the team screen's waits are the human's: opened from a key point (`in_screen`),
     // or by the stoppage (`6B2F`'s call at `6BC6`), and the notice's read of its queued key (`6B07`)
     if c.keys.is_some()

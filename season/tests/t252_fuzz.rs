@@ -89,6 +89,7 @@ fn answer(rand: &mut Rand, waits: &mut u32, point: KeyPoint) -> Option<Key> {
         At::Notice => (rand.below(2) == 0).then_some(Key::Return),
         At::Result => (rand.below(3) != 0).then(|| rand.pick(&[Key::Space, Key::Return, Key::P])),
         At::Order => Some(rand.pick(SCREEN)),
+        At::Selection => None,
         At::Screen => {
             *waits += 1;
             (*waits <= WAITS).then(|| rand.pick(SCREEN))

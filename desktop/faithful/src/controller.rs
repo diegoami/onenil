@@ -114,6 +114,7 @@ pub enum Key {
     /// [designed:T209] A character typed into a name.
     Char(char),
     Backspace,
+    F5,
     F7,
     F9,
     F10,
@@ -1356,10 +1357,10 @@ impl Controller {
                 }
                 if shown.shown == Shown::Play || at.is_some_and(|at| at != At::Result) {
                     let waits = at.is_some();
-                    let pressed = if at == Some(At::Screen) {
-                        team_key(key)
-                    } else {
-                        match_key(key)
+                    let pressed = match at {
+                        Some(At::Selection) if key == Key::F5 => Some(Match::F5),
+                        Some(At::Screen | At::Selection) => team_key(key),
+                        _ => match_key(key),
                     };
                     match (key, pressed) {
                         (Key::End, _) if !waits => {
