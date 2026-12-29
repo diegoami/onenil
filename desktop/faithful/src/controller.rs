@@ -1339,7 +1339,8 @@ impl Controller {
             // result. Left and Right set the window's speed too.
             if let Some(shown) = self.watched.as_mut().filter(|w| w.is_live()) {
                 use onenil_season::watch::{At, Key as Match};
-                let at = shown.waits().map(|w| w.0);
+                let wait = shown.waits().map(|(at, _, number)| (at, number));
+                let at = wait.map(|(at, _)| at);
                 // [confirmed: F672 §4] the result screen's keys: `Return` the team screen, `Space` the events (above), any
                 // other leaves. The window's own keys stay its own
                 if at == Some(At::Result)
@@ -1369,6 +1370,12 @@ impl Controller {
                             shown.leave();
                         }
                         (_, Some(pressed)) => {
+                            if let Some((at @ (At::Notice | At::Selection), number)) = wait {
+                                if let Some(feed) = shown.feed() {
+                                    feed.press_at(at, number, pressed);
+                                }
+                                return;
+                            }
                             shown.press(pressed);
                             if matches!(at, None | Some(At::Play))
                                 && matches!(key, Key::Up | Key::Down)

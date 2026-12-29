@@ -61,6 +61,7 @@ With `--check-job-announcement PRIOR_SAVE`, check the incoming job notice and th
 With `--check-watched-events`, open the commentary list during watched play and check it in the X11 window.
 With `--check-stop-watching`, press R in the first half and verify the interval board still takes its own key.
 With `--check-substitution-banner WEEK_ONE_SAVE`, check the computer substitution in the next watched week.
+With `--check-substitution-timeout`, leave one offer unanswered and accept the next.
 For these checks, build with both `egui,software` and use `--egui` to select the egui window.
 """
 import argparse, ctypes as C, hashlib, json, os, shutil, struct, subprocess, tempfile, time
@@ -85,6 +86,8 @@ checks.add_argument('--check-watched-events', action='store_true', help='check t
 checks.add_argument('--check-stop-watching', action='store_true', help='check the halftime board after R')
 checks.add_argument('--check-substitution-banner', type=Path, metavar='WEEK_ONE_SAVE',
                     help='check the computer substitution in the second watched week')
+checks.add_argument('--check-substitution-timeout', action='store_true',
+                    help='check the watched substitution offer timing and its Return key')
 checks.add_argument('--check-redraw', type=Path, metavar='CUP_SAVE',
                     help='check the actual window after changes to lists and settings')
 checks.add_argument('--check-watch-off', action='store_true',
@@ -136,7 +139,7 @@ p.add_argument('--new-game', action='store_true', help='start from the opening q
 p.add_argument('--clocks', help="a new game of its own: the program's start and the builder's seeding, H:M,H:M")
 p.add_argument('--club', type=int, help="a new game of its own: the club's number, one of the browser's eighty")
 a = p.parse_args()
-a.watch = a.watch or a.check_watched_events or a.check_stop_watching or bool(a.check_substitution_banner)
+a.watch = a.watch or a.check_watched_events or a.check_stop_watching or bool(a.check_substitution_banner) or a.check_substitution_timeout
 assert (a.clocks is None) == (a.club is None), '--clocks and --club go together'
 assert a.clocks is None or a.new_game, '--clocks is for --new-game'
 OWN = a.clocks is not None
@@ -158,7 +161,7 @@ assert not a.record.exists(), 'a record is never overwritten'
 assert not a.resume or a.work, '--resume needs --work'
 # a record named for one Watch setting is not made under the other
 assert f'-{"off" if a.watch else "on"}' not in a.record.stem, f'{a.record.name} names the other Watch setting than asked (--watch {a.watch})'
-if not (a.check_week_prompts or a.check_space or a.check_watched_events or a.check_stop_watching or a.check_substitution_banner or a.check_redraw or a.check_watch_off or a.check_watch_off_injury or a.check_watch_off_extra_time or a.check_week_order or a.check_honours or a.check_season_movement or a.check_original_discovery or a.check_quit or a.check_menu_keys or a.check_week_backdrops or a.check_offer_panel or a.check_own_tactics or a.check_contract_bid_display or a.check_release_player or a.check_main_menu_notices or a.check_archived_squads or a.check_archive_panels or a.check_job_announcement):
+if not (a.check_week_prompts or a.check_space or a.check_watched_events or a.check_stop_watching or a.check_substitution_banner or a.check_substitution_timeout or a.check_redraw or a.check_watch_off or a.check_watch_off_injury or a.check_watch_off_extra_time or a.check_week_order or a.check_honours or a.check_season_movement or a.check_original_discovery or a.check_quit or a.check_menu_keys or a.check_week_backdrops or a.check_offer_panel or a.check_own_tactics or a.check_contract_bid_display or a.check_release_player or a.check_main_menu_notices or a.check_archived_squads or a.check_archive_panels or a.check_job_announcement):
     assert not subprocess.check_output(['git', 'status', '--porcelain', '--', 'desktop/faithful', 'season', 'campaign', 'engine'], cwd=ROOT), 'commit the producer first'
 
 # the expected image of each week
@@ -770,6 +773,58 @@ def check_substitution_banner(tmp):
         session.close()
     with a.record.open('x') as out:
         json.dump(dict(keys=keys, banner_sha256=banner, completed_sha256=completed), out, indent=2)
+        out.write('\n')
+
+
+def check_substitution_timeout(tmp):
+    """[confirmed: F499, F636] An offered notice clears after four seconds unless a key answers it."""
+    for filename in ('SAVE1.1-0', 'ENGL-95.DAT'):
+        shutil.copyfile(a.originals / 'One-Nil96' / filename, tmp / filename)
+    session = Session(tmp)
+    try:
+        set_watch(session, True)
+        session.key('Return')
+        session.wait(team_ready, 'the pre-match team screen')
+        team_screen(session, 1, [])
+
+        def play(s):
+            watched = s.get('watched') or {}
+            return s['screen'] == 'Watched' and watched.get('shown') == 'Play' and not s['wait']
+
+        def team(s):
+            return s['screen'] == 'Watched' and (s['wait'] or '').startswith('Screen')
+
+        def notice(s):
+            return s['screen'] == 'Watched' and (s['wait'] or '').startswith('Notice')
+
+        session.wait(play, 'watched play')
+        session.key('Escape')
+        opened = session.wait(team, 'the team screen during play')
+        for key in ('space', 'Return', 'Escape'):
+            wait = opened['wait']
+            session.key(key)
+            opened = session.wait(lambda s: team(s) and s['wait'] != wait, 'the next team page')
+        session.key('Return')
+
+        first = session.wait(notice, 'the requested substitution notice')
+        start = time.monotonic()
+        footer = drawn_frame(session).crop((0, 768, 1440, 800))
+        session.wait(play, 'play to resume without a key after the offered notice', 6)
+        seconds = time.monotonic() - start
+        assert 3.2 <= seconds <= 6, f'the notice cleared after {seconds:.2f} seconds'
+
+        session.wait(lambda s: notice(s) and s['wait'] != first['wait'], 'the next substitution notice')
+        another = drawn_frame(session).crop((0, 768, 1440, 800))
+        session.key('Return')
+        session.wait(team, 'Return on the next offer to open the team screen', 4)
+        for name, image in [('timeout', footer), ('return', another)]:
+            text = read_drawn_text(image, f'substitution-{name}')
+            assert 'substitution' in text.lower(), 'the reached screen was not the substitution offer'
+    finally:
+        session.close()
+    with a.record.open('x') as out:
+        json.dump(dict(keys=keys, seconds=round(seconds, 3), timeout_sha256=sha(footer.tobytes()),
+                       return_sha256=sha(another.tobytes())), out, indent=2)
         out.write('\n')
 
 
@@ -2527,6 +2582,12 @@ if a.check_watched_events:
 if a.check_stop_watching:
     with tempfile.TemporaryDirectory(prefix='onenil-stop-watching-') as scratch:
         check_stop_watching(Path(scratch))
+    raise SystemExit
+
+
+if a.check_substitution_timeout:
+    with tempfile.TemporaryDirectory(prefix='onenil-substitution-timeout-') as scratch:
+        check_substitution_timeout(Path(scratch))
     raise SystemExit
 
 

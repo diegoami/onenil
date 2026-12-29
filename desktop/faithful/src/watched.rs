@@ -630,8 +630,8 @@ struct Fed {
     waits: Option<(At, Vec<u8>)>,
     /// How many screens' waits, kick orders and notices the match has come to.
     waited: usize,
-    /// The timed selection most recently handed to the renderer.
-    selection_visible: Option<usize>,
+    /// The timed wait most recently handed to the renderer.
+    timed_visible: Option<usize>,
     /// The poll in play at which the match waits for a key, for a key that belongs to a point of the match.
     hold: Option<Hold>,
 }
@@ -664,7 +664,7 @@ impl Default for Feed {
                 keys: VecDeque::new(),
                 waits: None,
                 waited: 0,
-                selection_visible: None,
+                timed_visible: None,
                 hold: None,
             }),
             moved: Condvar::new(),
@@ -743,7 +743,16 @@ impl Feed {
                     Some(Duration::from_millis(9_900)),
                 )
             }
-            At::Screen | At::Order | At::Notice => {
+            At::Notice => self.wait_for_key(
+                fed,
+                at,
+                page.unwrap_or_default(),
+                point
+                    .poll
+                    .notice_seconds
+                    .map(|seconds| Duration::from_secs(u64::from(seconds))),
+            ),
+            At::Screen | At::Order => {
                 // [designed] the rest asked for: a screen is left by its first item
                 self.wait_for_key(fed, at, page.unwrap_or_default(), None)
                     .or_else(|| (at == At::Screen).then_some(Key::Return))
@@ -771,14 +780,12 @@ impl Feed {
         fed.waits = Some((at, page));
         fed.waited += 1;
         let waiting = |fed: &mut Fed| fed.keys.is_empty() && !fed.free;
-        if at == At::Selection {
-            // Playback can still be showing the preceding play. Start the delay once it reaches this choice.
+        if timeout.is_some() && fed.watching {
+            // Playback can still be showing the preceding play. Start the delay when it reaches the prompt.
             let number = fed.waited;
             fed = self
                 .moved
-                .wait_while(fed, |fed| {
-                    waiting(fed) && fed.selection_visible != Some(number)
-                })
+                .wait_while(fed, |fed| waiting(fed) && fed.timed_visible != Some(number))
                 .unwrap_or_else(PoisonError::into_inner);
         }
         let mut fed = match timeout {
@@ -797,10 +804,10 @@ impl Feed {
         fed.keys.pop_front()
     }
 
-    pub(crate) fn show_selection(&self, number: usize) {
+    pub(crate) fn show_timed_wait(&self, number: usize) {
         let mut fed = self.state();
-        if fed.selection_visible != Some(number) {
-            fed.selection_visible = Some(number);
+        if fed.timed_visible != Some(number) {
+            fed.timed_visible = Some(number);
             self.moved.notify_all();
         }
     }
@@ -1279,12 +1286,15 @@ impl Playback {
     pub fn page(&self, exe: &Exe, speed: u8) -> Option<Page> {
         if let Some((At::Selection, cells, number)) = self.waits() {
             let page = selection_page(&cells);
-            self.live_feed()?.show_selection(number);
+            self.live_feed()?.show_timed_wait(number);
             return page;
         }
         // [designed: T253] a screen of the original's own, as it wrote it
-        if let Some((At::Screen | At::Order | At::Notice, cells, _)) = self.waits() {
+        if let Some((at @ (At::Screen | At::Order | At::Notice), cells, number)) = self.waits() {
             if cells.len() == 2 * CELLS {
+                if at == At::Notice {
+                    self.live_feed()?.show_timed_wait(number);
+                }
                 return Some(Page(cells.chunks(2).map(|c| (c[0], c[1])).collect()));
             }
         }

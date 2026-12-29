@@ -962,9 +962,9 @@ impl Application {
                 };
                 self.timed_match_wait =
                     matches!(at, At::Notice | At::Selection).then_some((at, number));
-                // The captain can be chosen before the playback has a pitch frame.
-                if at == At::Selection {
-                    feed.show_selection(number);
+                // A timed wait can be reached before playback has a pitch frame.
+                if self.timed_match_wait.is_some() {
+                    feed.show_timed_wait(number);
                 }
                 if self.controller.screen != screen || self.controller.team.as_ref() != Some(&page)
                 {

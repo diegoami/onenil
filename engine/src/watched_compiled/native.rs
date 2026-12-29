@@ -159,6 +159,8 @@ pub struct Poll {
     /// The live goals `DS:D0C4`, `D0C5`.
     pub score: [u8; 2],
     pub at: At,
+    /// [confirmed: F499, `0AB9:6AF5`] The argument to `19A6` for the substitution notice.
+    pub notice_seconds: Option<u16>,
 }
 
 /// Where the key is asked for.

@@ -57,6 +57,7 @@ fn live_display_keys_update_the_view_and_reach_the_match() {
                 remaining: 90,
                 score: [0; 2],
                 at: At::Play,
+                notice_seconds: None,
             },
         };
         assert_eq!(feed.key_point(point, None), Some(expected_key));

@@ -495,6 +495,7 @@ pub mod watch {
             remaining: u16::from_le_bytes([ds[0xD0AE], ds[0xD0AF]]),
             score: [ds[0xD0C4], ds[0xD0C5]],
             at: At::Interval,
+            notice_seconds: None,
         };
         let key = keys.lock().ok().and_then(|mut f| f(poll, &[]));
         OPENING.with(|k| *k.borrow_mut() = key);
@@ -517,6 +518,7 @@ pub mod watch {
             remaining: 0,
             score: [0, 0],
             at: At::PreMatch,
+            notice_seconds: None,
         };
         let key = keys.lock().ok().and_then(|mut f| f(poll, &[]));
         OPENING.with(|k| *k.borrow_mut() = key);
@@ -537,6 +539,7 @@ pub mod watch {
             remaining: 0,
             score: [ds[0xD0C4], ds[0xD0C5]],
             at: At::Result,
+            notice_seconds: None,
         };
         // the player sees the pitch's page; the stored footer `DS:4B12` is not drawn
         let pitch = ds.get(0x10000..0x10000 + 4000).unwrap_or(&[]);
