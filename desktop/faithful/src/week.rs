@@ -350,10 +350,11 @@ pub(crate) fn play_world_week_with_exe(
     let recorder = Arc::new(Mutex::new(Recorder::default()));
     let log = recorder.clone();
     let live = feed.clone();
-    let short = feed
+    let presentation = feed
         .as_ref()
-        .filter(|_| !watching)
         .and_then(|feed| Some((feed.clone(), machine.world.exe()?.clone(), world.clone())));
+    let short = presentation.clone().filter(|_| !watching);
+    let team_statistics = presentation.map(|(_, exe, before)| (exe, before, machine.world.clone()));
     let played = || {
         let injury = short
             .as_ref()
@@ -390,6 +391,22 @@ pub(crate) fn play_world_week_with_exe(
                 Some(feed) => watch::keys(
                     move |point| {
                         let page = watch::screen();
+                        if let (watch::At::Screen, Some((exe, before, guest))) =
+                            (point.poll.at, &team_statistics)
+                        {
+                            if let Some(board) = watch::take_team_statistics(guest) {
+                                if let Some(drawn) =
+                                    crate::watched::short_board(exe, before, &board)
+                                {
+                                    let cells = drawn
+                                        .0
+                                        .into_iter()
+                                        .flat_map(|(code, colour)| [code, colour])
+                                        .collect();
+                                    return feed.key_point(point, Some(cells));
+                                }
+                            }
+                        }
                         if let (watch::At::Notice, Some((exe, before))) = (point.poll.at, &injury) {
                             if let Some((board, seconds)) = watch::take_injury_board() {
                                 let mut cells = page.unwrap_or_default();

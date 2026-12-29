@@ -3,6 +3,7 @@
 //! the result copied back. Only bytes placed here are known: a read of any other is an error, never a zero.
 use super::{compiled::Cpu, match_graph};
 use crate::{Draw, Engine};
+use std::cell::RefCell;
 use std::sync::{Arc, Mutex};
 
 /// [designed: T252] The stop of a run nobody answers, at a line-up the team screen refuses.
@@ -221,6 +222,22 @@ pub fn statistics_seen(ds: &[u8]) -> Seen {
     });
     statistics(ds, &mut mark);
     Seen::Mark(mark)
+}
+
+thread_local! {
+    static TEAM_STATISTICS: RefCell<Option<Vec<u8>>> = const { RefCell::new(None) };
+}
+
+/// The statistics snapshot only inside the team menu's own key source.
+pub fn take_team_statistics() -> Option<Vec<u8>> {
+    TEAM_STATISTICS.with(|statistics| statistics.borrow_mut().take())
+}
+
+pub(super) fn with_team_statistics<R>(snapshot: Vec<u8>, wait: impl FnOnce() -> R) -> R {
+    let previous = TEAM_STATISTICS.with(|statistics| statistics.borrow_mut().replace(snapshot));
+    let answer = wait();
+    TEAM_STATISTICS.with(|statistics| *statistics.borrow_mut() = previous);
+    answer
 }
 
 /// [designed: T249] Called during a run, in the run's own order: it may block (the run waits for it).

@@ -126,6 +126,12 @@ pub fn take_injury_board() -> Option<(ShortBoard, u16)> {
     PRESENTATION.with(|p| p.borrow_mut().as_mut()?.injury.take())
 }
 
+/// [confirmed: F624 §2.3] The statistics from the team menu's own key wait.
+pub fn take_team_statistics(world: &GuestWorld) -> Option<ShortBoard> {
+    let ds = onenil_engine::watched_compiled::native::take_team_statistics()?;
+    Some(snapshot(world, &ds))
+}
+
 pub(crate) fn show_result() {
     PRESENTATION.with(|p| {
         if let Some(p) = p.borrow_mut().as_mut() {

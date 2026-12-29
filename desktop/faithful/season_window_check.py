@@ -63,6 +63,7 @@ With `--check-stop-watching`, press R in the first half and verify the interval 
 With `--check-substitution-banner WEEK_ONE_SAVE`, check the computer substitution in the next watched week.
 With `--check-substitution-timeout`, leave one offer unanswered and accept the next.
 With `--check-chairman-overrules WEEK_FIVE_SAVE`, refuse the same bid with and without overdraft debt.
+With `--check-team-match-statistics`, open Match stats before kickoff and from the watched team menu.
 For these checks, build with both `egui,software` and use `--egui` to select the egui window.
 """
 import argparse, ctypes as C, hashlib, json, os, shutil, struct, subprocess, tempfile, time
@@ -91,6 +92,8 @@ checks.add_argument('--check-substitution-timeout', action='store_true',
                     help='check the watched substitution offer timing and its Return key')
 checks.add_argument('--check-chairman-overrules', type=Path, metavar='WEEK_FIVE_SAVE',
                     help='check the chairman notice over a refused bid when the club is in debt')
+checks.add_argument('--check-team-match-statistics', action='store_true',
+                    help='check the statistics and the return to the team menu')
 checks.add_argument('--check-redraw', type=Path, metavar='CUP_SAVE',
                     help='check the actual window after changes to lists and settings')
 checks.add_argument('--check-watch-off', action='store_true',
@@ -142,7 +145,7 @@ p.add_argument('--new-game', action='store_true', help='start from the opening q
 p.add_argument('--clocks', help="a new game of its own: the program's start and the builder's seeding, H:M,H:M")
 p.add_argument('--club', type=int, help="a new game of its own: the club's number, one of the browser's eighty")
 a = p.parse_args()
-a.watch = a.watch or a.check_watched_events or a.check_stop_watching or bool(a.check_substitution_banner) or a.check_substitution_timeout
+a.watch = a.watch or a.check_watched_events or a.check_stop_watching or bool(a.check_substitution_banner) or a.check_substitution_timeout or a.check_team_match_statistics
 assert (a.clocks is None) == (a.club is None), '--clocks and --club go together'
 assert a.clocks is None or a.new_game, '--clocks is for --new-game'
 OWN = a.clocks is not None
@@ -164,7 +167,7 @@ assert not a.record.exists(), 'a record is never overwritten'
 assert not a.resume or a.work, '--resume needs --work'
 # a record named for one Watch setting is not made under the other
 assert f'-{"off" if a.watch else "on"}' not in a.record.stem, f'{a.record.name} names the other Watch setting than asked (--watch {a.watch})'
-if not (a.check_week_prompts or a.check_space or a.check_watched_events or a.check_stop_watching or a.check_substitution_banner or a.check_substitution_timeout or a.check_chairman_overrules or a.check_redraw or a.check_watch_off or a.check_watch_off_injury or a.check_watch_off_extra_time or a.check_week_order or a.check_honours or a.check_season_movement or a.check_original_discovery or a.check_quit or a.check_menu_keys or a.check_week_backdrops or a.check_offer_panel or a.check_own_tactics or a.check_contract_bid_display or a.check_release_player or a.check_main_menu_notices or a.check_archived_squads or a.check_archive_panels or a.check_job_announcement):
+if not (a.check_week_prompts or a.check_space or a.check_watched_events or a.check_stop_watching or a.check_substitution_banner or a.check_substitution_timeout or a.check_chairman_overrules or a.check_team_match_statistics or a.check_redraw or a.check_watch_off or a.check_watch_off_injury or a.check_watch_off_extra_time or a.check_week_order or a.check_honours or a.check_season_movement or a.check_original_discovery or a.check_quit or a.check_menu_keys or a.check_week_backdrops or a.check_offer_panel or a.check_own_tactics or a.check_contract_bid_display or a.check_release_player or a.check_main_menu_notices or a.check_archived_squads or a.check_archive_panels or a.check_job_announcement):
     assert not subprocess.check_output(['git', 'status', '--porcelain', '--', 'desktop/faithful', 'season', 'campaign', 'engine'], cwd=ROOT), 'commit the producer first'
 
 # the expected image of each week
@@ -885,6 +888,65 @@ def check_chairman_overrules(tmp):
             session.close()
     with a.record.open('x') as out:
         json.dump(rows, out, indent=2)
+        out.write('\n')
+
+
+def check_team_match_statistics(tmp):
+    """[confirmed: F624 §2.3, F635 §1] The statistics wait for one key before returning to the team menu."""
+    for filename in ('SAVE1.1-0', 'ENGL-95.DAT'):
+        shutil.copyfile(a.originals / 'One-Nil96' / filename, tmp / filename)
+    session = Session(tmp)
+    boards = {}
+    try:
+        set_watch(session, True)
+        session.key('Return')
+        session.wait(team_ready, 'the pre-match team screen')
+
+        def play(s):
+            watched = s.get('watched') or {}
+            return s['screen'] == 'Watched' and watched.get('shown') == 'Play' and not s['wait']
+
+        def check_menu(label, screen):
+            def press(name):
+                wait = session.state()['wait']
+                session.key(name)
+                session.wait(lambda s: s['screen'] == screen and (s['wait'] or '').startswith('Screen')
+                             and s['wait'] != wait, f'{label} team menu to take {name}')
+
+            before = drawn_frame(session).tobytes()
+            press('Up')
+            selected = drawn_frame(session).tobytes()
+            assert selected != before, 'the match stats selection did not move'
+            press('Return')
+            board = drawn_frame(session)
+            assert board.tobytes() != selected, 'the match statistics were not drawn'
+            corners = board.crop((0, 8 * 32, 1440, 9 * 32))
+            assert 'corners' in read_drawn_text(corners, f'stats-{label}-corners').lower(), 'the statistics have no corners row'
+            assert 'key' in drawn_bottom_row(session, f'stats-{label}-footer').lower(), 'the statistics have no key prompt'
+            press('Down')
+            assert drawn_frame(session).tobytes() == selected, 'the dismissal key also moved the team menu'
+            press('Down')
+            assert drawn_frame(session).tobytes() == before, 'the next key did not move the team menu'
+            boards[label] = sha(board.tobytes())
+
+        check_menu('pre-match', 'TeamScreen')
+        session.key('Return')
+        session.wait(play, 'watched play')
+        session.key('Escape')
+        session.wait(lambda s: s['screen'] == 'Watched' and (s['wait'] or '').startswith('Screen'),
+                     'the watched team screen')
+        check_menu('watched', 'Watched')
+        session.key('Return')
+        session.wait(play, 'watched play after the team screen')
+        continue_week(session, 1)
+        session.key('F7')
+        session.wait(lambda s: s['message'] == 'Game saved.', 'the completed week')
+        completed = sha(session.game.read_bytes())
+        assert completed == ORACLE[1], 'opening the statistics changed the played week'
+    finally:
+        session.close()
+    with a.record.open('x') as out:
+        json.dump(dict(keys=keys, board_sha256=boards, completed_sha256=completed), out, indent=2)
         out.write('\n')
 
 
@@ -2642,6 +2704,12 @@ if a.check_watched_events:
 if a.check_stop_watching:
     with tempfile.TemporaryDirectory(prefix='onenil-stop-watching-') as scratch:
         check_stop_watching(Path(scratch))
+    raise SystemExit
+
+
+if a.check_team_match_statistics:
+    with tempfile.TemporaryDirectory(prefix='onenil-team-statistics-') as scratch:
+        check_team_match_statistics(Path(scratch))
     raise SystemExit
 
 
