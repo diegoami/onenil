@@ -39,7 +39,7 @@ pub struct Application {
         std::sync::Arc<crate::watched::Feed>,
         onenil_campaign::world::World,
     )>,
-    notice_shown: Option<usize>,
+    timed_match_wait: Option<(onenil_season::watch::At, usize)>,
 }
 #[cfg(test)]
 #[path = "t261_watch_off.rs"]
@@ -89,7 +89,7 @@ impl Application {
             desk: None,
             week_backdrop: None,
             live: None,
-            notice_shown: None,
+            timed_match_wait: None,
             last_step: Instant::now(),
             redraw: true,
         };
@@ -571,6 +571,7 @@ impl Application {
                     | Screen::TeamScreen
                     | Screen::MatchBoard
                     | Screen::MatchNotice
+                    | Screen::MatchSelection
             ) {
                 self.controller.key(key);
                 self.send_reply();
@@ -924,9 +925,15 @@ impl Application {
                 let screen = match at {
                     At::Interval | At::Result => Screen::MatchBoard,
                     At::Notice => Screen::MatchNotice,
+                    At::Selection => Screen::MatchSelection,
                     _ => Screen::TeamScreen,
                 };
-                self.notice_shown = (at == At::Notice).then_some(number);
+                self.timed_match_wait =
+                    matches!(at, At::Notice | At::Selection).then_some((at, number));
+                // The captain can be chosen before the playback has a pitch frame.
+                if at == At::Selection {
+                    feed.show_selection(number);
+                }
                 if self.controller.screen != screen || self.controller.team.as_ref() != Some(&page)
                 {
                     self.controller.team = Some(page);
@@ -934,8 +941,11 @@ impl Application {
                     self.controller.screen = screen;
                     self.redraw = true;
                 }
-            } else if self.controller.screen == Screen::MatchNotice {
-                self.notice_shown = None;
+            } else if matches!(
+                self.controller.screen,
+                Screen::MatchNotice | Screen::MatchSelection
+            ) {
+                self.timed_match_wait = None;
                 self.controller.team = None;
                 self.controller.screen = Screen::Main;
                 self.redraw = true;
@@ -956,7 +966,7 @@ impl Application {
         match self.controller.watched.as_mut() {
             Some(shown) => shown.labels = labels,
             // the match not yet shown; once left it is not brought back
-            None if matches!(self.controller.screen, Screen::Main | Screen::TeamScreen)
+            None if matches!(self.controller.screen, Screen::Main | Screen::TeamScreen | Screen::MatchSelection)
                 && !self.controller.match_shown
                 // the week tells as this runs: a match is taken up only with its words
                 && !labels.is_empty() =>
@@ -982,9 +992,12 @@ impl Application {
             return;
         };
         if let Some((feed, _)) = self.live.as_ref() {
-            if self.controller.screen == Screen::MatchNotice {
-                if let Some(number) = self.notice_shown.take() {
-                    feed.press_notice(number, key);
+            if matches!(
+                self.controller.screen,
+                Screen::MatchNotice | Screen::MatchSelection
+            ) {
+                if let Some((at, number)) = self.timed_match_wait.take() {
+                    feed.press_at(at, number, key);
                 }
             } else {
                 feed.press(key);
@@ -1093,7 +1106,7 @@ impl Application {
         self.controller.team_sent = false;
         if matches!(
             self.controller.screen,
-            Screen::TeamScreen | Screen::MatchBoard | Screen::MatchNotice
+            Screen::TeamScreen | Screen::MatchBoard | Screen::MatchNotice | Screen::MatchSelection
         ) {
             self.controller.screen = Screen::Main;
         }
@@ -1374,7 +1387,10 @@ impl Application {
             .or_else(|| {
                 matches!(
                     c.screen,
-                    Screen::TeamScreen | Screen::MatchBoard | Screen::MatchNotice
+                    Screen::TeamScreen
+                        | Screen::MatchBoard
+                        | Screen::MatchNotice
+                        | Screen::MatchSelection
                 )
                 .then(|| self.live.as_ref()?.0.waits())
                 .flatten()
@@ -1383,7 +1399,8 @@ impl Application {
         serde_json::json!({
             "wait":wait,
             "team":c.team.as_ref().filter(|_|c.screen == Screen::TeamScreen),
-            "match_board":c.team.as_ref().filter(|_|matches!(c.screen, Screen::MatchBoard | Screen::MatchNotice)),
+            "match_board":c.team.as_ref().filter(|_|matches!(c.screen, Screen::MatchBoard | Screen::MatchNotice
+                    | Screen::MatchSelection)),
             "quit_row_cells":c.screen.quit_prompt().and_then(|_| c.main_page()).map(|page| {
                 use crate::original_screen::{COLUMNS, ROWS};
                 page.0[(ROWS - 1) * COLUMNS..].iter().flat_map(|&(code, attribute)|[code,attribute]).collect::<Vec<_>>()

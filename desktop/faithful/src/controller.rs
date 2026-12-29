@@ -40,6 +40,8 @@ pub enum Screen {
     MatchBoard,
     /// The short match's timed substitution notice.
     MatchNotice,
+    /// A captain choice before the watched pitch has anything to draw.
+    MatchSelection,
     Pitch,
     History,
     Bench,
@@ -175,6 +177,13 @@ fn team_key(key: Key) -> Option<onenil_season::watch::Key> {
         Key::PageDown => Some(Match::PageDown),
         _ => match_key(key),
     }
+}
+
+fn selection_key(key: Key) -> Option<onenil_season::watch::Key> {
+    if key == Key::F5 {
+        return Some(onenil_season::watch::Key::F5);
+    }
+    team_key(key)
 }
 
 /// [confirmed: F546 §1] `232A:0EC4` moves the bar over a wrapping menu. Desktop rows are zero-based.
@@ -1302,6 +1311,10 @@ impl Controller {
             return;
         }
         // [designed:T253] the week waits at the team screen: its keys are the original's
+        if self.screen == Screen::MatchSelection {
+            self.match_key = self.match_key.or_else(|| selection_key(key));
+            return;
+        }
         if self.screen == Screen::TeamScreen {
             self.match_key = self.match_key.or_else(|| team_key(key));
             return;
@@ -1358,8 +1371,8 @@ impl Controller {
                 if shown.shown == Shown::Play || at.is_some_and(|at| at != At::Result) {
                     let waits = at.is_some();
                     let pressed = match at {
-                        Some(At::Selection) if key == Key::F5 => Some(Match::F5),
-                        Some(At::Screen | At::Selection) => team_key(key),
+                        Some(At::Selection) => selection_key(key),
+                        Some(At::Screen) => team_key(key),
                         _ => match_key(key),
                     };
                     match (key, pressed) {
@@ -1872,7 +1885,11 @@ impl Controller {
             | Screen::Promoted
             | Screen::Relegated => {}
             // answered above
-            Screen::Asked | Screen::TeamScreen | Screen::MatchBoard | Screen::MatchNotice => {}
+            Screen::Asked
+            | Screen::TeamScreen
+            | Screen::MatchBoard
+            | Screen::MatchNotice
+            | Screen::MatchSelection => {}
             // [confirmed: F228 item 4, F252, F558 item 1] the keys move the list, Esc leaves, and Return toggles the watch mark.
             Screen::WeekFixtures => {
                 use crate::original_screen::Step;

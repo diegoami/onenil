@@ -765,7 +765,7 @@ impl Feed {
         fed.keys.pop_front()
     }
 
-    fn show_selection(&self, number: usize) {
+    pub(crate) fn show_selection(&self, number: usize) {
         let mut fed = self.state();
         if fed.selection_visible != Some(number) {
             fed.selection_visible = Some(number);
@@ -795,11 +795,11 @@ impl Feed {
         )
     }
 
-    /// A key can answer only the timed notice that was drawn when it was pressed.
-    pub(crate) fn press_notice(&self, number: usize, key: Key) {
+    /// A key can answer only the timed prompt that was drawn when it was pressed.
+    pub(crate) fn press_at(&self, at: At, number: usize, key: Key) {
         self.let_on(|fed| {
             if fed.waited == number
-                && matches!(fed.waits, Some((At::Notice, _)))
+                && matches!(fed.waits, Some((waiting_at, _)) if waiting_at == at)
                 && fed.keys.is_empty()
             {
                 fed.keys.push_back(key);
@@ -929,7 +929,7 @@ pub enum Shown {
 
 /// [confirmed: F640] Read the selector's duty, players and focus from its cells.
 /// [designed: T284] Lay out the squad and player information in a desktop panel.
-fn selection_page(cells: &[u8]) -> Option<Page> {
+pub(crate) fn selection_page(cells: &[u8]) -> Option<Page> {
     if cells.len() != 2 * CELLS {
         return None;
     }
