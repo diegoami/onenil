@@ -1200,10 +1200,12 @@ impl Playback {
         }
         let to = self.at.saturating_add(steps).min(self.last());
         let interval = self.interval();
-        let next = self.with(|of| {
-            of.replacements
-                .get(self.next_replacement)
-                .map(|line| (line.after.saturating_sub(1), line.duration))
+        let next = self.live_feed().and_then(|_| {
+            self.with(|of| {
+                of.replacements
+                    .get(self.next_replacement)
+                    .map(|line| (line.after.saturating_sub(1), line.duration))
+            })
         });
         if let Some((at, duration)) = next {
             if at <= interval.map_or(to, |(_, half)| to.min(half)) {
