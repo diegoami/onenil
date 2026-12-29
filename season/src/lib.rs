@@ -102,6 +102,8 @@ pub mod ask {
             amount: i32,
             contract: bool,
         },
+        /// [confirmed: F648 §1, `06E8:38E5`] A refused bid still sells because the club is beyond its overdraft limit.
+        ChairmanOverrules,
         /// [confirmed: F625, archaeology ae1fc87d] `01EF:39F7`: a club has just made a job offer. Escape dismisses it.
         JobAnnouncement { manager: u8, club: u8 },
         /// `01EF:3A21` (F625): another club wants the manager `manager` (1 or 2).
@@ -192,6 +194,7 @@ pub mod ask {
                 Question::Contract { offer, .. } => Reply::Contract(offer.clone()),
                 Question::Statement { .. } => Reply::Key(crate::week::stadium::ESC),
                 Question::Debt { .. }
+                | Question::ChairmanOverrules
                 | Question::JobAnnouncement { .. }
                 | Question::Retiring { .. }
                 | Question::Retired { .. }

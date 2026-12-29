@@ -62,6 +62,7 @@ With `--check-watched-events`, open the commentary list during watched play and 
 With `--check-stop-watching`, press R in the first half and verify the interval board still takes its own key.
 With `--check-substitution-banner WEEK_ONE_SAVE`, check the computer substitution in the next watched week.
 With `--check-substitution-timeout`, leave one offer unanswered and accept the next.
+With `--check-chairman-overrules WEEK_FIVE_SAVE`, refuse the same bid with and without overdraft debt.
 For these checks, build with both `egui,software` and use `--egui` to select the egui window.
 """
 import argparse, ctypes as C, hashlib, json, os, shutil, struct, subprocess, tempfile, time
@@ -88,6 +89,8 @@ checks.add_argument('--check-substitution-banner', type=Path, metavar='WEEK_ONE_
                     help='check the computer substitution in the second watched week')
 checks.add_argument('--check-substitution-timeout', action='store_true',
                     help='check the watched substitution offer timing and its Return key')
+checks.add_argument('--check-chairman-overrules', type=Path, metavar='WEEK_FIVE_SAVE',
+                    help='check the chairman notice over a refused bid when the club is in debt')
 checks.add_argument('--check-redraw', type=Path, metavar='CUP_SAVE',
                     help='check the actual window after changes to lists and settings')
 checks.add_argument('--check-watch-off', action='store_true',
@@ -161,7 +164,7 @@ assert not a.record.exists(), 'a record is never overwritten'
 assert not a.resume or a.work, '--resume needs --work'
 # a record named for one Watch setting is not made under the other
 assert f'-{"off" if a.watch else "on"}' not in a.record.stem, f'{a.record.name} names the other Watch setting than asked (--watch {a.watch})'
-if not (a.check_week_prompts or a.check_space or a.check_watched_events or a.check_stop_watching or a.check_substitution_banner or a.check_substitution_timeout or a.check_redraw or a.check_watch_off or a.check_watch_off_injury or a.check_watch_off_extra_time or a.check_week_order or a.check_honours or a.check_season_movement or a.check_original_discovery or a.check_quit or a.check_menu_keys or a.check_week_backdrops or a.check_offer_panel or a.check_own_tactics or a.check_contract_bid_display or a.check_release_player or a.check_main_menu_notices or a.check_archived_squads or a.check_archive_panels or a.check_job_announcement):
+if not (a.check_week_prompts or a.check_space or a.check_watched_events or a.check_stop_watching or a.check_substitution_banner or a.check_substitution_timeout or a.check_chairman_overrules or a.check_redraw or a.check_watch_off or a.check_watch_off_injury or a.check_watch_off_extra_time or a.check_week_order or a.check_honours or a.check_season_movement or a.check_original_discovery or a.check_quit or a.check_menu_keys or a.check_week_backdrops or a.check_offer_panel or a.check_own_tactics or a.check_contract_bid_display or a.check_release_player or a.check_main_menu_notices or a.check_archived_squads or a.check_archive_panels or a.check_job_announcement):
     assert not subprocess.check_output(['git', 'status', '--porcelain', '--', 'desktop/faithful', 'season', 'campaign', 'engine'], cwd=ROOT), 'commit the producer first'
 
 # the expected image of each week
@@ -334,7 +337,7 @@ def set_watch(session, on):
 
 # the headless week's reply to each box (O10-O13), as keys: a contract is offered as proposed (Return on each field), a
 # question is answered N, a notice or a trial is left with Escape
-ANSWERS = {'Contract': 'Return', 'Offer': 'n', 'Job': 'n', 'JobAnnouncement': 'Escape', 'TenWeeks': 'n', 'KeepYouth': 'n', 'SaveSeason': 'n',
+ANSWERS = {'Contract': 'Return', 'Offer': 'n', 'ChairmanOverrules': 'Escape', 'Job': 'n', 'JobAnnouncement': 'Escape', 'TenWeeks': 'n', 'KeepYouth': 'n', 'SaveSeason': 'n',
            'Trial': 'Escape', 'Debt': 'Escape', 'Retiring': 'Escape', 'Retired': 'Escape', 'Dismissed': 'Escape',
            'AssistantLeaves': 'Escape', 'MonthAward': 'Escape', 'Statement': 'Escape', 'StadiumReady': 'Escape',
            'ContractTold': 'Escape', 'ContractOver': 'Escape', 'YouthSigned': 'Escape'}
@@ -825,6 +828,63 @@ def check_substitution_timeout(tmp):
     with a.record.open('x') as out:
         json.dump(dict(keys=keys, seconds=round(seconds, 3), timeout_sha256=sha(footer.tobytes()),
                        return_sha256=sha(another.tobytes())), out, indent=2)
+        out.write('\n')
+
+
+def check_chairman_overrules(tmp):
+    """[confirmed: F648 §1] A refused bid draws the veto on the same panel only when over the limit."""
+    fixture = a.check_chairman_overrules.read_bytes()
+    known = json.loads((ROOT / 'records/T271/offer-panel-r0001.json').read_text())
+    assert sha(fixture) == known['input_sha256'], 'use the recorded week-five save'
+    # [derived: R41 + 0x52, F204] Only the cash balance changes in the overdrawn case.
+    manager_balance = 154447 + 0x52
+    player_club = 3 + 8 * 2590
+    completed = ('9b14398a8990ec88d6b0d0a9b61f4f0a0afae4fb2889e672f75e9202bba2cdc6',
+                 '497b1804cde2b05cc11e8192897cf11d1362bee434b065cf269cf1e498a40f14')
+    rows = {}
+    ANSWERS['ChairmanOverrules'] = 'Insert'
+    for debt, expected in zip((False, True), completed):
+        tag = 'overdrawn' if debt else 'within_limit'
+        folder = tmp / tag
+        folder.mkdir()
+        shutil.copyfile(a.originals / 'One-Nil96/ENGL-95.DAT', folder / 'ENGL-95.DAT')
+        start = bytearray(fixture)
+        if debt:
+            struct.pack_into('<i', start, manager_balance, -99_000_000)
+        (folder / 'SAVE1.1-0').write_bytes(start)
+        session = Session(folder)
+        try:
+            set_watch(session, False)
+            offer, veto = None, None
+
+            def inspect(s):
+                nonlocal offer, veto
+                if s['screen'] != 'Asked':
+                    return
+                if s['asked'] == 'Offer' and offer is None:
+                    offer = drawn_frame(session).crop((0, 0, 1440, 768)).tobytes()
+                if s['asked'] == 'ChairmanOverrules' and veto is None:
+                    page = drawn_frame(session)
+                    assert page.crop((0, 0, 1440, 768)).tobytes() == offer, 'the notice changed the bid panel'
+                    footer = page.crop((0, 768, 1440, 800))
+                    text = ' '.join(read_drawn_text(footer, 'chairman').lower().split())
+                    assert 'chairman overrules you' in text and 'hit any key' in text, 'the veto was not drawn'
+                    veto = sha(footer.tobytes())
+
+            _, screens = play_week(session, 6, inspect)
+            session.key('F7')
+            session.wait(lambda s: s['message'] == 'Game saved.', 'the completed week')
+            final = session.game.read_bytes()
+            sold = final[player_club] != start[player_club]
+            assert sha(final) == expected and sold == debt, 'the veto changed which sale took place'
+            assert offer is not None, 'the bid did not appear'
+            assert (veto is not None) == debt, 'the veto must appear only after the refusal over the limit'
+            rows[tag] = dict(input_sha256=sha(start), completed_sha256=sha(final), sold=sold,
+                             veto_sha256=veto, offer_panel_sha256=sha(offer), screens=screens)
+        finally:
+            session.close()
+    with a.record.open('x') as out:
+        json.dump(rows, out, indent=2)
         out.write('\n')
 
 
@@ -2582,6 +2642,12 @@ if a.check_watched_events:
 if a.check_stop_watching:
     with tempfile.TemporaryDirectory(prefix='onenil-stop-watching-') as scratch:
         check_stop_watching(Path(scratch))
+    raise SystemExit
+
+
+if a.check_chairman_overrules:
+    with tempfile.TemporaryDirectory(prefix='onenil-chairman-') as scratch:
+        check_chairman_overrules(Path(scratch))
     raise SystemExit
 
 

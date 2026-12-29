@@ -60,6 +60,7 @@ pub fn asked(question: &Question, world: &GuestWorld) -> Asked {
             });
             lines
         }
+        Question::ChairmanOverrules => vec!["Your chairman overrules you. Press any key.".into()],
         Question::JobAnnouncement { club: id, .. } => {
             vec![format!(
                 "{} want you as their manager. Press Escape.",
@@ -219,6 +220,11 @@ impl Asked {
                         week_boxes::draw_on(under.clone(), exe, world, &self.question, &held);
                 }
             }
+            Question::ChairmanOverrules if matches!(previous, Some(Question::Offer { .. })) => {
+                if let Some(row) = self.page.take() {
+                    self.page = Some(with_row_25(Some(under.clone()), row));
+                }
+            }
             Question::Statement {
                 manager,
                 row: Some(_),
@@ -375,6 +381,13 @@ pub fn page_over(
             under(exe, question, world, news),
             assistant_page(&club(*from), &club(*to)),
         )),
+        // [confirmed: F648 §1, `06E8:36CE`] The original's notice replaces only row 25 of the bid.
+        Question::ChairmanOverrules => {
+            let words = String::from_utf8(week_boxes::code_string(exe, 0x06E8, 0x36CE)?).ok()?;
+            let mut page = Page::default();
+            crate::original_screen::message_line(&mut page, &format!("{words} : hit any key"));
+            Some(page)
+        }
         Question::Dismissed { .. } => dismissed_page(exe),
         Question::StadiumReady { manager } => {
             // [confirmed: F643] the notice is row 25 of the statement the week showed (`06E8:0891`), as it was left
@@ -627,7 +640,8 @@ impl Dialog {
             // [confirmed: F624 section 1, F648 section 2] "hit any key", `INS` too
             Question::ContractTold { .. }
             | Question::ContractOver { .. }
-            | Question::YouthSigned { .. } => Some(Reply::Key(0x1B)),
+            | Question::YouthSigned { .. }
+            | Question::ChairmanOverrules => Some(Reply::Key(0x1B)),
             Question::Trial { .. } => match key {
                 Key::Enter => Some(Reply::Wage(self.wage)),
                 Key::Escape => Some(Reply::Leave),
