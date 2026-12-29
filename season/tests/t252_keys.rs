@@ -271,7 +271,7 @@ fn substitution(
                 answer.filter(|_| *n == 1)
             }
             At::Interval => half_time,
-            At::Order | At::PreMatch | At::Result => None,
+            At::Selection | At::Order | At::PreMatch | At::Result => None,
         },
         || m.advance(&mut rng, &Inputs::default()),
     )

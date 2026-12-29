@@ -262,6 +262,7 @@ fn play_with(
                     script.take(|e| e.get("notice").is_some_and(|v| number(v) == notice))
                 }
                 At::Result => unreachable!("answered above"),
+                At::Selection => unreachable!("automatic selection is on for this script"),
             };
             drop(script);
             // a wait with no entry is answered as a week without a script answers it; at a notice, by letting it pass

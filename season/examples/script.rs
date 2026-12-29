@@ -90,8 +90,8 @@ impl Run {
                 let k = self.team_waits;
                 self.take(|at| at["screen"] == "team" && number(&at["n"]) == k)
             }
-            // the scripts' matches start as a week without a script starts them
-            At::PreMatch => None,
+            // A script without selection inputs uses the original's default at the captain and taker prompts.
+            At::PreMatch | At::Selection => None,
             At::Result => {
                 self.results += 1;
                 let k = self.results;

@@ -1766,6 +1766,13 @@ impl Renderer {
             Screen::CupDraw | Screen::FriendlyNotice => {
                 self.text(0, 24, "Cup results: a key goes on.", TEXT, GROUND, 80)
             }
+            Screen::MatchSelection => {
+                if let (Some(cells), Some(original)) = (c.team.as_ref(), c.original.as_ref()) {
+                    if let Some(page) = crate::watched::selection_page(cells) {
+                        self.page(&page, &original.colours);
+                    }
+                }
+            }
             // [designed:T253] the original's own page, as the week wrote it
             Screen::TeamScreen | Screen::MatchBoard | Screen::MatchNotice => {
                 if let (Some(cells), Some(original)) = (c.team.as_ref(), c.original.as_ref()) {

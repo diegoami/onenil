@@ -168,6 +168,8 @@ pub enum At {
     Play,
     /// The team screen waits (`0AB9:D5D6` and its lists): it needs a key.
     Screen,
+    /// The captain or taker selector (`0AB9:B6BD`). No key before its delay expires keeps the incumbent.
+    Selection,
     /// The timed notice of an offered substitution (`0AB9:6A7A`); no key lets it pass.
     Notice,
     /// The kick order before a shoot-out waits (`0AB9:7EF0`); no key answers Return, the next of the list (O9).

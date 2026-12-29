@@ -1,0 +1,40 @@
+{
+  "schema": "onenil/96-manual-selection/1",
+  "archaeology": "f5008f6e58033045028a877e65dfa330e2786219",
+  "start_save_sha256": "3dbb466da808dde3657441ea515521093830d13a211b2b890dd4ed132dc3273d",
+  "watch_match": true,
+  "auto_player_select": false,
+  "retain": {
+    "prompts": [
+      {
+        "duty": "captain",
+        "frame_sha256": "8b21cb848025abb4e38e9158f1b309edaab88dde2bf269f102f8e161a5e1c690",
+        "keys": [
+          "Escape"
+        ]
+      },
+      {
+        "duty": "goal_kick",
+        "frame_sha256": "df5b57b5e94433476b2a19247c350f6e2e1dab7bb1351341abee4a25951a5b91",
+        "keys": [
+          "Escape"
+        ]
+      }
+    ],
+    "draws": 176134,
+    "original_sequence_sha256": "443ec842b2ceee84524df1f2ecd329cf9e86274e65444c3885f4954d67bcec45",
+    "week_end_save_sha256": "19d7ac39d8a6cb2c9293bb7a9221b366ec08c8cc56a0cbc708d0518774440a6b"
+  },
+  "choose_captain": {
+    "keys": [
+      "Down",
+      "Return"
+    ],
+    "first_frame_sha256": "8b21cb848025abb4e38e9158f1b309edaab88dde2bf269f102f8e161a5e1c690",
+    "checkpoint_sha256": "aa23c1ceb2d668d792b99e06df6d64934b3d734a1cc8b96f16efa8e54a16b14e",
+    "draws_at_checkpoint": 4042,
+    "club": 130,
+    "side": 1,
+    "captain_id": 2591
+  }
+}

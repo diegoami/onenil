@@ -1,0 +1,56 @@
+{
+  "schema": "onenil/watched-selection-window/1",
+  "production_commit": "0b4062d7fb0d2ec3e7ec1e24cf2daf93a599d563",
+  "backends": ["software", "egui"],
+  "cases": [
+    {
+      "starting_game": "shipped English save",
+      "duty": "captain",
+      "runs": [
+        {"keys": ["Down", "Return"], "result": "focus moves and kickoff follows"},
+        {"keys": ["Down", "C"], "result": "computer choice leads to kickoff"},
+        {"keys": ["Down", "Escape"], "result": "kickoff follows"},
+        {"keys": ["Down"], "result": "kickoff after the delay", "seconds": [10.1, 9.8]},
+        {"keys": ["F5", "Down", "Escape"], "result": "F5 stays at the selector and normal play can continue"}
+      ]
+    },
+    {
+      "starting_game": "shipped English save",
+      "duty": "goal kick",
+      "keys": ["Space", "Down", "Escape"],
+      "result": "pitch, redrawn selector at a different row, retained player and original week-end image",
+      "week_end_save_sha256": "19d7ac39d8a6cb2c9293bb7a9221b366ec08c8cc56a0cbc708d0518774440a6b"
+    },
+    {
+      "starting_game": "shipped English save after two Watch-off weeks",
+      "start_save_sha256": "f087121f45374b3abdf1647351581b33be588ef0e99345b0ea423979068d4858",
+      "duty": "corner",
+      "keys": ["Insert", "End", "Escape"],
+      "result": "opposite player panel, last row and resumed play"
+    },
+    {
+      "starting_game": "English 1994/95 new game",
+      "club": 30,
+      "clocks": [[12, 29], [10, 29]],
+      "start_save_sha256": "383f1c300e6d4815ea8e88ebb98e27de4f8a71a140210c346d649b726891fad8",
+      "duty": "free kick",
+      "keys": ["Insert", "End", "Escape"],
+      "result": "opposite player panel, last row and resumed play"
+    },
+    {
+      "starting_game": "English 1994/95 new game",
+      "club": 42,
+      "clocks": [[12, 41], [10, 41]],
+      "start_save_sha256": "bf41ca0540a3d3734c3c577950ce060f9364675760fcfad0640e28142d1db040",
+      "duty": "penalty",
+      "keys": ["Insert", "End", "Escape"],
+      "result": "opposite player panel, last row and resumed play"
+    },
+    {
+      "starting_game": "shipped English save",
+      "auto_player_select": true,
+      "result": "no selector and the expected first watched-week image",
+      "oracle": "records/T210/career-r0004.jsonl, week 1"
+    }
+  ]
+}
