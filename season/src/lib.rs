@@ -622,6 +622,11 @@ pub mod watch {
         );
     }
 
+    /// Whether a watched match has opened a playback that is still receiving its screens.
+    pub(crate) fn match_open() -> bool {
+        WATCH.with(|watch| watch.borrow().as_ref().is_some_and(|state| state.open))
+    }
+
     /// The match as it stands at its kick-off.
     pub(crate) fn start(world: &GuestWorld, ds: &[u8]) {
         let Some(s) = sink() else { return };

@@ -46,6 +46,8 @@ pub struct Statistics {
     pub goals: [u8; 2],
     /// `DS:D075`: the rest of the match was skipped, and the screen has no table.
     pub skipped: bool,
+    /// [confirmed: F634 §2, `DBBF`, `DFFB`] An update in unwatched play that does not take a key.
+    pub without_prompt: bool,
 }
 
 impl Statistics {
@@ -68,6 +70,8 @@ impl Statistics {
             }),
             goals: [0, 1].map(|k| small(&mark["live_goals"][k])),
             skipped: mark["skipped"].as_bool().unwrap_or(false),
+            without_prompt: mark["mode"].as_u64() == Some(1)
+                && mark["wait"].as_bool() == Some(false),
         }
     }
 }
@@ -280,6 +284,8 @@ pub struct Match {
     pub shootout: Option<usize>,
     /// The statistics screens of the match, in the order shown: half time's, then full time's.
     pub statistics: Vec<Statistics>,
+    /// The latest nonblocking board after R, separate from the interval and result.
+    skipping_statistics: Option<Statistics>,
     /// The pitch before every `EVERY`th step.
     frames: Vec<Vec<u32>>,
     pitch: Pitch,
@@ -327,6 +333,7 @@ impl Match {
             shootout: None,
             frames: Vec::new(),
             statistics: Vec::new(),
+            skipping_statistics: None,
             pitch: Pitch::default(),
         }
     }
@@ -1221,6 +1228,20 @@ impl Playback {
             }
         }
         let view = self.view(speed);
+        if self.shown == Shown::Play && self.stopped {
+            let board = self.with(|of| {
+                let table = of.skipping_statistics.as_ref()?;
+                if self.at < table.after.saturating_sub(1)
+                    || of.shootout.is_some_and(|start| self.at >= start)
+                {
+                    return None;
+                }
+                crate::match_view::statistics(exe, &view, table, None, &of.start, None)
+            });
+            if board.is_some() {
+                return board;
+            }
+        }
         match self.shown {
             Shown::Play | Shown::Result => {
                 let page = if self.shown == Shown::Result {
@@ -1337,8 +1358,12 @@ impl Recorder {
                         ..
                     } => current.say(code, side, player, secondary),
                     Seen::Mark(mark) if mark["kind"] == "statistics" => {
-                        let after = current.steps.len();
-                        current.statistics.push(Statistics::told(&mark, after));
+                        let board = Statistics::told(&mark, current.steps.len());
+                        if board.without_prompt {
+                            current.skipping_statistics = Some(board);
+                        } else {
+                            current.statistics.push(board);
+                        }
                     }
                     Seen::Mark(_) => {}
                 }

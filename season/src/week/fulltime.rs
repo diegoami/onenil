@@ -61,8 +61,9 @@ pub fn half_time(world: &mut GuestWorld, ds: &mut [u8], rng: &mut GameRng) -> Re
     line_up_screen(ds);
     // `7E12`: the pitch is kept aside while the statistics and the team screen are shown
     onenil_engine::watched_compiled::native::save_pitch(ds);
-    if ds[0xD074] == 0 {
-        // `7E2A`: the statistics, before the team screen
+    if ds[0xD074] == 0 || crate::watch::match_open() {
+        // [confirmed: F635 §4, F672 §1] `7E2A`: the statistics before the team screen, including after R.
+        // The match that began watched still has its playback waiting for this board.
         crate::watch::statistics(ds);
     } else {
         crate::watch_boards::interval(world, ds);
