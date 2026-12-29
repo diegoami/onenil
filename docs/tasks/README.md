@@ -341,3 +341,4 @@ One line per task: `- [T<nn>](T<nn>.md): <title> (#<issue>).`
 - [T279 Show the incoming job offer at the end of its first week](T279.md) (#606).
 - [T280 Preserve a save that direct loading refuses](T280.md) (#272).
 - [T281 Package the Linux playtest outside the checkout](T281.md) (#271).
+- [T282 Report an unavailable One-Nil 96 palette](T282.md) (#612).

@@ -465,7 +465,15 @@ pub(crate) fn original_with_palette(
     let palette_path = path.with_file_name("1-0.PAL");
     let bytes = std::fs::read(&palette_path)
         .map_err(|error| format!("cannot read {}: {error}", palette_path.display()))?;
-    let colours = crate::original_screen::palette(&bytes).ok_or("1-0.PAL is invalid")?;
+    let colours = crate::original_screen::palette(&bytes).ok_or_else(|| {
+        let expected = crate::original_screen::PALETTE_BYTES;
+        let reason = if bytes.len() == expected {
+            "RGB component outside the VGA range of 0 to 63".into()
+        } else {
+            format!("expected {expected} bytes, got {}", bytes.len())
+        };
+        format!("invalid palette at {}: {reason}", palette_path.display())
+    })?;
     Ok(crate::controller::Original { exe, colours })
 }
 
