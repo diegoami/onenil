@@ -342,3 +342,4 @@ One line per task: `- [T<nn>](T<nn>.md): <title> (#<issue>).`
 - [T280 Preserve a save that direct loading refuses](T280.md) (#272).
 - [T281 Package the Linux playtest outside the checkout](T281.md) (#271).
 - [T282 Report an unavailable One-Nil 96 palette](T282.md) (#612).
+- [T283 Restore the startup save and new-game prompts](T283.md) (#303).

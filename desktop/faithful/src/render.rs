@@ -1886,19 +1886,14 @@ impl Renderer {
                     0x000080,
                     54,
                 );
-                self.text(
-                    0,
-                    24,
-                    "Y-load   N-new game (not implemented in this rebuild)",
-                    CYAN,
-                    0x000080,
-                    60,
-                );
+                self.text(0, 24, "Y-load   N or Esc-new game", CYAN, 0x000080, 60);
             }
             Screen::SavedGames => {
                 self.sheet("saved-games");
                 self.rect(26 * 9, 14 * 16, 18 * 9, 9 * 16, 0x280082);
-                let start = c.load_index.saturating_sub(8);
+                let start = c
+                    .startup_save_view
+                    .map_or_else(|| c.load_index.saturating_sub(8), |(top, _)| top - 1);
                 for (row, name) in c.load_entries.iter().enumerate().skip(start).take(9) {
                     let selected = row == c.load_index;
                     self.text(
@@ -1913,7 +1908,11 @@ impl Renderer {
                 self.text(
                     0,
                     24,
-                    "Native/original saves: Enter-load  F9-return  Esc-keeps list",
+                    if c.startup_save_view.is_some() {
+                        "Choose a saved game with the arrow keys, then press Enter."
+                    } else {
+                        "Native/original saves: Enter-load  F9-return  Esc-keeps list"
+                    },
                     CYAN,
                     0,
                     80,

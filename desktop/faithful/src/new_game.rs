@@ -704,6 +704,10 @@ impl NewGame {
             }
             Stage::Made | Stage::Ended(_) => return None,
         }
+        // [designed: O5] Draw a refusal on the prompt where it happened.
+        if !self.message.is_empty() {
+            crate::original_screen::message_line(&mut page, &self.message);
+        }
         Some(page)
     }
 
