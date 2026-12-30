@@ -83,6 +83,8 @@ jobs:
 
           The installer is unsigned. Its SHA-256 is listed in \`SHA256SUMS\`.
 
+          In career play, both player-managed and computer teams can make five substitutions in competitive matches and use every eligible reserve in friendlies.
+
           The Windows test installed the package, played the PSG match through to the Sevilla fixture, saved, reloaded, and verified that uninstall kept the save. [Build and test run](https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)
 
           Source commit \`$GITHUB_SHA\`.

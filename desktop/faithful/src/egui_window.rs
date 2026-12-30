@@ -164,7 +164,7 @@ pub fn run(
     observe: Option<PathBuf>,
     league: Option<PathBuf>,
 ) -> Result<(), String> {
-    let mut app = Application::new_with_league(root, save, load, league)?;
+    let mut app = Application::new_desktop(root, save, load, league)?;
     if choose {
         app.choose_save();
     } else if !load {

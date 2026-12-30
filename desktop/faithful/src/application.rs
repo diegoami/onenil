@@ -69,6 +69,39 @@ impl Application {
         load: bool,
         original_league: Option<PathBuf>,
     ) -> Result<Self, String> {
+        Self::open(
+            root,
+            save_path,
+            load,
+            original_league,
+            SubstitutionRules::Original,
+        )
+    }
+
+    /// [designed:T293] Desktop play uses the expanded rules unless explicitly set to the 96 rules.
+    #[cfg(any(feature = "software", feature = "egui"))]
+    pub(crate) fn new_desktop(
+        root: PathBuf,
+        save_path: PathBuf,
+        load: bool,
+        original_league: Option<PathBuf>,
+    ) -> Result<Self, String> {
+        Self::open(
+            root,
+            save_path,
+            load,
+            original_league,
+            SubstitutionRules::Expanded,
+        )
+    }
+
+    fn open(
+        root: PathBuf,
+        save_path: PathBuf,
+        load: bool,
+        original_league: Option<PathBuf>,
+        default_rules: SubstitutionRules,
+    ) -> Result<Self, String> {
         let mut controller = Controller::default();
         if load {
             Self::load_editor(&mut controller.editor, &save_path, &original_league)
@@ -86,12 +119,10 @@ impl Application {
             live_id: None,
             save_candidates: Vec::new(),
             original_league,
-            substitution_rules: if std::env::var("ONENIL_EXPANDED_SUBSTITUTIONS").as_deref()
-                == Ok("1")
-            {
-                SubstitutionRules::Expanded
-            } else {
-                SubstitutionRules::Original
+            substitution_rules: match std::env::var("ONENIL_EXPANDED_SUBSTITUTIONS").as_deref() {
+                Ok("0") => SubstitutionRules::Original,
+                Ok("1") => SubstitutionRules::Expanded,
+                _ => default_rules,
             },
             carried: None,
             week_job: None,
@@ -1456,6 +1487,7 @@ impl Application {
             "squad_highlight":c.squad.as_ref().map(|s|s.highlight),
             "squad_picked":c.squad.as_ref().and_then(|s|s.picked),
             "interval_roster":c.interval_playback.as_ref().map(|p|p.timeline.snapshot.roster.clone()),
+            "substitution_rules":format!("{:?}", self.substitution_rules),
             "remaining_subs":c.interval_playback.as_ref().map(|p|p.timeline.snapshot.remaining_subs),
             "history_top":c.history_top,
             "visible_history":if c.screen == Screen::History {Some(c.visible_history())} else {None},

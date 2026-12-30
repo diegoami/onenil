@@ -105,6 +105,7 @@ def launch(exe, work, observer, env):
 
 def play_and_reload(exe, work, data_home):
     env = dict(os.environ, LOCALAPPDATA=str(data_home))
+    env.pop('ONENIL_EXPANDED_SUBSTITUTIONS', None)
     save = data_home / 'One-Nil' / 'SAVE1.json'
     keys = WindowInput()
     observer = Observation(work / 'window.json')
@@ -118,7 +119,7 @@ def play_and_reload(exe, work, data_home):
         assert game.wait(timeout=15) == 0
 
     with launch(exe, work, observer, env) as game:
-        observer.wait(game, 'Startup')
+        assert observer.wait(game, 'Startup')['substitution_rules'] == 'Expanded'
         window = keys.find(game)
         keys.press(window, ord('Y'))
         main = observer.wait(game, 'Main')
@@ -151,8 +152,9 @@ def play_and_reload(exe, work, data_home):
         assert json.loads(saved) == advanced
         quit_game(game, window)
 
-    with launch(exe, work, observer, env) as game:
-        observer.wait(game, 'Startup')
+    original_env = dict(env, ONENIL_EXPANDED_SUBSTITUTIONS='0')
+    with launch(exe, work, observer, original_env) as game:
+        assert observer.wait(game, 'Startup')['substitution_rules'] == 'Original'
         window = keys.find(game)
         keys.press(window, ord('Y'))
         assert observer.wait(game, 'Main')['campaign'] == advanced

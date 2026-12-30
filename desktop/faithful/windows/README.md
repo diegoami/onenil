@@ -16,8 +16,11 @@ $game = 'C:\Games\One-Nil96'
 ```
 
 Choose **Play next game** and press **Enter**. **F7** saves to the loaded file. To start a new career,
-omit `--load` and choose **N** at the opening question. To play with the expanded substitution rules,
-set `$env:ONENIL_EXPANDED_SUBSTITUTIONS = '1'` in the same PowerShell window before launch.
+omit `--load` and choose **N** at the opening question.
+
+Both your team and the computer can make five substitutions in competitive matches, including
+goalkeeper changes and extra time. In friendlies they can use every eligible reserve. To play under
+the original One-Nil 96 rules, set `$env:ONENIL_EXPANDED_SUBSTITUTIONS = '0'` before launch.
 
 The installer includes **PxPlus IBM VGA 8x16** from VileR's [Ultimate Oldschool PC Font Pack v2.2](https://int10h.org/oldschool-pc-fonts/),
 redistributed unchanged under CC BY-SA 4.0. [Font licence](share/FONT-LICENSE.TXT)
