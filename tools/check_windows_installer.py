@@ -42,8 +42,8 @@ class WindowInput:
         scan = self.api.MapVirtualKeyW(key, 0)
         assert scan, f'Unmapped Windows virtual key {key}'
         flags = 1 | (scan << 16)
-        if key == 0x27:
-            flags |= 1 << 24  # extended Right arrow
+        if 0x25 <= key <= 0x28:
+            flags |= 1 << 24  # The arrow keys are extended, unlike their keypad equivalents.
         # A key that exits the app may destroy the receiving window before key-up.
         events = ((0x100, flags),) if closing else ((0x100, flags), (0x101, flags | (3 << 30)))
         for _ in range(repeat):
