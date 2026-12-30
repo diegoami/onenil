@@ -38,14 +38,16 @@ class WindowInput:
         assert len(hits) == 1, f'Expected one game window, found {len(hits)}'
         return hits[0]
 
-    def press(self, handle, key, repeat=1):
+    def press(self, handle, key, repeat=1, *, closing=False):
         scan = self.api.MapVirtualKeyW(key, 0)
         assert scan, f'Unmapped Windows virtual key {key}'
         flags = 1 | (scan << 16)
         if key == 0x27:
             flags |= 1 << 24  # extended Right arrow
+        # A key that exits the app may destroy the receiving window before key-up.
+        events = ((0x100, flags),) if closing else ((0x100, flags), (0x101, flags | (3 << 30)))
         for _ in range(repeat):
-            for message, data in ((0x100, flags), (0x101, flags | (3 << 30))):
+            for message, data in events:
                 if not self.api.PostMessageW(handle, message, key, data):
                     raise C.WinError(C.get_last_error())
                 time.sleep(0.06)
@@ -112,7 +114,7 @@ def play_and_reload(exe, work, data_home):
         observer.wait(game, 'Quit')
         keys.press(window, ord('Y'))
         observer.wait(game, 'QuitSave')
-        keys.press(window, ord('N'))
+        keys.press(window, ord('N'), closing=True)
         assert game.wait(timeout=15) == 0
 
     with launch(exe, work, observer, env) as game:
