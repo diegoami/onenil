@@ -35,7 +35,7 @@ pub fn run(
     }
     let mut renderer = Renderer::new(&font)?;
     let mut window = Window::new(
-        "One-Nil | saved club prototype",
+        "One-Nil",
         1440,
         900,
         WindowOptions {

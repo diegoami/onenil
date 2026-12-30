@@ -6,7 +6,13 @@ checked against the original through a Python harness. No byte of the original g
 repository; see [docs/artifacts.md](docs/artifacts.md). Rules: [CLAUDE.md](CLAUDE.md). Process:
 [docs/process.md](docs/process.md).
 
-## Portable Linux playtest
+## Desktop downloads
+
+For Windows x64, download the setup executable from the project's releases page and open One-Nil
+from the Start menu after installation. The setup includes the supplied Blackburn–PSG campaign.
+[GitHub releases](https://github.com/diegoami/onenil/releases) · [Windows guide](desktop/faithful/windows/README.md)
+
+### Portable Linux playtest
 
 On Debian 13 x86-64, build the archive with `tools/build_linux_playtest.sh onenil-linux-x86_64.tar.gz`.
 The archive runs outside the checkout and includes the supplied Blackburn–PSG campaign.
@@ -48,6 +54,8 @@ and every eligible reserve can play. A player taken off cannot re-enter. The ori
 the default. Set the variable again when resuming with the expanded rules.
 
 See the [campaign guide](docs/campaign-state.md) and the [host setup checklist](https://github.com/diegoami/onenil-archaeology/blob/main/docs/environment.md).
+
+[Roadmap for browser play](docs/roadmap.md)
 
 ## Development history
 

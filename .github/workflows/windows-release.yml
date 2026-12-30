@@ -1,0 +1,93 @@
+name: Windows installer
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/windows-release.yml'
+      - 'desktop/faithful/windows/**'
+      - 'desktop/faithful/src/main.rs'
+      - 'desktop/faithful/src/software.rs'
+      - 'tools/build_windows_installer.ps1'
+      - 'tools/check_windows_installer.py'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Stable version to publish (for example 0.1.0)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-installer-${{ inputs.version || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  installer:
+    name: Build and verify Windows x64 setup
+    runs-on: windows-2022
+    timeout-minutes: 45
+    env:
+      VERSION: ${{ inputs.version || '0.1.0' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build installer
+        run: ./tools/build_windows_installer.ps1 -Version $env:VERSION -OutputDirectory dist
+      - name: Install, play a match, save, reload and uninstall
+        run: python tools/check_windows_installer.py "dist/One-Nil-$env:VERSION-windows-x64-setup.exe"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: onenil-windows-x64
+          path: |
+            dist/One-Nil-*-windows-x64-setup.exe
+            dist/SHA256SUMS
+          if-no-files-found: error
+
+  publish:
+    name: Publish verified Windows installer
+    needs: installer
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: onenil-windows-x64
+          path: dist
+      - name: Publish stable GitHub release
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tag="v$VERSION"
+          installer="One-Nil-$VERSION-windows-x64-setup.exe"
+          sha256sum --strict -c SHA256SUMS
+          test -f "$installer"
+          if [[ -n "$(git ls-remote "https://github.com/$GITHUB_REPOSITORY.git" "refs/tags/$tag")" ]]; then
+            echo "Release tag $tag already exists."
+            exit 1
+          fi
+          cat > notes.md <<EOF
+          Use \`$installer\` on Windows x64 and open **One-Nil** from the Start menu. The installer includes the Blackburn demo. A full single-manager career uses your own One-Nil 96 files. [Windows guide](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/desktop/faithful/windows/README.md)
+
+          The installer is unsigned. Its SHA-256 is listed in \`SHA256SUMS\`.
+
+          The Windows test installed the package, played the PSG match through to the Sevilla fixture, saved, reloaded, and verified that uninstall kept the save. [Build and test run](https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)
+
+          Source commit \`$GITHUB_SHA\`.
+          EOF
+          gh release create "$tag" "$installer" SHA256SUMS --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "One-Nil $VERSION" --notes-file notes.md --draft
+          gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+          test "$(git ls-remote "https://github.com/$GITHUB_REPOSITORY.git" "refs/tags/$tag" | cut -f1)" = "$GITHUB_SHA"
