@@ -480,12 +480,14 @@ fn the_machine_reads_the_best_players_from_its_cells() {
     let mut hooks = MachineHooks {
         ds: &mut ds,
         shown: false,
+        substitutions: Default::default(),
     };
     assert_eq!(hooks.best_players(), [0, 0]);
     ds[0xD144..0xD148].copy_from_slice(&[0x1E, 0x0A, 0x07, 0x00]);
     let mut hooks = MachineHooks {
         ds: &mut ds,
         shown: false,
+        substitutions: Default::default(),
     };
     assert_eq!(hooks.best_players(), [0x0A1E, 7]);
 }

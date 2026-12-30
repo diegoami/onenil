@@ -30,6 +30,7 @@ fn the_cup_tail_ends_a_week_normally_and_pays_the_winner_in_a_final_week() {
     let mut hooks = MachineHooks {
         ds: &mut ds,
         shown: false,
+        substitutions: Default::default(),
     };
     m.world.set_u8(Region::State, 0, 9);
     assert_eq!(hooks.cup_tail(&mut m.world, &mut rng, &[5], 9), Ok(()));
@@ -52,6 +53,7 @@ fn the_selection_and_the_squad_pass_are_no_longer_unported() {
     let mut hooks = MachineHooks {
         ds: &mut ds,
         shown: false,
+        substitutions: Default::default(),
     };
     // the synthetic executable holds no selection tables: the routine is reached and asks for them
     let selection = hooks.selection(&mut m.world, 3);

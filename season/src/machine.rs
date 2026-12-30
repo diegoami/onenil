@@ -146,9 +146,20 @@ impl Machine {
     /// One week of the original (`01EF:4D08`), the machine carried: what a week leaves in the segment is
     /// there for the next one.
     pub fn advance(&mut self, rng: &mut GameRng, inputs: &Inputs) -> Result<WeekReport, Unported> {
+        self.advance_with_substitution_rules(rng, inputs, crate::SubstitutionRules::Original)
+    }
+
+    /// One week using the selected substitution rules.
+    pub fn advance_with_substitution_rules(
+        &mut self,
+        rng: &mut GameRng,
+        inputs: &Inputs,
+        substitutions: crate::SubstitutionRules,
+    ) -> Result<WeekReport, Unported> {
         let mut hooks = crate::week::hooks::MachineHooks {
             ds: &mut self.ds,
             shown: false,
+            substitutions,
         };
         let report = crate::week::advance_with(&mut self.world, rng, inputs, &mut hooks)?;
         if let Some(skills) = crate::ask::shown_player_panel() {

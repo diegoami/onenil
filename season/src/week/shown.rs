@@ -29,7 +29,7 @@ use crate::week::pause::pause_prompt;
 use crate::week::scene_fill::entry_setup;
 use crate::week::staff_ratings;
 use crate::week::team_screen::team_screen;
-use crate::{GameRng, Inputs, Unported};
+use crate::{GameRng, Inputs, SubstitutionRules, Unported};
 use onenil_campaign::guest::{GuestWorld, Region};
 
 /// The task that ports this file.
@@ -52,6 +52,9 @@ const D0C4: usize = 0xD0C4;
 const D0C6: usize = 0xD0C6;
 const WORDS_D148: usize = 0xD148;
 const BYTES_D198: usize = 0xD198;
+const COMPETITIVE_BENCH: usize = 0x0D59;
+const COMPETITIVE_SUBSTITUTIONS: u8 = 5;
+const COMPETITIVE_RESERVE_PLACES: u8 = 6;
 
 fn set_word(ds: &mut [u8], at: usize, v: u16) {
     ds[at..at + 2].copy_from_slice(&v.to_le_bytes());
@@ -84,6 +87,34 @@ pub fn play(
     ds: &mut [u8],
     rng: &mut GameRng,
     fixture: &Fixture,
+) -> Result<(), Unported> {
+    play_with_substitution_rules(world, ds, rng, fixture, SubstitutionRules::Original)
+}
+
+pub(crate) fn play_with_substitution_rules(
+    world: &mut GuestWorld,
+    ds: &mut [u8],
+    rng: &mut GameRng,
+    fixture: &Fixture,
+    rules: SubstitutionRules,
+) -> Result<(), Unported> {
+    // [designed: T292] The original table stores one fewer than the number of competitive
+    // reserve places (F673). Give each team six places for its five changes, for this match only.
+    let bench = (rules == SubstitutionRules::Expanded && ds[0xD6DD] == 1)
+        .then(|| std::mem::replace(&mut ds[COMPETITIVE_BENCH], COMPETITIVE_RESERVE_PLACES - 1));
+    let result = play_match(world, ds, rng, fixture, rules);
+    if let Some(original) = bench {
+        ds[COMPETITIVE_BENCH] = original;
+    }
+    result
+}
+
+fn play_match(
+    world: &mut GuestWorld,
+    ds: &mut [u8],
+    rng: &mut GameRng,
+    fixture: &Fixture,
+    rules: SubstitutionRules,
 ) -> Result<(), Unported> {
     let (club, week) = (fixture.club, fixture.week);
     let at = 174 * (usize::from(club) - 1) + 3 * (usize::from(week) - 1);
@@ -128,6 +159,11 @@ pub fn play(
     set_word(ds, 0xD0CC, 0);
     set_word(ds, 0xD0CE, 0);
     match_start(world, ds, rng)?;
+    if rules == SubstitutionRules::Expanded && ds[0xD6DD] != 0 {
+        // [designed: T292] The keeper uses the same quota as the other players. Mark the
+        // legacy bonus slot spent so both substitution paths decrement the common counter.
+        ds[0xD6DE..0xD6E0].fill(1);
+    }
     // `E2D4` `1B55:284E()` (F205, T177): the attendance (`DS:D6E8:D6EA`, a long) and the gate posted to the human clubs
     let tables = income::Tables::from_world(world)
         .ok_or(Unported("DS tables of 1B55:284E (no 1-0.EXE attached)"))?;
@@ -168,10 +204,27 @@ pub fn play(
                 ds[0xD197 + 20 * side + k] = world.u8(Region::Players15, 15 * usize::from(id) + 6);
             }
         }
-        let n = usize::from(ds[0xD6E0 + side]);
-        for k in 12..=n + 11 {
-            if k <= 20 && cannot_play(world, squad(world, k)) {
-                ds[0xD6E0 + side] = ds[0xD6E0 + side].wrapping_sub(1);
+        match rules {
+            SubstitutionRules::Original => {
+                let n = usize::from(ds[0xD6E0 + side]);
+                for k in 12..=n + 11 {
+                    if k <= 20 && cannot_play(world, squad(world, k)) {
+                        ds[0xD6E0 + side] = ds[0xD6E0 + side].wrapping_sub(1);
+                    }
+                }
+            }
+            SubstitutionRules::Expanded => {
+                let last = usize::from(crate::week::pause::substitutions(ds)).min(20);
+                let available = (12..=last)
+                    .filter(|&k| !cannot_play(world, squad(world, k)))
+                    .count() as u8;
+                // [designed: T292] A friendly's counter measures eligible reserves. Once
+                // brought on, each reserve is replaced by a player who cannot come back.
+                ds[0xD6E0 + side] = if ds[0xD6DD] == 0 {
+                    available
+                } else {
+                    available.min(COMPETITIVE_SUBSTITUTIONS)
+                };
             }
         }
     }

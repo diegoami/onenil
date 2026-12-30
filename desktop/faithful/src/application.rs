@@ -5,6 +5,7 @@ use crate::{
     worker::{Job, Poll},
 };
 use onenil_campaign::exe::Exe;
+use onenil_season::SubstitutionRules;
 use std::{
     path::PathBuf,
     sync::Arc,
@@ -26,6 +27,7 @@ pub struct Application {
     redraw: bool,
     save_candidates: Vec<PathBuf>,
     original_league: Option<PathBuf>,
+    substitution_rules: SubstitutionRules,
     /// [designed:T199] The last week's machine: what the week left in the data segment, which the save does not hold.
     carried: Option<onenil_season::machine::Machine>,
     /// [designed:T199] The week being played off the UI thread.
@@ -84,6 +86,13 @@ impl Application {
             live_id: None,
             save_candidates: Vec::new(),
             original_league,
+            substitution_rules: if std::env::var("ONENIL_EXPANDED_SUBSTITUTIONS").as_deref()
+                == Ok("1")
+            {
+                SubstitutionRules::Expanded
+            } else {
+                SubstitutionRules::Original
+            },
             carried: None,
             week_job: None,
             desk: None,
@@ -916,6 +925,7 @@ impl Application {
             feed.show_before_match(!self.controller.skip_team_screen);
         }
         self.live = feed.clone().map(|feed| (feed, world.clone()));
+        let substitution_rules = self.substitution_rules;
         self.week_job = Some(std::thread::spawn(move || {
             let play = || {
                 crate::week::play_world_week_with_exe(
@@ -926,6 +936,7 @@ impl Application {
                     &game,
                     answerer,
                     feed,
+                    substitution_rules,
                 )
             };
             let (world, machine, _, _, seasonal, _, _) = match presenter {

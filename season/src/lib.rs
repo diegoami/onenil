@@ -32,6 +32,14 @@ pub struct Inputs {
     pub answers: Vec<u8>,
 }
 
+/// [designed: T292] The substitution rules a season is played with.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum SubstitutionRules {
+    #[default]
+    Original,
+    Expanded,
+}
+
 /// A routine the pipeline reaches that is not ported yet, by its address.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Unported(pub &'static str);

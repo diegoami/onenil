@@ -4,7 +4,7 @@
 use crate::week::matchday::{Fixture, Hooks};
 use crate::week::squad_pass::Squads;
 use crate::week::{computer_team, cup_tail, headless, league_tail, prepare, result, shown};
-use crate::{GameRng, Unported};
+use crate::{GameRng, SubstitutionRules, Unported};
 use onenil_campaign::guest::GuestWorld;
 
 /// The hooks over a machine's data segment (its plain cells; the saved blocks are the world's).
@@ -12,6 +12,7 @@ pub struct MachineHooks<'a> {
     pub ds: &'a mut [u8],
     /// The flag `E5EF` leaves in the caller's frame (`[frame - 7]`): the fixture's preparation was for a shown match.
     pub shown: bool,
+    pub substitutions: SubstitutionRules,
 }
 
 impl Hooks for MachineHooks<'_> {
@@ -107,7 +108,7 @@ impl Hooks for MachineHooks<'_> {
         rng: &mut GameRng,
         fixture: &Fixture,
     ) -> Result<(), Unported> {
-        shown::play(world, self.ds, rng, fixture)?;
+        shown::play_with_substitution_rules(world, self.ds, rng, fixture, self.substitutions)?;
         crate::watch::end(self.ds);
         Ok(())
     }
