@@ -157,9 +157,8 @@ pub fn run(
             let bytes = serde_json::to_vec(&renderer.observed(app.snapshot()))
                 .map_err(|e| e.to_string())?;
             if bytes != last_observation {
-                let temporary = path.with_extension("tmp");
-                std::fs::write(&temporary, &bytes).map_err(|e| e.to_string())?;
-                std::fs::rename(temporary, path).map_err(|e| e.to_string())?;
+                crate::observation::write(path, &bytes)
+                    .map_err(|e| format!("Observation failed: {e}"))?;
                 last_observation = bytes;
             }
         }

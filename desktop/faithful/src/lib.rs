@@ -12,6 +12,8 @@ pub mod history;
 pub mod market_screen;
 pub mod match_view;
 pub mod new_game;
+#[cfg(any(feature = "software", feature = "egui"))]
+mod observation;
 pub mod original_screen;
 pub mod other_teams;
 pub mod player_panel;

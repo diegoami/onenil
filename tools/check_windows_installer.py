@@ -75,7 +75,8 @@ class Observation:
         last = {}
         while time.monotonic() < end:
             if game.poll() is not None:
-                raise RuntimeError(f'Game exited with {game.returncode} before {screen}')
+                details = self.path.with_suffix('.log').read_text(errors='replace').strip()
+                raise RuntimeError(f'Game exited with {game.returncode} before {screen}: {details}')
             try:
                 last = self.read()
             except (OSError, ValueError):
@@ -89,13 +90,15 @@ class Observation:
 @contextmanager
 def launch(exe, work, observer, env):
     observer.path.unlink(missing_ok=True)
-    game = subprocess.Popen([exe, '--observe', observer.path], cwd=work, env=env)
-    try:
-        yield game
-    finally:
-        if game.poll() is None:
-            game.kill()
-        game.wait(timeout=15)
+    with observer.path.with_suffix('.log').open('wb') as log:
+        game = subprocess.Popen([exe, '--observe', observer.path], cwd=work, env=env,
+                                stdout=log, stderr=subprocess.STDOUT)
+        try:
+            yield game
+        finally:
+            if game.poll() is None:
+                game.kill()
+            game.wait(timeout=15)
 
 
 def play_and_reload(exe, work, data_home):
