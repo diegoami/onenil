@@ -4,26 +4,33 @@
 #[path = "support/t678.rs"]
 mod bench;
 
+use onenil_campaign::guest::Region;
+use onenil_season::watch;
 use onenil_season::watch::{keys, At, Key};
-use onenil_season::{guest_rng, Inputs};
+use onenil_season::week::eligibility::OUT_BITS;
+use onenil_season::{guest_rng, Inputs, SubstitutionRules};
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
+
+fn recorded_keys(script: &str) -> Arc<Mutex<VecDeque<Key>>> {
+    Arc::new(Mutex::new(
+        script
+            .chars()
+            .map(|key| match key {
+                'S' => Key::Space,
+                'D' => Key::Down,
+                'R' => Key::Return,
+                'E' => Key::Esc,
+                _ => panic!("unknown bench key {key}"),
+            })
+            .collect(),
+    ))
+}
 
 #[test]
 fn every_case_of_the_originals_bench() {
     bench::each_case(|machine, case| {
-        let left = Arc::new(Mutex::new(
-            case.keys
-                .chars()
-                .map(|key| match key {
-                    'S' => Key::Space,
-                    'D' => Key::Down,
-                    'R' => Key::Return,
-                    'E' => Key::Esc,
-                    _ => panic!("unknown bench key {key}"),
-                })
-                .collect::<VecDeque<_>>(),
-        ));
+        let left = recorded_keys(case.keys);
         let queue = left.clone();
         bench::verify(case, machine, |machine| {
             keys(
@@ -43,5 +50,155 @@ fn every_case_of_the_originals_bench() {
             "{}: every key asked for",
             case.name
         );
+    });
+}
+
+#[test]
+fn expanded_competitive_matches_charge_five_changes_including_the_keeper() {
+    const SWAPS: [(usize, usize); 6] = [(7, 12), (8, 13), (9, 14), (10, 15), (1, 16), (2, 17)];
+    bench::each_case(|machine, case| {
+        if case.name != "spent.third-pitch-first" {
+            return;
+        }
+        for watching in [false, true] {
+            let mut machine = machine.clone();
+            let club = machine.world.u8(Region::HumanClubs, 0);
+            let row = 62 * (usize::from(club) - 1);
+            let place = move |n: usize| row + 2 * (n - 1);
+            // [designed: T292] A fit reserve keeper and five fit outfield reserves.
+            let (field, keeper) = (
+                machine.world.u16(Region::Clubs62, place(16)),
+                machine.world.u16(Region::Clubs62, place(18)),
+            );
+            machine.world.set_u16(Region::Clubs62, place(16), keeper);
+            machine.world.set_u16(Region::Clubs62, place(18), field);
+            assert_eq!(
+                machine
+                    .world
+                    .u8(Region::Players8, 8 * usize::from(keeper) + 7),
+                0
+            );
+            let reserves = SWAPS.map(|(off, on)| {
+                let id = machine.world.u16(Region::Clubs62, place(on));
+                assert_ne!(id, 0);
+                assert_eq!(
+                    machine.world.u8(Region::Players8, 8 * usize::from(id) + 7) == 0,
+                    off == 1,
+                );
+                // Match the starter's role so the completed eleven can leave the screen.
+                let starter = usize::from(machine.world.u16(Region::Clubs62, place(off)));
+                let role = machine.world.u8(Region::Players8, 8 * starter + 6);
+                machine
+                    .world
+                    .set_u8(Region::Players8, 8 * usize::from(id) + 6, role);
+                let at = 15 * usize::from(id);
+                machine.world.set_u8(Region::Players15, at + 8, 30);
+                let flags = machine.world.u8(Region::Players15, at + 0xB);
+                machine
+                    .world
+                    .set_u8(Region::Players15, at + 0xB, flags & !OUT_BITS);
+                id
+            });
+            machine
+                .world
+                .set_u8(Region::State, 0xF2, u8::from(watching));
+
+            let mut pending = VecDeque::from([Key::Space]);
+            for (off, on) in SWAPS {
+                pending.push_back(Key::Home);
+                pending.extend(std::iter::repeat_n(Key::Down, off - 1));
+                pending.push_back(Key::Return);
+                pending.extend(std::iter::repeat_n(Key::Down, on - off));
+                pending.push_back(Key::Return);
+            }
+            pending.extend([Key::Esc, Key::Return]);
+            let pending = Arc::new(Mutex::new(pending));
+            let queue = pending.clone();
+            let unused = reserves[5];
+            let before_and_after = Arc::new(Mutex::new(Vec::new()));
+            let captured = before_and_after.clone();
+            watch::around_team_screen(
+                move |_, world, ds| {
+                    let side = usize::from(ds[0xD6E4] != club);
+                    let remaining = ds[0xD6E0 + side] + ds[0xD6DD] - ds[0xD6DE + side];
+                    let starters = (1..=11)
+                        .map(|n| world.u16(Region::Clubs62, place(n)))
+                        .collect::<Vec<_>>();
+                    captured.lock().unwrap().push((remaining, starters));
+                },
+                || {
+                    keys(
+                        move |point| match point.poll.at {
+                            At::Interval => queue.lock().unwrap().pop_front(),
+                            At::Screen => {
+                                let next = queue.lock().unwrap().pop_front();
+                                if next == Some(Key::Esc) {
+                                    let page = watch::screen().unwrap();
+                                    let text: Vec<_> = page.iter().step_by(2).copied().collect();
+                                    let exhausted = b"NO MORE SUBS";
+                                    assert!(text
+                                        .windows(exhausted.len())
+                                        .any(|line| line == exhausted));
+                                    let reserve = watch::screen_squad()[16];
+                                    assert_eq!(reserve.id, unused);
+                                    assert!(reserve.fitness as i8 > 0);
+                                    assert_eq!(reserve.status & OUT_BITS, 0);
+                                }
+                                next
+                            }
+                            At::Result => Some(Key::Esc),
+                            _ => None,
+                        },
+                        || {
+                            machine.advance_with_substitution_rules(
+                                &mut guest_rng(),
+                                &Inputs {
+                                    watch_match: watching,
+                                    ..Inputs::default()
+                                },
+                                SubstitutionRules::Expanded,
+                            )
+                        },
+                    )
+                },
+            )
+            .unwrap_or_else(|error| panic!("Watch match {watching}: {error:?}"));
+            assert!(pending.lock().unwrap().is_empty());
+            let captured = before_and_after.lock().unwrap();
+            assert_eq!(captured.len(), 2);
+            assert_eq!(captured[0].0, 5);
+            assert_eq!(captured[1].0, 0);
+            assert!(reserves[..5].iter().all(|id| captured[1].1.contains(id)));
+            assert!(!captured[1].1.contains(&reserves[5]));
+        }
+    });
+}
+
+#[test]
+fn expanded_friendlies_can_use_all_nine_eligible_reserves() {
+    bench::each_case(|machine, case| {
+        if case.name != "friendly.nine-then-more" {
+            return;
+        }
+        let queue = recorded_keys(case.keys);
+        let pending = queue.clone();
+        bench::verify(case, machine, |machine| {
+            keys(
+                move |point| match point.poll.at {
+                    At::Interval | At::Screen => pending.lock().unwrap().pop_front(),
+                    _ => None,
+                },
+                || {
+                    machine
+                        .advance_with_substitution_rules(
+                            &mut guest_rng(),
+                            &Inputs::default(),
+                            SubstitutionRules::Expanded,
+                        )
+                        .map(drop)
+                },
+            )
+        });
+        assert!(queue.lock().unwrap().is_empty());
     });
 }

@@ -14,7 +14,7 @@ use onenil_season::{
     season_end::history::{seasonal_name, SaveFile},
     watch,
     week::menu,
-    Inputs, TransferNews,
+    Inputs, SubstitutionRules, TransferNews,
 };
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
@@ -313,7 +313,16 @@ pub fn play_world_week_asking(
     let exe = exe.map(Arc::new).ok_or_else(|| {
         "The week needs your 1-0.EXE, which was not found; nothing changed.".to_owned()
     });
-    play_world_week_with_exe(world, exe, carried, answers, game, answerer, feed)
+    play_world_week_with_exe(
+        world,
+        exe,
+        carried,
+        answers,
+        game,
+        answerer,
+        feed,
+        SubstitutionRules::Original,
+    )
 }
 
 /// [designed: T267] Play with the same executable the window loaded, or report its lookup error.
@@ -325,6 +334,7 @@ pub(crate) fn play_world_week_with_exe(
     game: &str,
     answerer: Option<Answerer>,
     feed: Option<Arc<Feed>>,
+    substitution_rules: SubstitutionRules,
 ) -> Result<Played, String> {
     let (first, second) = world.humans();
     if first != 0 && second != 0 {
@@ -360,7 +370,13 @@ pub(crate) fn play_world_week_with_exe(
             .as_ref()
             .map(|(_, exe, before)| (exe.clone(), before.clone()));
         let advance = || {
-            let mut advance = || machine.advance(&mut guest_rng(), &inputs);
+            let mut advance = || {
+                machine.advance_with_substitution_rules(
+                    &mut guest_rng(),
+                    &inputs,
+                    substitution_rules,
+                )
+            };
             match short {
                 Some((feed, exe, before)) => watch::short_boards(
                     move |kind, board| {

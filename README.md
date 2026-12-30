@@ -41,6 +41,12 @@ The desktop looks for `1-0.EXE` beside the save, then beside the league file, th
 `.cache/One-Nil96`. Keep `1-0.PAL` beside the executable. To choose the executable explicitly, set
 `ONENIL_EXE` to its full path. The terminal lists the paths checked if the executable is missing.
 
+Set `ONENIL_EXPANDED_SUBSTITUTIONS=1` when launching to allow five substitutions per team in
+competitive matches, including extra time. The first six reserves are eligible for selection
+under the usual fitness and availability rules. In friendlies, all nine bench places are available
+and every eligible reserve can play. A player taken off cannot re-enter. The original rules are
+the default. Set the variable again when resuming with the expanded rules.
+
 See the [campaign guide](docs/campaign-state.md) and the [host setup checklist](https://github.com/diegoami/onenil-archaeology/blob/main/docs/environment.md).
 
 ## Development history
