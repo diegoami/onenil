@@ -30,7 +30,7 @@ def verify(page, url, originals):
         club = save[144_577]
         expect(page.get_by_role('heading', name='League tables')).to_be_visible()
         for division in range(1, 6):
-            page.get_by_label('Division').select_option(str(division))
+            page.get_by_role('region', name='Season overview').get_by_label('Division').select_option(str(division))
             rows = page.locator('#standings-body tr')
             order = save[144_289 + 16 * (division - 1):144_289 + 16 * division]
             expect(rows).to_have_count(sum(entry != 0 for entry in order))
