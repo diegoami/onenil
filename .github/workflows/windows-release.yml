@@ -39,7 +39,18 @@ jobs:
         with:
           python-version: '3.12'
       - name: Build installer
-        run: ./tools/build_windows_installer.ps1 -Version $env:VERSION -OutputDirectory dist
+        run: |
+          $buildLog = Join-Path $env:RUNNER_TEMP 'onenil-windows-build.log'
+          try {
+            ./tools/build_windows_installer.ps1 -Version $env:VERSION -OutputDirectory dist *>&1 |
+              Tee-Object -FilePath $buildLog
+          } catch {
+            $lines = @(Get-Content -LiteralPath $buildLog -Tail 30 -ErrorAction SilentlyContinue)
+            $lines += $_.Exception.Message
+            $message = ($lines -join "`n").Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+            Write-Output "::error title=Windows installer build failed::$message"
+            throw
+          }
       - name: Install, play a match, save, reload and uninstall
         run: python tools/check_windows_installer.py "dist/One-Nil-$env:VERSION-windows-x64-setup.exe"
       - uses: actions/upload-artifact@v4
