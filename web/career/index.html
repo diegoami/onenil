@@ -14,6 +14,27 @@
     <h1>Career</h1>
     <p id="error" role="alert" hidden></p>
     <p id="progress" role="status" hidden></p>
+    <section class="card interaction" id="interaction" aria-labelledby="interaction-heading" tabindex="-1" hidden>
+      <div class="match-heading">
+        <h2 id="interaction-heading"></h2>
+        <p id="match-clock" class="note"></p>
+      </div>
+      <div id="match-view" hidden>
+        <div class="scoreboard">
+          <strong id="live-team-first"></strong>
+          <span id="live-score"></span>
+          <strong id="live-team-second"></strong>
+        </div>
+        <canvas id="pitch" width="840" height="360" aria-label="Live pitch"></canvas>
+        <ul id="commentary" aria-label="Match commentary"></ul>
+      </div>
+      <div id="interaction-rows"></div>
+      <div class="actions">
+        <div id="interaction-actions" class="match-actions"></div>
+        <button type="button" class="download" id="pause-match" hidden>Pause playback</button>
+        <button type="button" class="download" id="cancel-week">Cancel week</button>
+      </div>
+    </section>
     <div class="layout">
       <section id="week" class="card" aria-labelledby="club">
         <h2 id="club">No career open</h2>
@@ -35,6 +56,7 @@
           <p class="note" id="quick-help">Quick weeks play with Watch match off and use the game's preset management replies.</p>
           <div class="actions">
             <button type="button" id="play" aria-describedby="quick-help">Play quick week</button>
+            <button type="button" class="download" id="watch">Watch match</button>
             <a class="download" href="/api/save" download>Download save</a>
           </div>
         </div>

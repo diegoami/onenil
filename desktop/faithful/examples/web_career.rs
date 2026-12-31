@@ -6,7 +6,7 @@ use onenil_campaign::{
 };
 use onenil_desktop::{
     player_panel::position_name,
-    week::{play_quick_browser_week, write_world_save},
+    week::{play_quick_browser_week, play_watched_browser_week, write_world_save},
 };
 use onenil_season::{
     machine::Machine, menu, week::eligibility::cannot_play, SubstitutionRules, Unported,
@@ -14,16 +14,36 @@ use onenil_season::{
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::{
-    io::{self, BufRead, Write},
+    io::{self, Write},
     path::{Path, PathBuf},
     sync::Arc,
 };
+
+#[path = "web_career/session.rs"]
+mod session;
+use session::{Interaction, Watched};
 
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 enum Command {
     Play,
+    Watch,
+    Respond { choice: String },
     Swap { from: usize, to: usize },
+}
+
+fn read_command() -> Result<Option<Command>, String> {
+    let mut line = String::new();
+    if io::stdin()
+        .read_line(&mut line)
+        .map_err(|error| error.to_string())?
+        == 0
+    {
+        return Ok(None);
+    }
+    serde_json::from_str(&line)
+        .map(Some)
+        .map_err(|_| "Unsupported career command.".into())
 }
 
 fn dashboard(world: &World, machine: &Machine, exe: &Exe) -> Value {
@@ -131,26 +151,40 @@ fn run(root: &Path, substitutions: SubstitutionRules) -> Result<(), String> {
     )?;
     let mut result = None;
     reply(&json!({"state": dashboard(&world, &machine, &exe), "result": result}))?;
-    for line in io::stdin().lock().lines() {
-        let line = line.map_err(|error| error.to_string())?;
-        let Ok(command) = serde_json::from_str::<Command>(&line) else {
-            reply(&json!({"error": "Unsupported career command."}))?;
-            continue;
+    loop {
+        let command = match read_command() {
+            Ok(Some(command)) => command,
+            Ok(None) => break,
+            Err(error) => {
+                reply(&json!({"error": error}))?;
+                continue;
+            }
         };
         let change = match command {
             Command::Play => {
                 play_quick_browser_week(&world, Arc::clone(&exe), Some(&machine), substitutions)
-                    .map_err(|error| {
-                        if error.contains("0AB9:D29E (a refused line-up asks the player)")
-                            || error.contains("O8 (no eligible player in slots 11-19)")
-                        {
-                            "The starting lineup was refused. Adjust the squad and try again."
-                                .into()
-                        } else {
-                            error
-                        }
-                    })
             }
+            Command::Watch => {
+                let interaction = Arc::new(Interaction::default());
+                let presenter = Arc::new(Watched {
+                    interaction: Arc::clone(&interaction),
+                    exe: Arc::clone(&exe),
+                    recorder: Default::default(),
+                });
+                let played = play_watched_browser_week(
+                    &world,
+                    Arc::clone(&exe),
+                    &machine,
+                    substitutions,
+                    presenter,
+                );
+                if interaction.cancelled() {
+                    reply(&json!({"cancelled": true}))?;
+                    continue;
+                }
+                played
+            }
+            Command::Respond { .. } => Err("There is no active week.".into()),
             Command::Swap { from, to } => exchange(&world, &machine, from, to),
         };
         match change.and_then(|(next, candidate)| {
@@ -158,14 +192,24 @@ fn run(root: &Path, substitutions: SubstitutionRules) -> Result<(), String> {
             Ok((next, candidate))
         }) {
             Ok((next, candidate)) => {
-                if matches!(command, Command::Play) {
+                if matches!(command, Command::Play | Command::Watch) {
                     result = last_result(&world, &next);
                 }
                 world = next;
                 machine = candidate;
                 reply(&json!({"state": dashboard(&world, &machine, &exe), "result": result}))?;
             }
-            Err(error) => reply(&json!({"error": error}))?,
+            Err(error) => {
+                let error = if error.contains("0AB9:D29E (a refused line-up asks the player)")
+                    || error.contains("O8 (no eligible player in slots 11-19)")
+                {
+                    "The starting lineup was refused. Adjust the squad and try again.".into()
+                } else {
+                    error
+                };
+                // A failed week after a prompt ends only the candidate.
+                reply(&json!({"failed": error}))?;
+            }
         }
     }
     Ok(())

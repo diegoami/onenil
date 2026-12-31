@@ -64,9 +64,9 @@ class Worker:
             line = self.replies.get(timeout=90)
         except Empty:
             self.close()
-            raise ValueError('The native week timed out. Download the last saved week.') from None
+            raise RuntimeError('The native week timed out. Download the last saved week.') from None
         if line is None:
-            raise ValueError('The native career worker stopped.')
+            raise RuntimeError('The native career worker stopped. Download the last saved week.')
         result = json.loads(line)
         if 'error' in result:
             raise ValueError(result['error'])
@@ -77,7 +77,7 @@ class Worker:
             self.process.stdin.write(json.dumps(command).encode() + b'\n')
             self.process.stdin.flush()
         except (OSError, ValueError):
-            raise ValueError('Reopen the last saved week to restart the native worker.') from None
+            raise RuntimeError('Reopen the last saved week to restart the native worker.') from None
         return self._reply()
 
     def close(self):
@@ -100,13 +100,16 @@ class Career:
     def __init__(self, binary):
         self.binary = binary
         self.worker = self.snapshot = self.save = self.rules = self.revision = None
+        self.interaction = None
 
     def state(self):
         if self.snapshot is None:
             return {'state': None}
-        return dict(self.snapshot, revision=self.revision, rules=self.rules)
+        return dict(self.snapshot, revision=self.revision, rules=self.rules, interaction=self.interaction)
 
     def load(self, packet, rules):
+        if self.interaction is not None:
+            raise ValueError('Finish or cancel the current week before opening a career.')
         if rules not in ('expanded', 'original'):
             raise ValueError('Choose original or expanded substitution rules.')
         files = tuple(split_files(packet))
@@ -120,8 +123,23 @@ class Career:
 
     def act(self, revision, command):
         if self.worker is None or revision != self.revision:
-            raise ValueError('The career changed. Refresh its current week.')
-        snapshot = self.worker.command(command)
+            raise ValueError('The career changed. Use the current screen.')
+        if (self.interaction is not None) != (command['action'] == 'respond'):
+            raise ValueError('Use the actions on the current screen.')
+        try:
+            snapshot = self.worker.command(command)
+        except RuntimeError:
+            self.interaction = None
+            self.revision = uuid4().hex
+            raise
+        if 'interaction' in snapshot or 'cancelled' in snapshot or 'failed' in snapshot:
+            was_waiting = self.interaction is not None
+            self.interaction = snapshot.get('interaction')
+            if was_waiting or self.interaction is not None:
+                self.revision = uuid4().hex
+            if 'failed' in snapshot:
+                raise ValueError(snapshot['failed'])
+            return self.state()
         # Publish state and export together, only after the native commit.
         try:
             save = (self.worker.root / FILES[0]).read_bytes()
@@ -130,6 +148,7 @@ class Career:
             self.worker = None
             raise
         self.snapshot, self.save = snapshot, save
+        self.interaction = None
         self.revision = uuid4().hex
         return self.state()
 
@@ -169,6 +188,13 @@ def serve(port, binary):
                     state = career.load(self.rfile.read(size), self.headers.get('X-Onenil-Rules'))
                 elif self.path == '/api/play' and size == 0:
                     state = career.act(revision, {'action': 'play'})
+                elif self.path == '/api/watch' and size == 0:
+                    state = career.act(revision, {'action': 'watch'})
+                elif self.path == '/api/respond' and 0 < size <= 128:
+                    choice = json.loads(self.rfile.read(size))
+                    if not isinstance(choice, str) or not choice.isascii() or not choice.isalpha():
+                        raise ValueError('Choose an action on the current screen.')
+                    state = career.act(revision, {'action': 'respond', 'choice': choice})
                 elif self.path == '/api/swap' and 0 < size <= 128:
                     places = json.loads(self.rfile.read(size))
                     if not isinstance(places, dict) or places.keys() != {'from', 'to'} or any(
@@ -178,7 +204,7 @@ def serve(port, binary):
                     state = career.act(revision, {'action': 'swap', **places})
                 else:
                     return self.reply(400, {'error': 'Unsupported career request or size.'})
-            except (OSError, ValueError) as error:
+            except (OSError, RuntimeError, ValueError) as error:
                 return self.reply(409, {'error': str(error)})
             self.reply(200, state)
 

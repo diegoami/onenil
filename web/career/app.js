@@ -4,10 +4,90 @@ const $ = id => document.getElementById(id);
 let current = {state: null};
 let busy = false;
 let renderedSquad;
+let autoplay = true;
+let nextFrame;
+let shownActions;
+
+function drawPitch(figures) {
+  const pitch = $('pitch');
+  const context = pitch.getContext('2d');
+  const {width, height} = pitch;
+  context.fillStyle = '#164633';
+  context.fillRect(0, 0, width, height);
+  context.strokeStyle = '#87ab92';
+  context.lineWidth = 2;
+  context.strokeRect(48, 37, width - 96, height - 74);
+  context.strokeRect(48, 107, 111, height - 214);
+  context.strokeRect(width - 159, 107, 111, height - 214);
+  context.beginPath();
+  context.moveTo(width / 2, 37);
+  context.lineTo(width / 2, height - 37);
+  context.moveTo(width / 2 + 46, height / 2);
+  context.arc(width / 2, height / 2, 46, 0, 2 * Math.PI);
+  context.stroke();
+  context.font = 'bold 14px system-ui, sans-serif';
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  for (const [column, row, label, side] of figures) {
+    const x = width / 2 + column * 10;
+    const y = height / 2 + row * 17;
+    context.fillStyle = side === 'listed' ? '#e6c981' : side === 'opponent' ? '#b9d1f6' : '#f7fff1';
+    context.beginPath();
+    context.arc(x, y, side === 'ball' ? 4 : side === 'official' ? 3 : 10, 0, 2 * Math.PI);
+    context.fill();
+    if (side === 'listed' || side === 'opponent') {
+      context.fillStyle = '#17251d';
+      context.fillText(label, x, y);
+    }
+  }
+}
+
+function renderInteraction(prompt) {
+  clearTimeout(nextFrame);
+  $('interaction').hidden = !prompt;
+  if (!prompt) return;
+  const live = prompt.kind === 'play';
+  const board = prompt.match;
+  if ($('interaction-heading').textContent !== prompt.title) $('interaction-heading').textContent = prompt.title;
+  $('match-view').hidden = !board;
+  $('match-clock').textContent = board && prompt.kind !== 'result' ? `${board.remaining} min left` : '';
+  if (board) {
+    [$('live-team-first').textContent, $('live-team-second').textContent] = board.teams;
+    $('live-score').textContent = board.score.join('–');
+    drawPitch(board.figures || []);
+    $('commentary').replaceChildren(...(board.commentary || []).map(line => {
+      const item = document.createElement('li');
+      item.textContent = line;
+      return item;
+    }));
+  }
+  $('interaction-rows').replaceChildren(...prompt.rows.map(([text, selected]) => {
+    const row = document.createElement('p');
+    row.textContent = text;
+    row.classList.toggle('selected', selected);
+    return row;
+  }));
+  const signature = JSON.stringify([prompt.actions, live && autoplay]);
+  if (signature !== shownActions) {
+    shownActions = signature;
+    $('interaction-actions').replaceChildren(...prompt.actions.filter(() => !live || !autoplay).map(([choice, label]) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.choice = choice;
+      button.textContent = live ? 'Next frame' : label;
+      return button;
+    }));
+  }
+  for (const button of $('interaction-actions').children) button.disabled = busy;
+  $('pause-match').hidden = !live;
+  $('pause-match').textContent = autoplay ? 'Pause playback' : 'Resume playback';
+  $('cancel-week').disabled = busy;
+  if (live && autoplay && !busy) nextFrame = setTimeout(() => respond('continue'), 95);
+}
 
 function renderSquad(squad) {
   $('squad').hidden = !squad;
-  for (const id of ['move-from', 'move-to', 'swap']) $(id).disabled = busy;
+  for (const id of ['move-from', 'move-to', 'swap']) $(id).disabled = busy || !!current.interaction;
   if (!squad || squad === renderedSquad) return;
   renderedSquad = squad;
   const from = $('move-from');
@@ -31,10 +111,12 @@ function renderSquad(squad) {
 }
 
 function render() {
-  const {state, result, rules} = current;
-  $('open').disabled = busy;
-  $('play').disabled = busy;
+  const {state, result, rules, interaction} = current;
+  $('open').disabled = busy || !!interaction;
+  $('play').disabled = busy || !!interaction;
+  $('watch').disabled = busy || !!interaction || !state?.next;
   $('career').hidden = !state;
+  renderInteraction(interaction);
   renderSquad(state?.squad);
   if (!state) return;
   $('club').textContent = state.club || 'Between clubs';
@@ -59,11 +141,12 @@ async function submit(path, message, headers, body) {
   busy = true;
   $('error').hidden = true;
   $('progress').textContent = message;
-  $('progress').hidden = false;
+  $('progress').hidden = !message;
   render();
   try {
     current = await request(path, {method: 'POST', headers: {'X-Onenil-Action': '1', ...headers}, body});
   } catch (error) {
+    autoplay = false;
     $('error').textContent = error.message;
     $('error').hidden = false;
     try { current = await request('state'); } catch { /* Keep the last confirmed state. */ }
@@ -72,6 +155,12 @@ async function submit(path, message, headers, body) {
     $('progress').hidden = true;
     render();
   }
+}
+
+function respond(choice) {
+  return submit('respond', '', {
+    'X-Onenil-Revision': current.revision, 'Content-Type': 'application/json',
+  }, JSON.stringify(choice));
 }
 
 $('open-career').addEventListener('submit', event => {
@@ -90,6 +179,32 @@ $('open-career').addEventListener('submit', event => {
 
 $('play').addEventListener('click', () => {
   submit('play', 'Playing the week…', {'X-Onenil-Revision': current.revision});
+});
+
+$('watch').addEventListener('click', async () => {
+  autoplay = true;
+  await submit('watch', 'Starting the match…', {'X-Onenil-Revision': current.revision});
+  if (current.interaction) $('interaction').focus();
+});
+$('interaction-actions').addEventListener('click', event => {
+  const choice = event.target.dataset.choice;
+  if (choice) respond(choice);
+});
+$('pause-match').addEventListener('click', () => {
+  autoplay = !autoplay;
+  renderInteraction(current.interaction);
+});
+$('cancel-week').addEventListener('click', () => respond('cancel'));
+$('interaction').addEventListener('keydown', event => {
+  const choice = {
+    ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
+    Enter: 'enter', Escape: 'escape', ' ': 'space', c: 'computer',
+  }[event.key];
+  if (event.target instanceof HTMLButtonElement && ['Enter', ' '].includes(event.key)) return;
+  if (current.interaction?.actions.some(([action]) => action === choice)) {
+    event.preventDefault();
+    if (!event.repeat) respond(choice);
+  }
 });
 
 $('exchange').addEventListener('submit', event => {

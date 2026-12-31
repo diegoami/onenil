@@ -357,3 +357,4 @@ One line per task: `- [T<nn>](T<nn>.md): <title> (#<issue>).`
 - [T295 Save and reopen the first web club week](T295.md).
 - [T296 Play an imported career in the browser](T296.md).
 - [T297 Manage the browser career squad](T297.md).
+- [T298 Watch an imported career match in the browser](T298.md).

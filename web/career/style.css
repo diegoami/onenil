@@ -55,6 +55,17 @@ button, .download {
 .squad th, .squad td { border-bottom: 1px solid var(--border); padding: .5rem; }
 .squad thead, .squad td:first-child, .squad td:last-child { color: var(--muted); font-size: .9rem; }
 .squad tr:nth-child(12) td { border-top: 2px solid var(--muted); }
+.interaction { margin-bottom: 1rem; }
+.match-heading, .match-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; }
+.match-heading { justify-content: space-between; }
+.match-heading p { margin: 0; }
+.scoreboard { display: grid; grid-template-columns: 1fr auto 1fr; gap: .75rem; align-items: center; text-align: center; margin: .85rem 0; }
+#live-score { font-size: 1.65rem; font-weight: 750; font-variant-numeric: tabular-nums; }
+#pitch { width: 100%; max-height: 48vh; object-fit: contain; display: block; background: #14241d; border-radius: .5rem; }
+#commentary { min-height: 3.75rem; margin: .6rem 0; padding: 0; list-style: none; line-height: 1.35; }
+#interaction-rows { overflow: auto; font-family: ui-monospace, monospace; font-size: .85rem; }
+#interaction-rows p { margin: 0; padding: .18rem .4rem; white-space: pre; }
+#interaction-rows .selected { color: #17251d; background: var(--accent); }
 button:disabled, select:disabled { opacity: .48; cursor: default; }
 input, select { width: 100%; color: #edf2e8; background: #14241d; border: 1px solid var(--border); border-radius: .45rem; padding: .55rem; }
 input::file-selector-button { color: #edf2e8; background: #314439; border: 0; border-radius: .25rem; padding: .4rem .55rem; margin-right: .55rem; }
