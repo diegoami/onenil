@@ -373,6 +373,15 @@ mod python {
                 .map_err(PyValueError::new_err)
         }
 
+        fn select_reserve(&self, club: u16, outgoing: u16, incoming: u16) -> PyResult<String> {
+            self.session
+                .lock()
+                .map_err(|_| PyValueError::new_err("debug session lock poisoned"))?
+                .select_reserve(club, outgoing, incoming)
+                .map(|value| value.to_string())
+                .map_err(PyValueError::new_err)
+        }
+
         fn select_starter(&self, club: u16, outgoing: u16, incoming: u16) -> PyResult<String> {
             self.session
                 .lock()

@@ -105,6 +105,69 @@ impl DebugSession {
         Ok(json!({"club": club, "player": player, "condition": 0, "source": "synthetic-setup"}))
     }
 
+    pub fn select_reserve(
+        &mut self,
+        club: u16,
+        outgoing: u16,
+        incoming: u16,
+    ) -> Result<Value, String> {
+        self.setup_stop()?;
+        let mut trial = self.0.clone();
+        let c = &mut trial.cpu;
+        let side = club_side(c, club)?;
+        let before = teams(c)?;
+        let (base, segment) = c.far(0, 0xD7C2)?;
+        let roster = base.wrapping_add(62 * (club - 1));
+        let end = bench_end(c)?;
+        let find_slot = |id, range: std::ops::RangeInclusive<u16>| {
+            range
+                .into_iter()
+                .find(|&slot| id != 0 && c.peek(segment, roster + 2 * (slot - 1), 16) == Ok(id))
+        };
+        let out_slot =
+            find_slot(outgoing, 12..=end).ok_or("outgoing player is outside the match bench")?;
+        let in_slot = find_slot(incoming, (end + 1)..=20)
+            .ok_or("incoming player is outside the club's remaining reserve places")?;
+        if !eligible(c, incoming)? {
+            return Err("incoming reserve is unavailable".into());
+        }
+
+        // [derived: F335] Change two existing club places at setup. The
+        // clubs' first elevens and live records do not move.
+        let (p15, p15_segment) = c.far(0, 0xD7BE)?;
+        for (slot, id) in [(out_slot, incoming), (in_slot, outgoing)] {
+            c.write(segment, roster + 2 * (slot - 1), 16, id)?;
+            let strength = c.peek(p15_segment, p15.wrapping_add(15 * id + 6), 8)?;
+            c.write(0, 0xD197 + 20 * side + slot, 8, strength)?;
+        }
+        let competitive = c.peek(0, 0xD6DD, 8)? != 0;
+        // [derived: F380/F673/T292] The original competitive counter excludes
+        // the additional keeper place. Expanded uses all six eligible places.
+        let expanded = competitive && !keeper_bonus(c, side)?;
+        let counted_end = end - u16::from(competitive && !expanded);
+        let mut count = 0u8;
+        for slot in 12..=counted_end {
+            count += u8::from(eligible(c, c.peek(segment, roster + 2 * (slot - 1), 16)?)?);
+        }
+        let remaining = if expanded {
+            expanded_allowance(count, true)
+        } else {
+            count
+        };
+        c.write(0, 0xD6E0 + side, 8, u16::from(remaining))?;
+        let after = teams(c)?;
+        if after[(1 - side) as usize] != before[(1 - side) as usize]
+            || after[side as usize]["xi"] != before[side as usize]["xi"]
+        {
+            return Err("reserve selection moved a starting lineup or the other club".into());
+        }
+        self.0 = trial;
+        Ok(
+            json!({"club": club, "outgoing": outgoing, "incoming": incoming,
+            "slot": out_slot, "remaining": remaining, "teams": after}),
+        )
+    }
+
     pub fn select_starter(
         &mut self,
         club: u16,
@@ -935,7 +998,14 @@ mod tests {
         let expanded =
             DebugSession::open(input, Fixture::League, SubstitutionRules::Expanded).unwrap();
         let original = original.kickoff().unwrap();
-        let expanded = expanded.kickoff().unwrap();
+        let mut debug = expanded;
+        let expanded = debug.kickoff().unwrap();
+        assert!(debug.select_reserve(122, 2437, 2598).is_err());
+        let change = debug.select_reserve(122, 2437, 2431).unwrap();
+        assert_eq!(change["slot"], 17);
+        assert_eq!(change["remaining"], 5);
+        assert_eq!(change["teams"][1]["bench"][5]["id"], 2431);
+        assert_eq!(change["teams"][1]["xi"], expanded["teams"][1]["xi"]);
         assert_eq!(original["state"], expanded["state"]);
         for team in expanded["teams"].as_array().unwrap() {
             let bench = team["bench"].as_array().unwrap();

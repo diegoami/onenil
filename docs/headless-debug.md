@@ -85,3 +85,8 @@ from the admitted bench fills the chosen slot's role.
 assignment after a change. Individual marking can follow the team, protect
 a zone, or select an eligible opposing outfield player. The setup and
 halftime projections include the live target and player status.
+
+[derived: F335/F380/F673/T292] A script can exchange an existing match-bench
+slot with an eligible reserve outside the match bench. The selected profile
+recalculates the allowance before kickoff. Registration outside the fixture's
+club squad remains separate.
