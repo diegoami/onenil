@@ -8,6 +8,7 @@ use super::{
 use crate::{layout, role_scores::Cells, setup, watched_setup};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+pub mod debug;
 
 // [confirmed:archaeology60179ee,DS8708..8715;1B55:72C8] Read-only role
 // lookup,also used at01EF:162A/1C94,1998:0688 and0AB9:BC35. Own every

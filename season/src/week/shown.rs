@@ -53,8 +53,7 @@ const D0C6: usize = 0xD0C6;
 const WORDS_D148: usize = 0xD148;
 const BYTES_D198: usize = 0xD198;
 const COMPETITIVE_BENCH: usize = 0x0D59;
-const COMPETITIVE_SUBSTITUTIONS: u8 = 5;
-const COMPETITIVE_RESERVE_PLACES: u8 = 6;
+use onenil_engine::substitution_rules::{expanded_allowance, COMPETITIVE_RESERVE_PLACES};
 
 fn set_word(ds: &mut [u8], at: usize, v: u16) {
     ds[at..at + 2].copy_from_slice(&v.to_le_bytes());
@@ -220,11 +219,7 @@ fn play_match(
                     .count() as u8;
                 // [designed: T292] A friendly's counter measures eligible reserves. Once
                 // brought on, each reserve is replaced by a player who cannot come back.
-                ds[0xD6E0 + side] = if ds[0xD6DD] == 0 {
-                    available
-                } else {
-                    available.min(COMPETITIVE_SUBSTITUTIONS)
-                };
+                ds[0xD6E0 + side] = expanded_allowance(available, ds[0xD6DD] != 0);
             }
         }
     }
