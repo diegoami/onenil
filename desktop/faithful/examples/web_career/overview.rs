@@ -6,9 +6,9 @@ use onenil_campaign::{
 use onenil_desktop::original_screen::{character, competition};
 use serde_json::{json, Value};
 
-pub(super) fn season(world: &World, exe: &Exe) -> Value {
+pub(super) fn tables(world: &World) -> Vec<Value> {
     let managed = world.managed_club();
-    let tables: Vec<_> = world
+    world
         .table_order()
         .chunks_exact(16)
         .take(5)
@@ -42,23 +42,25 @@ pub(super) fn season(world: &World, exe: &Exe) -> Value {
                 "rows": rows,
             }))
         })
-        .collect();
+        .collect()
+}
 
-    let calendar: Vec<_> = (1..=57)
+pub(super) fn calendar(world: &World, exe: &Exe, club: u8) -> Vec<Value> {
+    (1..=57)
         .filter_map(|week| {
-            let (kind, opponent, venue, status) = world.calendar_entry(managed, week)?;
+            let (kind, opponent, venue, status) = world.calendar_entry(club, week)?;
             if !(1..=CLUBS).contains(&opponent) {
                 return None;
             }
             let score = (status > 1)
-                .then(|| world.score(managed, week))
+                .then(|| world.score(club, week))
                 .flatten()
                 .map(|packed| [packed & 15, packed >> 4]);
             let advanced = if status == 8 {
                 Some(true)
             } else if world
                 .calendar_entry(opponent, week)
-                .is_some_and(|(_, against, _, status)| against == managed && status == 8)
+                .is_some_and(|(_, against, _, status)| against == club && status == 8)
             {
                 Some(false)
             } else {
@@ -81,16 +83,22 @@ pub(super) fn season(world: &World, exe: &Exe) -> Value {
             Some(json!({
                 "week": week,
                 "opponent": world.club_name(opponent),
+                "opponent_id": opponent,
+                "kind": kind,
                 "venue": venue,
                 "competition": competition,
                 "score": score,
                 "advanced": advanced,
             }))
         })
-        .collect();
+        .collect()
+}
+
+pub(super) fn season(world: &World, exe: &Exe) -> Value {
+    let managed = world.managed_club();
     json!({
         "division": (managed != 0).then(|| world.division(managed)),
-        "tables": tables,
-        "calendar": calendar,
+        "tables": tables(world),
+        "calendar": calendar(world, exe, managed),
     })
 }

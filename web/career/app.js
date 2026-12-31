@@ -289,9 +289,8 @@ function renderSquad(state, changed) {
   $('reserve-pool').hidden = !reserveRows.length;
 }
 
-function renderStandings(overview) {
-  const table = overview.tables.find(table => String(table.division) === $('division').value);
-  const rows = table?.rows.map(entry => {
+function standingRows(table) {
+  return (table?.rows || []).map(entry => {
     const row = document.createElement('tr');
     row.classList.toggle('managed', entry.managed);
     row.insertCell().textContent = entry.position;
@@ -305,7 +304,11 @@ function renderStandings(overview) {
     }
     return row;
   });
-  $('standings-body').replaceChildren(...(rows || []));
+}
+
+function renderStandings(overview) {
+  const table = overview.tables.find(table => String(table.division) === $('division').value);
+  $('standings-body').replaceChildren(...standingRows(table));
 }
 
 function renderOverview(overview) {
@@ -319,25 +322,107 @@ function renderOverview(overview) {
   select.replaceChildren(...overview.tables.map(table => new Option(table.name, table.division)));
   if (overview.tables.some(table => String(table.division) === displayed)) select.value = displayed;
   renderStandings(overview);
-  const dates = overview.calendar.map(game => {
-    const row = document.createElement('tr');
+  $('calendar-body').replaceChildren(...fixtureRows(overview.calendar));
+}
+
+function resultCell(row, game) {
+  const result = row.insertCell();
+  const score = document.createElement('span');
+  score.dataset.score = '';
+  score.textContent = game.score?.join('–') || 'Scheduled';
+  result.append(score);
+  if (game.advanced !== null) {
+    const decider = document.createElement('small');
+    decider.textContent = game.advanced ? 'Advanced' : 'Opponent advanced';
+    result.append(decider);
+  }
+}
+
+function dataRow(values) {
+  const row = document.createElement('tr');
+  for (const value of values) row.insertCell().textContent = value ?? '—';
+  return row;
+}
+
+function fixtureRows(calendar) {
+  return calendar.map(game => {
+    const row = dataRow([game.week, game.opponent, game.competition, game.venue]);
     row.dataset.week = game.week;
-    for (const value of [game.week, game.opponent, game.competition || '—', game.venue]) {
-      row.insertCell().textContent = value;
-    }
-    const result = row.insertCell();
-    const score = document.createElement('span');
-    score.dataset.score = '';
-    score.textContent = game.score?.join('–') || 'Scheduled';
-    result.append(score);
-    if (game.advanced !== null) {
-      const decider = document.createElement('small');
-      decider.textContent = game.advanced ? 'Advanced' : 'Opponent advanced';
-      result.append(decider);
-    }
+    resultCell(row, game);
     return row;
   });
-  $('calendar-body').replaceChildren(...dates);
+}
+
+const archiveViews = ['tables', 'cups', 'calendar', 'scorers', 'record', 'squad'];
+const cupNames = [[3, 'League Cup'], [4, 'FA Cup'], [6, 'European Cup'],
+  [7, 'Cup Winners’ Cup'], [8, 'UEFA Cup']];
+let renderedHistory = null;
+
+function cupRows(clubs, kind) {
+  const byId = new Map(clubs.map(club => [club.id, club]));
+  const games = clubs.flatMap(club => club.calendar.filter(game => {
+    if (game.kind !== kind || !game.score) return false;
+    const mirrored = byId.get(game.opponent_id)?.calendar.some(other =>
+      other.week === game.week && other.kind === kind && other.opponent_id === club.id && other.score);
+    return !mirrored || game.venue === 'Home' || (game.venue === 'Neutral' && club.id < game.opponent_id);
+  }).map(game => ({game, club: club.name})));
+  games.sort((a, b) => a.game.week - b.game.week || a.club.localeCompare(b.club));
+  return games.map(({game, club}) => {
+    const row = dataRow([game.week, club, game.opponent, game.competition]);
+    resultCell(row, game);
+    return row;
+  });
+}
+
+function renderHistoryView() {
+  const history = current.history;
+  const view = $('archive-view').value;
+  const division = Number($('archive-division').value);
+  const club = history.clubs.find(club => String(club.id) === $('archive-club').value);
+  const tables = history.tables;
+  for (const tab of archiveViews) $(`archive-${tab}`).hidden = tab !== view;
+  $('archive-division').hidden = $('archive-division-label').hidden = !['tables', 'scorers'].includes(view);
+  $('archive-club').hidden = $('archive-club-label').hidden = !['calendar', 'record', 'squad'].includes(view);
+  $('archive-cup').hidden = $('archive-cup-label').hidden = view !== 'cups';
+  let rows;
+  if (view === 'tables') {
+    rows = standingRows(tables.find(table => table.division === division));
+  } else if (view === 'cups') {
+    rows = cupRows(history.clubs, Number($('archive-cup').value));
+  } else if (view === 'calendar') {
+    rows = fixtureRows(club.calendar);
+  } else if (view === 'scorers') {
+    rows = (history.scorers[division - 1] || []).map(dataRow);
+  } else if (view === 'squad') {
+    rows = club.squad.map(dataRow);
+  } else {
+    const {seasons, titles, fa_cups, league_cups, form} = club.record;
+    rows = [['Seasons in the league', seasons],
+      ...titles.map((titles, i) => [`${tables[i]?.name || 'Division ' + (i + 1)} titles`, titles]),
+      ['FA Cups won', fa_cups], ['League Cups won', league_cups],
+      ['Longest winning run', form[0]], ['Longest losing run', form[1]],
+      ['Longest run without a win', form[2]], ['Longest unbeaten run', form[3]]].map(dataRow);
+  }
+  $(`archive-${view}`).tBodies[0].replaceChildren(...rows);
+  $('archive-empty').hidden = !!rows.length;
+}
+
+function renderHistory(history) {
+  $('career-layout').hidden = !!history;
+  $('past-season').hidden = !history;
+  $('close-history').disabled = busy;
+  if (!history || history === renderedHistory) return;
+  renderedHistory = history;
+  $('history-heading').textContent = `Season ${history.season.join('–')}`;
+  $('archive-view').value = 'tables';
+  $('archive-division').replaceChildren(...history.tables.map(table => new Option(table.name, table.division)));
+  const managedTable = history.tables.find(table => table.rows.some(row => row.managed));
+  if (managedTable) $('archive-division').value = managedTable.division;
+  const clubs = [...history.clubs].sort((a, b) => a.name.localeCompare(b.name));
+  $('archive-club').replaceChildren(...clubs.map(club => new Option(club.name, club.id)));
+  if (history.clubs.some(club => club.id === history.managed)) $('archive-club').value = history.managed;
+  $('archive-cup').replaceChildren(...cupNames.map(([id, label]) => new Option(label, id)));
+  renderHistoryView();
 }
 
 function updateManagerDefault() {
@@ -378,7 +463,9 @@ function render() {
   $('browse-recruitment').disabled = locked || !state?.club;
   $('browse-jobs').disabled = locked || !state;
   $('week-decisions').disabled = busy || !!interaction;
-  $('archive').hidden = !current.season_archive;
+  $('archive').hidden = $('view-saved-archive').hidden = !current.season_archive;
+  $('view-archive').disabled = $('view-saved-archive').disabled = locked;
+  renderHistory(current.history);
   $('career').hidden = !state;
   renderSetup();
   renderInteraction(interaction);
@@ -441,7 +528,8 @@ function respond(choice) {
 $('open-career').addEventListener('submit', event => {
   event.preventDefault();
   const fresh = event.submitter?.id === 'new-career';
-  const files = ['save-file', 'league-file', 'exe-file'].map(id => $(id).files[0]);
+  const history = event.submitter?.id === 'view-archive';
+  const files = [history ? 'season-file' : 'save-file', 'league-file', 'exe-file'].map(id => $(id).files[0]);
   if (fresh) files[0] = null;
   const required = fresh ? files.slice(1) : files;
   if (required.some(file => !file || file.size < 1 || file.size > 1024 * 1024)) {
@@ -451,10 +539,28 @@ $('open-career').addEventListener('submit', event => {
   }
   const header = new DataView(new ArrayBuffer(12));
   files.forEach((file, i) => header.setUint32(i * 4, file?.size || 0));
+  const packet = new Blob([header.buffer, ...required], {type: 'application/octet-stream'});
+  if (history) return openArchive(packet, 'view-archive');
   submit(fresh ? 'new' : 'load', fresh ? 'Loading clubs…' : 'Opening your career…',
-    {'X-Onenil-Rules': $('rules').value},
-    new Blob([header.buffer, ...required], {type: 'application/octet-stream'}));
+    {'X-Onenil-Rules': $('rules').value}, packet);
 });
+
+async function openArchive(packet, source) {
+  await submit('view-archive', 'Opening past season…', {}, packet);
+  if (!current.history) return;
+  archiveSource = source;
+  $('past-season').focus();
+}
+
+let archiveSource = 'view-archive';
+$('view-saved-archive').addEventListener('click', () => openArchive(undefined, 'view-saved-archive'));
+$('close-history').addEventListener('click', async () => {
+  await submit('close-history', '', {});
+  if (!current.history) $(archiveSource).focus();
+});
+for (const part of ['view', 'division', 'club', 'cup']) {
+  $(`archive-${part}`).addEventListener('change', renderHistoryView);
+}
 
 $('setup-club').addEventListener('change', updateManagerDefault);
 $('create-career').addEventListener('submit', event => {

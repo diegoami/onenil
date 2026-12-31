@@ -105,3 +105,14 @@ form button { margin-top: .5rem; justify-self: start; }
   #exchange { grid-template-columns: 1fr; }
   .squad th, .squad td { padding: .4rem .25rem; }
 }
+
+.history-controls {
+  display: grid;
+  grid-template-columns: auto minmax(0, 15rem);
+  gap: .5rem 1rem;
+  align-items: center;
+  margin: 1rem 0;
+}
+.archive-file { margin-top: .75rem; }
+.archive-file > label { display: block; margin-top: .75rem; }
+.archive-file > button { margin-top: .75rem; }

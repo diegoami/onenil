@@ -35,7 +35,70 @@
         <button type="button" class="download" id="cancel-week">Cancel week</button>
       </div>
     </section>
-    <div class="layout">
+    <section class="card season-overview" id="past-season" aria-labelledby="history-heading" tabindex="-1" hidden>
+      <div class="standings-heading">
+        <h2 id="history-heading"></h2>
+        <button type="button" class="download" id="close-history">Close past season</button>
+      </div>
+      <p class="note">Read-only season archive</p>
+      <div class="history-controls">
+        <label for="archive-view">View</label>
+        <select id="archive-view">
+          <option value="tables">League tables</option>
+          <option value="cups">Cup results</option>
+          <option value="calendar">Club fixtures</option>
+          <option value="scorers">Top scorers</option>
+          <option value="record">Club history</option>
+          <option value="squad">Squads</option>
+        </select>
+        <label for="archive-division" id="archive-division-label">Division</label>
+        <select id="archive-division"></select>
+        <label for="archive-club" id="archive-club-label" hidden>Club</label>
+        <select id="archive-club" hidden></select>
+        <label for="archive-cup" id="archive-cup-label" hidden>Cup</label>
+        <select id="archive-cup" hidden></select>
+      </div>
+      <div class="table-wrap">
+        <table aria-label="Archived league tables" id="archive-tables" hidden>
+          <thead>
+            <tr>
+              <th scope="col" abbr="Position">Pos</th><th scope="col">Club</th>
+              <th scope="col" abbr="Played">P</th><th scope="col" abbr="Wins">W</th>
+              <th scope="col" abbr="Draws">D</th><th scope="col" abbr="Losses">L</th>
+              <th scope="col" abbr="Goals for">GF</th><th scope="col" abbr="Goals against">GA</th>
+              <th scope="col" abbr="Goal difference">GD</th><th scope="col" abbr="Points">Pts</th>
+            </tr>
+          </thead>
+          <tbody id="archive-table-rows"></tbody>
+        </table>
+        <table aria-label="Archived club fixtures" id="archive-calendar" hidden>
+          <thead>
+            <tr><th scope="col">Week</th><th scope="col">Opponent</th><th scope="col">Competition</th><th scope="col">Venue</th><th scope="col">Result</th></tr>
+          </thead>
+          <tbody id="archive-calendar-rows"></tbody>
+        </table>
+        <table aria-label="Archived cup results" id="archive-cups" hidden>
+          <thead>
+            <tr><th scope="col">Week</th><th scope="col">Club</th><th scope="col">Opponent</th><th scope="col">Round</th><th scope="col">Result</th></tr>
+          </thead>
+          <tbody id="archive-cup-rows"></tbody>
+        </table>
+        <table aria-label="Archived top scorers" id="archive-scorers" hidden>
+          <thead><tr><th scope="col">Player</th><th scope="col">Club</th><th scope="col">Goals</th></tr></thead>
+          <tbody id="archive-scorer-rows"></tbody>
+        </table>
+        <table aria-label="Archived squad" id="archive-squad" hidden>
+          <thead><tr><th scope="col">Player</th><th scope="col">Position</th></tr></thead>
+          <tbody id="archive-squad-rows"></tbody>
+        </table>
+        <table aria-label="Archived club history" id="archive-record" hidden>
+          <thead><tr><th scope="col">Record</th><th scope="col">Total</th></tr></thead>
+          <tbody id="archive-record-rows"></tbody>
+        </table>
+      </div>
+      <p class="note" id="archive-empty" hidden>No records in this view.</p>
+    </section>
+    <div class="layout" id="career-layout">
       <section id="week" class="card" aria-labelledby="club">
           <h2 id="club">No career open</h2>
         <div id="career" hidden>
@@ -65,6 +128,7 @@
             <button type="button" class="download" id="browse-recruitment">Staff and youth</button>
             <button type="button" class="download" id="browse-jobs">Club jobs</button>
             <a class="download" href="/api/save" download>Download save</a>
+            <button type="button" class="download" id="view-saved-archive" hidden>View saved archive</button>
             <a class="download" id="archive" href="/api/archive" download hidden>Download season archive</a>
           </div>
           <nav class="career-views" aria-label="Career views">
@@ -93,6 +157,12 @@
             <button type="submit" id="open">Open career</button>
             <button type="submit" id="new-career" class="download">Start new career</button>
           </div>
+          <details class="archive-file">
+            <summary>Open a past season</summary>
+            <label for="season-file">Past-season file <span>Use the matching DAT and executable above</span></label>
+            <input id="season-file" type="file">
+            <button type="submit" class="download" id="view-archive">View past season</button>
+          </details>
         </form>
       </section>
       <section id="setup" class="card setup" aria-labelledby="setup-heading" hidden>

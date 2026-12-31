@@ -186,7 +186,12 @@ conditions and lets you apply to another club.
 including when the game refuses a lineup. Select a player in **Tactics and settings** to
 [renew their contract or release them](docs/tasks/T307.md). **Download save** exports the current career as a
 `.1-0` file for the browser or desktop.
-The host retains the working files for its local session. Download the save before closing it.
+At season rollover, choose to save the season to unlock **View saved archive**.
+Use [**Open a past season**](docs/tasks/T308.md) under Career files to browse a
+downloaded archive with its league DAT and executable. Tables, cup results,
+club fixtures, top scorers, club records and squads are read-only.
+The host retains the working files for its local session. Download the career
+and any season archive you want to keep before closing it.
 
 The original-game illustrated manual is accepted in research milestone135.
 The product is a **desktop game that reproduces the original UI and workflow**.

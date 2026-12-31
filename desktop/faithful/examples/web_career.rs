@@ -38,6 +38,8 @@ mod setup;
 mod squad_actions;
 #[path = "web_career/transfers.rs"]
 mod transfers;
+#[path = "web_career/viewer.rs"]
+mod viewer;
 use session::{Interaction, Watched};
 
 #[derive(Deserialize)]
@@ -191,10 +193,14 @@ fn reply(value: &Value) -> Result<(), String> {
         .map_err(|error| error.to_string())
 }
 
-fn run(root: &Path, substitutions: SubstitutionRules, fresh: bool) -> Result<(), String> {
+fn run(root: &Path, substitutions: SubstitutionRules, mode: &str) -> Result<(), String> {
     let save = root.join("career.1-0");
     let exe = Arc::new(Exe::load(root.join("1-0.EXE"))?);
-    let mut world = if fresh {
+    if mode == "archive" {
+        let archived = World::load(&save, root.join("league.dat"))?;
+        return reply(&json!({"history": viewer::archive(&archived, &exe)?}));
+    }
+    let mut world = if mode == "new" {
         let Some(world) = setup::create(root, Arc::clone(&exe))? else {
             return Ok(());
         };
@@ -367,9 +373,11 @@ fn run(root: &Path, substitutions: SubstitutionRules, fresh: bool) -> Result<(),
 
 fn main() -> Result<(), String> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
-    let (root, rules, fresh) = match args.as_slice() {
-        [root, rules] => (root, rules, false),
-        [root, rules, mode] if mode == "new" => (root, rules, true),
+    let (root, rules, mode) = match args.as_slice() {
+        [root, rules] => (root, rules, ""),
+        [root, rules, mode] if mode == "new" || mode == "archive" => {
+            (root, rules, mode.to_str().unwrap_or_default())
+        }
         _ => return Err("Expected a career directory and substitution rules.".into()),
     };
     let substitutions = match rules.to_str() {
@@ -377,7 +385,7 @@ fn main() -> Result<(), String> {
         Some("original") => SubstitutionRules::Original,
         _ => return Err("Unknown substitution rules.".into()),
     };
-    if let Err(error) = run(&PathBuf::from(root), substitutions, fresh) {
+    if let Err(error) = run(&PathBuf::from(root), substitutions, mode) {
         reply(&json!({"error": error}))?;
     }
     Ok(())

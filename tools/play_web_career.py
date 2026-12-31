@@ -34,7 +34,7 @@ def split_files(packet, fresh=False):
 
 
 class Worker:
-    def __init__(self, binary, files, rules, fresh=False):
+    def __init__(self, binary, files, rules, mode=None):
         self.directory = TemporaryDirectory(prefix='onenil-web-career-')
         self.root = Path(self.directory.name)
         self.rules = rules
@@ -45,7 +45,7 @@ class Worker:
             for name, file in zip(FILES, files, strict=True):
                 (self.root / name).write_bytes(file)
             self.process = subprocess.Popen(
-                [binary, self.root, rules, *(['new'] if fresh else [])],
+                [binary, self.root, rules, *([mode] if mode else [])],
                 stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                 stderr=subprocess.DEVNULL)
             self.reader = Thread(target=self._receive, daemon=True)
@@ -105,7 +105,7 @@ class Career:
         self.worker = self.snapshot = self.save = self.rules = self.revision = None
         self.save_revision = None
         self.interaction = None
-        self.archive = None
+        self.archive = self.history = None
         self.setup = self.setup_revision = None
 
     def state(self):
@@ -113,16 +113,17 @@ class Career:
                     save_revision=self.save_revision,
                     interaction=self.interaction,
                     season_archive=self.archive['name'] if self.archive else None,
+                    history=self.history,
                     setup=self.setup.snapshot['setup'] if self.setup else None,
                     setup_revision=self.setup_revision)
 
     def load(self, packet, rules, fresh=False):
-        if self.interaction is not None:
-            raise ValueError('Finish or cancel the current week before opening a career.')
+        if self.interaction is not None or self.history is not None:
+            raise ValueError('Close the current decision or past season before opening a career.')
         if rules not in ('expanded', 'original'):
             raise ValueError('Choose original or expanded substitution rules.')
         files = tuple(split_files(packet, fresh))
-        candidate = Worker(self.binary, files, rules, fresh)
+        candidate = Worker(self.binary, files, rules, 'new' if fresh else None)
         self.discard_setup()
         if fresh:
             self.setup, self.setup_revision = candidate, uuid4().hex
@@ -155,19 +156,41 @@ class Career:
             self.worker.close()
         self.worker, self.rules = candidate, candidate.rules
         self.snapshot, self.save = snapshot, save
-        self.archive = None
+        self.archive = self.history = None
         self.revision = uuid4().hex
         self.save_revision = self.revision
         return self.state()
 
+    def view_archive(self, packet):
+        if self.setup or self.interaction:
+            raise ValueError('Close the current setup or decision before viewing a season.')
+        if packet:
+            files = tuple(split_files(packet))
+        elif self.archive is not None:
+            files = (self.archive['bytes'], *((self.worker.root / name).read_bytes() for name in FILES[1:]))
+        else:
+            raise ValueError('Choose a season archive, its league file and your 1-0.EXE.')
+        candidate = Worker(self.binary, files, 'original', 'archive')
+        try:
+            self.history = candidate.snapshot['history']
+        finally:
+            candidate.close()
+        return self.state()
+
+    def close_history(self):
+        self.history = None
+        return self.state()
+
     def catalogue(self, revision, action):
-        if self.worker is None or self.setup or self.interaction or revision != self.revision:
+        if self.worker is None or self.setup or self.interaction or self.history or revision != self.revision:
             raise ValueError('Open this menu from the current career screen.')
         result = self.worker.command({'action': action})
         field = 'transfer_market' if action == 'market' else action
         return dict(self.state(), **{field: result[action]})
 
     def act(self, revision, command):
+        if self.history is not None:
+            raise ValueError('Close the past season to return to the active career.')
         if self.setup is not None:
             raise ValueError('Finish or cancel the new career setup first.')
         if self.worker is None or revision != self.revision:
@@ -242,6 +265,10 @@ def serve(port, binary):
                 if self.path in ('/api/load', '/api/new') and 0 < size <= 3 * MAX_FILE + HEADER.size:
                     state = career.load(self.rfile.read(size), self.headers.get('X-Onenil-Rules'),
                                         fresh=self.path == '/api/new')
+                elif self.path == '/api/view-archive' and 0 <= size <= 3 * MAX_FILE + HEADER.size:
+                    state = career.view_archive(self.rfile.read(size))
+                elif self.path == '/api/close-history' and size == 0:
+                    state = career.close_history()
                 elif self.path == '/api/create' and 0 < size <= 128:
                     fields = json.loads(self.rfile.read(size))
                     if not isinstance(fields, dict) or fields.keys() != {'club', 'manager', 'nationality'}:
