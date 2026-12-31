@@ -17,7 +17,9 @@ pub mod statistics;
 pub mod storage;
 pub mod world;
 pub use league_campaign::{CupPlayed, CupScorer, MatchGoal};
-pub use result::{MatchTicket, PlayedFixture};
+pub use result::{
+    MatchTicket, PlayedFixture, AUTHENTICATED_WEEK_TOTAL_IN, AUTHENTICATED_WEEK_TOTAL_OUT,
+};
 const SOURCE_SHA: &str = "ebafc57db43544adcf13d3c002f372e587d8cc201e4a1ae8aa1a74dd37e31483";
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

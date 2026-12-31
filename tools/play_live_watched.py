@@ -5,6 +5,8 @@ import argparse
 import hashlib
 import json
 import os
+from pathlib import Path
+import subprocess
 from threading import RLock, Thread
 from uuid import uuid4
 
@@ -39,11 +41,12 @@ class LiveMatch(Match):
 
     live_interval = True
 
-    def __init__(self, background=False):
+    def __init__(self, background=False, campaign_bin=None):
         if os.environ.get('ONENIL_EXPANDED_SUBSTITUTIONS') == '1':
             raise ValueError('This exhibition supports the original substitution rules')
         self._lock = RLock()
         self.background = background
+        self.campaign_bin = campaign_bin
         metadata = pinned_input('desktop/faithful/assets/campaign-match-names.json',
                                 'a9100aabe62c67162a717864392fd8a7c30dd40b4032d5c2665a1253bd6f1d6c')
         self.meta = {key: metadata[key] for key in ('players', 'clubs')}
@@ -92,6 +95,7 @@ class LiveMatch(Match):
             self.view = self.selection = self.error = None
             self._native = None
             self._applied = None
+            self._replacement = None
             self._revision = uuid4().hex
             if self.background:
                 Thread(target=self._prepare_first_half, daemon=True).start()
@@ -114,7 +118,8 @@ class LiveMatch(Match):
         with self._lock:
             state = super().state()
             state.update(fixture=FIXTURE, rules={'profile': 'original', 'match_type': 'friendly'},
-                         total=None, decision=None, native_return=None)
+                         total=None, decision=None, native_return=None,
+                         week_saves=self.campaign_bin is not None)
             if self.phase == 'half-time':
                 state['decision'] = {
                     'club': self._snapshot['club'], 'revision': self._revision,
@@ -149,10 +154,44 @@ class LiveMatch(Match):
                     raise
                 executed = applied['executed']
                 self._snapshot = applied['snapshot']
+                self._replacement = executed
                 self._applied = {'type': 'substitute', 'outgoing': executed['out_id'],
                                  'incoming': executed['in_id'], 'boundary': applied['site']}
             self._revision = uuid4().hex
             return self.state()
+
+    def _campaign_command(self, command, content):
+        try:
+            result = subprocess.run([self.campaign_bin, command], input=content,
+                                    capture_output=True, timeout=15)
+        except (OSError, subprocess.TimeoutExpired) as error:
+            raise ValueError('The native campaign program could not check the week') from error
+        if result.returncode:
+            raise ValueError(result.stderr.decode(errors='replace').strip() or 'Invalid campaign save')
+        saved = result.stdout.decode()
+        campaign = json.loads(saved)
+        return {
+            'save': saved,
+            'week': {
+                'index': campaign['week_index'],
+                'cash': campaign['cash'],
+                'last_opponent': campaign['played_fixture']['fixture']['opponent_name'],
+                'score': campaign['played_fixture']['score'],
+                'next_opponent': campaign['next_fixture']['opponent_name'],
+            },
+        }
+
+    def save_week(self):
+        # [designed:T295] Only the retained match supplies the terminal result.
+        with self._lock:
+            if self.phase != 'full-time':
+                raise ValueError('Finish the match before saving the week')
+            receipt = {'score': self.view['score'], 'native_return': self._data['native_return'],
+                       'replacement': self._replacement}
+            return self._campaign_command('record-opening-week', json.dumps(receipt).encode())
+
+    def open_week(self, saved):
+        return self._campaign_command('open-opening-week', saved)
 
     def action(self, action):
         if action == 'continue':
@@ -196,5 +235,9 @@ class LiveMatch(Match):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--port', type=int, default=8041)
+    parser.add_argument('--campaign-bin', type=Path, help='native onenil-campaign executable for week saves')
     args = parser.parse_args()
-    serve(args.port, LiveMatch(background=True))
+    campaign_bin = args.campaign_bin.resolve() if args.campaign_bin else None
+    if campaign_bin is not None and not campaign_bin.is_file():
+        parser.error(f'Campaign executable not found: {campaign_bin}')
+    serve(args.port, LiveMatch(background=True, campaign_bin=campaign_bin))

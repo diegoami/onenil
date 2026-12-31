@@ -133,18 +133,30 @@ original-match parity evidence;the alternatives establish supported completion.
 The earlier quick-result preview and its
 lineup/seed controls remain at `tools/play_match.py` on port8040.
 
-For the [live halftime exhibition](docs/tasks/T293.md), run
+For the [live halftime exhibition](docs/tasks/T294.md), run
 `.cache/venv/bin/python tools/play_live_watched.py` and open
 `http://127.0.0.1:8041/`. This localhost session uses the bundled Blackburn–PSG
 fixture under original friendly rules. It computes the first half and holds the
 engine at the break. Choose **Keep lineup** or **Replace I Pearce with T Gale**,
 review the applied XI and remaining substitutions, then **Continue second half**.
-The fixture ends at the match result. It uses no original assets or private save.
-The expanded season option is unavailable in this exhibition.
+The fixture uses original friendly rules and needs no original assets or private save.
+
+To [save and reopen the opening club week](docs/tasks/T295.md), build the native campaign program
+and point the localhost exhibition at it.
+
+```sh
+cargo build --manifest-path campaign/Cargo.toml --release --locked
+.cache/venv/bin/python tools/play_live_watched.py --campaign-bin campaign/target/release/onenil-campaign
+```
+
+After full time, choose **Save completed week**. **Open saved week** shows the result, cash and
+next fixture in the same browser, including from a fresh tab. **Download save** exports the native
+JSON that the desktop can load. This browser build supports playing the opening exhibition and
+viewing week 1.
 
 The original-game illustrated manual is accepted in research milestone135.
 The product is a **desktop game that reproduces the original UI and workflow**.
-Browser delivery is a secondary, later publishing option. Start with the
+The [0.2 release targets a single-manager web application](docs/roadmap.md). Start with the
 [desktop fidelity contract and original-screen study](docs/desktop-fidelity/README.md).
 The [T48 delivery experiments](docs/ui-delivery.md) retain useful file/interaction
 measurements; their generic sample editor and browser-first recommendation are

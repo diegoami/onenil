@@ -22,6 +22,21 @@
 <div id="interval-xi" class="lineups" aria-label="Managed starting eleven"></div>
 <div class="toolbar"><button id="hold" class="secondary">Keep lineup</button><button id="substitute" class="secondary">Substitute</button><span id="applied" role="status"></span></div>
 </section>
+<section class="pitch-card" id="week-save" aria-labelledby="week-heading" hidden>
+<div class="section-head"><h2 id="week-heading">Club week</h2></div>
+<div class="toolbar">
+<button id="save-week" class="secondary" disabled>Save completed week</button>
+<button id="open-week" class="secondary" disabled>Open saved week</button>
+<button id="download-week" class="secondary" disabled>Download save</button>
+</div>
+<p id="week-status" role="status"></p>
+<dl id="week-summary" hidden>
+<div><dt>Week</dt><dd id="saved-week-number"></dd></div>
+<div><dt>Last result</dt><dd id="saved-week-result"></dd></div>
+<div><dt>Next fixture</dt><dd id="saved-week-next"></dd></div>
+<div><dt>Club balance</dt><dd id="saved-week-cash"></dd></div>
+</dl>
+</section>
 <div class="match-grid">
 <section class="pitch-card"><div class="section-head"><h2>The pitch</h2><span>LIVE PLAYER POSITIONS</span></div>
 <svg id="pitch" viewBox="0 0 1000 600" role="img" aria-label="Native player and ball positions">

@@ -390,6 +390,18 @@ def serve(port, match=None):
                 return self.reply(403, {'error':'same-origin action header required'})
             try:length=int(self.headers.get('Content-Length','0'))
             except ValueError:return self.reply(400, {'error':'invalid request length'})
+            if getattr(match, 'campaign_bin', None) is not None:
+                try:
+                    if self.path == '/api/save-week':
+                        if length != 0:
+                            return self.reply(400, {'error': 'Save week does not accept a result'})
+                        return self.reply(200, match.save_week())
+                    if self.path == '/api/open-week':
+                        if not 0 < length <= 1024 * 1024 or self.headers.get('Content-Type') != 'application/json':
+                            return self.reply(400, {'error': 'Expected a native JSON save'})
+                        return self.reply(200, match.open_week(self.rfile.read(length)))
+                except ValueError as error:
+                    return self.reply(409, {'error': str(error)})
             if self.path == '/api/configure':
                 if not 0 < length <= 256 or self.headers.get('Content-Type') != 'application/json':
                     return self.reply(400, {'error':'choose a supported lineup and seed'})

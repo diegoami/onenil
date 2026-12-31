@@ -1,19 +1,19 @@
 # One-Nil roadmap
 
-## Play in the browser
+## 0.2 — Single-manager web application
 
-[designed: owner] Browser play follows the Windows installer. Begin with a single-manager match
-using the existing Rust game rules and the desktop's key and save behavior as the reference.
+[designed: owner] Version 0.2 is a single-manager web application. Use the existing Rust game
+rules and the 0.1.0 desktop release's gameplay and save behavior as the reference.
 The earlier browser spike is a source of technical evidence. [Desktop decision and spike](https://github.com/diegoami/onenil/issues/103)
 
 1. **Establish the browser build.** Compare a local WebAssembly build in a Web Worker with a
    hosted Rust engine. Measure startup size, match speed, responsiveness, and the work needed
    to carry the current save format. Test how each option handles the player's own original files.
-2. **Ship a playable match prototype.** Start the supplied Blackburn campaign, play through
+2. **Play and save one browser match.** Start the supplied Blackburn campaign, play through
    half time and full time using the keyboard, and save and reopen the same week in a fresh
    tab. Compare the saved state with the desktop run. Check Chrome and Firefox, including
-   focus for keyboard shortcuts and export of saves.
-3. **Evaluate a full career.** Let players select their own One-Nil 96 files. Define where
+   focus for keyboard shortcuts and export of saves. [Opening-week task](tasks/T295.md)
+3. **Connect the single-manager career.** Let players select their own One-Nil 96 files. Define where
    files and saves are kept, how they can be exported, and whether a connection is needed.
    Keep original game files out of the web distribution. Validate a full season and reload
-   against the desktop's Gate F records before presenting the browser build as a career option.
+   against the desktop's Gate F records. Test the expanded substitution rules separately.
