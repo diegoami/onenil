@@ -32,3 +32,29 @@ Match-week publication and official shot totals are outside this adapter.
 cargo test --manifest-path engine/Cargo.toml --locked --lib watched_compiled::prepared::debug::tests
 cargo test --manifest-path season/Cargo.toml --locked
 ```
+
+## Setup and tactical reads
+
+[derived: F335/F373] At the zero-tick preparation boundary, a script can
+select an eligible same-role reserve for either club. The engine rebuilds the
+scene through `0AB9:8663`, checks that the other club is intact, and keeps
+the substitution allowance for play.
+
+[confirmed: F230/F333/F550/F636] The evaluator accepts the native team
+instruction rows and the individual instruction rows for players in the live
+XI. A player's individual choice is explicit on or off, or follows the team's
+instruction. Kickoff, first live tick, interval, first resumed tick and the
+native result report effective instructions. CPU play can subsequently
+overwrite a value.
+
+[designed] A scenario can explicitly select a synthetic seed at the zero-tick
+boundary. All later draws belong to the same native watched engine. The
+existing static numeric support witness supplies additional unknown table
+cells on the synthetic entry. No scores, event codes or in-progress state are
+accepted as input.
+
+[confirmed: F383/F635] Attempts and on-target counts are the watched statistics
+board counters. [confirmed: F636] The headless notice lets an offered
+substitution expire by default. A refusal to leave a mandatory screen is a
+native failure if no valid continuation is available. The lab records such
+failures independently of successful results.
