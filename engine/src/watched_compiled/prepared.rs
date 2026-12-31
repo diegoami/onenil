@@ -27,6 +27,7 @@ pub struct Session {
     failed: bool,
     finished: bool,
     interval: bool,
+    interval_applied: bool,
     profile: Profile,
     post_report: Option<super::owned_post_match::Report>,
 }
@@ -414,6 +415,7 @@ impl Session {
             failed: false,
             finished: false,
             interval: false,
+            interval_applied: false,
             profile,
             post_report,
         };
@@ -516,10 +518,15 @@ impl Session {
     /// Read only; the caller owns no guest memory or frame setters.
     pub fn interval_observation(&self) -> Result<Value, String> {
         let c = &self.cpu;
+        let address = if self.interval_applied {
+            0x7E4F
+        } else {
+            0x7E4A
+        };
         if self.failed
             || self.finished
             || !self.interval
-            || c.pc != (0x0AB9, 0x7E4A)
+            || c.pc != (0x0AB9, address)
             || c.call_chain() != [(0x0AB9, 0xE435), (0x0AB9, 0xE064)]
             || c.r[10] != 0xB000
             || c.r[11] != 0
@@ -528,7 +535,7 @@ impl Session {
             return Err("prepared session has no owned interval observation".into());
         }
         Ok(
-            json!({"site":"0AB9:7E4A","control":c.peek(c.r[11],0xD0BA,8)?,
+            json!({"site":format!("0AB9:{address:04X}"),"control":c.peek(c.r[11],0xD0BA,8)?,
             "state":self.snapshot()?,"clock":c.watched_clock()?,"regs":c.r,
             "call_chain":c.call_chain(),"ticks":c.watch_tick,"draws":c.draws.len(),"events":c.events.len()}),
         )
@@ -586,24 +593,72 @@ impl Session {
         "roster": club["roster"],
         "players": {"2582": player(2582)?, "2592": player(2592)?}}))
     }
-    /// [confirmed:archaeology1d6b5b9,T74] Only the witnessed fresh Pearce/Gale
-    /// decision is admitted. Original source procedures own every game mutation.
+    /// [confirmed:archaeology1d6b5b9,T74] The fresh Pearce/Gale decision uses
+    /// the original team screen and stops at its return, before any second-half tick.
+    pub fn apply_interval_replacement(&mut self, cancel_first: bool) -> Result<Value, String> {
+        self.interval_observation()?;
+        if self.profile != Profile::Fresh || self.interval_applied || self.cpu.replacement.is_some()
+        {
+            return Err("replacement requires the witnessed fresh interval".into());
+        }
+        let before = self.interval_snapshot()?;
+        if before["roster"][1] != 2582
+            || before["roster"][11] != 2592
+            || before["remaining_subs"].as_u64().unwrap_or(0) == 0
+        {
+            return Err("replacement roster is outside witnessed admission".into());
+        }
+        // [designed:T293] A failed admitted transaction leaves the retained
+        // image intact and the session terminal, as with the original finish path.
+        let mut trial = self.clone();
+        let result = (|| {
+            let c = &mut trial.cpu;
+            c.replacement = Some(super::interval_replacement::Intent::new(cancel_first));
+            // [confirmed:T74] The first two instructions at 7E4A pass zero to
+            // D5D6. Stop at its actual return before the second-half driver.
+            c.pc = (0x0AB9, 0x7E4A);
+            c.step()?;
+            c.push(0)?;
+            c.pc = (0x0AB9, 0x7E4C);
+            c.step()?;
+            c.invoke(
+                super::action_graph::p_0ab9_d5d6,
+                false,
+                0x0AB9,
+                0xD5D6,
+                0x7E4F,
+            )?;
+            c.pc = (0x0AB9, 0x7E4F);
+            let intent = c.replacement.as_ref().unwrap();
+            if !intent.closed || !intent.keys.is_empty() || c.watch_tick != self.cpu.watch_tick {
+                return Err(
+                    "original replacement input sequence did not complete during the interval"
+                        .into(),
+                );
+            }
+            trial.interval_applied = true;
+            let observed = trial.interval_observation()?;
+            let after = trial.interval_snapshot()?;
+            if after["roster"][1] != 2592 || after["roster"][11] != 2582 || observed["control"] != 1
+            {
+                return Err("replacement transaction did not exchange the witnessed slots".into());
+            }
+            Ok(json!({"site":observed["site"], "snapshot":after,
+                "executed":{"out_slot":1,"in_slot":11,"out_id":2582,"in_id":2592}}))
+        })();
+        if result.is_ok() {
+            *self = trial;
+        } else {
+            self.failed = true;
+        }
+        result
+    }
+
     pub fn finish_with_interval_replacement(
         &mut self,
         cancel_first: bool,
     ) -> Result<Value, String> {
-        self.interval_observation()?;
-        if self.profile != Profile::Fresh || self.cpu.replacement.is_some() {
-            return Err("replacement requires the witnessed fresh interval".into());
-        }
-        let before = super::interval_replacement::projection(&self.cpu)?;
-        if before["clubs"][1]["id"] != 130
-            || before["clubs"][1]["roster"][1] != 2582
-            || before["clubs"][1]["roster"][11] != 2592
-        {
-            return Err("replacement roster is outside witnessed admission".into());
-        }
-        self.cpu.replacement = Some(super::interval_replacement::Intent::new(cancel_first));
+        let applied = self.apply_interval_replacement(cancel_first)?;
         let got = self.finish().map_err(|fault| {
             format!(
                 "{};missing={:?}",
@@ -611,19 +666,12 @@ impl Session {
                 self.cpu.missing.get()
             )
         })?;
+        let after = self.interval_snapshot()?;
+        if after["roster"][1] != 2592 || after["roster"][11] != 2582 {
+            return Err("replacement transaction did not keep the witnessed exchange".into());
+        }
         let intent = self.cpu.replacement.as_ref().unwrap();
-        if !intent.closed || !intent.keys.is_empty() {
-            return Err("original replacement input sequence did not complete".into());
-        }
-        // [designed:T78] The executed exchange is engine-owned fact, verified
-        // against the live image after the original closure ran.
-        let after = super::interval_replacement::projection(&self.cpu)?;
-        if after["clubs"][1]["roster"][1] != 2592 || after["clubs"][1]["roster"][11] != 2582 {
-            return Err("replacement transaction did not exchange the witnessed slots".into());
-        }
-        Ok(
-            json!({"match":got,"executed":{"out_slot":1,"in_slot":11,"out_id":2582,"in_id":2592},"transaction":intent.samples}),
-        )
+        Ok(json!({"match":got,"executed":applied["executed"],"transaction":intent.samples}))
     }
     /// Continue the already owned source frames through the actual outer return.
     pub fn finish(&mut self) -> Result<Value, watched_match::MatchFault> {
@@ -646,7 +694,12 @@ impl Session {
             }
             let c = &mut self.cpu;
             if self.interval {
-                c.resume_frame(super::interval_graph::p_0ab9_7e4a, 0x0AB9, 0xE064)?;
+                let resume = if self.interval_applied {
+                    super::interval_graph::p_0ab9_7e4f
+                } else {
+                    super::interval_graph::p_0ab9_7e4a
+                };
+                c.resume_frame(resume, 0x0AB9, 0xE064)?;
                 c.resume_frame(super::interval_graph::p_0ab9_e064, 0x0AB9, 0xE435)?;
             } else {
                 c.resume_frame(super::match_graph::p_0ab9_7c67, 0x0AB9, 0x7DCB)?;

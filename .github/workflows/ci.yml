@@ -255,6 +255,7 @@ jobs:
           python3 tools/fresh_watched_inputs.py --check
           python3 tools/test_fresh_watched_inputs.py
           python3 tools/test_fresh_watched_reference.py
+          python3 tools/test_live_watched.py
           python3 tools/replay_fresh_watched.py --replay --python
           python3 tools/test_edited_watched_inputs.py
           python3 tools/test_edited_lookup_inputs.py

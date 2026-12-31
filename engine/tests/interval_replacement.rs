@@ -133,3 +133,32 @@ fn missing_editor_input_fails_closed_and_bad_values_are_not_admitted() {
     assert!(native.pause_at_interval().is_err());
     assert_eq!(failed, native.observation());
 }
+
+#[test]
+fn applied_exchange_readback_precedes_any_second_half_tick() {
+    let mut native = session(false);
+    let interval = native.pause_at_interval().unwrap();
+    let before = native.interval_snapshot().unwrap();
+    let applied = native.apply_interval_replacement(false).unwrap();
+    assert_eq!(applied["site"], "0AB9:7E4F");
+    assert_eq!(applied["snapshot"]["roster"][1], 2592);
+    assert_eq!(applied["snapshot"]["roster"][11], 2582);
+    assert_eq!(before["remaining_subs"], 7);
+    assert_eq!(applied["snapshot"]["remaining_subs"], 6);
+    assert_eq!(applied["snapshot"]["players"]["2582"]["status"], 4);
+    let paused = native.interval_observation().unwrap();
+    assert_eq!(paused["ticks"], interval["ticks"]);
+    assert_eq!(paused["clock"], interval["clock"]);
+    assert!(native.apply_interval_replacement(false).is_err());
+    assert_eq!(native.interval_observation().unwrap(), paused);
+    let output = native
+        .finish()
+        .unwrap_or_else(|error| panic!("{}", error.fault.message));
+    let first = &output["ticks"][paused["ticks"].as_u64().unwrap() as usize]["after"]["scenes"];
+    assert!(first
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|s| s["word14"] == 2592));
+    assert_eq!(output["return"], "0AB9:EBE2");
+}

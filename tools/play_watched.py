@@ -189,6 +189,53 @@ def coordinate(word):
     return dict(x=signed(word & 255), y=signed((word >> 8) & 255))
 
 
+def project_frames(output, initial, metadata, clubs, player_clubs):
+    """Project only the native history supplied by the session."""
+    names = {int(k):v for k,v in metadata['players'].items()}
+    def view(snapshot, goals, clock):
+        players = []
+        for s in snapshot['scenes']:
+            player = s['word14']
+            if player not in names or player_clubs.get(player) not in clubs:
+                raise ValueError(f'missing native player/club identity {player}')
+            players.append(dict(scene=s['index'], player=player, club=player_clubs[player],
+                                focus=s['index'] == snapshot['actor'], **coordinate(s['word0'])))
+        if len(players) != 22:
+            raise ValueError('missing native player positions')
+        return dict(clock=clock, score=goals, ball=coordinate(snapshot['ball']['word0']), players=players)
+    # [confirmed:T67] Native event side numbering varies by fixture. The
+    # displayed score follows the same club identities as the pitch.
+    native_clubs = {}
+    for event in output['setup_events'] + output['events']:
+        side, club = event['side'], event['club']
+        if side not in (0, 1) or club not in clubs or native_clubs.setdefault(club, side) != side:
+            raise ValueError('native score-side club identity differs')
+    if set(native_clubs) != set(clubs) or set(native_clubs.values()) != {0, 1}:
+        raise ValueError('missing native scoring club')
+    def score(goals):
+        return [goals[native_clubs[club]] for club in clubs]
+
+    setup_events = [dict(describe(e, names), id=i) for i,e in enumerate(output['setup_events'])]
+    events = {}
+    for i,event in enumerate(output['events'], start=len(setup_events)):
+        events.setdefault(event['tick'], []).append(dict(describe(event, names), id=i))
+    if len(output['tick_live_goals']) != len(output['ticks']):
+        raise ValueError('missing native live-goal observations')
+    clocks = {r['tick']:r['clock']['elapsed'] for r in output['caller_clocks']}
+    frames = []
+    for tick, goals in zip(output['ticks'], output['tick_live_goals']):
+        actions = events.pop(tick['tick'], [])
+        clock = clocks.get(tick['tick'], tick['after']['elapsed'])
+        current = view(tick['after'], score(goals), clock)
+        if any(e['minute'] > clock for e in actions):
+            raise ValueError('native event is newer than its observed caller clock')
+        frames.append(dict(view=current, events=actions))
+    if events or not frames or frames[-1]['view']['score'] != score(output['live_goals']):
+        raise ValueError('native action/live-score timeline differs')
+    return dict(frames=frames, initial=view(initial, score(initial['scores']), initial['elapsed']),
+                setup_events=setup_events, native_return=output.get('return'))
+
+
 class Match:
     def __init__(self, choices=None, background=False):
         from threading import RLock
@@ -207,39 +254,10 @@ class Match:
         output, initial, draws = compute_prepared(choices)
         setup = prepared_input(choices)['preparation']['setup']
         player_clubs = {p['id']:p['p8'][0] for p in setup['legacy']['players']}
-        names = {int(k):v for k,v in self.meta['players'].items()}
-        def view(snapshot, goals, clock):
-            players = []
-            for s in snapshot['scenes']:
-                player = s['word14']
-                if player not in names or player_clubs.get(player) not in self.clubs:
-                    raise ValueError(f'missing native player/club identity {player}')
-                players.append(dict(scene=s['index'], player=player, club=player_clubs[player],
-                                    focus=s['index'] == snapshot['actor'], **coordinate(s['word0'])))
-            if len(players) != 22:
-                raise ValueError('missing native player positions')
-            return dict(clock=clock, score=goals, ball=coordinate(snapshot['ball']['word0']), players=players)
-        setup_events = [dict(describe(e, names), id=i) for i,e in enumerate(output['setup_events'])]
-        events = {}
-        for i,event in enumerate(output['events'], start=len(setup_events)):
-            events.setdefault(event['tick'], []).append(dict(describe(event, names), id=i))
-        if len(output['tick_live_goals']) != len(output['ticks']):
-            raise ValueError('missing native live-goal observations')
-        clocks = {r['tick']:r['clock']['elapsed'] for r in output['caller_clocks']}
-        frames = []
-        for tick, goals in zip(output['ticks'], output['tick_live_goals']):
-            actions = events.pop(tick['tick'], [])
-            clock = clocks.get(tick['tick'], tick['after']['elapsed'])
-            current = view(tick['after'], goals, clock)
-            if any(e['minute'] > clock for e in actions):
-                raise ValueError('native event is newer than its observed caller clock')
-            frames.append(dict(view=current, events=actions))
-        if events or not frames or frames[-1]['view']['score'] != output['live_goals']:
-            raise ValueError('native action/live-score timeline differs')
-        return dict(frames=frames, initial=view(initial, initial['scores'], initial['elapsed']),
-                    setup_events=setup_events, selection=dict(starter=2590 if choices['lineup']=='reference' else 2593,
-                    seed=draws[0]['seed_before'], players=[s['word14'] for s in initial['scenes']], setup_draws=len(draws)),
-                    native_return=output['return'])
+        return dict(project_frames(output, initial, self.meta, self.clubs, player_clubs),
+                    selection=dict(starter=2590 if choices['lineup']=='reference' else 2593,
+                                   seed=draws[0]['seed_before'], players=[row['word14'] for row in initial['scenes']],
+                                   setup_draws=len(draws)))
 
     def _install(self, data):
         self._data = data
@@ -314,7 +332,7 @@ class Match:
             elif action == 'continue' and self.phase == 'half-time':
                 self.phase = 'second-half'
             elif action == 'step' and self.phase in ('first-half', 'second-half'):
-                for _ in range(8):
+                for _ in range(self.step_size()):
                     if self.cursor == len(self.frames):
                         raise ValueError('native playback ended without fulltime event')
                     frame = self.frames[self.cursor]
@@ -323,21 +341,28 @@ class Match:
                     self.events.extend(frame['events'])
                     if any(e['kind']=='full-time' for e in frame['events']):
                         self.full_whistle_seen = True
+                    if self.at_interval(frame):
+                        self.phase = 'half-time'
+                        break
                     if self.cursor == len(self.frames):
                         if not self.full_whistle_seen:
                             raise ValueError('native playback ended without fulltime event')
                         self.phase = 'full-time'
                         break
-                    if any(e['kind']=='half-time' for e in frame['events']):
-                        self.phase = 'half-time'
-                        break
             else:
                 raise ValueError('action unavailable in current match phase')
             return self.state()
 
+    def at_interval(self, frame):
+        return any(event['kind'] == 'half-time' for event in frame['events'])
 
-def serve(port):
-    match = Match(background=True)
+    def step_size(self):
+        return 8
+
+
+def serve(port, match=None):
+    if match is None:
+        match = Match(background=True)
     assets = {'/': ('index.html', 'text/html; charset=utf-8'),
               '/app.js': ('app.js', 'text/javascript; charset=utf-8'),
               '/style.css': ('style.css', 'text/css; charset=utf-8')}
@@ -371,6 +396,15 @@ def serve(port):
                 try:choices=validate_choices(json.loads(self.rfile.read(length)))
                 except (ValueError,UnicodeError):return self.reply(400, {'error':'choose a supported lineup and seed'})
                 try:return self.reply(200, match.configure(choices))
+                except ValueError as error:return self.reply(409, {'error':str(error)})
+            if getattr(match, 'live_interval', False) and self.path in ('/api/decision', '/api/continue'):
+                if not 0 < length <= 512 or self.headers.get('Content-Type') != 'application/json':
+                    return self.reply(400, {'error':'expected a JSON decision or revision'})
+                try:payload = json.loads(self.rfile.read(length))
+                except (ValueError, UnicodeError):return self.reply(400, {'error':'invalid JSON'})
+                try:
+                    response = match.decide(payload) if self.path == '/api/decision' else match.resume(payload)
+                    return self.reply(200, response)
                 except ValueError as error:return self.reply(409, {'error':str(error)})
             if self.path not in ('/api/start','/api/step','/api/continue','/api/restart') or length != 0:
                 return self.reply(400, {'error':'unsupported request'})
