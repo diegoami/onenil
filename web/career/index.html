@@ -57,6 +57,26 @@
           <button type="submit" id="open">Open career</button>
         </form>
       </section>
+      <section class="card squad" id="squad" aria-labelledby="squad-heading" hidden>
+        <h2 id="squad-heading">Squad</h2>
+        <form id="exchange">
+          <div>
+            <label for="move-from">Move player</label>
+            <select id="move-from" required></select>
+          </div>
+          <div>
+            <label for="move-to">Exchange with</label>
+            <select id="move-to" required></select>
+          </div>
+          <button type="submit" id="swap">Exchange places</button>
+        </form>
+        <table aria-labelledby="squad-heading">
+          <thead>
+            <tr><th scope="col">Place</th><th scope="col">Player</th><th scope="col">Position</th><th scope="col">Availability</th></tr>
+          </thead>
+          <tbody id="squad-rows"></tbody>
+        </table>
+      </section>
     </div>
   </main>
 </body>

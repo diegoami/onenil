@@ -48,7 +48,14 @@ button, .download {
   text-decoration: none;
 }
 .download { background: transparent; color: #edf2e8; border-color: var(--border); }
-button:disabled { opacity: .48; cursor: default; }
+.squad { grid-column: 1 / -1; }
+#exchange { grid-template-columns: repeat(2, minmax(0, 1fr)) auto; align-items: end; gap: .75rem; margin: .8rem 0 1.2rem; }
+#exchange label { display: block; margin-bottom: .35rem; }
+.squad table { width: 100%; border-collapse: collapse; text-align: left; }
+.squad th, .squad td { border-bottom: 1px solid var(--border); padding: .5rem; }
+.squad thead, .squad td:first-child, .squad td:last-child { color: var(--muted); font-size: .9rem; }
+.squad tr:nth-child(12) td { border-top: 2px solid var(--muted); }
+button:disabled, select:disabled { opacity: .48; cursor: default; }
 input, select { width: 100%; color: #edf2e8; background: #14241d; border: 1px solid var(--border); border-radius: .45rem; padding: .55rem; }
 input::file-selector-button { color: #edf2e8; background: #314439; border: 0; border-radius: .25rem; padding: .4rem .55rem; margin-right: .55rem; }
 form { display: grid; gap: .55rem; }
@@ -61,4 +68,6 @@ form button { margin-top: .5rem; justify-self: start; }
 @media (max-width: 720px) {
   header, main { width: calc(100% - 1.5rem); }
   .layout { grid-template-columns: 1fr; }
+  #exchange { grid-template-columns: 1fr; }
+  .squad th, .squad td { padding: .4rem .25rem; }
 }

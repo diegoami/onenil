@@ -1,8 +1,17 @@
 //! [designed:T296] Loopback browser career worker. The host owns the input
 //! directory, and the worker only writes the last committed save there.
-use onenil_campaign::{exe::Exe, world::World};
-use onenil_desktop::week::{play_quick_browser_week, write_world_save};
-use onenil_season::SubstitutionRules;
+use onenil_campaign::{
+    exe::Exe,
+    world::{World, CLUBS, PLAYERS},
+};
+use onenil_desktop::{
+    player_panel::position_name,
+    week::{play_quick_browser_week, write_world_save},
+};
+use onenil_season::{
+    machine::Machine, menu, week::eligibility::cannot_play, SubstitutionRules, Unported,
+};
+use serde::Deserialize;
 use serde_json::{json, Value};
 use std::{
     io::{self, BufRead, Write},
@@ -10,18 +19,70 @@ use std::{
     sync::Arc,
 };
 
-fn dashboard(world: &World) -> Value {
+#[derive(Deserialize)]
+#[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
+enum Command {
+    Play,
+    Swap { from: usize, to: usize },
+}
+
+fn dashboard(world: &World, machine: &Machine, exe: &Exe) -> Value {
     let club = world.managed_club();
     let next = world.next_fixture(club).map(
         |(slot, _, opponent, ..)| json!({"week": slot, "opponent": world.club_name(opponent)}),
     );
+    let squad =
+        (club != 0).then(|| {
+            world
+            .squad_list(club)
+            .into_iter()
+            .map(|id| {
+                if !(1..PLAYERS).contains(&id) {
+                    return Value::Null;
+                }
+                let position = world.current_position(id);
+                let name = (position < 14).then(|| position_name(exe, position)).flatten();
+                json!({
+                    "name": world.label(id),
+                    "position": name.map(|bytes| String::from_utf8_lossy(&bytes).trim().to_owned()),
+                    "available": !cannot_play(&machine.world, id),
+                })
+            })
+            .collect::<Vec<_>>()
+        });
     json!({
         "club": (club != 0).then(|| world.club_name(club)),
         "season": world.season_years(),
         "week": world.week(),
         "cash": world.cash(),
         "next": next,
+        "squad": squad,
     })
+}
+
+// [derived: T257] Apply the main-menu squad action and its leave step to a
+// candidate. The one-based places refer to the current saved squad ordering.
+fn exchange(
+    world: &World,
+    machine: &Machine,
+    from: usize,
+    to: usize,
+) -> Result<(World, Machine), String> {
+    let club = world.managed_club();
+    if club == 0 || from == to || !(1..=20).contains(&from) || !(1..=20).contains(&to) {
+        return Err("Choose two different places in your squad.".into());
+    }
+    if !(1..PLAYERS).contains(&world.squad_list(club)[from - 1]) {
+        return Err("Choose an occupied place to move a player.".into());
+    }
+    let mut next = machine.clone();
+    let report = |Unported(stop)| format!("The native squad exchange stopped at {stop}.");
+    if !menu::player::exchange(&mut next.world, from, to).map_err(report)? {
+        return Err("The player could not be moved.".into());
+    }
+    menu::squad::leave(&mut next.world).map_err(report)?;
+    let updated = World::new(next.world.to_save_bytes(), world.league.clone())?;
+    Ok((updated, next))
 }
 
 fn last_result(before: &World, after: &World) -> Option<Value> {
@@ -59,29 +120,51 @@ fn run(root: &Path, substitutions: SubstitutionRules) -> Result<(), String> {
     if !matches!(world.manager_slot(), 1 | 2) || (first != 0 && second != 0) {
         return Err("Choose a single-manager One-Nil 96 save.".into());
     }
+    if world.managed_club() > CLUBS {
+        return Err("The save has an invalid club number.".into());
+    }
     // Validate the week inputs before reporting that the file is open.
-    let mut carried = Some(onenil_season::machine::Machine::load(
+    let mut machine = Machine::load(
         Arc::clone(&exe),
         world.league.clone(),
         world.save_bytes().to_vec(),
-    )?);
-    reply(&json!({"state": dashboard(&world), "result": null}))?;
+    )?;
+    let mut result = None;
+    reply(&json!({"state": dashboard(&world, &machine, &exe), "result": result}))?;
     for line in io::stdin().lock().lines() {
         let line = line.map_err(|error| error.to_string())?;
-        if line != "play" {
+        let Ok(command) = serde_json::from_str::<Command>(&line) else {
             reply(&json!({"error": "Unsupported career command."}))?;
             continue;
-        }
-        match play_quick_browser_week(&world, Arc::clone(&exe), carried.as_ref(), substitutions) {
-            Ok((next, machine)) => match write_world_save(&next, &save) {
-                Ok(()) => {
-                    let result = last_result(&world, &next);
-                    world = next;
-                    carried = Some(machine);
-                    reply(&json!({"state": dashboard(&world), "result": result}))?;
+        };
+        let change = match command {
+            Command::Play => {
+                play_quick_browser_week(&world, Arc::clone(&exe), Some(&machine), substitutions)
+                    .map_err(|error| {
+                        if error.contains("0AB9:D29E (a refused line-up asks the player)")
+                            || error.contains("O8 (no eligible player in slots 11-19)")
+                        {
+                            "The starting lineup was refused. Adjust the squad and try again."
+                                .into()
+                        } else {
+                            error
+                        }
+                    })
+            }
+            Command::Swap { from, to } => exchange(&world, &machine, from, to),
+        };
+        match change.and_then(|(next, candidate)| {
+            write_world_save(&next, &save)?;
+            Ok((next, candidate))
+        }) {
+            Ok((next, candidate)) => {
+                if matches!(command, Command::Play) {
+                    result = last_result(&world, &next);
                 }
-                Err(error) => reply(&json!({"error": error}))?,
-            },
+                world = next;
+                machine = candidate;
+                reply(&json!({"state": dashboard(&world, &machine, &exe), "result": result}))?;
+            }
             Err(error) => reply(&json!({"error": error}))?,
         }
     }

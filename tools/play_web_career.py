@@ -72,9 +72,9 @@ class Worker:
             raise ValueError(result['error'])
         return result
 
-    def play(self):
+    def command(self, command):
         try:
-            self.process.stdin.write(b'play\n')
+            self.process.stdin.write(json.dumps(command).encode() + b'\n')
             self.process.stdin.flush()
         except (OSError, ValueError):
             raise ValueError('Reopen the last saved week to restart the native worker.') from None
@@ -118,10 +118,10 @@ class Career:
         self.revision = uuid4().hex
         return self.state()
 
-    def play(self, revision):
+    def act(self, revision, command):
         if self.worker is None or revision != self.revision:
             raise ValueError('The career changed. Refresh its current week.')
-        snapshot = self.worker.play()
+        snapshot = self.worker.command(command)
         # Publish state and export together, only after the native commit.
         try:
             save = (self.worker.root / FILES[0]).read_bytes()
@@ -163,11 +163,19 @@ def serve(port, binary):
                 size = int(self.headers.get('Content-Length', '0'))
             except ValueError:
                 return self.reply(400, {'error': 'Invalid request length.'})
+            revision = self.headers.get('X-Onenil-Revision')
             try:
                 if self.path == '/api/load' and 0 < size <= 3 * MAX_FILE + HEADER.size:
                     state = career.load(self.rfile.read(size), self.headers.get('X-Onenil-Rules'))
                 elif self.path == '/api/play' and size == 0:
-                    state = career.play(self.headers.get('X-Onenil-Revision'))
+                    state = career.act(revision, {'action': 'play'})
+                elif self.path == '/api/swap' and 0 < size <= 128:
+                    places = json.loads(self.rfile.read(size))
+                    if not isinstance(places, dict) or places.keys() != {'from', 'to'} or any(
+                        type(place) is not int or not 1 <= place <= 20 for place in places.values()
+                    ):
+                        raise ValueError('Choose two places in your squad.')
+                    state = career.act(revision, {'action': 'swap', **places})
                 else:
                     return self.reply(400, {'error': 'Unsupported career request or size.'})
             except (OSError, ValueError) as error:

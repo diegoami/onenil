@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""[designed:T296] Compare browser exports with a native One-Nil 96 week run."""
+"""[designed:T296, T297] Play both browser rule profiles through season rollover."""
 
 import argparse
 from pathlib import Path
@@ -38,6 +38,33 @@ def check(browser, url, originals, reference):
         assert posted.value.ok, posted.value.text()
         return posted.value.json()
 
+    def quick_week(previous):
+        response = page.request.post(f'{url}/api/play', headers={
+            'X-Onenil-Action': '1', 'X-Onenil-Revision': previous['revision'],
+        })
+        assert response.ok, response.text()
+        return response.json()
+
+    def exported():
+        return page.request.get(f'{url}/api/save').body()
+
+    def rollover(previous, first_week, rules):
+        season = previous['state']['season']
+        for week in range(first_week, 59):
+            previous = quick_week(previous)
+            if rules == 'original':
+                assert exported() == (reference / f'week-{week}.1-0').read_bytes(), week
+            if week < 58:
+                assert previous['state']['week'] == week
+                assert previous['state']['season'] == season
+        assert previous['state']['season'] == [year + 1 for year in season]
+        save = download()
+        resumed = open_game(save, rules)
+        assert resumed['state'] == previous['state']
+        assert advance()['state']['week'] == resumed['state']['week'] + 1
+        if rules == 'original':
+            assert exported() == (reference / 'week-59.1-0').read_bytes()
+
     def download():
         with page.expect_download() as downloaded:
             page.get_by_role('link', name='Download save').click()
@@ -74,7 +101,51 @@ def check(browser, url, originals, reference):
     assert save.read_bytes() == (reference / 'week-2.1-0').read_bytes()
     reopened = open_game(save, 'original')
     assert reopened['state'] == second['state']
-    assert advance()['state']['week'] == 3
+    third = advance()
+    assert third['state']['week'] == 3
+    assert exported() == (reference / 'week-3.1-0').read_bytes()
+    rollover(third, 4, 'original')
+
+    snapshot = open_game(source, 'expanded')
+    for week in range(1, 22):
+        snapshot = quick_week(snapshot)
+        assert snapshot['state']['week'] == week
+    before = exported()
+    page.reload()
+    expect(page.locator('#week-number')).to_have_text('21')
+    with page.expect_response(f'{url}/api/play') as refused:
+        play.click()
+    assert refused.value.status == 409
+    assert page.request.get(f'{url}/api/state').json() == snapshot
+    assert download().read_bytes() == before
+    expect(page.get_by_role('alert')).to_contain_text('Adjust the squad')
+    expect(page.locator('#squad-rows tr')).to_have_count(20)
+
+    page.get_by_label('Move player').select_option('15')
+    page.get_by_label('Exchange with').select_option('16')
+    with page.expect_response(f'{url}/api/swap') as posted:
+        page.get_by_role('button', name='Exchange places').click()
+    assert posted.value.ok, posted.value.text()
+    edited = posted.value.json()
+    assert edited['state']['week'] == 21 and edited['result'] == snapshot['result']
+    assert edited['state']['squad'][14] == snapshot['state']['squad'][15]
+    assert edited['state']['squad'][15] == snapshot['state']['squad'][14]
+    changed = download().read_bytes()
+    assert changed != before
+    for revision, slots in (
+        (snapshot['revision'], {'from': 15, 'to': 16}),
+        (edited['revision'], {'from': 15, 'to': 21}),
+        (edited['revision'], {'from': 15, 'to': 15}),
+    ):
+        response = page.request.post(f'{url}/api/swap', data=slots, headers={
+            'X-Onenil-Action': '1', 'X-Onenil-Revision': revision,
+        })
+        assert response.status == 409
+    assert page.request.get(f'{url}/api/state').json() == edited
+    assert download().read_bytes() == changed
+    repaired = advance()
+    assert repaired['state']['week'] == 22
+    rollover(repaired, 23, 'expanded')
     context.close()
 
 
@@ -82,7 +153,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--worker', required=True, type=Path)
     parser.add_argument('--originals', required=True, type=Path)
-    parser.add_argument('--reference', required=True, type=Path)
+    parser.add_argument('--reference', required=True, type=Path,
+                        help='Directory of 59 saves from the native week example with --watch 0')
     parser.add_argument('--chromium', default='/usr/bin/chromium')
     args = parser.parse_args()
     command = [sys.executable, str(ROOT / 'tools/play_web_career.py'), '--port', '0',
@@ -103,7 +175,7 @@ def main():
                 host.wait(timeout=5)
             except subprocess.TimeoutExpired:
                 host.kill()
-    print('PASS: real file import, native weekly save parity, stale and invalid request rejection, and resume')
+    print('PASS: both 58-week careers, 59 native save comparisons, lineup repair, rejection safety, and resume')
 
 
 if __name__ == '__main__':

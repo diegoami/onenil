@@ -163,7 +163,9 @@ python3 tools/play_web_career.py --worker desktop/faithful/target/release/exampl
 
 Open `http://127.0.0.1:8042/` and select a copy of your One-Nil 96 save, its league DAT and
 `1-0.EXE`. **Play quick week** uses Watch off and the game's headless management replies.
-**Download save** exports the last completed week as a `.1-0` file for the browser or desktop.
+[**Squad**](docs/tasks/T297.md) shows availability and lets you exchange starters and reserves,
+including when the game refuses a lineup. **Download save** exports the current career as a
+`.1-0` file for the browser or desktop.
 The host retains the working files for its local session. Download the save before closing it.
 
 The original-game illustrated manual is accepted in research milestone135.
