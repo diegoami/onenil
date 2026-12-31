@@ -413,6 +413,14 @@ mod python {
             .map_err(PyValueError::new_err)
         }
 
+        fn queue_keeper_injury(&self, club: u16, tick: usize, player: u16) -> PyResult<()> {
+            self.session
+                .lock()
+                .map_err(|_| PyValueError::new_err("debug session lock poisoned"))?
+                .queue_keeper_injury(club, tick, player)
+                .map_err(PyValueError::new_err)
+        }
+
         fn queue_notice_exchange(
             &self,
             club: u16,

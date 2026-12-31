@@ -48,6 +48,8 @@ pub(super) struct Cpu {
     pub debug_prompts: Option<Vec<serde_json::Value>>,
     pub debug_notice_exchanges: Vec<super::prepared::debug::NoticeExchange>,
     pub debug_notice_receipts: Vec<serde_json::Value>,
+    pub debug_keeper_injury: Option<super::prepared::debug::KeeperInjury>,
+    pub debug_applied_injury: Option<super::prepared::debug::KeeperInjury>,
     pub watch_tick: usize,
     pub watch_entry_yield: bool,
     pub watch_entry_yielded: bool,
@@ -113,6 +115,8 @@ impl Cpu {
             debug_prompts: None,
             debug_notice_exchanges: Vec::new(),
             debug_notice_receipts: Vec::new(),
+            debug_keeper_injury: None,
+            debug_applied_injury: None,
             watch_tick: 0,
             watch_entry_yield: false,
             watch_entry_yielded: false,
@@ -799,6 +803,12 @@ impl Cpu {
         } else {
             None
         };
+        if (caller, cs, ip, ret) == (0x0AB9, 0x1B55, 0x4F89, 0x6B6D)
+            && self.debug_keeper_injury.is_some()
+        {
+            let keeper = self.peek(self.r[10], self.r[4].wrapping_add(4), 16)?;
+            super::prepared::debug::apply_keeper_injury(self, keeper)?;
+        }
         let debug_notice =
             if (cs, ip, ret) == (0x0AB9, 0x6A7A, 0x6BB7) && self.debug_prompts.is_some() {
                 let at = self.r[4];
