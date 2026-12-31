@@ -6,7 +6,13 @@ checked against the original through a Python harness. No byte of the original g
 repository; see [docs/artifacts.md](docs/artifacts.md). Rules: [CLAUDE.md](CLAUDE.md). Process:
 [docs/process.md](docs/process.md).
 
-## Portable Linux playtest
+## Desktop downloads
+
+For Windows x64, download the setup executable from the project's releases page and open One-Nil
+from the Start menu after installation. The setup includes the supplied Blackburn–PSG campaign.
+[GitHub releases](https://github.com/diegoami/onenil/releases) · [Windows guide](desktop/faithful/windows/README.md)
+
+### Portable Linux playtest
 
 On Debian 13 x86-64, build the archive with `tools/build_linux_playtest.sh onenil-linux-x86_64.tar.gz`.
 The archive runs outside the checkout and includes the supplied Blackburn–PSG campaign.
@@ -41,13 +47,15 @@ The desktop looks for `1-0.EXE` beside the save, then beside the league file, th
 `.cache/One-Nil96`. Keep `1-0.PAL` beside the executable. To choose the executable explicitly, set
 `ONENIL_EXE` to its full path. The terminal lists the paths checked if the executable is missing.
 
-Set `ONENIL_EXPANDED_SUBSTITUTIONS=1` when launching to allow five substitutions per team in
-competitive matches, including extra time. The first six reserves are eligible for selection
-under the usual fitness and availability rules. In friendlies, all nine bench places are available
-and every eligible reserve can play. A player taken off cannot re-enter. The original rules are
-the default. Set the variable again when resuming with the expanded rules.
+The desktop allows five substitutions per team in competitive matches, including goalkeeper
+changes and extra time. Both managed and computer teams draw from six bench places. In
+friendlies, teams can use every eligible reserve from the nine bench places. A player taken off
+cannot re-enter. To play under the original One-Nil 96 rules, set
+`ONENIL_EXPANDED_SUBSTITUTIONS=0` before launching.
 
 See the [campaign guide](docs/campaign-state.md) and the [host setup checklist](https://github.com/diegoami/onenil-archaeology/blob/main/docs/environment.md).
+
+[Roadmap for browser play](docs/roadmap.md)
 
 ## Development history
 

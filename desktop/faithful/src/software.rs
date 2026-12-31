@@ -27,7 +27,7 @@ pub fn run(
     observe: Option<PathBuf>,
     league: Option<PathBuf>,
 ) -> Result<(), String> {
-    let mut app = Application::new_with_league(root, save, load, league)?;
+    let mut app = Application::new_desktop(root, save, load, league)?;
     if choose {
         app.choose_save();
     } else if !load {
@@ -35,7 +35,7 @@ pub fn run(
     }
     let mut renderer = Renderer::new(&font)?;
     let mut window = Window::new(
-        "One-Nil | saved club prototype",
+        "One-Nil",
         1440,
         900,
         WindowOptions {
@@ -157,9 +157,8 @@ pub fn run(
             let bytes = serde_json::to_vec(&renderer.observed(app.snapshot()))
                 .map_err(|e| e.to_string())?;
             if bytes != last_observation {
-                let temporary = path.with_extension("tmp");
-                std::fs::write(&temporary, &bytes).map_err(|e| e.to_string())?;
-                std::fs::rename(temporary, path).map_err(|e| e.to_string())?;
+                crate::observation::write(path, &bytes)
+                    .map_err(|e| format!("Observation failed: {e}"))?;
                 last_observation = bytes;
             }
         }

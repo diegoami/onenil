@@ -261,9 +261,9 @@ class Session:
         self.statepath = tmp / 'state.json'
         self.statepath.unlink(missing_ok=True)
         self.stderr = tmp / 'stderr.txt'
-        # the executable and the league files beside it
+        # Compare with the recorded 96 rules even when the installed game defaults to expanded play.
         env = {**os.environ, 'ONENIL_EXE': str((a.originals / 'One-Nil96' / '1-0.EXE').resolve()),
-               'ONENIL_NEW_GAME_CLOCKS': CLOCKS}
+               'ONENIL_NEW_GAME_CLOCKS': CLOCKS, 'ONENIL_EXPANDED_SUBSTITUTIONS': '0'}
         if local_exe:
             env.pop('ONENIL_EXE', None)
         with self.stderr.open('a') as err:

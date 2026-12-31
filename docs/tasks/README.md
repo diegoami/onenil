@@ -352,4 +352,5 @@ One line per task: `- [T<nn>](T<nn>.md): <title> (#<issue>).`
 - [T290 Show Match stats from the team screen](T290.md) (#303).
 - [T291 Quit directly from watched play with F10](T291.md) (#303).
 - [T292 Expand match substitution allowances](T292.md) (#626).
-- [T293 Apply one live halftime intervention in the web exhibition](T293.md) (#628).
+- [T293 Publish the Windows desktop installer](T293.md).
+- [T294 Apply one live halftime intervention in the web exhibition](T294.md) (#628).
