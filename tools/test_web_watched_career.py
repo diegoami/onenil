@@ -92,7 +92,12 @@ def verify(page, url, originals, expected):
     completed = save()
     assert completed != source
     click('Watch match', 'watch')
-    cancelled = click('Cancel week')
+    page.get_by_role('button', name='Pause playback').click()
+    with page.expect_response(lambda response: response.url == f'{url}/api/respond'
+                              and response.request.post_data == '"cancel"') as event:
+        page.get_by_role('button', name='Cancel week').click()
+    assert event.value.ok, event.value.text()
+    cancelled = event.value.json()
     assert cancelled['state'] == played['state'] and cancelled['interaction'] is None
     assert save() == completed
     assert respond(team, 'enter').status == 409

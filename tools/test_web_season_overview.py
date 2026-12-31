@@ -67,7 +67,9 @@ def verify(page, url, originals):
         page.get_by_role('button', name='Watch match', exact=True).click()
     assert started.value.ok and started.value.json()['interaction']
     verify_first_fixture(raw, played=False)
-    with page.expect_response('**/api/respond') as cancelled:
+    page.get_by_role('button', name='Pause playback').click()
+    with page.expect_response(lambda response: response.url == f'{url}/api/respond'
+                              and response.request.post_data == '"cancel"') as cancelled:
         page.get_by_role('button', name='Cancel week').click()
     assert cancelled.value.ok
     with page.expect_response('**/api/play') as event:
