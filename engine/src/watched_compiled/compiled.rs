@@ -43,6 +43,11 @@ pub(super) struct Cpu {
     pub presentation: Vec<serde_json::Value>,
     pub watch_trace: Option<Vec<serde_json::Value>>,
     pub watch_pending: Option<serde_json::Value>,
+    pub debug_sample_next: bool,
+    pub debug_readbacks: Option<Vec<serde_json::Value>>,
+    pub debug_prompts: Option<Vec<serde_json::Value>>,
+    pub debug_notice_exchanges: Vec<super::prepared::debug::NoticeExchange>,
+    pub debug_notice_receipts: Vec<serde_json::Value>,
     pub watch_tick: usize,
     pub watch_entry_yield: bool,
     pub watch_entry_yielded: bool,
@@ -103,6 +108,11 @@ impl Cpu {
             presentation: vec![],
             watch_trace: None,
             watch_pending: None,
+            debug_sample_next: false,
+            debug_readbacks: None,
+            debug_prompts: None,
+            debug_notice_exchanges: Vec::new(),
+            debug_notice_receipts: Vec::new(),
             watch_tick: 0,
             watch_entry_yield: false,
             watch_entry_yielded: false,
@@ -644,6 +654,14 @@ impl Cpu {
                 let live0 = self.read(self.r[11], 0xD0C4, 8)?;
                 let live1 = self.read(self.r[11], 0xD0C5, 8)?;
                 self.watch_live_goals.push([live0, live1]);
+                if self.debug_sample_next {
+                    self.debug_sample_next = false;
+                    let teams = super::prepared::debug::teams(self)?;
+                    if let Some(readbacks) = &mut self.debug_readbacks {
+                        readbacks
+                            .push(serde_json::json!({"tick": self.watch_tick, "teams": teams}));
+                    }
+                }
                 if let Some(snapshot) = shown {
                     self.see(Seen::Tick {
                         tick: self.watch_tick,
@@ -781,17 +799,32 @@ impl Cpu {
         } else {
             None
         };
+        let debug_notice =
+            if (cs, ip, ret) == (0x0AB9, 0x6A7A, 0x6BB7) && self.debug_prompts.is_some() {
+                let at = self.r[4];
+                Some((
+                    self.peek(self.r[10], at.wrapping_add(2), 8)?,
+                    self.peek(self.r[10], at.wrapping_add(4), 8)? != 0,
+                ))
+            } else {
+                None
+            };
         if (cs, ip) == (0x232A, 0x0098) && self.replacement.is_some() {
             super::projections::replacement_guard_message(self)?;
         } else if (cs, ip) == (0x1B55, 0x44DC) && self.replacement.is_some() {
             super::projections::replacement_warning_name(self)?;
         } else if (cs, ip) == (0x26C9, 0x0BD2) && self.replacement.is_some() {
             super::projections::replacement_warning_suffix(self)?;
-        } else if (cs, ip) == (0x24BC, 0x19A6) && self.inner_sites {
+        } else if (cs, ip) == (0x24BC, 0x19A6)
+            && (self.inner_sites || (self.debug_prompts.is_some() && ret == 0x6AFE))
+        {
             // [designed] the season machine holds no clock: the delay returns at once (`projections::delay_wait`)
             super::projections::delay_wait(self)?;
         } else {
             f(self)?;
+        }
+        if let Some((side, forced)) = debug_notice {
+            super::prepared::debug::apply_notice(self, side, forced)?;
         }
         if let Some(mut event) = commentary {
             let head = self.peek(self.r[11], 0x380, 16)?;
@@ -814,6 +847,12 @@ impl Cpu {
                         secondary: n(&event["queue"]["secondary"]) as u16,
                         minute: n(&event["minute"]) as u16,
                     });
+                }
+                if self.debug_readbacks.is_some()
+                    && self.watch_pending.is_some()
+                    && matches!(event["queue"]["code"].as_u64(), Some(51 | 52))
+                {
+                    self.debug_sample_next = true;
                 }
                 self.events.push(event);
             }

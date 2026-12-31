@@ -36,6 +36,7 @@ pub mod scene_codes;
 pub mod setup;
 pub mod step_tail;
 pub mod substitution;
+pub mod substitution_rules;
 pub mod terminal;
 pub mod watched_ball;
 pub mod watched_compiled;
@@ -280,6 +281,170 @@ mod python {
     use super::*;
     use pyo3::exceptions::PyValueError;
     use pyo3::prelude::*;
+
+    #[pyclass]
+    struct NativeDebugWatchedSession {
+        session: std::sync::Mutex<watched_compiled::prepared::debug::DebugSession>,
+    }
+
+    #[pymethods]
+    impl NativeDebugWatchedSession {
+        #[staticmethod]
+        #[pyo3(signature = (input_json, fixture, rules))]
+        fn open(input_json: &str, fixture: &str, rules: &str) -> PyResult<Self> {
+            use substitution_rules::SubstitutionRules;
+            use watched_compiled::prepared::debug::{DebugSession, Fixture};
+            let input = serde_json::from_str(input_json)
+                .map_err(|e| PyValueError::new_err(e.to_string()))?;
+            let fixture = match fixture {
+                "blackburn-psg" => Fixture::Fresh,
+                "blackburn-psg-edited" => Fixture::Edited,
+                "newcastle-blackburn" => Fixture::League,
+                _ => return Err(PyValueError::new_err("unsupported debug fixture")),
+            };
+            let rules = match rules {
+                "original" => SubstitutionRules::Original,
+                "expanded" => SubstitutionRules::Expanded,
+                _ => return Err(PyValueError::new_err("unsupported substitution rules")),
+            };
+            let session =
+                DebugSession::open(input, fixture, rules).map_err(PyValueError::new_err)?;
+            Ok(Self {
+                session: std::sync::Mutex::new(session),
+            })
+        }
+
+        fn set_starting_role(&self, club: u16, player: u16, role: u8) -> PyResult<String> {
+            self.session
+                .lock()
+                .map_err(|_| PyValueError::new_err("debug session lock poisoned"))?
+                .set_starting_role(club, player, role)
+                .map(|value| value.to_string())
+                .map_err(PyValueError::new_err)
+        }
+
+        fn set_marking(&self, club: u16, player: u16, target: Option<u16>) -> PyResult<String> {
+            self.session
+                .lock()
+                .map_err(|_| PyValueError::new_err("debug session lock poisoned"))?
+                .set_marking(club, player, target)
+                .map(|value| value.to_string())
+                .map_err(PyValueError::new_err)
+        }
+
+        fn set_team_instruction(&self, club: u16, item: u8, enabled: bool) -> PyResult<String> {
+            self.session
+                .lock()
+                .map_err(|_| PyValueError::new_err("debug session lock poisoned"))?
+                .set_team_instruction(club, item, enabled)
+                .map(|value| value.to_string())
+                .map_err(PyValueError::new_err)
+        }
+
+        fn set_player_instruction(
+            &self,
+            club: u16,
+            player: u16,
+            item: u8,
+            value: Option<bool>,
+        ) -> PyResult<String> {
+            self.session
+                .lock()
+                .map_err(|_| PyValueError::new_err("debug session lock poisoned"))?
+                .set_player_instruction(club, player, item, value)
+                .map(|value| value.to_string())
+                .map_err(PyValueError::new_err)
+        }
+
+        fn set_start_seed(&self, seed: u16) -> PyResult<()> {
+            self.session
+                .lock()
+                .map_err(|_| PyValueError::new_err("debug session lock poisoned"))?
+                .set_start_seed(seed)
+                .map_err(PyValueError::new_err)
+        }
+
+        fn set_unfit_starting_keeper(&self, club: u16, player: u16) -> PyResult<String> {
+            self.session
+                .lock()
+                .map_err(|_| PyValueError::new_err("debug session lock poisoned"))?
+                .set_unfit_starting_keeper(club, player)
+                .map(|value| value.to_string())
+                .map_err(PyValueError::new_err)
+        }
+
+        fn select_reserve(&self, club: u16, outgoing: u16, incoming: u16) -> PyResult<String> {
+            self.session
+                .lock()
+                .map_err(|_| PyValueError::new_err("debug session lock poisoned"))?
+                .select_reserve(club, outgoing, incoming)
+                .map(|value| value.to_string())
+                .map_err(PyValueError::new_err)
+        }
+
+        fn select_starter(&self, club: u16, outgoing: u16, incoming: u16) -> PyResult<String> {
+            self.session
+                .lock()
+                .map_err(|_| PyValueError::new_err("debug session lock poisoned"))?
+                .select_starter(club, outgoing, incoming)
+                .map(|value| value.to_string())
+                .map_err(PyValueError::new_err)
+        }
+
+        fn kickoff(&self) -> PyResult<String> {
+            let session = self
+                .session
+                .lock()
+                .map_err(|_| PyValueError::new_err("debug session lock poisoned"))?;
+            session
+                .kickoff()
+                .map(|value| value.to_string())
+                .map_err(PyValueError::new_err)
+        }
+
+        fn pause_at_interval(&self, py: Python<'_>) -> PyResult<String> {
+            py.detach(|| {
+                self.session
+                    .lock()
+                    .map_err(|_| "debug session lock poisoned".to_owned())?
+                    .pause_at_interval()
+                    .map(|value| value.to_string())
+            })
+            .map_err(PyValueError::new_err)
+        }
+
+        fn queue_notice_exchange(
+            &self,
+            club: u16,
+            tick: usize,
+            outgoing: u16,
+            incoming: u16,
+        ) -> PyResult<()> {
+            self.session
+                .lock()
+                .map_err(|_| PyValueError::new_err("debug session lock poisoned"))?
+                .queue_notice_exchange(club, tick, outgoing, incoming)
+                .map_err(PyValueError::new_err)
+        }
+
+        fn exchange(&self, club: u16, outgoing: u16, incoming: u16) -> PyResult<String> {
+            self.session
+                .lock()
+                .map_err(|_| PyValueError::new_err("debug session lock poisoned"))?
+                .exchange(club, outgoing, incoming)
+                .map(|value| value.to_string())
+                .map_err(PyValueError::new_err)
+        }
+
+        fn finish(&self, py: Python<'_>) -> PyResult<String> {
+            py.detach(|| {
+                self.session
+                    .lock()
+                    .map_err(|_| PyValueError::new_err("debug session lock poisoned"))
+                    .map(|mut session| session.finish().to_string())
+            })
+        }
+    }
 
     #[pyclass]
     struct NativePreparedWatchedSession {
@@ -1274,6 +1439,7 @@ mod python {
         module.add_class::<NativeFreshWatchedPreparation>()?;
         module.add_class::<NativeEditedWatchedPreparation>()?;
         module.add_class::<NativePreparedWatchedSession>()?;
+        module.add_class::<NativeDebugWatchedSession>()?;
         module.add_function(wrap_pyfunction!(watched_move_candidate, module)?)?;
         module.add_function(wrap_pyfunction!(watched_choose_direction, module)?)?;
         module.add_function(wrap_pyfunction!(watched_prepare_target, module)?)?;
