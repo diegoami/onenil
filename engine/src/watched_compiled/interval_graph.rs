@@ -95,6 +95,87 @@ pub(super) fn p_0ab9_7e4a(c: &mut Cpu) -> Result<(), String> {
         }
     }
 }
+pub(super) fn p_0ab9_7e4f(c: &mut Cpu) -> Result<(), String> {
+    let mut label = 32335u16;
+    loop {
+        match label {
+            32335 => {
+                c.pc = (2745, 32335);
+                c.step()?;
+                let x = c.read(c.r[11], 0u16.wrapping_add(53421u16), 8)?;
+                let y = 0u16;
+                let v = c.sub(x, y, 8);
+                let _ = v;
+                c.pc = (2745, 32340);
+                c.step()?;
+                let v = 0u16;
+                c.r[0] = (c.r[0] & 65280) | ((v & 255) << 0);
+                c.pc = (2745, 32342);
+                c.step()?;
+                label = if !c.z { 32345 } else { 32344 };
+                continue;
+            }
+            32344 => {
+                c.pc = (2745, 32344);
+                c.step()?;
+                let x = c.r[0];
+                let v = c.inc(x, 16);
+                c.r[0] = v;
+                label = 32345;
+                continue;
+            }
+            32345 => {
+                c.pc = (2745, 32345);
+                c.step()?;
+                c.r[0] = i16::from(c.r[0] as u8 as i8) as u16;
+                c.pc = (2745, 32346);
+                c.step()?;
+                let v = c.r[0];
+                c.r[7] = v;
+                c.pc = (2745, 32348);
+                c.step()?;
+                let v = c.read(c.r[11], 0u16.wrapping_add(c.r[7]).wrapping_add(3414u16), 8)?;
+                c.r[0] = (c.r[0] & 65280) | ((v & 255) << 0);
+                c.pc = (2745, 32352);
+                c.step()?;
+                let x = (c.r[0] >> 8) & 255;
+                let y = (c.r[0] >> 8) & 255;
+                let v = c.xor(x, y, 8);
+                c.r[0] = (c.r[0] & 255) | ((v & 255) << 8);
+                c.pc = (2745, 32354);
+                c.step()?;
+                let x = c.r[0];
+                let y = 10u16;
+                let v = c.add(x, y, 16);
+                c.r[0] = v;
+                c.pc = (2745, 32357);
+                c.step()?;
+                let v = (c.r[0] >> 0) & 255;
+                c.write(c.r[11], 0u16.wrapping_add(53407u16), 8, v)?;
+                c.pc = (2745, 32360);
+                c.step()?;
+                let v = 80u16;
+                c.write(c.r[11], 0u16.wrapping_add(53438u16), 16, v)?;
+                c.pc = (2745, 32366);
+                c.step()?;
+                c.invoke(p_0ab9_7c3f, false, 2745, 31807, 32369)?;
+                label = 32369;
+                continue;
+            }
+            32369 => {
+                c.pc = (2745, 32369);
+                c.step()?;
+                c.r[4] = c.r[5];
+                c.r[5] = c.pop()?;
+                c.pc = (2745, 32370);
+                c.step()?;
+                c.ret(false, 0)?;
+                return Ok(());
+            }
+            _ => return Err(format!("invalid compiled label {label:04X}")),
+        }
+    }
+}
 pub(super) fn p_0ab9_e064(c: &mut Cpu) -> Result<(), String> {
     let mut label = 57444u16;
     loop {

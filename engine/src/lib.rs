@@ -317,6 +317,29 @@ mod python {
                 session: std::sync::Mutex::new(session),
             })
         }
+        fn pause_at_interval(&self, py: Python<'_>) -> PyResult<String> {
+            py.detach(|| {
+                let mut session = self
+                    .session
+                    .lock()
+                    .map_err(|_| "prepared caller lock poisoned")?;
+                session.pause_at_interval()?;
+                let output = serde_json::json!({"history":session.interval_history()?,
+                    "snapshot":session.interval_snapshot()?});
+                serde_json::to_string(&output).map_err(|err| err.to_string())
+            })
+            .map_err(PyValueError::new_err)
+        }
+        fn apply_interval_replacement(&self) -> PyResult<String> {
+            let mut session = self
+                .session
+                .lock()
+                .map_err(|_| PyValueError::new_err("prepared caller lock poisoned"))?;
+            let applied = session
+                .apply_interval_replacement(false)
+                .map_err(PyValueError::new_err)?;
+            serde_json::to_string(&applied).map_err(|err| PyValueError::new_err(err.to_string()))
+        }
         fn finish(&self, py: Python<'_>) -> PyResult<String> {
             // Computation owns only Rust state;let the server answer preparation
             // polls while its worker retains this one native session.

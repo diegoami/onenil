@@ -15,8 +15,11 @@ function point(p) {
 }
 function render() {
   const v = state.view, preparing = state.phase === 'preparing';
-  const dirty = $('lineup').value !== state.choices.lineup || $('seed').value !== state.choices.seed;
-  const canChoose = !busy && ['ready','full-time','error'].includes(state.phase);
+  const live = Boolean(state.fixture);
+  const dirty = !live && ($('lineup').value !== state.choices.lineup || $('seed').value !== state.choices.seed);
+  const canChoose = !live && !busy && ['ready','full-time','error'].includes(state.phase);
+  $('setup').hidden = $('setup-help').hidden = live;
+  $('away-badge').textContent = live ? 'PS' : 'SW';
   $('lineup').disabled = $('seed').disabled = !canChoose;
   $('configure').disabled = !canChoose || (!dirty && state.phase !== 'error');
   $('selected').textContent = preparing ? 'Preparing your match…' : dirty ? 'Prepare to apply these choices.' : state.selection ? `${playerName(state.selection.starter)} starts · Seed ${state.selection.seed}` : 'Choose a lineup and seed.';
@@ -27,7 +30,10 @@ function render() {
   $('phase').textContent = `${phases[state.phase]}${running ? ' · Live' : ''}`;
   $('status-dot').classList.toggle('active', running);
   $('primary').textContent = preparing ? 'Preparing…' : state.phase === 'error' ? 'Preparation failed' : state.phase === 'ready' ? 'Kick off' : state.phase === 'half-time' ? 'Continue second half' : state.phase === 'full-time' ? 'Match finished' : running ? 'Pause' : busy ? 'Pausing…' : 'Resume';
-  $('primary').disabled = (busy && !running) || preparing || dirty || ['full-time','error'].includes(state.phase);
+  const decision = state.decision;
+  $('primary').disabled = (busy && !running) || preparing || dirty ||
+    ['full-time','error'].includes(state.phase) || Boolean(decision && !decision.applied);
+  renderDecision(decision);
   $('restart').disabled = busy || preparing;
   $('live-label').textContent = preparing ? 'PREPARING' : running ? 'LIVE' : state.phase === 'ready' ? 'READY' : state.phase === 'full-time' ? 'FULL-TIME' : state.phase === 'half-time' ? 'HALF-TIME' : 'PAUSED';
   $('pitch-note').textContent = state.phase === 'full-time' ? 'Full-time. The players have left the pitch.' : 'Player and ball positions follow the native match. Gold ring marks the current actor.';
@@ -88,6 +94,35 @@ function render() {
     catch (error) { requestError = error.message; render(); }
   }, 250);
 }
+function renderDecision(decision) {
+  $('interval').hidden = !decision;
+  if (!decision) return;
+  const {xi, legal_actions: actions, applied} = decision;
+  $('managed-club').textContent = `${state.meta.clubs[String(decision.club)]} · Halftime lineup`;
+  $('rules').textContent = `Original friendly rules · ${decision.remaining_subs} subs left`;
+  const lineup = $('interval-xi');
+  lineup.replaceChildren();
+  for (const id of xi) {
+    const player = document.createElement('span');
+    player.className = 'player-name';
+    player.dataset.player = id;
+    player.textContent = playerName(id);
+    lineup.append(player);
+  }
+  const substitution = actions.find(action => action.type === 'substitute');
+  $('hold').disabled = busy || !actions.some(action => action.type === 'hold');
+  $('substitute').disabled = busy || !substitution;
+  $('substitute').textContent = substitution ?
+    `Replace ${playerName(substitution.outgoing)} with ${playerName(substitution.incoming)}` : 'Substitute';
+  $('applied').textContent = applied?.type === 'substitute' ?
+    `${playerName(applied.incoming)} replaces ${playerName(applied.outgoing)}.` :
+    applied ? 'Lineup kept.' : '';
+}
+function decide(type) {
+  const decision = state?.decision;
+  const choice = decision?.legal_actions.find(candidate => candidate.type === type);
+  if (choice) action('decision', {club:decision.club, revision:decision.revision, action:choice});
+}
 async function request(action, body) {
   const options = action ? {method:'POST', headers:{'X-Onenil-Action':'1'}} : {};
   if (body) { options.headers['Content-Type'] = 'application/json'; options.body = JSON.stringify(body); }
@@ -96,14 +131,22 @@ async function request(action, body) {
   if (!response.ok) throw new Error(data.error || 'Match request failed');
   state = data;
   requestError = '';
-  $('lineup').value = state.choices.lineup;
-  $('seed').value = state.choices.seed;
+  if (!state.fixture) {
+    $('lineup').value = state.choices.lineup;
+    $('seed').value = state.choices.seed;
+  }
 }
 async function action(kind, body) {
   if (busy) return;
   busy = true; render();
   try { await request(kind, body); requestError = ''; }
-  catch (error) { stop(); requestError = error.message; }
+  catch (error) {
+    stop();
+    if (kind === 'decision' || (kind === 'continue' && state.fixture)) {
+      try { await request(); } catch { /* Keep the original request error. */ }
+    }
+    requestError = error.message;
+  }
   finally { busy = false; render(); }
 }
 async function tick(generation) {
@@ -118,9 +161,15 @@ $('primary').addEventListener('click', async () => {
   if (running) { stop(); render(); return; }
   if (busy) return;
   if (state.phase === 'ready') await action('start');
-  else if (state.phase === 'half-time') await action('continue');
+  else if (state.phase === 'half-time') {
+    const decision = state.decision;
+    if (decision && !decision.applied) return;
+    await action('continue', decision ? {revision:decision.revision} : undefined);
+  }
   if (['first-half','second-half'].includes(state.phase)) { running = true; runGeneration += 1; render(); tick(runGeneration); }
 });
+$('hold').addEventListener('click', () => decide('hold'));
+$('substitute').addEventListener('click', () => decide('substitute'));
 $('restart').addEventListener('click', async () => { stop(); await action('restart'); });
 $('lineup').addEventListener('change', render);
 $('seed').addEventListener('change', render);

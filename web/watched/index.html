@@ -6,17 +6,22 @@
 <header><a class="brand" href="/">ONE<span>–</span>NIL<span class="brand-note">MATCH CENTRE</span></a><span class="preview">NATIVE WATCHED MATCH</span></header>
 <main>
 <section class="scoreboard" aria-label="Scoreboard">
-<div class="fixture-label">ENGLISH CLUB FOOTBALL <span>·</span> EXHIBITION MATCH</div>
-<div class="score-row"><div class="team home"><span class="badge blue">BR</span><h1 id="home">Blackburn R</h1></div><div class="score"><strong id="score">—</strong><div id="clock">—</div></div><div class="team away"><span class="badge red">SW</span><h1 id="away">Sheffield Wed</h1></div></div>
+<div class="fixture-label">EXHIBITION MATCH</div>
+<div class="score-row"><div class="team home"><span class="badge blue" id="home-badge">BR</span><h1 id="home">Blackburn R</h1></div><div class="score"><strong id="score">—</strong><div id="clock">—</div></div><div class="team away"><span class="badge red" id="away-badge">SW</span><h1 id="away">Sheffield Wed</h1></div></div>
 <div class="status"><span id="status-dot"></span><span id="phase">Preparing match…</span></div>
 </section>
-<section class="setup" aria-label="Match setup">
+<section class="setup" id="setup" aria-label="Match setup">
 <label for="lineup">Starting XI</label><select id="lineup" disabled><option value="reference">Reference XI</option><option value="reserve">Reserve starter</option></select>
 <label for="seed">Seed</label><select id="seed" disabled><option value="64">64</option><option value="122">122</option></select>
 <button id="configure" class="secondary" disabled>Prepare match</button><span id="selected" aria-live="polite">Preparing your match…</span>
-</section><p class="fixture-label">WATCHED EXHIBITION</p>
+</section>
 <div class="toolbar"><button id="primary" disabled>Preparing…</button><button id="restart" class="secondary">Restart</button><label for="speed">Match pace</label><select id="speed"><option value="300">Steady</option><option value="80" selected>Quick</option><option value="8">Fast</option></select><span class="connection" id="connection">Local native engine</span></div>
 <p class="error" id="error" role="alert" hidden></p>
+<section class="pitch-card" id="interval" aria-label="Halftime decision" hidden>
+<div class="section-head"><h2 id="managed-club">Halftime lineup</h2><span id="rules"></span></div>
+<div id="interval-xi" class="lineups" aria-label="Managed starting eleven"></div>
+<div class="toolbar"><button id="hold" class="secondary">Keep lineup</button><button id="substitute" class="secondary">Substitute</button><span id="applied" role="status"></span></div>
+</section>
 <div class="match-grid">
 <section class="pitch-card"><div class="section-head"><h2>The pitch</h2><span>LIVE PLAYER POSITIONS</span></div>
 <svg id="pitch" viewBox="0 0 1000 600" role="img" aria-label="Native player and ball positions">
@@ -29,5 +34,5 @@
 </section>
 <section class="commentary-card"><div class="section-head"><h2>Live commentary</h2><span id="live-label">AWAITING KICKOFF</span></div><div id="commentary" role="log" aria-live="polite" aria-relevant="additions"><p class="empty">Preparing the selected match.<br>The pitch and commentary will be ready shortly.</p></div></section>
 </div>
-<footer><strong>Watch the native match.</strong> Kick off to follow detailed player actions and the pitch. Choose a starting XI and seed, prepare the match, then kick off.</footer>
+<footer id="setup-help"><strong>Watch the native match.</strong> Kick off to follow detailed player actions and the pitch. Choose a starting XI and seed, prepare the match, then kick off.</footer>
 </main></body></html>

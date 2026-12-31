@@ -133,6 +133,15 @@ original-match parity evidence;the alternatives establish supported completion.
 The earlier quick-result preview and its
 lineup/seed controls remain at `tools/play_match.py` on port8040.
 
+For the [live halftime exhibition](docs/tasks/T293.md), run
+`.cache/venv/bin/python tools/play_live_watched.py` and open
+`http://127.0.0.1:8041/`. This localhost session uses the bundled Blackburn–PSG
+fixture under original friendly rules. It computes the first half and holds the
+engine at the break. Choose **Keep lineup** or **Replace I Pearce with T Gale**,
+review the applied XI and remaining substitutions, then **Continue second half**.
+The fixture ends at the match result. It uses no original assets or private save.
+The expanded season option is unavailable in this exhibition.
+
 The original-game illustrated manual is accepted in research milestone135.
 The product is a **desktop game that reproduces the original UI and workflow**.
 Browser delivery is a secondary, later publishing option. Start with the
