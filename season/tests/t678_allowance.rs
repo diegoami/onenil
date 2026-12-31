@@ -4,13 +4,107 @@
 #[path = "support/t678.rs"]
 mod bench;
 
-use onenil_campaign::guest::Region;
+use onenil_campaign::guest::{GuestWorld, Region};
 use onenil_season::watch;
 use onenil_season::watch::{keys, At, Key};
-use onenil_season::week::eligibility::OUT_BITS;
+use onenil_season::week::eligibility::{cannot_play, OUT_BITS};
+use onenil_season::week::{match_play, substitutions};
 use onenil_season::{guest_rng, Inputs, SubstitutionRules};
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
+
+#[test]
+fn expanded_rules_let_the_computer_use_its_bench() {
+    bench::each_case(|machine, case| {
+        let allowance = match case.name {
+            "spent.third-pitch-first" => 5,
+            "friendly.nine-then-more" => 7,
+            _ => return,
+        };
+        for watching in [false, true] {
+            let mut machine = machine.clone();
+            let human = machine.world.u8(Region::HumanClubs, 0);
+            machine
+                .world
+                .set_u8(Region::State, 0xF2, u8::from(watching));
+            let captured = Arc::new(Mutex::new(None));
+            let halftime = captured.clone();
+            let pending = recorded_keys("SER");
+            watch::around_team_screen(
+                move |returned, world, ds| {
+                    if !returned {
+                        halftime
+                            .lock()
+                            .unwrap()
+                            .get_or_insert_with(|| (world.clone(), ds.to_vec()));
+                    }
+                },
+                || {
+                    keys(
+                        move |point| match point.poll.at {
+                            At::Interval | At::Screen => pending.lock().unwrap().pop_front(),
+                            At::Result => Some(Key::Esc),
+                            _ => None,
+                        },
+                        || {
+                            machine.advance_with_substitution_rules(
+                                &mut guest_rng(),
+                                &Inputs {
+                                    watch_match: watching,
+                                    ..Inputs::default()
+                                },
+                                SubstitutionRules::Expanded,
+                            )
+                        },
+                    )
+                },
+            )
+            .unwrap();
+            let (mut world, mut ds) = captured.lock().unwrap().take().unwrap();
+            let side = usize::from(ds[0xD6E4] == human);
+            check_computer_changes(&mut world, &mut ds, side, watching, allowance);
+        }
+    });
+}
+
+fn check_computer_changes(
+    world: &mut GuestWorld,
+    ds: &mut [u8],
+    side: usize,
+    watching: bool,
+    allowance: u8,
+) {
+    let counter = 0xD6E0 + side;
+    assert_eq!(ds[counter], allowance);
+    let club = usize::from(ds[0xD6E4 + 2 * side]);
+    let row = 62 * (club - 1);
+    let starters: Vec<_> = (0..11)
+        .map(|p| world.u16(Region::Clubs62, row + 2 * p))
+        .collect();
+    // [designed:T293] Give the computer enough tired starters to try every available change.
+    ds[0xD0AE..0xD0B0].copy_from_slice(&2u16.to_le_bytes());
+    let scores = 0xD146 + 40 * side;
+    ds[scores + 4..scores + 24].fill(0);
+    assert_eq!(match_play::whole(world, ds), watching);
+    if watching {
+        match_play::drive_second(world, ds, &mut guest_rng()).unwrap();
+    } else {
+        substitutions::pass(world, ds).unwrap();
+    }
+    let changes = (0..11)
+        .map(|p| world.u16(Region::Clubs62, row + 2 * p))
+        .filter(|id| !starters.contains(id))
+        .count();
+    let context = format!("Watch match {watching}, allowance {allowance}");
+    if allowance == 5 {
+        assert_eq!(changes, 5, "{context}");
+        assert_eq!(ds[counter], 0, "{context}");
+        assert!((11..17).any(|p| !cannot_play(world, world.u16(Region::Clubs62, row + 2 * p))));
+    } else {
+        assert!(changes > 5, "{context}: {changes} changes");
+    }
+    println!("{context}: the computer made {changes} changes");
+}
 
 fn recorded_keys(script: &str) -> Arc<Mutex<VecDeque<Key>>> {
     Arc::new(Mutex::new(

@@ -105,10 +105,7 @@ impl eframe::App for Candidate {
         {
             if let Ok(bytes) = serde_json::to_vec(&self.renderer.observed(self.app.snapshot())) {
                 if bytes != self.last_observation {
-                    let temporary = path.with_extension("tmp");
-                    if let Err(e) = std::fs::write(&temporary, &bytes)
-                        .and_then(|_| std::fs::rename(&temporary, path))
-                    {
+                    if let Err(e) = crate::observation::write(path, &bytes) {
                         self.app.controller.message = format!("Observation failed: {e}");
                         self.app.invalidate_view();
                         ui.ctx().request_repaint();
@@ -167,7 +164,7 @@ pub fn run(
     observe: Option<PathBuf>,
     league: Option<PathBuf>,
 ) -> Result<(), String> {
-    let mut app = Application::new_with_league(root, save, load, league)?;
+    let mut app = Application::new_desktop(root, save, load, league)?;
     if choose {
         app.choose_save();
     } else if !load {

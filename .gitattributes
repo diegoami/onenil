@@ -1,0 +1,2 @@
+# The game and evidence checks authenticate the original bytes of JSON fixtures.
+*.json text eol=lf
