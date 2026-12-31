@@ -515,6 +515,22 @@ impl DebugSession {
         Ok(())
     }
 
+    pub fn queue_keeper_injury(
+        &mut self,
+        club: u16,
+        tick: usize,
+        player: u16,
+    ) -> Result<(), String> {
+        self.setup_stop()?;
+        let c = &mut self.0.cpu;
+        club_side(c, club)?;
+        if tick == 0 || tick > 10_000 || player == 0 || c.debug_keeper_injury.is_some() {
+            return Err("invalid synthetic keeper injury".into());
+        }
+        c.debug_keeper_injury = Some(KeeperInjury { club, tick, player });
+        Ok(())
+    }
+
     pub fn exchange(&mut self, club: u16, outgoing: u16, incoming: u16) -> Result<Value, String> {
         self.0.interval_observation()?;
         let (cpu, applied) = trial_exchange(&self.0.cpu, club, outgoing, incoming)?;
@@ -535,8 +551,15 @@ impl DebugSession {
                 "final_teams": teams(&self.0.cpu).ok(), "prompts": self.0.cpu.debug_prompts,
                 "statistics": statistics(&self.0.cpu).ok(),
                 "notice_actions": self.0.cpu.debug_notice_receipts,
-                "unreached_notices": self.0.cpu.debug_notice_exchanges}),
-            Err(error) => json!({"error": error}),
+                "unreached_notices": self.0.cpu.debug_notice_exchanges,
+                "synthetic_keeper_injury": self.0.cpu.debug_applied_injury,
+                "unreached_keeper_injury": self.0.cpu.debug_keeper_injury}),
+            Err(error) => {
+                json!({"error": error, "notice_actions": self.0.cpu.debug_notice_receipts,
+                    "stopped_teams": teams(&self.0.cpu).ok(),
+                    "stopped_draws": self.0.cpu.draws.len(),
+                    "synthetic_keeper_injury": self.0.cpu.debug_applied_injury})
+            }
         }
     }
 }
@@ -547,6 +570,41 @@ pub(in crate::watched_compiled) struct NoticeExchange {
     tick: usize,
     outgoing: u16,
     incoming: u16,
+}
+
+#[derive(Clone, Copy, serde::Serialize)]
+pub(in crate::watched_compiled) struct KeeperInjury {
+    club: u16,
+    tick: usize,
+    player: u16,
+}
+
+// [designed: #632] A synthetic interruption of an already-pending native
+// stoppage. Only keeper fitness changes. 6B2F still determines the prompt.
+pub(in crate::watched_compiled) fn apply_keeper_injury(
+    c: &mut Cpu,
+    keeper: u16,
+) -> Result<(), String> {
+    let Some(injury) = c.debug_keeper_injury else {
+        return Ok(());
+    };
+    if keeper != injury.player
+        || c.watch_tick != injury.tick
+        || c.watch_pending.is_none()
+        || c.peek(0, 0xD6E2, 8)? == 0
+    {
+        return Ok(());
+    }
+    let side = club_side(c, injury.club)?;
+    let scene = c.peek(0, 0x0D56 + side, 8)? + 1;
+    if c.peek(0, 0xCCEF + 25 * scene + 14, 16)? != injury.player || !eligible(c, injury.player)? {
+        return Err("synthetic injury did not find the available current goalkeeper".into());
+    }
+    let (base, segment) = c.far(0, 0xD7BE)?;
+    c.write(segment, base.wrapping_add(15 * injury.player + 8), 8, 0)?;
+    c.debug_keeper_injury = None;
+    c.debug_applied_injury = Some(injury);
+    Ok(())
 }
 
 // [confirmed: F636 §1] 6A7A returns to the native offer decision at 6BB7.
@@ -569,10 +627,15 @@ pub(in crate::watched_compiled) fn apply_notice(
         .iter()
         .position(|e| e.club == club && e.tick == current.watch_tick)
     else {
+        let status = if forced { "required" } else { "hold" };
         current
             .debug_notice_receipts
-            .push(json!({"observed": observed, "decision": {"status": "hold"}}));
-        return Ok(());
+            .push(json!({"observed": observed, "decision": {"status": status}}));
+        return if forced {
+            Err("forced goalkeeper replacement requires a legal notice action".into())
+        } else {
+            Ok(())
+        };
     };
     let choice = current.debug_notice_exchanges.remove(index);
     let expected_outgoing = if forced {
@@ -597,9 +660,13 @@ pub(in crate::watched_compiled) fn apply_notice(
         }
         Err(reason) => json!({"status": "rejected", "reason": reason}),
     };
+    let rejected = decision["status"] == "rejected";
     current
         .debug_notice_receipts
         .push(json!({"request": choice, "observed": observed, "decision": decision}));
+    if forced && rejected {
+        return Err("forced goalkeeper replacement rejected".into());
+    }
     Ok(())
 }
 
@@ -682,14 +749,22 @@ fn trial_exchange(
     (c.cf, c.z, c.sf, c.of, c.pf, c.df) = (
         current.cf, current.z, current.sf, current.of, current.pf, current.df,
     );
-    if c.watch_tick != current.watch_tick
-        || c.draws != current.draws
-        || c.peek(0, record + 14, 16)? != incoming
-        || c.peek(p15_segment, status_at(outgoing), 8)? & 4 == 0
-        || c.peek(0, 0xD6E0 + side, 8)? != reserves - u16::from(!bonus)
+    if c.watch_tick != current.watch_tick || c.draws != current.draws {
+        return Err("native exchange advanced the stop or random position".into());
+    }
+    let occupant = c.peek(0, record + 14, 16)?;
+    if occupant != incoming {
+        return Err(format!(
+            "native scene {scene} contains {occupant} after exchange, expected {incoming}"
+        ));
+    }
+    if c.peek(p15_segment, status_at(outgoing), 8)? & 4 == 0 {
+        return Err("native exchange did not mark the outgoing player as substituted".into());
+    }
+    if c.peek(0, 0xD6E0 + side, 8)? != reserves - u16::from(!bonus)
         || (bonus && keeper_bonus(c, side)?)
     {
-        return Err("native exchange did not preserve the stop or confirm the replacement".into());
+        return Err("native exchange did not charge the expected allowance".into());
     }
     let after = teams(c)?;
     if selection_without_marking(&after[(1 - side) as usize])

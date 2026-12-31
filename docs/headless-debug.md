@@ -74,6 +74,15 @@ selected. The unavailable goalkeeper moves to the bench and reduces the
 number of eligible reserves. The scenario begins with the injury in place
 and does not emit a live injury event.
 
+[confirmed: F636 §1] A required goalkeeper offer stops with a specific
+diagnostic if no legal replacement is queued. A rejected action leaves
+the native XI and allowance intact. The optional prepared-match fixture
+can set the live keeper's fitness at a declared, already-pending native
+injury stoppage. The native availability check then decides whether the
+offer is mandatory. The fixture does not insert an event or change the
+clock. The Lab runner exercises this on Blackburn–PSG seed 17 at tick
+3532 with a valid keeper, an outfield replacement, and an unanswered offer.
+
 ## Starting roles and marking
 
 [derived: F324/F335/F457] The local setup can assign a current outfield role
