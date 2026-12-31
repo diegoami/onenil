@@ -2,17 +2,14 @@
 """[designed: T306, T309] Verify the contents and play the extracted Linux package."""
 
 import argparse
-import hashlib
-import json
 import os
 from pathlib import Path
 import subprocess
-import tarfile
 from tempfile import TemporaryDirectory
 
 from playwright.sync_api import sync_playwright
 
-from package_web_preview import FILES, TARGET, VERSION, VERSIONS
+from package_web_preview import VERSION, extract
 from test_web_career import check as quick_career
 from test_web_career_decisions import verify as decisions
 from test_web_directory import verify as directory
@@ -24,30 +21,6 @@ from test_web_season_overview import verify as overview
 from test_web_squad_actions import verify as squad_actions
 from test_web_transfers import verify as transfers
 from test_web_watched_career import verify as watched_career
-
-
-def extract(archive, directory):
-    name = archive.name.removesuffix('.tar.gz')
-    checksum = archive.with_name(f'{name}.sha256').read_text().split()
-    assert checksum == [hashlib.sha256(archive.read_bytes()).hexdigest(), archive.name]
-    wanted = {f'{name}/{file}' for file in (*FILES, 'bin/web_career', 'start-web', 'README.md', 'manifest.json')}
-    with tarfile.open(archive, 'r:gz') as package:
-        members = package.getmembers()
-        assert len(members) == len(wanted)
-        assert {info.name for info in members} == wanted
-        for info in members:
-            assert info.isfile()
-            path = directory / info.name
-            path.parent.mkdir(parents=True, exist_ok=True)
-            with package.extractfile(info) as content:
-                path.write_bytes(content.read())
-            path.chmod(info.mode & 0o777)
-    root = directory / name
-    manifest = json.loads((root / 'manifest.json').read_text())
-    assert manifest['version'] in VERSIONS and manifest['target'] == TARGET
-    assert not manifest['worktree_dirty']
-    assert name == f"One-Nil-{manifest['version']}-linux-x86_64-{manifest['source_commit'][:8]}"
-    return root, manifest
 
 
 def play(root, args, version):

@@ -18,7 +18,9 @@ The earlier browser spike is a source of technical evidence. [Desktop decision a
    Keep original game files out of the web distribution. Validate a full season and reload
    against the desktop's Gate F records. Test the expanded substitution rules separately.
 
-[derived: T296–T306] The Linux preview can create or import a career, play quick or watched
-matches, take weekly decisions, and manage the club between weeks. The files are working
-copies in the loopback host's session. Hosted delivery, Firefox verification and the
-WebAssembly comparison are still open. [Run and verify the preview](tasks/T306.md)
+[derived: T296–T309] The Linux and WSL release candidate can create or import a career,
+play quick or watched matches, take weekly decisions, manage squad contracts and releases,
+and browse archived seasons. It was tested in Chromium and Firefox ESR. The player supplies
+the original files and the loopback host keeps working copies for the session.
+Hosted delivery and the WebAssembly comparison remain open.
+[Build and verify the release candidate](tasks/T309.md)

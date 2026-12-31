@@ -17,7 +17,7 @@ from selenium.webdriver.firefox.service import Service
 from selenium.webdriver.support import expected_conditions as conditions
 from selenium.webdriver.support.ui import Select, WebDriverWait
 
-from test_web_preview import extract
+from package_web_preview import extract
 
 
 def verify(driver, url, args, downloads):
@@ -44,7 +44,9 @@ def verify(driver, url, args, downloads):
         driver.get(url)
         files()
         shown('save-file').send_keys(str(path))
+        previous = state()['revision']
         click('open')
+        wait.until(lambda _: state()['revision'] != previous)
         shown('career')
 
     def save():

@@ -100,6 +100,30 @@ def package(output, version):
     print(checksum)
 
 
+def extract(archive, directory):
+    name = archive.name.removesuffix('.tar.gz')
+    checksum = archive.with_name(f'{name}.sha256').read_text().split()
+    assert checksum == [hashlib.sha256(archive.read_bytes()).hexdigest(), archive.name]
+    wanted = {f'{name}/{file}' for file in (*FILES, 'bin/web_career', 'start-web', 'README.md', 'manifest.json')}
+    with tarfile.open(archive, 'r:gz') as package:
+        members = package.getmembers()
+        assert len(members) == len(wanted)
+        assert {info.name for info in members} == wanted
+        for info in members:
+            assert info.isfile()
+            path = directory / info.name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with package.extractfile(info) as content:
+                path.write_bytes(content.read())
+            path.chmod(info.mode & 0o777)
+    root = directory / name
+    manifest = json.loads((root / 'manifest.json').read_text())
+    assert manifest['version'] in VERSIONS and manifest['target'] == TARGET
+    assert not manifest['worktree_dirty']
+    assert name == f"One-Nil-{manifest['version']}-linux-x86_64-{manifest['source_commit'][:8]}"
+    return root, manifest
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True)
