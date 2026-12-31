@@ -46,6 +46,8 @@ pub(super) struct Cpu {
     pub debug_sample_next: bool,
     pub debug_readbacks: Option<Vec<serde_json::Value>>,
     pub debug_prompts: Option<Vec<serde_json::Value>>,
+    pub debug_notice_exchanges: Vec<super::prepared::debug::NoticeExchange>,
+    pub debug_notice_receipts: Vec<serde_json::Value>,
     pub watch_tick: usize,
     pub watch_entry_yield: bool,
     pub watch_entry_yielded: bool,
@@ -109,6 +111,8 @@ impl Cpu {
             debug_sample_next: false,
             debug_readbacks: None,
             debug_prompts: None,
+            debug_notice_exchanges: Vec::new(),
+            debug_notice_receipts: Vec::new(),
             watch_tick: 0,
             watch_entry_yield: false,
             watch_entry_yielded: false,
@@ -795,6 +799,16 @@ impl Cpu {
         } else {
             None
         };
+        let debug_notice =
+            if (cs, ip, ret) == (0x0AB9, 0x6A7A, 0x6BB7) && self.debug_prompts.is_some() {
+                let at = self.r[4];
+                Some((
+                    self.peek(self.r[10], at.wrapping_add(2), 8)?,
+                    self.peek(self.r[10], at.wrapping_add(4), 8)? != 0,
+                ))
+            } else {
+                None
+            };
         if (cs, ip) == (0x232A, 0x0098) && self.replacement.is_some() {
             super::projections::replacement_guard_message(self)?;
         } else if (cs, ip) == (0x1B55, 0x44DC) && self.replacement.is_some() {
@@ -808,6 +822,9 @@ impl Cpu {
             super::projections::delay_wait(self)?;
         } else {
             f(self)?;
+        }
+        if let Some((side, forced)) = debug_notice {
+            super::prepared::debug::apply_notice(self, side, forced)?;
         }
         if let Some(mut event) = commentary {
             let head = self.peek(self.r[11], 0x380, 16)?;

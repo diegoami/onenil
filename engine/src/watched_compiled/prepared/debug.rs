@@ -13,7 +13,7 @@ pub enum Fixture {
     League,
 }
 
-pub struct DebugSession(Session);
+pub struct DebugSession(Session, Option<u16>);
 
 impl DebugSession {
     pub fn open(input: Input, fixture: Fixture, rules: SubstitutionRules) -> Result<Self, String> {
@@ -54,7 +54,7 @@ impl DebugSession {
         session.cpu.debug_readbacks = Some(Vec::new());
         session.cpu.debug_prompts = Some(Vec::new());
         session.cpu.debug_sample_next = true;
-        Ok(Self(session))
+        Ok(Self(session, None))
     }
 
     pub fn set_start_seed(&mut self, seed: u16) -> Result<(), String> {
@@ -78,6 +78,31 @@ impl DebugSession {
         }
         let (offset, segment) = c.far(0, 0xDE84)?;
         c.write(segment, offset, 16, seed)
+    }
+
+    pub fn set_unfit_starting_keeper(&mut self, club: u16, player: u16) -> Result<Value, String> {
+        self.setup_stop()?;
+        if self.1.is_some() || self.0.profile != super::Profile::Fresh {
+            return Err(
+                "synthetic keeper injury requires a fresh fixture with no existing keeper injury"
+                    .into(),
+            );
+        }
+        let c = &mut self.0.cpu;
+        let side = club_side(c, club)?;
+        let scene = c.peek(0, 0x0D56 + side, 8)? + 1;
+        if player == 0
+            || c.peek(0, 0xCCEF + 25 * scene + 14, 16)? != player
+            || !eligible(c, player)?
+        {
+            return Err("synthetic injury must name the available starting goalkeeper".into());
+        }
+        // [derived: F395] The synthetic starting keeper is already injured.
+        // Set the condition field without injecting a live event or a draw.
+        let (base, segment) = c.far(0, 0xD7BE)?;
+        c.write(segment, base.wrapping_add(15 * player + 8), 8, 0)?;
+        self.1 = Some(player);
+        Ok(json!({"club": club, "player": player, "condition": 0, "source": "synthetic-setup"}))
     }
 
     pub fn select_starter(
@@ -106,7 +131,8 @@ impl DebugSession {
             .position(|row| row["id"] == incoming && row["eligible"] == true)
             .ok_or("incoming player is outside the eligible bench")? as u16
             + 12;
-        if !eligible(c, outgoing)? {
+        let injury_cover = self.1 == Some(outgoing) && !eligible(c, outgoing)?;
+        if !injury_cover && !eligible(c, outgoing)? {
             return Err("setup starter choice requires both players to be available".into());
         }
         let role = &team["xi"][(out_slot - 1) as usize]["selection"]["role"];
@@ -117,6 +143,17 @@ impl DebugSession {
         let roster = base.wrapping_add(62 * (club - 1));
         c.write(segment, roster + 2 * (out_slot - 1), 16, incoming)?;
         c.write(segment, roster + 2 * (in_slot - 1), 16, outgoing)?;
+        if injury_cover {
+            // Moving the unavailable goalkeeper to the friendly bench
+            // removes one fit reserve. No live substitution has taken place.
+            let reserves = c.peek(0, 0xD6E0 + side, 8)?;
+            c.write(
+                0,
+                0xD6E0 + side,
+                8,
+                reserves.checked_sub(1).ok_or("no setup reserve")?,
+            )?;
+        }
         let (p15, p15_segment) = c.far(0, 0xD7BE)?;
         for (slot, id) in [(out_slot, incoming), (in_slot, outgoing)] {
             let at = p15.wrapping_add(15 * id + 6);
@@ -153,12 +190,16 @@ impl DebugSession {
         (c.cf, c.z, c.sf, c.of, c.pf, c.df) = (old.cf, old.z, old.sf, old.of, old.pf, old.df);
         let after = teams(c)?;
         if after[(1 - side) as usize] != before[(1 - side) as usize]
-            || after[side as usize]["remaining"] != team["remaining"]
+            || after[side as usize]["remaining"].as_u64().unwrap() + u64::from(injury_cover)
+                != team["remaining"].as_u64().unwrap()
         {
             return Err("setup changed the other club or spent a substitution".into());
         }
         trial.validate_abi()?;
         self.0 = trial;
+        if injury_cover {
+            self.1 = None;
+        }
         Ok(
             json!({"club": club, "outgoing": outgoing, "incoming": incoming,
             "scene": scene, "teams": after}),
@@ -249,6 +290,9 @@ impl DebugSession {
     }
 
     pub fn pause_at_interval(&mut self) -> Result<Value, String> {
+        if self.1.is_some() {
+            return Err("the injured starting keeper must be replaced before kickoff".into());
+        }
         self.0.pause_at_interval()?;
         self.0.cpu.debug_sample_next = true;
         Ok(
@@ -257,121 +301,221 @@ impl DebugSession {
         )
     }
 
+    pub fn queue_notice_exchange(
+        &mut self,
+        club: u16,
+        tick: usize,
+        outgoing: u16,
+        incoming: u16,
+    ) -> Result<(), String> {
+        self.setup_stop()?;
+        let c = &mut self.0.cpu;
+        club_side(c, club)?;
+        if tick == 0 || tick > 10_000 || outgoing == 0 || incoming == 0 || outgoing == incoming {
+            return Err("invalid notice exchange".into());
+        }
+        if c.debug_notice_exchanges
+            .iter()
+            .any(|e| e.club == club && e.tick == tick)
+        {
+            return Err("notice already has a queued exchange for this club and tick".into());
+        }
+        c.debug_notice_exchanges.push(NoticeExchange {
+            club,
+            tick,
+            outgoing,
+            incoming,
+        });
+        Ok(())
+    }
+
     pub fn exchange(&mut self, club: u16, outgoing: u16, incoming: u16) -> Result<Value, String> {
         self.0.interval_observation()?;
-        // Execute on a trial so a refusal or a missing native dependency does
-        // not spend the stop, alter the trace, or leave partially swapped rows.
-        let mut trial = self.0.clone();
-        let c = &mut trial.cpu;
-        let before = teams(c)?;
-        let side = club_side(c, club)?;
-        let (base, segment) = c.far(0, 0xD7C2)?;
-        let roster = base.wrapping_add((club - 1) * 62);
-        let slot = |c: &Cpu, id, first, last| -> Result<u16, String> {
-            for slot in first..=last {
-                if c.peek(segment, roster + 2 * (slot - 1), 16)? == id && id != 0 {
-                    return Ok(slot);
-                }
-            }
-            Err("player is outside the required starting or eligible bench slots".into())
-        };
-        let out_slot = slot(c, outgoing, 1, 11)?;
-        let in_slot = slot(c, incoming, 12, bench_end(c)?)?;
-        let scene = c.peek(0, 0x0D56 + side, 8)? + out_slot;
-        let record = 0xCCEF + 25 * scene;
-        if c.peek(0, record + 14, 16)? != outgoing {
-            return Err("outgoing player is absent from the live scene".into());
+        let (cpu, applied) = trial_exchange(&self.0.cpu, club, outgoing, incoming)?;
+        let prior = std::mem::replace(&mut self.0.cpu, cpu);
+        if let Err(error) = self.0.interval_observation() {
+            self.0.cpu = prior;
+            return Err(error);
         }
-        let (p8, p8_segment) = c.far(0, 0xD7BA)?;
-        let out_role = p8.wrapping_add(8 * outgoing + 6);
-        let in_role = p8.wrapping_add(8 * incoming + 6);
-        let role = c.peek(p8_segment, out_role, 8)?;
-        let keeper = c.peek(p8_segment, in_role.wrapping_add(1), 8)? == 0;
-        if (role == 0) != keeper {
-            return Err(
-                "manual exchanges require corresponding goalkeeper or outfield cover".into(),
-            );
-        }
-        let (p15, p15_segment) = c.far(0, 0xD7BE)?;
-        let status_at = |id| p15.wrapping_add(15 * id + 11);
-        if c.peek(p15_segment, status_at(outgoing), 8)? & 0x24 != 0 {
-            return Err("outgoing player has already left the pitch".into());
-        }
-        if !eligible(c, incoming)? {
-            return Err("incoming player is unavailable or has already played".into());
-        }
-        let reserves = c.peek(0, 0xD6E0 + side, 8)?;
-        let bonus = keeper_bonus(c, side)? && keeper;
-        if reserves == 0 && !bonus {
-            return Err("side has no remaining allowance for this exchange".into());
-        }
-
-        // [derived: F346/F373] The selection is explicit. Carry out A94B's
-        // row, score and flag exchange, then hand the actual scene to AEB8.
-        c.write(p8_segment, in_role, 8, role)?;
-        c.write(segment, roster + 2 * (out_slot - 1), 16, incoming)?;
-        c.write(segment, roster + 2 * (in_slot - 1), 16, outgoing)?;
-        for (start, width, stride) in [(0xD146 + 40 * side, 16, 2), (0xD197 + 20 * side, 8, 1)] {
-            let from = start + stride * out_slot;
-            let to = start + stride * in_slot;
-            let a = c.peek(0, from, width)?;
-            let b = c.peek(0, to, width)?;
-            c.write(0, from, width, b)?;
-            c.write(0, to, width, a)?;
-        }
-        let resume = c.pc;
-        c.push(side)?;
-        c.push(scene)?;
-        c.push(in_slot)?;
-        c.invoke(action_graph::p_0ab9_aeb8, false, 0x0AB9, 0xAEB8, resume.1)
-            .map_err(|error| format!("{error}; pc={:?}; missing={:?}", c.pc, c.missing.get()))?;
-        c.pc = resume;
-        if c.r[4] != self.0.cpu.r[4] || c.call_chain() != self.0.cpu.call_chain() {
-            return Err("native exchange did not return to the retained stack".into());
-        }
-        c.r = self.0.cpu.r;
-        c.upper = self.0.cpu.upper;
-        (c.cf, c.z, c.sf, c.of, c.pf, c.df) = (
-            self.0.cpu.cf,
-            self.0.cpu.z,
-            self.0.cpu.sf,
-            self.0.cpu.of,
-            self.0.cpu.pf,
-            self.0.cpu.df,
-        );
-        if c.watch_tick != self.0.cpu.watch_tick
-            || c.draws != self.0.cpu.draws
-            || c.peek(0, record + 14, 16)? != incoming
-            || c.peek(p15_segment, status_at(outgoing), 8)? & 4 == 0
-            || c.peek(0, 0xD6E0 + side, 8)? != reserves - u16::from(!bonus)
-            || (bonus && keeper_bonus(c, side)?)
-        {
-            return Err(
-                "native exchange did not preserve the stop or confirm the replacement".into(),
-            );
-        }
-        let after = teams(c)?;
-        if selection_without_marking(&after[(1 - side) as usize])
-            != selection_without_marking(&before[(1 - side) as usize])
-        {
-            return Err("native exchange changed the other team's state".into());
-        }
-        trial.interval_observation()?;
-        self.0 = trial;
-        Ok(
-            json!({"club": club, "outgoing": outgoing, "incoming": incoming,
-            "scene": scene, "teams": after}),
-        )
+        Ok(applied)
     }
 
     pub fn finish(&mut self) -> Value {
+        if self.1.is_some() {
+            return json!({"error": {"message": "the injured starting keeper must be replaced before kickoff"}});
+        }
         match self.0.finish() {
             Ok(ok) => json!({"ok": ok, "readbacks": self.0.cpu.debug_readbacks,
                 "final_teams": teams(&self.0.cpu).ok(), "prompts": self.0.cpu.debug_prompts,
-                "statistics": statistics(&self.0.cpu).ok()}),
+                "statistics": statistics(&self.0.cpu).ok(),
+                "notice_actions": self.0.cpu.debug_notice_receipts,
+                "unreached_notices": self.0.cpu.debug_notice_exchanges}),
             Err(error) => json!({"error": error}),
         }
     }
+}
+
+#[derive(Clone, serde::Serialize)]
+pub(in crate::watched_compiled) struct NoticeExchange {
+    club: u16,
+    tick: usize,
+    outgoing: u16,
+    incoming: u16,
+}
+
+// [confirmed: F636 §1] 6A7A returns to the native offer decision at 6BB7.
+// A queued choice is scoped to the offering club and the exact native tick.
+pub(in crate::watched_compiled) fn apply_notice(
+    current: &mut Cpu,
+    side: u16,
+    forced: bool,
+) -> Result<(), String> {
+    if side > 1 || current.watch_pending.is_none() {
+        return Err("notice outside the native live match stop".into());
+    }
+    let club = current.peek(0, 0xD6E4 + 2 * side, 16)?;
+    let observed = json!({"club": club, "tick": current.watch_tick, "forced": forced,
+        "clock": [current.peek(0, 0xD0B2, 16)?, current.peek(0, 0xD0AE, 16)?],
+        "score": [current.peek(0, 0xD0C4, 8)?, current.peek(0, 0xD0C5, 8)?],
+        "draws": current.draws.len(), "events": current.events.len(), "teams": teams(current)?});
+    let Some(index) = current
+        .debug_notice_exchanges
+        .iter()
+        .position(|e| e.club == club && e.tick == current.watch_tick)
+    else {
+        current
+            .debug_notice_receipts
+            .push(json!({"observed": observed, "decision": {"status": "hold"}}));
+        return Ok(());
+    };
+    let choice = current.debug_notice_exchanges.remove(index);
+    let expected_outgoing = if forced {
+        let scene = current.peek(0, 0x0D56 + side, 8)? + 1;
+        Some(current.peek(0, 0xCCEF + 25 * scene + 14, 16)?)
+    } else {
+        None
+    };
+    let outcome = if expected_outgoing.is_some_and(|id| id != choice.outgoing) {
+        Err("the forced notice requires the unavailable keeper".into())
+    } else {
+        trial_exchange(current, club, choice.outgoing, choice.incoming)
+    };
+    let decision = match outcome {
+        Ok((mut trial, applied)) => {
+            // [derived: F636 §1, C866] The native team-screen transaction
+            // clears the offer after a completed exchange.
+            trial.write(0, 0xD6E2, 8, 0)?;
+            trial.debug_sample_next = true;
+            *current = trial;
+            json!({"status": "accepted", "effective": applied})
+        }
+        Err(reason) => json!({"status": "rejected", "reason": reason}),
+    };
+    current
+        .debug_notice_receipts
+        .push(json!({"request": choice, "observed": observed, "decision": decision}));
+    Ok(())
+}
+
+fn trial_exchange(
+    current: &Cpu,
+    club: u16,
+    outgoing: u16,
+    incoming: u16,
+) -> Result<(Cpu, Value), String> {
+    // Execute on a trial so a refusal or a missing native dependency does
+    // not spend the stop, alter the trace, or leave partially swapped rows.
+    let mut trial = current.clone();
+    let c = &mut trial;
+    let before = teams(c)?;
+    let side = club_side(c, club)?;
+    let (base, segment) = c.far(0, 0xD7C2)?;
+    let roster = base.wrapping_add((club - 1) * 62);
+    let slot = |c: &Cpu, id, first, last| -> Result<u16, String> {
+        for slot in first..=last {
+            if c.peek(segment, roster + 2 * (slot - 1), 16)? == id && id != 0 {
+                return Ok(slot);
+            }
+        }
+        Err("player is outside the required starting or eligible bench slots".into())
+    };
+    let out_slot = slot(c, outgoing, 1, 11)?;
+    let in_slot = slot(c, incoming, 12, bench_end(c)?)?;
+    let scene = c.peek(0, 0x0D56 + side, 8)? + out_slot;
+    let record = 0xCCEF + 25 * scene;
+    if c.peek(0, record + 14, 16)? != outgoing {
+        return Err("outgoing player is absent from the live scene".into());
+    }
+    let (p8, p8_segment) = c.far(0, 0xD7BA)?;
+    let out_role = p8.wrapping_add(8 * outgoing + 6);
+    let in_role = p8.wrapping_add(8 * incoming + 6);
+    let role = c.peek(p8_segment, out_role, 8)?;
+    let keeper = c.peek(p8_segment, in_role.wrapping_add(1), 8)? == 0;
+    if (role == 0) != keeper {
+        return Err("manual exchanges require corresponding goalkeeper or outfield cover".into());
+    }
+    let (p15, p15_segment) = c.far(0, 0xD7BE)?;
+    let status_at = |id| p15.wrapping_add(15 * id + 11);
+    if c.peek(p15_segment, status_at(outgoing), 8)? & 0x24 != 0 {
+        return Err("outgoing player has already left the pitch".into());
+    }
+    if !eligible(c, incoming)? {
+        return Err("incoming player is unavailable or has already played".into());
+    }
+    let reserves = c.peek(0, 0xD6E0 + side, 8)?;
+    let bonus = keeper_bonus(c, side)? && keeper;
+    if reserves == 0 && !bonus {
+        return Err("side has no remaining allowance for this exchange".into());
+    }
+
+    // [derived: F346/F373] The selection is explicit. Carry out A94B's
+    // row, score and flag exchange, then hand the actual scene to AEB8.
+    c.write(p8_segment, in_role, 8, role)?;
+    c.write(segment, roster + 2 * (out_slot - 1), 16, incoming)?;
+    c.write(segment, roster + 2 * (in_slot - 1), 16, outgoing)?;
+    for (start, width, stride) in [(0xD146 + 40 * side, 16, 2), (0xD197 + 20 * side, 8, 1)] {
+        let from = start + stride * out_slot;
+        let to = start + stride * in_slot;
+        let a = c.peek(0, from, width)?;
+        let b = c.peek(0, to, width)?;
+        c.write(0, from, width, b)?;
+        c.write(0, to, width, a)?;
+    }
+    let resume = c.pc;
+    c.push(side)?;
+    c.push(scene)?;
+    c.push(in_slot)?;
+    c.invoke(action_graph::p_0ab9_aeb8, false, 0x0AB9, 0xAEB8, resume.1)
+        .map_err(|error| format!("{error}; pc={:?}; missing={:?}", c.pc, c.missing.get()))?;
+    c.pc = resume;
+    if c.r[4] != current.r[4] || c.call_chain() != current.call_chain() {
+        return Err("native exchange did not return to the retained stack".into());
+    }
+    c.r = current.r;
+    c.upper = current.upper;
+    (c.cf, c.z, c.sf, c.of, c.pf, c.df) = (
+        current.cf, current.z, current.sf, current.of, current.pf, current.df,
+    );
+    if c.watch_tick != current.watch_tick
+        || c.draws != current.draws
+        || c.peek(0, record + 14, 16)? != incoming
+        || c.peek(p15_segment, status_at(outgoing), 8)? & 4 == 0
+        || c.peek(0, 0xD6E0 + side, 8)? != reserves - u16::from(!bonus)
+        || (bonus && keeper_bonus(c, side)?)
+    {
+        return Err("native exchange did not preserve the stop or confirm the replacement".into());
+    }
+    let after = teams(c)?;
+    if selection_without_marking(&after[(1 - side) as usize])
+        != selection_without_marking(&before[(1 - side) as usize])
+    {
+        return Err("native exchange changed the other team's state".into());
+    }
+    Ok((
+        trial,
+        json!({"club": club, "outgoing": outgoing, "incoming": incoming,
+        "scene": scene, "teams": after}),
+    ))
 }
 
 fn statistics(c: &Cpu) -> Result<Value, String> {
@@ -561,6 +705,26 @@ mod tests {
         for team in setup["teams"].as_array().unwrap() {
             assert_eq!(team["remaining"], 7);
         }
+    }
+
+    #[test]
+    fn synthetic_starting_keeper_injury_requires_eligible_cover() {
+        let mut debug =
+            DebugSession::open(friendly(), Fixture::Fresh, SubstitutionRules::Original).unwrap();
+        assert!(debug.set_unfit_starting_keeper(17, 2581).is_err());
+        debug.set_unfit_starting_keeper(130, 2581).unwrap();
+        assert!(debug.pause_at_interval().is_err());
+        assert!(debug.select_starter(130, 2581, 2592).is_err());
+        let reply = debug.select_starter(130, 2581, 2598).unwrap();
+        let blackburn = &reply["teams"][1];
+        assert_eq!(blackburn["xi"][0]["live_player"], 2598);
+        assert_eq!(blackburn["remaining"], 6);
+        assert!(blackburn["bench"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|p| p["id"] == 2581 && p["fitness"] == 0 && p["eligible"] == false));
+        assert!(debug.kickoff().is_ok());
     }
 
     #[test]
