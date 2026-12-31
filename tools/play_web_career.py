@@ -101,11 +101,14 @@ class Career:
         self.binary = binary
         self.worker = self.snapshot = self.save = self.rules = self.revision = None
         self.interaction = None
+        self.archive = None
 
     def state(self):
         if self.snapshot is None:
             return {'state': None}
-        return dict(self.snapshot, revision=self.revision, rules=self.rules, interaction=self.interaction)
+        return dict(self.snapshot, revision=self.revision, rules=self.rules,
+                    interaction=self.interaction,
+                    season_archive=self.archive['name'] if self.archive else None)
 
     def load(self, packet, rules):
         if self.interaction is not None:
@@ -118,6 +121,7 @@ class Career:
             self.worker.close()
         self.worker, self.rules = candidate, rules
         self.snapshot, self.save = candidate.snapshot, files[0]
+        self.archive = None
         self.revision = uuid4().hex
         return self.state()
 
@@ -148,6 +152,9 @@ class Career:
             self.worker = None
             raise
         self.snapshot, self.save = snapshot, save
+        archive = snapshot.pop('archive', None)
+        if archive is not None:
+            self.archive = {'name': archive['name'], 'bytes': bytes(archive['bytes'])}
         self.interaction = None
         self.revision = uuid4().hex
         return self.state()
@@ -170,6 +177,9 @@ def serve(port, binary):
             if self.path == '/api/save' and career.save is not None:
                 return self.reply(200, career.save, 'application/octet-stream',
                                   download='One-Nil-career.1-0')
+            if self.path == '/api/archive' and career.archive is not None:
+                return self.reply(200, career.archive['bytes'], 'application/octet-stream',
+                                  download=career.archive['name'])
             if self.path in assets:
                 name, mime = assets[self.path]
                 return self.reply(200, (ASSETS / name).read_bytes(), mime)
@@ -186,10 +196,11 @@ def serve(port, binary):
             try:
                 if self.path == '/api/load' and 0 < size <= 3 * MAX_FILE + HEADER.size:
                     state = career.load(self.rfile.read(size), self.headers.get('X-Onenil-Rules'))
-                elif self.path == '/api/play' and size == 0:
-                    state = career.act(revision, {'action': 'play'})
-                elif self.path == '/api/watch' and size == 0:
-                    state = career.act(revision, {'action': 'watch'})
+                elif self.path in ('/api/play', '/api/watch') and size == 0:
+                    state = career.act(revision, {
+                        'action': self.path.removeprefix('/api/'),
+                        'decisions': self.headers.get('X-Onenil-Decisions') == 'manual',
+                    })
                 elif self.path == '/api/respond' and 0 < size <= 128:
                     choice = json.loads(self.rfile.read(size))
                     if not isinstance(choice, str) or not choice.isascii() or not choice.isalpha():

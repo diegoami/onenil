@@ -115,6 +115,8 @@ function render() {
   $('open').disabled = busy || !!interaction;
   $('play').disabled = busy || !!interaction;
   $('watch').disabled = busy || !!interaction || !state?.next;
+  $('week-decisions').disabled = busy || !!interaction;
+  $('archive').hidden = !current.season_archive;
   $('career').hidden = !state;
   renderInteraction(interaction);
   renderSquad(state?.squad);
@@ -178,13 +180,20 @@ $('open-career').addEventListener('submit', event => {
 });
 
 $('play').addEventListener('click', () => {
-  submit('play', 'Playing the week…', {'X-Onenil-Revision': current.revision});
+  startWeek('play', 'Playing the week…');
 });
 
-$('watch').addEventListener('click', async () => {
+async function startWeek(mode, message) {
   autoplay = true;
-  await submit('watch', 'Starting the match…', {'X-Onenil-Revision': current.revision});
+  await submit(mode, message, {
+    'X-Onenil-Revision': current.revision,
+    'X-Onenil-Decisions': $('week-decisions').checked ? 'manual' : 'preset',
+  });
   if (current.interaction) $('interaction').focus();
+}
+
+$('watch').addEventListener('click', () => {
+  startWeek('watch', 'Starting the match…');
 });
 $('interaction-actions').addEventListener('click', event => {
   const choice = event.target.dataset.choice;
@@ -198,7 +207,7 @@ $('cancel-week').addEventListener('click', () => respond('cancel'));
 $('interaction').addEventListener('keydown', event => {
   const choice = {
     ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
-    Enter: 'enter', Escape: 'escape', ' ': 'space', c: 'computer',
+    Enter: 'enter', Escape: 'escape', Insert: 'insert', ' ': 'space', c: 'computer', y: 'yes', n: 'no',
   }[event.key];
   if (event.target instanceof HTMLButtonElement && ['Enter', ' '].includes(event.key)) return;
   if (current.interaction?.actions.some(([action]) => action === choice)) {

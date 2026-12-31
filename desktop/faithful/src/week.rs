@@ -283,28 +283,6 @@ pub type Played = (
     Option<onenil_season::DrawnRounds>,
 );
 
-/// [designed: T296] Play a browser quick week using the desktop's world-week
-/// adapter, its headless replies and a carried machine.
-pub fn play_quick_browser_week(
-    world: &World,
-    exe: Arc<Exe>,
-    carried: Option<&Machine>,
-    substitutions: SubstitutionRules,
-) -> Result<(World, Machine), String> {
-    let quick = with_watch_match(world, false)?;
-    let (next, machine, ..) = play_world_week_with_exe(
-        &quick,
-        Ok(exe),
-        carried,
-        Vec::new(),
-        "SAVE1",
-        None,
-        None,
-        substitutions,
-    )?;
-    Ok((next, machine))
-}
-
 /// [designed:T203] [`play_world_week_watching`] with the answers to the week's questions; `game` is the game's name, of
 /// which the seasonal file takes its own.
 pub fn play_world_week_answering(
@@ -359,27 +337,28 @@ impl MatchPresentation for Feed {
     }
 }
 
-/// [designed: T298] Run a browser week with the same machine and save
-/// transaction as the desktop. The caller owns the playback and key waits.
-pub fn play_watched_browser_week(
+/// [designed: T298, T299] Run the same week as the desktop. The caller may
+/// present its match, answer its questions, or do both.
+pub fn play_browser_week(
     world: &World,
     exe: Arc<Exe>,
     carried: &Machine,
     substitutions: SubstitutionRules,
-    presenter: Arc<dyn MatchPresentation>,
-) -> Result<(World, Machine), String> {
-    let watching = with_watch_match(world, true)?;
-    let (next, machine, ..) = play_world_week_presented(
+    presenter: Option<Arc<dyn MatchPresentation>>,
+    answerer: Option<Answerer>,
+) -> Result<(World, Machine, Option<SaveFile>), String> {
+    let watching = with_watch_match(world, presenter.is_some())?;
+    let (next, machine, _, _, season, ..) = play_world_week_presented(
         &watching,
         Ok(exe),
         Some(carried),
         Vec::new(),
         "SAVE1",
-        None,
-        Some(presenter),
+        answerer,
+        presenter,
         substitutions,
     )?;
-    Ok((next, machine))
+    Ok((next, machine, season))
 }
 
 /// [designed: T202] [`play_world_week_answering`], the week's questions asked of `answerer`; with none, the headless week's

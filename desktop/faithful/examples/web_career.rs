@@ -6,7 +6,7 @@ use onenil_campaign::{
 };
 use onenil_desktop::{
     player_panel::position_name,
-    week::{play_quick_browser_week, play_watched_browser_week, write_world_save},
+    week::{play_browser_week, write_world_save, MatchPresentation},
 };
 use onenil_season::{
     machine::Machine, menu, week::eligibility::cannot_play, SubstitutionRules, Unported,
@@ -19,6 +19,8 @@ use std::{
     sync::Arc,
 };
 
+#[path = "web_career/decisions.rs"]
+mod decisions;
 #[path = "web_career/session.rs"]
 mod session;
 use session::{Interaction, Watched};
@@ -26,10 +28,21 @@ use session::{Interaction, Watched};
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 enum Command {
-    Play,
-    Watch,
-    Respond { choice: String },
-    Swap { from: usize, to: usize },
+    Play {
+        #[serde(default)]
+        decisions: bool,
+    },
+    Watch {
+        #[serde(default)]
+        decisions: bool,
+    },
+    Respond {
+        choice: String,
+    },
+    Swap {
+        from: usize,
+        to: usize,
+    },
 }
 
 fn read_command() -> Result<Option<Command>, String> {
@@ -161,22 +174,24 @@ fn run(root: &Path, substitutions: SubstitutionRules) -> Result<(), String> {
             }
         };
         let change = match command {
-            Command::Play => {
-                play_quick_browser_week(&world, Arc::clone(&exe), Some(&machine), substitutions)
-            }
-            Command::Watch => {
+            Command::Play { decisions } | Command::Watch { decisions } => {
                 let interaction = Arc::new(Interaction::default());
-                let presenter = Arc::new(Watched {
-                    interaction: Arc::clone(&interaction),
-                    exe: Arc::clone(&exe),
-                    recorder: Default::default(),
+                let presenter = matches!(command, Command::Watch { .. }).then(|| {
+                    Arc::new(Watched {
+                        interaction: Arc::clone(&interaction),
+                        exe: Arc::clone(&exe),
+                        recorder: Default::default(),
+                    }) as Arc<dyn MatchPresentation>
                 });
-                let played = play_watched_browser_week(
+                let answerer = decisions
+                    .then(|| decisions::answerer(Arc::clone(&exe), Arc::clone(&interaction)));
+                let played = play_browser_week(
                     &world,
                     Arc::clone(&exe),
                     &machine,
                     substitutions,
                     presenter,
+                    answerer,
                 );
                 if interaction.cancelled() {
                     reply(&json!({"cancelled": true}))?;
@@ -185,19 +200,25 @@ fn run(root: &Path, substitutions: SubstitutionRules) -> Result<(), String> {
                 played
             }
             Command::Respond { .. } => Err("There is no active week.".into()),
-            Command::Swap { from, to } => exchange(&world, &machine, from, to),
+            Command::Swap { from, to } => exchange(&world, &machine, from, to)
+                .map(|(next, candidate)| (next, candidate, None)),
         };
-        match change.and_then(|(next, candidate)| {
+        match change.and_then(|(next, candidate, season)| {
             write_world_save(&next, &save)?;
-            Ok((next, candidate))
+            Ok((next, candidate, season))
         }) {
-            Ok((next, candidate)) => {
-                if matches!(command, Command::Play | Command::Watch) {
+            Ok((next, candidate, season)) => {
+                if matches!(command, Command::Play { .. } | Command::Watch { .. }) {
                     result = last_result(&world, &next);
                 }
                 world = next;
                 machine = candidate;
-                reply(&json!({"state": dashboard(&world, &machine, &exe), "result": result}))?;
+                let mut snapshot =
+                    json!({"state": dashboard(&world, &machine, &exe), "result": result});
+                if let Some(season) = season {
+                    snapshot["archive"] = json!({"name": season.name, "bytes": season.bytes});
+                }
+                reply(&snapshot)?;
             }
             Err(error) => {
                 let error = if error.contains("0AB9:D29E (a refused line-up asks the player)")

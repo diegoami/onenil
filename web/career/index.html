@@ -53,11 +53,15 @@
             <p id="score"></p>
           </div>
           <p id="active-rules" class="note"></p>
-          <p class="note" id="quick-help">Quick weeks play with Watch match off and use the game's preset management replies.</p>
+          <label class="decision-choice">
+            <input id="week-decisions" type="checkbox">
+            Ask about weekly decisions
+          </label>
           <div class="actions">
-            <button type="button" id="play" aria-describedby="quick-help">Play quick week</button>
+            <button type="button" id="play">Play quick week</button>
             <button type="button" class="download" id="watch">Watch match</button>
             <a class="download" href="/api/save" download>Download save</a>
+            <a class="download" id="archive" href="/api/archive" download hidden>Download season archive</a>
           </div>
         </div>
       </section>

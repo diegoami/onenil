@@ -59,6 +59,8 @@ button, .download {
 .match-heading, .match-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; }
 .match-heading { justify-content: space-between; }
 .match-heading p { margin: 0; }
+.decision-choice { display: flex; align-items: center; gap: .55rem; width: fit-content; }
+.decision-choice input { width: auto; accent-color: var(--accent); }
 .scoreboard { display: grid; grid-template-columns: 1fr auto 1fr; gap: .75rem; align-items: center; text-align: center; margin: .85rem 0; }
 #live-score { font-size: 1.65rem; font-weight: 750; font-variant-numeric: tabular-nums; }
 #pitch { width: 100%; max-height: 48vh; object-fit: contain; display: block; background: #14241d; border-radius: .5rem; }

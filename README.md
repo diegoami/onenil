@@ -165,6 +165,9 @@ Open `http://127.0.0.1:8042/` and select a copy of your One-Nil 96 save, its lea
 `1-0.EXE`. **Play quick week** uses Watch off and the game's headless management replies.
 [**Watch match**](docs/tasks/T298.md) follows the native live match, including the interval
 team screen and full-time result. The current save is available throughout the week.
+Turn on [**Ask about weekly decisions**](docs/tasks/T299.md) in either mode to handle
+contracts, bids, job offers and stadium work. At season end you can request and
+download the native season archive.
 [**Squad**](docs/tasks/T297.md) shows availability and lets you exchange starters and reserves,
 including when the game refuses a lineup. **Download save** exports the current career as a
 `.1-0` file for the browser or desktop.
