@@ -314,6 +314,47 @@ mod python {
             })
         }
 
+        fn set_team_instruction(&self, club: u16, item: u8, enabled: bool) -> PyResult<String> {
+            self.session
+                .lock()
+                .map_err(|_| PyValueError::new_err("debug session lock poisoned"))?
+                .set_team_instruction(club, item, enabled)
+                .map(|value| value.to_string())
+                .map_err(PyValueError::new_err)
+        }
+
+        fn set_player_instruction(
+            &self,
+            club: u16,
+            player: u16,
+            item: u8,
+            value: Option<bool>,
+        ) -> PyResult<String> {
+            self.session
+                .lock()
+                .map_err(|_| PyValueError::new_err("debug session lock poisoned"))?
+                .set_player_instruction(club, player, item, value)
+                .map(|value| value.to_string())
+                .map_err(PyValueError::new_err)
+        }
+
+        fn set_start_seed(&self, seed: u16) -> PyResult<()> {
+            self.session
+                .lock()
+                .map_err(|_| PyValueError::new_err("debug session lock poisoned"))?
+                .set_start_seed(seed)
+                .map_err(PyValueError::new_err)
+        }
+
+        fn select_starter(&self, club: u16, outgoing: u16, incoming: u16) -> PyResult<String> {
+            self.session
+                .lock()
+                .map_err(|_| PyValueError::new_err("debug session lock poisoned"))?
+                .select_starter(club, outgoing, incoming)
+                .map(|value| value.to_string())
+                .map_err(PyValueError::new_err)
+        }
+
         fn kickoff(&self) -> PyResult<String> {
             let session = self
                 .session

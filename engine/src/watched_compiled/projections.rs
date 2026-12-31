@@ -125,6 +125,21 @@ fn squad(c: &mut Cpu) -> Result<Vec<super::native::SquadPlace>, String> {
 /// The key the human gives at this poll, if any (no source: none).
 fn poll(c: &mut Cpu, at: At) -> Result<Option<Key>, String> {
     let Some(keys) = c.keys.clone() else {
+        if at != At::Play {
+            if let Some(prompts) = &mut c.debug_prompts {
+                let default = match at {
+                    At::Notice => "let-notice-expire",
+                    At::Selection => "keep-incumbent",
+                    At::Order => "next-in-list",
+                    At::Interval | At::PreMatch => "continue",
+                    At::Result => "leave-result",
+                    At::Screen => "unanswered-screen",
+                    At::Play => unreachable!(),
+                };
+                prompts.push(serde_json::json!({"tick": c.watch_tick,
+                    "phase": format!("{at:?}"), "default": default}));
+            }
+        }
         return Ok(None);
     };
     let ds = c.r[11];
@@ -382,9 +397,17 @@ pub(super) fn menu_template(c: &mut Cpu) -> Result<(), String> {
         && c.watch_tick > 0
         && c.watch_pending.is_none()
         && c.read(c.r[11], 0xD0AE, 16)? == 0;
+    // [confirmed: F636 §1] Both notice templates copy to MainShown.
+    let debug_notice = c.debug_prompts.is_some()
+        && matches!(
+            (template, call),
+            (0x2E06, Some((0x0AB9, 0x6AAB))) | (0x2E3C, Some((0x0AB9, 0x6ABC)))
+        );
     // [confirmed:T41] the copy writes only the destination page: on the season machine's path, any template and caller
     if c.watch_trace.is_none()
-        || !(c.inner_sites || ((supported || editor_template) && header == 0xDD5C) || footer)
+        || !(c.inner_sites
+            || ((supported || editor_template || debug_notice) && header == 0xDD5C)
+            || footer)
         || header_segment != c.r[11]
         || template_segment != c.r[11]
     {

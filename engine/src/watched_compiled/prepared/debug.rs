@@ -51,16 +51,210 @@ impl DebugSession {
                 )?;
             }
         }
+        session.cpu.debug_readbacks = Some(Vec::new());
+        session.cpu.debug_prompts = Some(Vec::new());
+        session.cpu.debug_sample_next = true;
         Ok(Self(session))
     }
 
+    pub fn set_start_seed(&mut self, seed: u16) -> Result<(), String> {
+        self.setup_stop()?;
+        // [derived: prepared_choices/initial_static-r0002] Alternate seeds
+        // can reach numeric lookups the captured opening did not read.
+        // Fill only unknown cells from the existing static witness.
+        let witness: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/prepared_choices/initial_static-r0002.json"
+        ))
+        .map_err(|error| error.to_string())?;
+        let facts: Vec<crate::watched_compiled::action::ByteFact> =
+            serde_json::from_value(witness["facts"].clone()).map_err(|error| error.to_string())?;
+        let cells = super::support_cells(&facts)?;
+        let c = &mut self.0.cpu;
+        for (address, value) in cells {
+            if !c.known[address] {
+                c.e.image[address] = value;
+                c.known[address] = true;
+            }
+        }
+        let (offset, segment) = c.far(0, 0xDE84)?;
+        c.write(segment, offset, 16, seed)
+    }
+
+    pub fn select_starter(
+        &mut self,
+        club: u16,
+        outgoing: u16,
+        incoming: u16,
+    ) -> Result<Value, String> {
+        self.setup_stop()?;
+        let mut trial = self.0.clone();
+        let c = &mut trial.cpu;
+        let side = club_side(c, club)?;
+        let before = teams(c)?;
+        let team = &before[side as usize];
+        let out_slot = team["xi"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .position(|row| row["selection"]["id"] == outgoing && row["live_player"] == outgoing)
+            .ok_or("outgoing player is not in this club's XI")? as u16
+            + 1;
+        let in_slot = team["bench"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .position(|row| row["id"] == incoming && row["eligible"] == true)
+            .ok_or("incoming player is outside the eligible bench")? as u16
+            + 12;
+        if !eligible(c, outgoing)? {
+            return Err("setup starter choice requires both players to be available".into());
+        }
+        let role = &team["xi"][(out_slot - 1) as usize]["selection"]["role"];
+        if role != &team["bench"][(in_slot - 12) as usize]["role"] {
+            return Err("setup starter choice requires the same current role".into());
+        }
+        let (base, segment) = c.far(0, 0xD7C2)?;
+        let roster = base.wrapping_add(62 * (club - 1));
+        c.write(segment, roster + 2 * (out_slot - 1), 16, incoming)?;
+        c.write(segment, roster + 2 * (in_slot - 1), 16, outgoing)?;
+        let (p15, p15_segment) = c.far(0, 0xD7BE)?;
+        for (slot, id) in [(out_slot, incoming), (in_slot, outgoing)] {
+            let at = p15.wrapping_add(15 * id + 6);
+            let flags = c.peek(p15_segment, at, 8)?;
+            c.write(0, 0xD197 + 20 * side + slot, 8, flags)?;
+        }
+        let scene = c.peek(0, 0x0D56 + side, 8)? + out_slot;
+        let record = 0xCCEF + 25 * scene;
+        // [derived: F335/F373] Swap the selected club words, then let the
+        // engine build the new scene from the selected player at 8663.
+        c.push(scene)?;
+        c.push(0)?;
+        c.push(record)?;
+        c.push(c.r[9])?;
+        c.invoke(
+            action_graph::p_0ab9_8663,
+            false,
+            0x0AB9,
+            0x8663,
+            self.0.cpu.pc.1,
+        )
+        .map_err(|error| format!("{error}; pc={:?}; missing={:?}", c.pc, c.missing.get()))?;
+        let old = &self.0.cpu;
+        if c.r[4] != old.r[4]
+            || c.call_chain() != old.call_chain()
+            || c.draws != old.draws
+            || c.peek(0, record + 14, 16)? != incoming
+        {
+            return Err("setup did not confirm the requested starter without advancing".into());
+        }
+        c.pc = old.pc;
+        c.r = old.r;
+        c.upper = old.upper;
+        (c.cf, c.z, c.sf, c.of, c.pf, c.df) = (old.cf, old.z, old.sf, old.of, old.pf, old.df);
+        let after = teams(c)?;
+        if after[(1 - side) as usize] != before[(1 - side) as usize]
+            || after[side as usize]["remaining"] != team["remaining"]
+        {
+            return Err("setup changed the other club or spent a substitution".into());
+        }
+        trial.validate_abi()?;
+        self.0 = trial;
+        Ok(
+            json!({"club": club, "outgoing": outgoing, "incoming": incoming,
+            "scene": scene, "teams": after}),
+        )
+    }
+
+    pub fn set_team_instruction(
+        &mut self,
+        club: u16,
+        item: u8,
+        enabled: bool,
+    ) -> Result<Value, String> {
+        if self.0.interval {
+            self.0.interval_observation()?;
+        } else {
+            self.setup_stop()?;
+        }
+        if !(1..=8).contains(&item) {
+            return Err("unsupported team instruction row".into());
+        }
+        let c = &mut self.0.cpu;
+        club_side(c, club)?;
+        let (base, segment) = c.far(0, 0xD7C2)?;
+        let at = base.wrapping_add(62 * (club - 1) + 57);
+        let before = c.peek(segment, at, 8)?;
+        let bit = 1u16 << (item - 1);
+        // [confirmed: F230/F550] Team instruction rows are bits of club+57.
+        c.write(segment, at, 8, (before & !bit) | (u16::from(enabled) * bit))?;
+        Ok(json!({"club": club, "item": item, "enabled": enabled,
+            "before": before, "effective": c.peek(segment, at, 8)?}))
+    }
+
+    pub fn set_player_instruction(
+        &mut self,
+        club: u16,
+        player: u16,
+        item: u8,
+        value: Option<bool>,
+    ) -> Result<Value, String> {
+        if self.0.interval {
+            self.0.interval_observation()?;
+        } else {
+            self.setup_stop()?;
+        }
+        if !(1..=4).contains(&item) {
+            return Err("unsupported individual instruction row".into());
+        }
+        let c = &mut self.0.cpu;
+        let side = club_side(c, club)?;
+        let team = teams(c)?;
+        let entry = team[side as usize]["xi"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["selection"]["id"] == player && row["live_player"] == player)
+            .ok_or("player is outside the club's live XI")?;
+        if player == 0 || entry["selection"]["eligible"] != true {
+            return Err("player is unavailable".into());
+        }
+        let (base, segment) = c.far(0, 0xD7BE)?;
+        let at = base.wrapping_add(15 * player + 10);
+        let before = c.peek(segment, at, 8)?;
+        let bit = 1u16 << (item - 1);
+        let own = bit << 4;
+        let team_bit = team[side as usize]["team_instructions"].as_u64().unwrap() as u16 & bit;
+        // [confirmed: F333] A row may follow its team, or be explicitly on or off.
+        let desired = match value {
+            Some(on) => own | u16::from(on) * bit,
+            None => team_bit,
+        };
+        c.write(segment, at, 8, (before & !(bit | own)) | desired)?;
+        Ok(
+            json!({"club": club, "player": player, "item": item, "value": value,
+            "before": before, "effective": c.peek(segment, at, 8)?, "teams": teams(c)?}),
+        )
+    }
+
+    fn setup_stop(&self) -> Result<(), String> {
+        if self.0.failed || self.0.finished || self.0.interval || self.0.cpu.watch_tick != 0 {
+            return Err("setup is available only before the first live tick".into());
+        }
+        Ok(())
+    }
+
     pub fn kickoff(&self) -> Result<Value, String> {
+        self.setup_stop()?;
         Ok(json!({"state": self.0.snapshot()?, "teams": teams(&self.0.cpu)?}))
     }
 
     pub fn pause_at_interval(&mut self) -> Result<Value, String> {
         self.0.pause_at_interval()?;
-        Ok(json!({"history": self.0.interval_history()?, "teams": teams(&self.0.cpu)?}))
+        self.0.cpu.debug_sample_next = true;
+        Ok(
+            json!({"history": self.0.interval_history()?, "teams": teams(&self.0.cpu)?,
+            "first_live": self.0.cpu.debug_readbacks.as_ref().and_then(|v| v.first())}),
+        )
     }
 
     pub fn exchange(&mut self, club: u16, outgoing: u16, incoming: u16) -> Result<Value, String> {
@@ -70,9 +264,7 @@ impl DebugSession {
         let mut trial = self.0.clone();
         let c = &mut trial.cpu;
         let before = teams(c)?;
-        let side = (0..2u16)
-            .find(|side| before[*side as usize]["club"] == club)
-            .ok_or("club is not in this match")?;
+        let side = club_side(c, club)?;
         let (base, segment) = c.far(0, 0xD7C2)?;
         let roster = base.wrapping_add((club - 1) * 62);
         let slot = |c: &Cpu, id, first, last| -> Result<u16, String> {
@@ -159,7 +351,9 @@ impl DebugSession {
             );
         }
         let after = teams(c)?;
-        if after[(1 - side) as usize] != before[(1 - side) as usize] {
+        if selection_without_marking(&after[(1 - side) as usize])
+            != selection_without_marking(&before[(1 - side) as usize])
+        {
             return Err("native exchange changed the other team's state".into());
         }
         trial.interval_observation()?;
@@ -172,10 +366,41 @@ impl DebugSession {
 
     pub fn finish(&mut self) -> Value {
         match self.0.finish() {
-            Ok(ok) => json!({"ok": ok}),
+            Ok(ok) => json!({"ok": ok, "readbacks": self.0.cpu.debug_readbacks,
+                "final_teams": teams(&self.0.cpu).ok(), "prompts": self.0.cpu.debug_prompts,
+                "statistics": statistics(&self.0.cpu).ok()}),
             Err(error) => json!({"error": error}),
         }
     }
+}
+
+fn statistics(c: &Cpu) -> Result<Value, String> {
+    // [confirmed: F383/F635 §4] The official statistics board's shots and
+    // on-target columns, indexed by the same native side as the goal cells.
+    let mut rows = Vec::new();
+    for side in 0..2 {
+        rows.push(json!({"club": c.peek(0, 0xD6E4 + 2 * side, 16)?,
+            "attempts": c.peek(0, 0xD0D5 + 10 * side, 8)?,
+            "on_target": c.peek(0, 0xD0D6 + 10 * side, 8)?}));
+    }
+    Ok(json!(rows))
+}
+
+fn club_side(c: &Cpu, club: u16) -> Result<u16, String> {
+    for side in 0..2 {
+        if c.peek(0, 0xD6E4 + 2 * side, 16)? == club {
+            return Ok(side);
+        }
+    }
+    Err("club is not in this match".into())
+}
+
+fn selection_without_marking(team: &Value) -> Value {
+    let mut selection = team.clone();
+    for player in selection["xi"].as_array_mut().unwrap() {
+        player.as_object_mut().unwrap().remove("marking_target");
+    }
+    selection
 }
 
 fn bench_end(c: &Cpu) -> Result<u16, String> {
@@ -199,7 +424,7 @@ fn eligible(c: &Cpu, id: u16) -> Result<bool, String> {
         && c.peek(segment, row.wrapping_add(11), 8)? & 0xA6 == 0)
 }
 
-fn teams(c: &Cpu) -> Result<Value, String> {
+pub(in crate::watched_compiled) fn teams(c: &Cpu) -> Result<Value, String> {
     let (clubs, club_segment) = c.far(0, 0xD7C2)?;
     let (p8, p8_segment) = c.far(0, 0xD7BA)?;
     let (p15, p15_segment) = c.far(0, 0xD7BE)?;
@@ -224,12 +449,14 @@ fn teams(c: &Cpu) -> Result<Value, String> {
                 let scene = scene_base + slot;
                 xi.push(json!({"scene": scene,
                     "live_player": c.peek(0, 0xCCEF + 25 * scene + 14, 16)?,
+                    "marking_target": c.peek(0, 0xCCEF + 25 * scene + 20, 16)?,
                     "selection": player}));
             } else {
                 bench.push(player);
             }
         }
         teams.push(json!({"club": club, "xi": xi, "bench": bench,
+            "team_instructions": c.peek(club_segment, roster + 57, 8)?,
             "remaining": c.peek(0, 0xD6E0 + side, 8)?, "keeper_bonus": keeper_bonus(c, side)?}));
     }
     Ok(json!(teams))
@@ -291,7 +518,10 @@ mod tests {
             let applied = debug.exchange(club, outgoing, incoming).unwrap();
             assert_eq!(applied["scene"], scene);
             assert_eq!(applied["teams"][side]["remaining"], 6);
-            assert_eq!(applied["teams"][1 - side], prefix["teams"][1 - side]);
+            assert_eq!(
+                selection_without_marking(&applied["teams"][1 - side]),
+                selection_without_marking(&prefix["teams"][1 - side])
+            );
             assert_eq!(
                 applied["teams"][side]["xi"][(scene - 1) % 11]["live_player"],
                 incoming
@@ -304,6 +534,32 @@ mod tests {
             assert_eq!(trace[..n], *prefix["history"]["ticks"].as_array().unwrap());
             assert_eq!(trace[n]["after"]["scenes"][scene - 1]["word14"], incoming);
             assert_eq!(result["ok"]["return"], "0AB9:EBE2");
+        }
+    }
+
+    #[test]
+    fn both_clubs_can_prepare_a_same_role_starter_and_independent_instructions() {
+        let mut debug =
+            DebugSession::open(friendly(), Fixture::Fresh, SubstitutionRules::Original).unwrap();
+        let initial = debug.kickoff().unwrap();
+        assert!(debug.select_starter(17, 323, 2592).is_err());
+        assert_eq!(debug.kickoff().unwrap(), initial);
+        for (club, player, entry, scene) in [(130, 2582, 2592, 2), (17, 323, 335, 14)] {
+            let swap = debug.select_starter(club, player, entry).unwrap();
+            assert_eq!(swap["scene"], scene);
+            let plan = debug.set_team_instruction(club, 2, false).unwrap();
+            assert_eq!(plan["enabled"], false);
+            let plan = debug
+                .set_player_instruction(club, entry, 2, Some(true))
+                .unwrap();
+            assert_eq!(plan["effective"].as_u64().unwrap() & 0x22, 0x22);
+        }
+        let setup = debug.kickoff().unwrap();
+        assert_eq!(setup["state"]["scenes"][1]["word14"], 2592);
+        assert_eq!(setup["state"]["scenes"][13]["word14"], 335);
+        assert_eq!(setup["state"]["seed"], initial["state"]["seed"]);
+        for team in setup["teams"].as_array().unwrap() {
+            assert_eq!(team["remaining"], 7);
         }
     }
 
