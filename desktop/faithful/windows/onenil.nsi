@@ -1,5 +1,6 @@
 ; [designed: T293] Per-user Windows x64 installer. Saves live outside this directory.
-Target amd64-unicode
+; The standard NSIS stub runs under WOW64. The game payload is x64.
+Target x86-unicode
 Unicode true
 !include "MUI2.nsh"
 !include "LogicLib.nsh"
@@ -36,6 +37,7 @@ FunctionEnd
 
 Section "One-Nil"
   SetShellVarContext current
+  SetRegView 64
   SetOutPath "$INSTDIR"
   File "${PAYLOAD}\onenil-desktop.exe"
   File "${PAYLOAD}\README.md"
@@ -60,6 +62,7 @@ SectionEnd
 
 Section "Uninstall"
   SetShellVarContext current
+  SetRegView 64
   Delete "$SMPROGRAMS\One-Nil.lnk"
   DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\One-Nil"
   DeleteRegKey HKCU "Software\One-Nil"

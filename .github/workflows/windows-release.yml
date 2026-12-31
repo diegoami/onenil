@@ -52,7 +52,15 @@ jobs:
             throw
           }
       - name: Install, play a match, save, reload and uninstall
-        run: python tools/check_windows_installer.py "dist/One-Nil-$env:VERSION-windows-x64-setup.exe"
+        run: |
+          $smokeOutput = @(python tools/check_windows_installer.py "dist/One-Nil-$env:VERSION-windows-x64-setup.exe" 2>&1)
+          $smokeStatus = $LASTEXITCODE
+          $smokeOutput | Write-Output
+          if ($smokeStatus -ne 0) {
+            $message = ($smokeOutput -join "`n").Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+            Write-Output "::error title=Windows installer smoke test failed::$message"
+            exit $smokeStatus
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: onenil-windows-x64
