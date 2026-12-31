@@ -363,3 +363,4 @@ One line per task: `- [T<nn>](T<nn>.md): <title> (#<issue>).`
 - [T301 Start a new browser career](T301.md).
 - [T302 Manage the club’s tactics and settings in the browser](T302.md).
 - [T303 Use the transfer market in a browser career](T303.md).
+- [T304 Manage staff, youth trials and the reserve pool in the browser](T304.md).

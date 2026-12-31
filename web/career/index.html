@@ -62,6 +62,7 @@
             <button type="button" id="play">Play quick week</button>
             <button type="button" class="download" id="watch">Watch match</button>
             <button type="button" class="download" id="browse-market">Transfer market</button>
+            <button type="button" class="download" id="browse-recruitment">Staff and youth</button>
             <a class="download" href="/api/save" download>Download save</a>
             <a class="download" id="archive" href="/api/archive" download hidden>Download season archive</a>
           </div>
@@ -128,6 +129,15 @@
           </thead>
           <tbody id="squad-rows"></tbody>
         </table>
+        <div id="reserve-pool" hidden>
+          <h3 id="reserve-heading">Manager’s reserve pool</h3>
+          <table aria-labelledby="reserve-heading">
+            <thead>
+              <tr><th scope="col">Place</th><th scope="col">Player</th><th scope="col">Position</th><th scope="col">Availability</th></tr>
+            </thead>
+            <tbody id="reserve-rows"></tbody>
+          </table>
+        </div>
       </section>
       <section id="transfer-market" class="card setup" aria-labelledby="market-heading" hidden>
         <h2 id="market-heading">Transfer market</h2>
@@ -160,6 +170,33 @@
             <h3>Career settings</h3>
             <div class="management-actions" id="career-settings"></div>
           </div>
+        </div>
+      </section>
+      <section id="recruitment" class="card management" aria-labelledby="recruitment-heading" hidden>
+        <h2 id="recruitment-heading">Staff and youth</h2>
+        <div class="management-layout">
+          <form id="staff-form">
+            <label for="staff-role">Staff role</label>
+            <select id="staff-role">
+              <option value="1">Assistant</option>
+              <option value="2">Physio</option>
+              <option value="3">Scout</option>
+            </select>
+            <label for="staff-member">Staff member</label>
+            <select id="staff-member" required></select>
+            <p id="staff-terms" class="note" aria-live="polite"></p>
+            <button type="submit" id="staff-confirm">Hire staff member</button>
+          </form>
+          <form id="youth-form">
+            <label for="trial-position">Trial position</label>
+            <select id="trial-position" required></select>
+            <label for="trial-length">Trial length</label>
+            <select id="trial-length">
+              <option value="1">1 week</option><option value="2">2 weeks</option>
+              <option value="3">3 weeks</option><option value="4">4 weeks</option>
+            </select>
+            <button type="submit" id="trial-confirm">Invite trialist</button>
+          </form>
         </div>
       </section>
       <section class="card season-overview" id="season-overview" aria-labelledby="overview-heading" hidden>

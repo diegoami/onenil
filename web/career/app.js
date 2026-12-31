@@ -9,6 +9,7 @@ let nextFrame;
 let shownActions;
 let renderedSetup;
 let renderedMarket;
+let renderedRecruitment;
 
 // [derived: T257] Display the native bit fields before submitting native menu edits.
 const TACTICS = [
@@ -36,7 +37,7 @@ function editButton(label, detail, edit) {
 
 function renderPersonal() {
   const slot = Number($('tactical-player').value);
-  const player = current.state?.squad?.[slot - 1];
+  const player = slot > 100 ? current.state?.reserves?.[slot - 101] : current.state?.squad?.[slot - 1];
   $('tactical-role').textContent = player?.position || '';
   if (!player) {
     $('personal-tactics').replaceChildren();
@@ -75,6 +76,44 @@ function renderMarket(locked) {
   for (const id of ['market-kind', 'market-player', 'open-bid']) $(id).disabled = locked;
 }
 
+function staffSelection() {
+  const role = Number($('staff-role').value);
+  const members = current.recruitment?.staff[role - 1] || [];
+  return members.find(member => String(member.id) === $('staff-member').value);
+}
+
+function renderStaffTerms() {
+  const member = staffSelection();
+  const money = new Intl.NumberFormat('en-GB');
+  $('staff-confirm').textContent = member?.own ? 'Dismiss staff member' : 'Hire staff member';
+  $('staff-confirm').disabled = busy || !member || !(member.own || member.available);
+  $('staff-terms').textContent = !member ? '' : member.own ? 'Currently at your club' :
+    member.available ? `Per match ${money.format(member.wage)} · Signing fee ${money.format(member.fee)}` :
+    'Unavailable to join';
+}
+
+function renderStaffChoices() {
+  const members = current.recruitment.staff[Number($('staff-role').value) - 1];
+  $('staff-member').replaceChildren(new Option('Choose a staff member', ''), ...members.map(member =>
+    new Option([member.name, member.club || 'Unattached'].join(' · '), member.id)));
+  renderStaffTerms();
+}
+
+function renderRecruitment(locked) {
+  const listing = current.recruitment;
+  $('recruitment').hidden = !listing;
+  if (!listing) return;
+  if (listing !== renderedRecruitment) {
+    renderedRecruitment = listing;
+    renderStaffChoices();
+    $('trial-position').replaceChildren(...listing.youth_roles.map(([code, name]) => new Option(name, code)));
+  }
+  for (const id of ['staff-role', 'staff-member', 'trial-position', 'trial-length', 'trial-confirm']) {
+    $(id).disabled = locked;
+  }
+  renderStaffTerms();
+}
+
 function renderManagement(state, changed, locked) {
   $('management').hidden = !state?.management;
   if (!state?.management) return;
@@ -88,8 +127,12 @@ function renderManagement(state, changed, locked) {
       editButton(SETTINGS[item], enabled ? 'On' : 'Off', {kind: 'setting', item})));
     const select = $('tactical-player');
     const selected = select.value;
-    select.replaceChildren(new Option('Choose a player', ''), ...(state.squad || []).flatMap((player, index) =>
-      player ? [new Option(player.name, index + 1)] : []));
+    const players = [
+      ...(state.squad || []).map((player, index) => [player, index + 1]),
+      ...(state.reserves || []).map((player, index) => [player, index + 101]),
+    ];
+    select.replaceChildren(new Option('Choose a player', ''), ...players.flatMap(([player, slot]) =>
+      player ? [new Option(player.name, slot)] : []));
     if ([...select.options].some(option => option.value === selected)) select.value = selected;
     renderPersonal();
   }
@@ -174,7 +217,8 @@ function renderInteraction(prompt) {
   if (live && autoplay && !busy) nextFrame = setTimeout(() => respond('continue'), 95);
 }
 
-function renderSquad(squad, changed) {
+function renderSquad(state, changed) {
+  const squad = state?.squad;
   $('squad').hidden = !squad;
   $('squad-link').hidden = !squad;
   for (const id of ['move-from', 'move-to', 'swap']) $(id).disabled = busy || !!current.interaction || !!current.setup;
@@ -183,20 +227,27 @@ function renderSquad(squad, changed) {
   const to = $('move-to');
   from.replaceChildren(new Option('Choose a player', ''));
   to.replaceChildren(new Option('Choose a place', ''));
-  const rows = squad.map((player, index) => {
-    const slot = index + 1;
-    const place = `${slot <= 11 ? 'Starter' : 'Reserve'} ${slot}`;
+  const placeRow = (player, slot, place) => {
     const row = document.createElement('tr');
     const label = `${place} · ${player?.name || 'Empty'}`;
     if (player) from.add(new Option(label, slot));
     to.add(new Option(label, slot));
     const availability = player ? (player.available ? 'Available' : 'Unavailable') : '—';
-    for (const value of [place, player?.name || 'Empty', player?.position || '—', availability]) {
+    const status = player?.trial ? `On trial · ${availability}` : availability;
+    for (const value of [place, player?.name || 'Empty', player?.position || '—', status]) {
       row.insertCell().textContent = value;
     }
     return row;
+  };
+  const rows = squad.map((player, index) =>
+    placeRow(player, index + 1, `${index < 11 ? 'Starter' : 'Reserve'} ${index + 1}`));
+  const reserveRows = (state.reserves || []).flatMap((player, index) => {
+    const row = placeRow(player, index + 101, `Pool ${index + 1}`);
+    return player ? [row] : [];
   });
   $('squad-rows').replaceChildren(...rows);
+  $('reserve-rows').replaceChildren(...reserveRows);
+  $('reserve-pool').hidden = !reserveRows.length;
 }
 
 function renderStandings(overview) {
@@ -285,6 +336,7 @@ function render() {
   $('play').disabled = locked;
   $('watch').disabled = locked || !state?.next;
   $('browse-market').disabled = locked || !state?.club;
+  $('browse-recruitment').disabled = locked || !state?.club;
   $('week-decisions').disabled = busy || !!interaction;
   $('archive').hidden = !current.season_archive;
   $('career').hidden = !state;
@@ -295,9 +347,10 @@ function render() {
     renderedSave = current.save_revision;
     renderOverview(state?.overview);
   }
-  renderSquad(state?.squad, changed);
+  renderSquad(state, changed);
   renderManagement(state, changed, locked);
   renderMarket(locked);
+  renderRecruitment(locked);
   if (!state) return;
   $('club').textContent = state.club || 'Between clubs';
   $('manager-name').textContent = state.manager;
@@ -435,6 +488,29 @@ $('bid-form').addEventListener('submit', async event => {
     'X-Onenil-Revision': current.revision, 'Content-Type': 'application/json',
   }, JSON.stringify(bid));
   if (current.interaction) $('interaction').focus();
+});
+
+$('browse-recruitment').addEventListener('click', async () => {
+  await submit('recruitment', 'Opening staff and youth…', {'X-Onenil-Revision': current.revision});
+  if (current.recruitment) $('staff-role').focus();
+});
+$('staff-role').addEventListener('change', renderStaffChoices);
+$('staff-member').addEventListener('change', renderStaffTerms);
+$('staff-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const member = staffSelection();
+  if (!member) return;
+  const edit = {kind: 'staff', role: Number($('staff-role').value), id: member.id, hire: !member.own};
+  submit('manage', '', {
+    'X-Onenil-Revision': current.revision, 'Content-Type': 'application/json',
+  }, JSON.stringify(edit));
+});
+$('youth-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const edit = {kind: 'trial', line: Number($('trial-position').value), period: Number($('trial-length').value)};
+  submit('manage', '', {
+    'X-Onenil-Revision': current.revision, 'Content-Type': 'application/json',
+  }, JSON.stringify(edit));
 });
 
 request('state').then(data => { current = data; render(); }).catch(error => {

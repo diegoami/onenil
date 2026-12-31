@@ -176,6 +176,8 @@ the five saved league tables.
 individual instructions, player positions and career options.
 [**Transfer market**](docs/tasks/T303.md) opens the domestic and foreign lists
 and lets you submit a bid and negotiate a contract.
+[**Staff and youth**](docs/tasks/T304.md) handles recruitment and trials. The
+squad view includes the manager’s reserve pool, with exchanges between both lists.
 [**Squad**](docs/tasks/T297.md) shows availability and lets you exchange starters and reserves,
 including when the game refuses a lineup. **Download save** exports the current career as a
 `.1-0` file for the browser or desktop.

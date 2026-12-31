@@ -160,11 +160,12 @@ class Career:
         self.save_revision = self.revision
         return self.state()
 
-    def market(self, revision):
+    def catalogue(self, revision, action):
         if self.worker is None or self.setup or self.interaction or revision != self.revision:
-            raise ValueError('Open the market from the current career screen.')
-        result = self.worker.command({'action': 'market'})
-        return dict(self.state(), transfer_market=result['market'])
+            raise ValueError('Open this menu from the current career screen.')
+        result = self.worker.command({'action': action})
+        field = 'transfer_market' if action == 'market' else action
+        return dict(self.state(), **{field: result[action]})
 
     def act(self, revision, command):
         if self.setup is not None:
@@ -251,8 +252,8 @@ def serve(port, binary):
                 elif self.path == '/api/manage' and 0 < size <= 192:
                     edit = json.loads(self.rfile.read(size))
                     state = career.act(revision, {'action': 'manage', 'edit': edit})
-                elif self.path == '/api/market' and size == 0:
-                    state = career.market(revision)
+                elif self.path in ('/api/market', '/api/recruitment') and size == 0:
+                    state = career.catalogue(revision, self.path.removeprefix('/api/'))
                 elif self.path == '/api/bid' and 0 < size <= 128:
                     bid = json.loads(self.rfile.read(size))
                     if not isinstance(bid, dict) or bid.keys() != {'kind', 'player'}:
@@ -271,7 +272,8 @@ def serve(port, binary):
                 elif self.path == '/api/swap' and 0 < size <= 128:
                     places = json.loads(self.rfile.read(size))
                     if not isinstance(places, dict) or places.keys() != {'from', 'to'} or any(
-                        type(place) is not int or not 1 <= place <= 20 for place in places.values()
+                        type(place) is not int or not (1 <= place <= 20 or 101 <= place <= 120)
+                        for place in places.values()
                     ):
                         raise ValueError('Choose two places in your squad.')
                     state = career.act(revision, {'action': 'swap', **places})

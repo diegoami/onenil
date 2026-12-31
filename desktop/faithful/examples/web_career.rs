@@ -1,5 +1,6 @@
 //! [designed:T296] Loopback browser career worker. The host owns the input
 //! directory, and the worker only writes the last committed save there.
+use onenil_campaign::guest::Region;
 use onenil_campaign::{
     exe::Exe,
     world::{World, CLUBS, PLAYERS},
@@ -19,6 +20,8 @@ use std::{
     sync::Arc,
 };
 
+#[path = "web_career/club.rs"]
+mod club;
 #[path = "web_career/decisions.rs"]
 mod decisions;
 #[path = "web_career/management.rs"]
@@ -60,6 +63,7 @@ enum Command {
         edit: management::Edit,
     },
     Market,
+    Recruitment,
     Bid {
         kind: u8,
         player: u16,
@@ -85,27 +89,29 @@ fn dashboard(world: &World, machine: &Machine, exe: &Exe) -> Value {
     let next = world.next_fixture(club).map(
         |(slot, _, opponent, ..)| json!({"week": slot, "opponent": world.club_name(opponent)}),
     );
-    let squad =
-        (club != 0).then(|| {
-            world
-            .squad_list(club)
-            .into_iter()
-            .map(|id| {
+    let describe =
+        |ids: Vec<u16>| {
+            ids.into_iter().map(|id| {
                 if !(1..PLAYERS).contains(&id) {
                     return Value::Null;
                 }
                 let position = world.current_position(id);
                 let name = (position < 14).then(|| position_name(exe, position)).flatten();
+                let contract = machine.world.u8(Region::Players15, 15 * usize::from(id) + 13);
                 json!({
                     "name": world.label(id),
                     "position": name.map(|bytes| String::from_utf8_lossy(&bytes).trim().to_owned()),
                     "available": !cannot_play(&machine.world, id),
                     "instructions": world.individual_instructions(id),
-                    "listed": machine.world.u8(onenil_campaign::guest::Region::Players15, 15 * usize::from(id) + 13) == 2,
+                    "listed": contract == 2,
+                    "trial": contract == 3,
                 })
             })
             .collect::<Vec<_>>()
-        });
+        };
+    let squad = (club != 0).then(|| describe(world.squad_list(club)));
+    let reserves =
+        (club != 0).then(|| describe(world.human_list(usize::from(world.manager_slot()) - 1)));
     json!({
         "club": (club != 0).then(|| world.club_name(club)),
         "manager": world.manager_name(),
@@ -114,6 +120,7 @@ fn dashboard(world: &World, machine: &Machine, exe: &Exe) -> Value {
         "cash": world.cash(),
         "next": next,
         "squad": squad,
+        "reserves": reserves,
         "overview": overview::season(world, exe),
         "management": management::values(world, machine),
     })
@@ -127,11 +134,10 @@ fn exchange(
     from: usize,
     to: usize,
 ) -> Result<(World, Machine), String> {
-    let club = world.managed_club();
-    if club == 0 || from == to || !(1..=20).contains(&from) || !(1..=20).contains(&to) {
+    if from == to || management::player_at(world, to).is_none() {
         return Err("Choose two different places in your squad.".into());
     }
-    if !(1..PLAYERS).contains(&world.squad_list(club)[from - 1]) {
+    if !management::player_at(world, from).is_some_and(|id| (1..PLAYERS).contains(&id)) {
         return Err("Choose an occupied place to move a player.".into());
     }
     let mut next = machine.clone();
@@ -238,6 +244,13 @@ fn run(root: &Path, substitutions: SubstitutionRules, fresh: bool) -> Result<(),
             Command::Create { .. } => Err("There is no active setup.".into()),
             Command::Market => {
                 reply(&json!({"market": transfers::catalogue(&world, &machine, &exe)}))?;
+                continue;
+            }
+            Command::Recruitment => {
+                match club::recruitment(&world, &machine, &exe) {
+                    Ok(catalogue) => reply(&json!({"recruitment": catalogue}))?,
+                    Err(error) => reply(&json!({"error": error}))?,
+                }
                 continue;
             }
             Command::Bid { kind, player } => {

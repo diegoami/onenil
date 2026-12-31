@@ -1,8 +1,10 @@
 //! [derived: T257, T260] Browser edits through the native club and settings menus.
+use super::club;
 use onenil_campaign::{
     guest::Region,
     world::{World, PLAYERS},
 };
+use onenil_season::menu::squad::OWN;
 use onenil_season::{machine::Machine, menu, Unported};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -17,6 +19,22 @@ pub(super) enum Edit {
     Role { slot: usize, direction: Direction },
     Setting { item: u8 },
     Listing { slot: usize, listed: bool },
+    Staff { role: usize, id: u16, hire: bool },
+    Trial { line: u8, period: u8 },
+}
+
+pub(super) fn player_at(world: &World, slot: usize) -> Option<u16> {
+    let club = world.managed_club();
+    if club == 0 {
+        return None;
+    }
+    match slot {
+        1..=20 => Some(world.squad_list(club)[slot - 1]),
+        _ if (OWN + 1..=OWN + 20).contains(&slot) => {
+            Some(world.human_list(usize::from(world.manager_slot()) - 1)[slot - OWN - 1])
+        }
+        _ => None,
+    }
 }
 
 #[derive(Deserialize)]
@@ -43,12 +61,7 @@ pub(super) fn apply(
     edit: Edit,
 ) -> Result<(World, Machine), String> {
     let mut next = machine.clone();
-    let occupied = |slot: usize| {
-        let club = world.managed_club();
-        club != 0
-            && (1..=20).contains(&slot)
-            && (1..PLAYERS).contains(&world.squad_list(club)[slot - 1])
-    };
+    let occupied = |slot| player_at(world, slot).is_some_and(|id| (1..PLAYERS).contains(&id));
     let changed = match edit {
         Edit::Team { item } => menu::player::team_tactic(&mut next.world, item),
         Edit::Individual { slot, item } if occupied(slot) => {
@@ -89,6 +102,14 @@ pub(super) fn apply(
             }
             menu::player::OffMarket::Nothing => false,
         },
+        Edit::Staff { role, id, hire } => {
+            club::edit_staff(&mut next, role, id, hire)?;
+            true
+        }
+        Edit::Trial { line, period } => {
+            club::trial(&mut next, line, period)?;
+            true
+        }
         _ => false,
     };
     if !changed {
