@@ -154,6 +154,18 @@ next fixture in the same browser, including from a fresh tab. **Download save** 
 JSON that the desktop can load. This browser build supports playing the opening exhibition and
 viewing week 1.
 
+For an [imported single-manager career](docs/tasks/T296.md), run the loopback career host.
+
+```sh
+cargo build --manifest-path desktop/faithful/Cargo.toml --release --locked --example web_career
+python3 tools/play_web_career.py --worker desktop/faithful/target/release/examples/web_career
+```
+
+Open `http://127.0.0.1:8042/` and select a copy of your One-Nil 96 save, its league DAT and
+`1-0.EXE`. **Play quick week** uses Watch off and the game's headless management replies.
+**Download save** exports the last completed week as a `.1-0` file for the browser or desktop.
+The host retains the working files for its local session. Download the save before closing it.
+
 The original-game illustrated manual is accepted in research milestone135.
 The product is a **desktop game that reproduces the original UI and workflow**.
 The [0.2 release targets a single-manager web application](docs/roadmap.md). Start with the

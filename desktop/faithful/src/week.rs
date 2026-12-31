@@ -283,6 +283,28 @@ pub type Played = (
     Option<onenil_season::DrawnRounds>,
 );
 
+/// [designed: T296] Play a browser quick week using the desktop's world-week
+/// adapter, its headless replies and a carried machine.
+pub fn play_quick_browser_week(
+    world: &World,
+    exe: Arc<Exe>,
+    carried: Option<&Machine>,
+    substitutions: SubstitutionRules,
+) -> Result<(World, Machine), String> {
+    let quick = with_watch_match(world, false)?;
+    let (next, machine, ..) = play_world_week_with_exe(
+        &quick,
+        Ok(exe),
+        carried,
+        Vec::new(),
+        "SAVE1",
+        None,
+        None,
+        substitutions,
+    )?;
+    Ok((next, machine))
+}
+
 /// [designed:T203] [`play_world_week_watching`] with the answers to the week's questions; `game` is the game's name, of
 /// which the seasonal file takes its own.
 pub fn play_world_week_answering(

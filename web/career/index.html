@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>One-Nil · Career</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header><span class="brand">ONE<span>–</span>NIL</span><span>Single-manager career</span></header>
+  <main>
+    <h1>Career</h1>
+    <p id="error" role="alert" hidden></p>
+    <p id="progress" role="status" hidden></p>
+    <div class="layout">
+      <section id="week" class="card" aria-labelledby="club">
+        <h2 id="club">No career open</h2>
+        <div id="career" hidden>
+          <dl class="facts">
+            <div><dt>Season</dt><dd id="season"></dd></div>
+            <div><dt>Week completed</dt><dd id="week-number"></dd></div>
+            <div><dt>Club balance</dt><dd id="cash"></dd></div>
+          </dl>
+          <div class="fixture">
+            <h3 id="fixture-label">Next fixture</h3>
+            <p id="opponent"></p>
+          </div>
+          <div class="fixture" id="last-result" hidden>
+            <h3>Last result</h3>
+            <p id="score"></p>
+          </div>
+          <p id="active-rules" class="note"></p>
+          <p class="note" id="quick-help">Quick weeks play with Watch match off and use the game's preset management replies.</p>
+          <div class="actions">
+            <button type="button" id="play" aria-describedby="quick-help">Play quick week</button>
+            <a class="download" href="/api/save" download>Download save</a>
+          </div>
+        </div>
+      </section>
+      <section class="card" aria-labelledby="open-heading">
+        <h2 id="open-heading">Open a career</h2>
+        <p class="note">Select your own One-Nil 96 files. The app uses working copies on this computer.</p>
+        <form id="open-career">
+          <label for="save-file">Saved game <span>.1-0</span></label>
+          <input id="save-file" type="file" accept=".1-0" required>
+          <label for="league-file">League data <span>.DAT</span></label>
+          <input id="league-file" type="file" accept=".dat" required>
+          <label for="exe-file">Game executable <span>1-0.EXE</span></label>
+          <input id="exe-file" type="file" accept=".exe" required>
+          <label for="rules">Substitution rules</label>
+          <select id="rules">
+            <option value="expanded">Expanded</option>
+            <option value="original">Original One-Nil 96</option>
+          </select>
+          <button type="submit" id="open">Open career</button>
+        </form>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

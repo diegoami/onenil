@@ -355,3 +355,4 @@ One line per task: `- [T<nn>](T<nn>.md): <title> (#<issue>).`
 - [T293 Publish the Windows desktop installer](T293.md).
 - [T294 Apply one live halftime intervention in the web exhibition](T294.md) (#628).
 - [T295 Save and reopen the first web club week](T295.md).
+- [T296 Play an imported career in the browser](T296.md).

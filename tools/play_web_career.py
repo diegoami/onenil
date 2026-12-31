@@ -1,0 +1,196 @@
+#!/usr/bin/env python3
+"""[designed:T296] Loopback single-manager quick career using the native desktop week."""
+
+import argparse
+import json
+from pathlib import Path
+from queue import Empty, SimpleQueue
+import signal
+import struct
+import subprocess
+from tempfile import TemporaryDirectory
+from threading import Thread
+from uuid import uuid4
+
+from web_host import LocalHandler, serve_local
+
+ASSETS = Path(__file__).resolve().parents[1] / 'web' / 'career'
+FILES = ('career.1-0', 'league.dat', '1-0.EXE')
+MAX_FILE = 1024 * 1024
+HEADER = struct.Struct('>III')
+
+
+def split_files(packet):
+    if len(packet) < HEADER.size:
+        raise ValueError('Choose a save, its league file and your 1-0.EXE.')
+    sizes = HEADER.unpack_from(packet)
+    if any(not 0 < size <= MAX_FILE for size in sizes) or sum(sizes) != len(packet) - HEADER.size:
+        raise ValueError('The career files are incomplete or too large.')
+    offset = HEADER.size
+    for size in sizes:
+        yield packet[offset:offset + size]
+        offset += size
+
+
+class Worker:
+    def __init__(self, binary, files, rules):
+        self.directory = TemporaryDirectory(prefix='onenil-web-career-')
+        self.root = Path(self.directory.name)
+        self.process = None
+        self.reader = None
+        self.replies = SimpleQueue()
+        try:
+            for name, file in zip(FILES, files, strict=True):
+                (self.root / name).write_bytes(file)
+            self.process = subprocess.Popen(
+                [binary, self.root, rules], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL)
+            self.reader = Thread(target=self._receive, daemon=True)
+            self.reader.start()
+            self.snapshot = self._reply()
+        except (Exception, KeyboardInterrupt):
+            self.close()
+            raise
+
+    def _receive(self):
+        try:
+            for line in self.process.stdout:
+                self.replies.put(line)
+        finally:
+            self.replies.put(None)
+
+    def _reply(self):
+        try:
+            line = self.replies.get(timeout=90)
+        except Empty:
+            self.close()
+            raise ValueError('The native week timed out. Download the last saved week.') from None
+        if line is None:
+            raise ValueError('The native career worker stopped.')
+        result = json.loads(line)
+        if 'error' in result:
+            raise ValueError(result['error'])
+        return result
+
+    def play(self):
+        try:
+            self.process.stdin.write(b'play\n')
+            self.process.stdin.flush()
+        except (OSError, ValueError):
+            raise ValueError('Reopen the last saved week to restart the native worker.') from None
+        return self._reply()
+
+    def close(self):
+        if self.process is not None:
+            if self.process.poll() is None:
+                self.process.terminate()
+                try:
+                    self.process.wait(timeout=3)
+                except subprocess.TimeoutExpired:
+                    self.process.kill()
+                    self.process.wait()
+            if self.reader is not None:
+                self.reader.join()
+            self.process.stdin.close()
+            self.process.stdout.close()
+        self.directory.cleanup()
+
+
+class Career:
+    def __init__(self, binary):
+        self.binary = binary
+        self.worker = self.snapshot = self.save = self.rules = self.revision = None
+
+    def state(self):
+        if self.snapshot is None:
+            return {'state': None}
+        return dict(self.snapshot, revision=self.revision, rules=self.rules)
+
+    def load(self, packet, rules):
+        if rules not in ('expanded', 'original'):
+            raise ValueError('Choose original or expanded substitution rules.')
+        files = tuple(split_files(packet))
+        candidate = Worker(self.binary, files, rules)
+        if self.worker is not None:
+            self.worker.close()
+        self.worker, self.rules = candidate, rules
+        self.snapshot, self.save = candidate.snapshot, files[0]
+        self.revision = uuid4().hex
+        return self.state()
+
+    def play(self, revision):
+        if self.worker is None or revision != self.revision:
+            raise ValueError('The career changed. Refresh its current week.')
+        snapshot = self.worker.play()
+        # Publish state and export together, only after the native commit.
+        try:
+            save = (self.worker.root / FILES[0]).read_bytes()
+        except OSError:
+            self.worker.close()
+            self.worker = None
+            raise
+        self.snapshot, self.save = snapshot, save
+        self.revision = uuid4().hex
+        return self.state()
+
+
+def serve(port, binary):
+    career = Career(binary)
+    assets = {
+        '/': ('index.html', 'text/html; charset=utf-8'),
+        '/app.js': ('app.js', 'text/javascript; charset=utf-8'),
+        '/style.css': ('style.css', 'text/css; charset=utf-8'),
+    }
+
+    class Handler(LocalHandler):
+        def do_GET(self):
+            if not self.local():
+                return self.reply(403, {'error': 'Localhost only.'})
+            if self.path == '/api/state':
+                return self.reply(200, career.state())
+            if self.path == '/api/save' and career.save is not None:
+                return self.reply(200, career.save, 'application/octet-stream',
+                                  download='One-Nil-career.1-0')
+            if self.path in assets:
+                name, mime = assets[self.path]
+                return self.reply(200, (ASSETS / name).read_bytes(), mime)
+            self.reply(404, {'error': 'Not found.'})
+
+        def do_POST(self):
+            if not self.local() or self.headers.get('X-Onenil-Action') != '1':
+                return self.reply(403, {'error': 'Same-origin action required.'})
+            try:
+                size = int(self.headers.get('Content-Length', '0'))
+            except ValueError:
+                return self.reply(400, {'error': 'Invalid request length.'})
+            try:
+                if self.path == '/api/load' and 0 < size <= 3 * MAX_FILE + HEADER.size:
+                    state = career.load(self.rfile.read(size), self.headers.get('X-Onenil-Rules'))
+                elif self.path == '/api/play' and size == 0:
+                    state = career.play(self.headers.get('X-Onenil-Revision'))
+                else:
+                    return self.reply(400, {'error': 'Unsupported career request or size.'})
+            except (OSError, ValueError) as error:
+                return self.reply(409, {'error': str(error)})
+            self.reply(200, state)
+
+    try:
+        serve_local(port, Handler, 'One-Nil web career')
+    finally:
+        if career.worker is not None:
+            career.worker.close()
+
+
+def shutdown(*_):
+    raise KeyboardInterrupt
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--worker', required=True, type=Path)
+    parser.add_argument('--port', type=int, default=8042)
+    args = parser.parse_args()
+    if not args.worker.is_file():
+        parser.error('Build the native web_career example and pass its executable as --worker.')
+    signal.signal(signal.SIGTERM, shutdown)
+    serve(args.port, args.worker.resolve())
