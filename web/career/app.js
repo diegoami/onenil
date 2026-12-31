@@ -9,6 +9,72 @@ let nextFrame;
 let shownActions;
 let renderedSetup;
 
+// [derived: T257] Display the native bit fields before submitting native menu edits.
+const TACTICS = [
+  ['Positioning', 'Hold position', 'Push forward'],
+  ['Possession', 'Keep the ball', 'Pass quickly'],
+  ['Passing', 'Short passes', 'Long passes'],
+  ['Tackling', 'Avoid injury', 'Go in hard'],
+  ['Pressing', 'Half pitch', 'Full pitch'],
+  ['Defensive line', 'Drop back', 'Stand ground'],
+  ['Offside', 'Play safe', 'Offside trap'],
+  ['Marking', 'Zonal', 'Man to man'],
+];
+const SETTINGS = {2: 'Manager sackings', 4: 'Friendlies', 5: 'Automatic selection'};
+
+function editButton(label, detail, edit) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'download';
+  button.textContent = detail ? `${label} · ${detail}` : label;
+  button.addEventListener('click', () => submit('manage', '', {
+    'X-Onenil-Revision': current.revision, 'Content-Type': 'application/json',
+  }, JSON.stringify(edit)));
+  return button;
+}
+
+function renderPersonal() {
+  const slot = Number($('tactical-player').value);
+  const player = current.state?.squad?.[slot - 1];
+  $('tactical-role').textContent = player?.position || '';
+  if (!player) {
+    $('personal-tactics').replaceChildren();
+    return;
+  }
+  const instructions = TACTICS.slice(0, 4).map(([label, off, on], index) => {
+    const own = player.instructions & (1 << (index + 4));
+    const enabled = player.instructions & (1 << index);
+    return editButton(label, own ? (enabled ? on : off) : 'Follow team', {
+      kind: 'individual', slot, item: index + 1,
+    });
+  });
+  const roles = [
+    ['Earlier position', 'previous'], ['Later position', 'next'], ['Natural position', 'natural'],
+  ].map(([label, direction]) => editButton(label, '', {kind: 'role', slot, direction}));
+  $('personal-tactics').replaceChildren(...roles, ...instructions);
+}
+
+function renderManagement(state, changed, locked) {
+  $('management').hidden = !state?.management;
+  if (!state?.management) return;
+  if (changed) {
+    const {team, settings} = state.management;
+    $('club-tactics').hidden = team === null;
+    $('player-tactics').hidden = !state.squad;
+    $('team-tactics').replaceChildren(...TACTICS.map(([label, off, on], index) =>
+      editButton(label, team & (1 << index) ? on : off, {kind: 'team', item: index + 1})));
+    $('career-settings').replaceChildren(...settings.map(([item, enabled]) =>
+      editButton(SETTINGS[item], enabled ? 'On' : 'Off', {kind: 'setting', item})));
+    const select = $('tactical-player');
+    const selected = select.value;
+    select.replaceChildren(new Option('Choose a player', ''), ...(state.squad || []).flatMap((player, index) =>
+      player ? [new Option(player.name, index + 1)] : []));
+    if ([...select.options].some(option => option.value === selected)) select.value = selected;
+    renderPersonal();
+  }
+  for (const control of $('management').querySelectorAll('button, select')) control.disabled = locked;
+}
+
 function drawPitch(figures) {
   const pitch = $('pitch');
   const context = pitch.getContext('2d');
@@ -207,6 +273,7 @@ function render() {
     renderOverview(state?.overview);
   }
   renderSquad(state?.squad, changed);
+  renderManagement(state, changed, locked);
   if (!state) return;
   $('club').textContent = state.club || 'Between clubs';
   $('manager-name').textContent = state.manager;
@@ -331,6 +398,7 @@ $('exchange').addEventListener('submit', event => {
 });
 
 $('division').addEventListener('change', () => renderStandings(current.state.overview));
+$('tactical-player').addEventListener('change', renderPersonal);
 
 request('state').then(data => { current = data; render(); }).catch(error => {
   $('error').textContent = error.message;

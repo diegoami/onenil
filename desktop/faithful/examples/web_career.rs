@@ -21,6 +21,8 @@ use std::{
 
 #[path = "web_career/decisions.rs"]
 mod decisions;
+#[path = "web_career/management.rs"]
+mod management;
 #[path = "web_career/overview.rs"]
 mod overview;
 #[path = "web_career/session.rs"]
@@ -51,6 +53,9 @@ enum Command {
         club: u8,
         manager: String,
         nationality: u8,
+    },
+    Manage {
+        edit: management::Edit,
     },
 }
 
@@ -88,6 +93,7 @@ fn dashboard(world: &World, machine: &Machine, exe: &Exe) -> Value {
                     "name": world.label(id),
                     "position": name.map(|bytes| String::from_utf8_lossy(&bytes).trim().to_owned()),
                     "available": !cannot_play(&machine.world, id),
+                    "instructions": world.individual_instructions(id),
                 })
             })
             .collect::<Vec<_>>()
@@ -101,6 +107,7 @@ fn dashboard(world: &World, machine: &Machine, exe: &Exe) -> Value {
         "next": next,
         "squad": squad,
         "overview": overview::season(world, exe),
+        "management": management::values(world, machine),
     })
 }
 
@@ -192,6 +199,7 @@ fn run(root: &Path, substitutions: SubstitutionRules, fresh: bool) -> Result<(),
                 continue;
             }
         };
+        let completed_week = matches!(command, Command::Play { .. } | Command::Watch { .. });
         let change = match command {
             Command::Play { decisions } | Command::Watch { decisions } => {
                 let interaction = Arc::new(Interaction::default());
@@ -220,6 +228,8 @@ fn run(root: &Path, substitutions: SubstitutionRules, fresh: bool) -> Result<(),
             }
             Command::Respond { .. } => Err("There is no active week.".into()),
             Command::Create { .. } => Err("There is no active setup.".into()),
+            Command::Manage { edit } => management::apply(&world, &machine, edit)
+                .map(|(next, candidate)| (next, candidate, None)),
             Command::Swap { from, to } => exchange(&world, &machine, from, to)
                 .map(|(next, candidate)| (next, candidate, None)),
         };
@@ -228,7 +238,7 @@ fn run(root: &Path, substitutions: SubstitutionRules, fresh: bool) -> Result<(),
             Ok((next, candidate, season))
         }) {
             Ok((next, candidate, season)) => {
-                if matches!(command, Command::Play { .. } | Command::Watch { .. }) {
+                if completed_week {
                     result = last_result(&world, &next);
                 }
                 world = next;

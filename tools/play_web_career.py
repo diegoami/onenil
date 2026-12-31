@@ -242,6 +242,9 @@ def serve(port, binary):
                     state = career.finish_setup(revision, fields)
                 elif self.path == '/api/discard-setup' and size == 0:
                     state = career.finish_setup(revision, None)
+                elif self.path == '/api/manage' and 0 < size <= 192:
+                    edit = json.loads(self.rfile.read(size))
+                    state = career.act(revision, {'action': 'manage', 'edit': edit})
                 elif self.path in ('/api/play', '/api/watch') and size == 0:
                     state = career.act(revision, {
                         'action': self.path.removeprefix('/api/'),

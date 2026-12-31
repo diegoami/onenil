@@ -66,6 +66,7 @@
           </div>
           <nav class="career-views" aria-label="Career views">
             <a id="squad-link" href="#squad-heading" hidden>Squad</a>
+            <a id="management-link" href="#management-heading">Tactics and settings</a>
             <a id="overview-link" href="#overview-heading" hidden>Season overview</a>
           </nav>
         </div>
@@ -126,6 +127,26 @@
           </thead>
           <tbody id="squad-rows"></tbody>
         </table>
+      </section>
+      <section id="management" class="card management" aria-labelledby="management-heading" hidden>
+        <h2 id="management-heading">Tactics and settings</h2>
+        <div class="management-layout">
+          <div id="club-tactics">
+            <h3>Team tactics</h3>
+            <div class="management-actions" id="team-tactics"></div>
+          </div>
+          <div id="player-tactics">
+            <h3>Player instructions</h3>
+            <label for="tactical-player">Player</label>
+            <select id="tactical-player"></select>
+            <p class="note" id="tactical-role"></p>
+            <div class="management-actions" id="personal-tactics"></div>
+          </div>
+          <div>
+            <h3>Career settings</h3>
+            <div class="management-actions" id="career-settings"></div>
+          </div>
+        </div>
       </section>
       <section class="card season-overview" id="season-overview" aria-labelledby="overview-heading" hidden>
         <h2 id="overview-heading">Season overview</h2>

@@ -172,6 +172,8 @@ contracts, bids, job offers and stadium work. At season end you can request and
 download the native season archive.
 The [**Season overview**](docs/tasks/T300.md) shows the club calendar, results and
 the five saved league tables.
+[**Tactics and settings**](docs/tasks/T302.md) changes the club's playing style,
+individual instructions, player positions and career options.
 [**Squad**](docs/tasks/T297.md) shows availability and lets you exchange starters and reserves,
 including when the game refuses a lineup. **Download save** exports the current career as a
 `.1-0` file for the browser or desktop.
