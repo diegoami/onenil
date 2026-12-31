@@ -160,6 +160,12 @@ class Career:
         self.save_revision = self.revision
         return self.state()
 
+    def market(self, revision):
+        if self.worker is None or self.setup or self.interaction or revision != self.revision:
+            raise ValueError('Open the market from the current career screen.')
+        result = self.worker.command({'action': 'market'})
+        return dict(self.state(), transfer_market=result['market'])
+
     def act(self, revision, command):
         if self.setup is not None:
             raise ValueError('Finish or cancel the new career setup first.')
@@ -245,6 +251,13 @@ def serve(port, binary):
                 elif self.path == '/api/manage' and 0 < size <= 192:
                     edit = json.loads(self.rfile.read(size))
                     state = career.act(revision, {'action': 'manage', 'edit': edit})
+                elif self.path == '/api/market' and size == 0:
+                    state = career.market(revision)
+                elif self.path == '/api/bid' and 0 < size <= 128:
+                    bid = json.loads(self.rfile.read(size))
+                    if not isinstance(bid, dict) or bid.keys() != {'kind', 'player'}:
+                        raise ValueError('Choose a player on the current transfer list.')
+                    state = career.act(revision, {'action': 'bid', **bid})
                 elif self.path in ('/api/play', '/api/watch') and size == 0:
                     state = career.act(revision, {
                         'action': self.path.removeprefix('/api/'),

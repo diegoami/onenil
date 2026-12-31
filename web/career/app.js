@@ -8,6 +8,7 @@ let autoplay = true;
 let nextFrame;
 let shownActions;
 let renderedSetup;
+let renderedMarket;
 
 // [derived: T257] Display the native bit fields before submitting native menu edits.
 const TACTICS = [
@@ -51,7 +52,27 @@ function renderPersonal() {
   const roles = [
     ['Earlier position', 'previous'], ['Later position', 'next'], ['Natural position', 'natural'],
   ].map(([label, direction]) => editButton(label, '', {kind: 'role', slot, direction}));
-  $('personal-tactics').replaceChildren(...roles, ...instructions);
+  const listing = editButton(player.listed ? 'Remove transfer listing' : 'List for transfer', '', {
+    kind: 'listing', slot, listed: !player.listed,
+  });
+  $('personal-tactics').replaceChildren(...roles, ...instructions, listing);
+}
+
+function renderMarketPlayers() {
+  const key = $('market-kind').value === '1' ? 'domestic' : 'foreign';
+  const players = current.transfer_market?.[key] || [];
+  $('market-player').replaceChildren(new Option('Choose a player', ''), ...players.map(player =>
+    new Option([player.name, player.club, player.position, player.age].filter(Boolean).join(' · '), player.id)));
+}
+
+function renderMarket(locked) {
+  const market = current.transfer_market;
+  $('transfer-market').hidden = !market;
+  if (market && market !== renderedMarket) {
+    renderedMarket = market;
+    renderMarketPlayers();
+  }
+  for (const id of ['market-kind', 'market-player', 'open-bid']) $(id).disabled = locked;
 }
 
 function renderManagement(state, changed, locked) {
@@ -149,6 +170,7 @@ function renderInteraction(prompt) {
   $('pause-match').hidden = !live;
   $('pause-match').textContent = autoplay ? 'Pause playback' : 'Resume playback';
   $('cancel-week').disabled = busy;
+  $('cancel-week').textContent = prompt.cancel_label || 'Cancel week';
   if (live && autoplay && !busy) nextFrame = setTimeout(() => respond('continue'), 95);
 }
 
@@ -262,6 +284,7 @@ function render() {
   $('open').disabled = $('new-career').disabled = locked;
   $('play').disabled = locked;
   $('watch').disabled = locked || !state?.next;
+  $('browse-market').disabled = locked || !state?.club;
   $('week-decisions').disabled = busy || !!interaction;
   $('archive').hidden = !current.season_archive;
   $('career').hidden = !state;
@@ -274,6 +297,7 @@ function render() {
   }
   renderSquad(state?.squad, changed);
   renderManagement(state, changed, locked);
+  renderMarket(locked);
   if (!state) return;
   $('club').textContent = state.club || 'Between clubs';
   $('manager-name').textContent = state.manager;
@@ -399,6 +423,19 @@ $('exchange').addEventListener('submit', event => {
 
 $('division').addEventListener('change', () => renderStandings(current.state.overview));
 $('tactical-player').addEventListener('change', renderPersonal);
+$('market-kind').addEventListener('change', renderMarketPlayers);
+$('browse-market').addEventListener('click', async () => {
+  await submit('market', 'Opening the transfer market…', {'X-Onenil-Revision': current.revision});
+  if (current.transfer_market) $('market-kind').focus();
+});
+$('bid-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const bid = {kind: Number($('market-kind').value), player: Number($('market-player').value)};
+  await submit('bid', 'Opening the bid…', {
+    'X-Onenil-Revision': current.revision, 'Content-Type': 'application/json',
+  }, JSON.stringify(bid));
+  if (current.interaction) $('interaction').focus();
+});
 
 request('state').then(data => { current = data; render(); }).catch(error => {
   $('error').textContent = error.message;

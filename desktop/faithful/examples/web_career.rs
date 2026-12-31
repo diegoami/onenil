@@ -29,6 +29,8 @@ mod overview;
 mod session;
 #[path = "web_career/setup.rs"]
 mod setup;
+#[path = "web_career/transfers.rs"]
+mod transfers;
 use session::{Interaction, Watched};
 
 #[derive(Deserialize)]
@@ -56,6 +58,11 @@ enum Command {
     },
     Manage {
         edit: management::Edit,
+    },
+    Market,
+    Bid {
+        kind: u8,
+        player: u16,
     },
 }
 
@@ -94,6 +101,7 @@ fn dashboard(world: &World, machine: &Machine, exe: &Exe) -> Value {
                     "position": name.map(|bytes| String::from_utf8_lossy(&bytes).trim().to_owned()),
                     "available": !cannot_play(&machine.world, id),
                     "instructions": world.individual_instructions(id),
+                    "listed": machine.world.u8(onenil_campaign::guest::Region::Players15, 15 * usize::from(id) + 13) == 2,
                 })
             })
             .collect::<Vec<_>>()
@@ -228,6 +236,28 @@ fn run(root: &Path, substitutions: SubstitutionRules, fresh: bool) -> Result<(),
             }
             Command::Respond { .. } => Err("There is no active week.".into()),
             Command::Create { .. } => Err("There is no active setup.".into()),
+            Command::Market => {
+                reply(&json!({"market": transfers::catalogue(&world, &machine, &exe)}))?;
+                continue;
+            }
+            Command::Bid { kind, player } => {
+                let interaction = Interaction::default();
+                match transfers::bid(
+                    &world,
+                    &machine,
+                    Arc::clone(&exe),
+                    &interaction,
+                    kind,
+                    player,
+                ) {
+                    Ok(Some((next, candidate))) => Ok((next, candidate, None)),
+                    Ok(None) => {
+                        reply(&json!({"cancelled": true}))?;
+                        continue;
+                    }
+                    Err(error) => Err(error),
+                }
+            }
             Command::Manage { edit } => management::apply(&world, &machine, edit)
                 .map(|(next, candidate)| (next, candidate, None)),
             Command::Swap { from, to } => exchange(&world, &machine, from, to)

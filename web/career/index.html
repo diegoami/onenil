@@ -61,6 +61,7 @@
           <div class="actions">
             <button type="button" id="play">Play quick week</button>
             <button type="button" class="download" id="watch">Watch match</button>
+            <button type="button" class="download" id="browse-market">Transfer market</button>
             <a class="download" href="/api/save" download>Download save</a>
             <a class="download" id="archive" href="/api/archive" download hidden>Download season archive</a>
           </div>
@@ -127,6 +128,19 @@
           </thead>
           <tbody id="squad-rows"></tbody>
         </table>
+      </section>
+      <section id="transfer-market" class="card setup" aria-labelledby="market-heading" hidden>
+        <h2 id="market-heading">Transfer market</h2>
+        <form id="bid-form">
+          <label for="market-kind">Market</label>
+          <select id="market-kind">
+            <option value="1">Domestic</option>
+            <option value="0">Foreign</option>
+          </select>
+          <label for="market-player">Transfer-listed player</label>
+          <select id="market-player" required></select>
+          <button type="submit" id="open-bid">Open bid</button>
+        </form>
       </section>
       <section id="management" class="card management" aria-labelledby="management-heading" hidden>
         <h2 id="management-heading">Tactics and settings</h2>

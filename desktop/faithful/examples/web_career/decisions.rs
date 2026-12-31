@@ -34,7 +34,7 @@ const TRIAL: &[(&str, &str)] = &[
     ("escape", "Release player"),
 ];
 
-fn key(action: &str) -> Key {
+pub(super) fn key(action: &str) -> Key {
     match action {
         "yes" => Key::Y,
         "no" => Key::N,
@@ -43,6 +43,8 @@ fn key(action: &str) -> Key {
         "left" => Key::Left,
         "right" => Key::Right,
         "enter" => Key::Enter,
+        "home" => Key::Home,
+        "end" => Key::End,
         "insert" => Key::Insert,
         "change" => Key::Right,
         _ => Key::Escape,
@@ -119,6 +121,36 @@ fn rows(exe: &Exe, world: &GuestWorld, dialog: &Dialog) -> Vec<Value> {
         .collect()
 }
 
+pub(super) fn contract_actions(dialog: &Dialog) -> &'static [(&'static str, &'static str)] {
+    let field = dialog.contract().map_or(1, |(_, field)| field);
+    match field {
+        1 => &[
+            ("left", "Shorten term"),
+            ("right", "Extend term"),
+            ("enter", "Next field"),
+            ("escape", "Leave contract"),
+        ][..],
+        2 => &[
+            ("up", "Raise wage"),
+            ("down", "Lower wage"),
+            ("enter", "Next field"),
+            ("escape", "Previous field"),
+        ][..],
+        3 => &[
+            ("change", "Toggle clause"),
+            ("enter", "Next field"),
+            ("escape", "Previous field"),
+        ][..],
+        4 => &[
+            ("left", "Lower fee"),
+            ("right", "Raise fee"),
+            ("enter", "Next field"),
+            ("escape", "Previous field"),
+        ][..],
+        _ => &[("enter", "Confirm contract"), ("escape", "Previous field")][..],
+    }
+}
+
 pub(super) fn answerer(exe: Arc<Exe>, interaction: Arc<Interaction>) -> Answerer {
     let mut previous: Option<Dialog> = None;
     Box::new(move |question, world| {
@@ -132,36 +164,7 @@ pub(super) fn answerer(exe: Arc<Exe>, interaction: Arc<Interaction>) -> Answerer
         let mut dialog = reused.unwrap_or_else(|| Dialog::new(asked, Some(&exe)));
         loop {
             let (title, actions) = match question {
-                Question::Contract { .. } => {
-                    let field = dialog.contract().map_or(1, |(_, field)| field);
-                    let contract = match field {
-                        1 => &[
-                            ("left", "Shorten term"),
-                            ("right", "Extend term"),
-                            ("enter", "Next field"),
-                            ("escape", "Leave contract"),
-                        ][..],
-                        2 => &[
-                            ("up", "Raise wage"),
-                            ("down", "Lower wage"),
-                            ("enter", "Next field"),
-                            ("escape", "Previous field"),
-                        ][..],
-                        3 => &[
-                            ("change", "Toggle clause"),
-                            ("enter", "Next field"),
-                            ("escape", "Previous field"),
-                        ][..],
-                        4 => &[
-                            ("left", "Lower fee"),
-                            ("right", "Raise fee"),
-                            ("enter", "Next field"),
-                            ("escape", "Previous field"),
-                        ][..],
-                        _ => &[("enter", "Confirm contract"), ("escape", "Previous field")][..],
-                    };
-                    ("Contract renewal", contract)
-                }
+                Question::Contract { .. } => ("Contract renewal", contract_actions(&dialog)),
                 Question::Trial { .. } => ("Youth trial", TRIAL),
                 Question::TenWeeks { .. } => ("Contract reminder", YES_NO),
                 Question::KeepYouth { .. } => ("Youth contract", YES_NO),

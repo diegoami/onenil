@@ -16,6 +16,7 @@ pub(super) enum Edit {
     Individual { slot: usize, item: u8 },
     Role { slot: usize, direction: Direction },
     Setting { item: u8 },
+    Listing { slot: usize, listed: bool },
 }
 
 #[derive(Deserialize)]
@@ -70,6 +71,24 @@ pub(super) fn apply(
             menu::settings::toggle(&mut next.world, item);
             true
         }
+        Edit::Listing { slot, listed: true } if occupied(slot) => {
+            menu::player::sell(&mut next.world, slot) == menu::player::Sell::Listed
+        }
+        Edit::Listing {
+            slot,
+            listed: false,
+        } if occupied(slot) => match menu::player::off_market(&mut next.world, slot) {
+            menu::player::OffMarket::Off => true,
+            menu::player::OffMarket::Refused => {
+                return Err("The chairman refused to remove the listing.".into())
+            }
+            menu::player::OffMarket::Contract => {
+                return Err(
+                    "This player needs a new contract before the listing can be removed.".into(),
+                )
+            }
+            menu::player::OffMarket::Nothing => false,
+        },
         _ => false,
     };
     if !changed {

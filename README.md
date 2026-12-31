@@ -174,6 +174,8 @@ The [**Season overview**](docs/tasks/T300.md) shows the club calendar, results a
 the five saved league tables.
 [**Tactics and settings**](docs/tasks/T302.md) changes the club's playing style,
 individual instructions, player positions and career options.
+[**Transfer market**](docs/tasks/T303.md) opens the domestic and foreign lists
+and lets you submit a bid and negotiate a contract.
 [**Squad**](docs/tasks/T297.md) shows availability and lets you exchange starters and reserves,
 including when the game refuses a lineup. **Download save** exports the current career as a
 `.1-0` file for the browser or desktop.
