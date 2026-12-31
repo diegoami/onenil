@@ -346,6 +346,15 @@ mod python {
                 .map_err(PyValueError::new_err)
         }
 
+        fn set_unfit_starting_keeper(&self, club: u16, player: u16) -> PyResult<String> {
+            self.session
+                .lock()
+                .map_err(|_| PyValueError::new_err("debug session lock poisoned"))?
+                .set_unfit_starting_keeper(club, player)
+                .map(|value| value.to_string())
+                .map_err(PyValueError::new_err)
+        }
+
         fn select_starter(&self, club: u16, outgoing: u16, incoming: u16) -> PyResult<String> {
             self.session
                 .lock()
@@ -375,6 +384,20 @@ mod python {
                     .map(|value| value.to_string())
             })
             .map_err(PyValueError::new_err)
+        }
+
+        fn queue_notice_exchange(
+            &self,
+            club: u16,
+            tick: usize,
+            outgoing: u16,
+            incoming: u16,
+        ) -> PyResult<()> {
+            self.session
+                .lock()
+                .map_err(|_| PyValueError::new_err("debug session lock poisoned"))?
+                .queue_notice_exchange(club, tick, outgoing, incoming)
+                .map_err(PyValueError::new_err)
         }
 
         fn exchange(&self, club: u16, outgoing: u16, incoming: u16) -> PyResult<String> {

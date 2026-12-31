@@ -58,3 +58,18 @@ board counters. [confirmed: F636] The headless notice lets an offered
 substitution expire by default. A refusal to leave a mandatory screen is a
 native failure if no valid continuation is available. The lab records such
 failures independently of successful results.
+
+## Substitution notices and a synthetic keeper injury
+
+[confirmed: F636 §1] A script can queue a bench exchange for a club at a
+specific native substitution notice tick. The hook runs after the
+`0AB9:6A7A` notice returns and before `6BB7` processes its answer. The
+readback includes the offering club, clock, score, eligibility and allowance.
+The exchange uses the same native completion routine as the halftime
+transaction. A request at an unreached notice is reported in the receipt.
+
+[derived: F395] The local fresh preparation also admits a declared
+already-injured starting goalkeeper. Play waits until a fit keeper is
+selected. The unavailable goalkeeper moves to the bench and reduces the
+number of eligible reserves. The scenario begins with the injury in place
+and does not emit a live injury event.
