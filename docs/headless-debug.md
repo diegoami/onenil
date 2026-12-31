@@ -74,6 +74,15 @@ selected. The unavailable goalkeeper moves to the bench and reduces the
 number of eligible reserves. The scenario begins with the injury in place
 and does not emit a live injury event.
 
+[confirmed: F636 §1] A required goalkeeper offer stops with a specific
+diagnostic if no legal replacement is queued. A rejected action leaves
+the native XI and allowance intact. The optional prepared-match fixture
+can set the live keeper's fitness at a declared, already-pending native
+injury stoppage. The native availability check then decides whether the
+offer is mandatory. The fixture does not insert an event or change the
+clock. The Lab runner exercises this on Blackburn–PSG seed 17 at tick
+3532 with a valid keeper, an outfield replacement, and an unanswered offer.
+
 ## Starting roles and marking
 
 [derived: F324/F335/F457] The local setup can assign a current outfield role
@@ -90,3 +99,22 @@ halftime projections include the live target and player status.
 slot with an eligible reserve outside the match bench. The selected profile
 recalculates the allowance before kickoff. Registration outside the fixture's
 club squad remains separate.
+
+## Watched cup week and season publication
+
+[confirmed: T210] The season example replays a watched cup week in memory
+after 40 quick weeks from the authorized original save. It traces both
+extra-time halves and the shootout. A script can enter the human club's
+native penalty-order screen keys. The other club and all other prompts use
+native decisions. The worker checks the calendar score and advancing club,
+then reloads the serialized season in memory and checks both again.
+
+```sh
+cargo build --manifest-path season/Cargo.toml --release --locked --example debug_cup
+./season/target/release/examples/debug_cup --debug /path/to/One-Nil96 original native
+./season/target/release/examples/debug_cup --debug /path/to/One-Nil96 original down,return,up,return
+```
+
+With a configured Cargo target directory, use its `release/examples/debug_cup`
+instead. Both `original` and `expanded` run through the season match-week
+caller. The source save, league and executable are read only.
