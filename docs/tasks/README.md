@@ -360,3 +360,4 @@ One line per task: `- [T<nn>](T<nn>.md): <title> (#<issue>).`
 - [T298 Watch an imported career match in the browser](T298.md).
 - [T299 Answer weekly questions in the browser career](T299.md).
 - [T300 Show the season overview in the browser career](T300.md).
+- [T301 Start a new browser career](T301.md).

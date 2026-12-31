@@ -161,8 +161,10 @@ cargo build --manifest-path desktop/faithful/Cargo.toml --release --locked --exa
 python3 tools/play_web_career.py --worker desktop/faithful/target/release/examples/web_career
 ```
 
-Open `http://127.0.0.1:8042/` and select a copy of your One-Nil 96 save, its league DAT and
-`1-0.EXE`. **Play quick week** uses Watch off and the game's headless management replies.
+Open `http://127.0.0.1:8042/` and select your One-Nil 96 league DAT and `1-0.EXE`.
+Use [**Start new career**](docs/tasks/T301.md) to choose a club and manager, or add your
+`.1-0` file and choose **Open career**. **Play quick week** uses Watch off and the
+game's preset management replies unless you turn on weekly decisions.
 [**Watch match**](docs/tasks/T298.md) follows the native live match, including the interval
 team screen and full-time result. The current save is available throughout the week.
 Turn on [**Ask about weekly decisions**](docs/tasks/T299.md) in either mode to handle

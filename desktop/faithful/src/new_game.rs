@@ -27,6 +27,33 @@ const CLUBS: usize = 176;
 /// [designed: owner, 2026-12-19, O5] the reason TWO is refused with.
 pub const ONE_PLAYER_ONLY: &str = "This rebuild plays one manager: choose ONE.";
 
+/// [designed: T204, T301] Read the two seed clocks in UTC. Tests can supply
+/// the same pair of clocks used by an original run.
+pub fn clocks() -> ((u8, u8), (u8, u8)) {
+    let seconds = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    let now = (((seconds / 3600) % 24) as u8, ((seconds / 60) % 60) as u8);
+    std::env::var("ONENIL_NEW_GAME_CLOCKS")
+        .ok()
+        .and_then(|text| declared_clocks(&text))
+        .unwrap_or((now, now))
+}
+
+fn declared_clocks(text: &str) -> Option<((u8, u8), (u8, u8))> {
+    let clock = |part: &str| {
+        let (hour, minute) = part.split_once(':')?;
+        Some((hour.parse().ok()?, minute.parse().ok()?))
+    };
+    let (start, new_game) = text.split_once(',')?;
+    Some((clock(start)?, clock(new_game)?))
+}
+
+/// [confirmed: F237] The country at a place in the manager's nationality list.
+pub fn nationality_name(exe: &Exe, country: u8) -> Option<Vec<u8>> {
+    screen::text(exe, 0x9A2C + 16 * usize::from(country))
+}
+
 /// [confirmed: F233 items 2-9, `232A:0C5C`] the line editor of the prompts.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Editor {
@@ -692,7 +719,7 @@ impl NewGame {
                 page.stored(exe, 0x7076)?;
                 page.stored(exe, 0x6322)?;
                 for k in 0..16 {
-                    let name = screen::text(exe, 0x9A2C + 16 * (start + k))?;
+                    let name = nationality_name(exe, (start + k) as u8)?;
                     page.print(4 + k, 58, &name, 2);
                 }
                 page.paint(3 + row, 57, 17, 0x70);

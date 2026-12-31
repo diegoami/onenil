@@ -25,6 +25,8 @@ mod decisions;
 mod overview;
 #[path = "web_career/session.rs"]
 mod session;
+#[path = "web_career/setup.rs"]
+mod setup;
 use session::{Interaction, Watched};
 
 #[derive(Deserialize)]
@@ -44,6 +46,11 @@ enum Command {
     Swap {
         from: usize,
         to: usize,
+    },
+    Create {
+        club: u8,
+        manager: String,
+        nationality: u8,
     },
 }
 
@@ -87,6 +94,7 @@ fn dashboard(world: &World, machine: &Machine, exe: &Exe) -> Value {
         });
     json!({
         "club": (club != 0).then(|| world.club_name(club)),
+        "manager": world.manager_name(),
         "season": world.season_years(),
         "week": world.week(),
         "cash": world.cash(),
@@ -148,10 +156,18 @@ fn reply(value: &Value) -> Result<(), String> {
         .map_err(|error| error.to_string())
 }
 
-fn run(root: &Path, substitutions: SubstitutionRules) -> Result<(), String> {
+fn run(root: &Path, substitutions: SubstitutionRules, fresh: bool) -> Result<(), String> {
     let save = root.join("career.1-0");
-    let mut world = World::load(&save, root.join("league.dat"))?;
     let exe = Arc::new(Exe::load(root.join("1-0.EXE"))?);
+    let mut world = if fresh {
+        let Some(world) = setup::create(root, Arc::clone(&exe))? else {
+            return Ok(());
+        };
+        write_world_save(&world, &save)?;
+        world
+    } else {
+        World::load(&save, root.join("league.dat"))?
+    };
     let (first, second) = world.humans();
     if !matches!(world.manager_slot(), 1 | 2) || (first != 0 && second != 0) {
         return Err("Choose a single-manager One-Nil 96 save.".into());
@@ -203,6 +219,7 @@ fn run(root: &Path, substitutions: SubstitutionRules) -> Result<(), String> {
                 played
             }
             Command::Respond { .. } => Err("There is no active week.".into()),
+            Command::Create { .. } => Err("There is no active setup.".into()),
             Command::Swap { from, to } => exchange(&world, &machine, from, to)
                 .map(|(next, candidate)| (next, candidate, None)),
         };
@@ -241,15 +258,17 @@ fn run(root: &Path, substitutions: SubstitutionRules) -> Result<(), String> {
 
 fn main() -> Result<(), String> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
-    let [root, rules] = args.as_slice() else {
-        return Err("Expected a career directory and substitution rules.".into());
+    let (root, rules, fresh) = match args.as_slice() {
+        [root, rules] => (root, rules, false),
+        [root, rules, mode] if mode == "new" => (root, rules, true),
+        _ => return Err("Expected a career directory and substitution rules.".into()),
     };
     let substitutions = match rules.to_str() {
         Some("expanded") => SubstitutionRules::Expanded,
         Some("original") => SubstitutionRules::Original,
         _ => return Err("Unknown substitution rules.".into()),
     };
-    if let Err(error) = run(&PathBuf::from(root), substitutions) {
+    if let Err(error) = run(&PathBuf::from(root), substitutions, fresh) {
         reply(&json!({"error": error}))?;
     }
     Ok(())

@@ -37,9 +37,10 @@
     </section>
     <div class="layout">
       <section id="week" class="card" aria-labelledby="club">
-        <h2 id="club">No career open</h2>
+          <h2 id="club">No career open</h2>
         <div id="career" hidden>
           <dl class="facts">
+            <div><dt>Manager</dt><dd id="manager-name"></dd></div>
             <div><dt>Season</dt><dd id="season"></dd></div>
             <div><dt>Week completed</dt><dd id="week-number"></dd></div>
             <div><dt>Club balance</dt><dd id="cash"></dd></div>
@@ -70,11 +71,11 @@
         </div>
       </section>
       <section class="card" aria-labelledby="open-heading">
-        <h2 id="open-heading">Open a career</h2>
+        <h2 id="open-heading">Career files</h2>
         <p class="note">Select your own One-Nil 96 files. The app uses working copies on this computer.</p>
         <form id="open-career">
-          <label for="save-file">Saved game <span>.1-0</span></label>
-          <input id="save-file" type="file" accept=".1-0" required>
+          <label for="save-file">Saved game <span>.1-0 · for an existing career</span></label>
+          <input id="save-file" type="file" accept=".1-0">
           <label for="league-file">League data <span>.DAT</span></label>
           <input id="league-file" type="file" accept=".dat" required>
           <label for="exe-file">Game executable <span>1-0.EXE</span></label>
@@ -84,7 +85,26 @@
             <option value="expanded">Expanded</option>
             <option value="original">Original One-Nil 96</option>
           </select>
-          <button type="submit" id="open">Open career</button>
+          <div class="actions">
+            <button type="submit" id="open">Open career</button>
+            <button type="submit" id="new-career" class="download">Start new career</button>
+          </div>
+        </form>
+      </section>
+      <section id="setup" class="card setup" aria-labelledby="setup-heading" hidden>
+        <h2 id="setup-heading">Choose your club</h2>
+        <p id="setup-season" class="note"></p>
+        <form id="create-career">
+          <label for="setup-club">Club</label>
+          <select id="setup-club" required></select>
+          <label for="setup-manager">Manager name <span>Leave blank to keep the club's manager name</span></label>
+          <input id="setup-manager" type="text" maxlength="12" pattern="[ -~]{0,12}">
+          <label for="setup-country">Nationality</label>
+          <select id="setup-country"></select>
+          <div class="actions">
+            <button type="submit" id="create">Create career</button>
+            <button type="button" class="download" id="discard-setup">Cancel setup</button>
+          </div>
         </form>
       </section>
       <section class="card squad" id="squad" aria-labelledby="squad-heading" hidden>

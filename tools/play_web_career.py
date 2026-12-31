@@ -20,11 +20,12 @@ MAX_FILE = 1024 * 1024
 HEADER = struct.Struct('>III')
 
 
-def split_files(packet):
+def split_files(packet, fresh=False):
     if len(packet) < HEADER.size:
         raise ValueError('Choose a save, its league file and your 1-0.EXE.')
     sizes = HEADER.unpack_from(packet)
-    if any(not 0 < size <= MAX_FILE for size in sizes) or sum(sizes) != len(packet) - HEADER.size:
+    if (fresh != (sizes[0] == 0) or not all(0 < size <= MAX_FILE for size in sizes[1:])
+            or sizes[0] > MAX_FILE or sum(sizes) != len(packet) - HEADER.size):
         raise ValueError('The career files are incomplete or too large.')
     offset = HEADER.size
     for size in sizes:
@@ -33,9 +34,10 @@ def split_files(packet):
 
 
 class Worker:
-    def __init__(self, binary, files, rules):
+    def __init__(self, binary, files, rules, fresh=False):
         self.directory = TemporaryDirectory(prefix='onenil-web-career-')
         self.root = Path(self.directory.name)
+        self.rules = rules
         self.process = None
         self.reader = None
         self.replies = SimpleQueue()
@@ -43,7 +45,8 @@ class Worker:
             for name, file in zip(FILES, files, strict=True):
                 (self.root / name).write_bytes(file)
             self.process = subprocess.Popen(
-                [binary, self.root, rules], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                [binary, self.root, rules, *(['new'] if fresh else [])],
+                stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                 stderr=subprocess.DEVNULL)
             self.reader = Thread(target=self._receive, daemon=True)
             self.reader.start()
@@ -103,32 +106,63 @@ class Career:
         self.save_revision = None
         self.interaction = None
         self.archive = None
+        self.setup = self.setup_revision = None
 
     def state(self):
-        if self.snapshot is None:
-            return {'state': None}
-        return dict(self.snapshot, revision=self.revision, rules=self.rules,
+        return dict(self.snapshot or {'state': None}, revision=self.revision, rules=self.rules,
                     save_revision=self.save_revision,
                     interaction=self.interaction,
-                    season_archive=self.archive['name'] if self.archive else None)
+                    season_archive=self.archive['name'] if self.archive else None,
+                    setup=self.setup.snapshot['setup'] if self.setup else None,
+                    setup_revision=self.setup_revision)
 
-    def load(self, packet, rules):
+    def load(self, packet, rules, fresh=False):
         if self.interaction is not None:
             raise ValueError('Finish or cancel the current week before opening a career.')
         if rules not in ('expanded', 'original'):
             raise ValueError('Choose original or expanded substitution rules.')
-        files = tuple(split_files(packet))
-        candidate = Worker(self.binary, files, rules)
+        files = tuple(split_files(packet, fresh))
+        candidate = Worker(self.binary, files, rules, fresh)
+        self.discard_setup()
+        if fresh:
+            self.setup, self.setup_revision = candidate, uuid4().hex
+            return self.state()
+        return self.install(candidate, candidate.snapshot, files[0])
+
+    def discard_setup(self):
+        if self.setup is not None:
+            self.setup.close()
+        self.setup = self.setup_revision = None
+
+    def finish_setup(self, revision, choices):
+        candidate = self.setup
+        if candidate is None or revision != self.setup_revision:
+            raise ValueError('The setup changed. Choose from the current club list.')
+        if choices is None:
+            self.discard_setup()
+            return self.state()
+        try:
+            snapshot = candidate.command({'action': 'create', **choices})
+            save = (candidate.root / FILES[0]).read_bytes()
+        except (OSError, RuntimeError):
+            self.discard_setup()
+            raise
+        self.setup = self.setup_revision = None
+        return self.install(candidate, snapshot, save)
+
+    def install(self, candidate, snapshot, save):
         if self.worker is not None:
             self.worker.close()
-        self.worker, self.rules = candidate, rules
-        self.snapshot, self.save = candidate.snapshot, files[0]
+        self.worker, self.rules = candidate, candidate.rules
+        self.snapshot, self.save = snapshot, save
         self.archive = None
         self.revision = uuid4().hex
         self.save_revision = self.revision
         return self.state()
 
     def act(self, revision, command):
+        if self.setup is not None:
+            raise ValueError('Finish or cancel the new career setup first.')
         if self.worker is None or revision != self.revision:
             raise ValueError('The career changed. Use the current screen.')
         if (self.interaction is not None) != (command['action'] == 'respond'):
@@ -198,8 +232,16 @@ def serve(port, binary):
                 return self.reply(400, {'error': 'Invalid request length.'})
             revision = self.headers.get('X-Onenil-Revision')
             try:
-                if self.path == '/api/load' and 0 < size <= 3 * MAX_FILE + HEADER.size:
-                    state = career.load(self.rfile.read(size), self.headers.get('X-Onenil-Rules'))
+                if self.path in ('/api/load', '/api/new') and 0 < size <= 3 * MAX_FILE + HEADER.size:
+                    state = career.load(self.rfile.read(size), self.headers.get('X-Onenil-Rules'),
+                                        fresh=self.path == '/api/new')
+                elif self.path == '/api/create' and 0 < size <= 128:
+                    fields = json.loads(self.rfile.read(size))
+                    if not isinstance(fields, dict) or fields.keys() != {'club', 'manager', 'nationality'}:
+                        raise ValueError('Choose a club and nationality and enter a manager name.')
+                    state = career.finish_setup(revision, fields)
+                elif self.path == '/api/discard-setup' and size == 0:
+                    state = career.finish_setup(revision, None)
                 elif self.path in ('/api/play', '/api/watch') and size == 0:
                     state = career.act(revision, {
                         'action': self.path.removeprefix('/api/'),
@@ -226,6 +268,7 @@ def serve(port, binary):
     try:
         serve_local(port, Handler, 'One-Nil web career')
     finally:
+        career.discard_setup()
         if career.worker is not None:
             career.worker.close()
 

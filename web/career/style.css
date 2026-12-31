@@ -56,6 +56,7 @@ button, .download {
 .squad thead, .squad td:first-child, .squad td:last-child { color: var(--muted); font-size: .9rem; }
 .squad tr:nth-child(12) td { border-top: 2px solid var(--muted); }
 .season-overview { grid-column: 1 / -1; }
+.setup { grid-column: 1 / -1; }
 .season-overview table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
 .season-overview th, .season-overview td { padding: .5rem; border-bottom: 1px solid var(--border); text-align: left; }
 .season-overview thead { color: var(--muted); font-size: .85rem; }

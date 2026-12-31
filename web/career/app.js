@@ -7,6 +7,7 @@ let renderedSave;
 let autoplay = true;
 let nextFrame;
 let shownActions;
+let renderedSetup;
 
 function drawPitch(figures) {
   const pitch = $('pitch');
@@ -88,7 +89,7 @@ function renderInteraction(prompt) {
 function renderSquad(squad, changed) {
   $('squad').hidden = !squad;
   $('squad-link').hidden = !squad;
-  for (const id of ['move-from', 'move-to', 'swap']) $(id).disabled = busy || !!current.interaction;
+  for (const id of ['move-from', 'move-to', 'swap']) $(id).disabled = busy || !!current.interaction || !!current.setup;
   if (!squad || !changed) return;
   const from = $('move-from');
   const to = $('move-to');
@@ -161,14 +162,44 @@ function renderOverview(overview) {
   $('calendar-body').replaceChildren(...dates);
 }
 
+function updateManagerDefault() {
+  const club = current.setup.clubs.find(club => String(club.id) === $('setup-club').value);
+  $('setup-manager').placeholder = club?.manager || '';
+}
+
+function renderSetup() {
+  const {setup, setup_revision: revision} = current;
+  $('setup').hidden = !setup;
+  $('create').disabled = $('discard-setup').disabled = busy;
+  if (!setup || renderedSetup === revision) return;
+  renderedSetup = revision;
+  $('setup-season').textContent = setup.season.join('–');
+  const divisions = new Map();
+  for (const club of setup.clubs) {
+    if (!divisions.has(club.division)) {
+      const group = document.createElement('optgroup');
+      group.label = club.division;
+      divisions.set(club.division, group);
+    }
+    divisions.get(club.division).append(new Option(club.name, club.id));
+  }
+  $('setup-club').replaceChildren(new Option('Choose a club', ''), ...divisions.values());
+  $('setup-country').replaceChildren(new Option('League default', 0),
+    ...setup.nationalities.map(([code, name]) => new Option(name, code)));
+  $('setup-manager').value = '';
+  updateManagerDefault();
+}
+
 function render() {
   const {state, result, rules, interaction} = current;
-  $('open').disabled = busy || !!interaction;
-  $('play').disabled = busy || !!interaction;
-  $('watch').disabled = busy || !!interaction || !state?.next;
+  const locked = busy || !!interaction || !!current.setup;
+  $('open').disabled = $('new-career').disabled = locked;
+  $('play').disabled = locked;
+  $('watch').disabled = locked || !state?.next;
   $('week-decisions').disabled = busy || !!interaction;
   $('archive').hidden = !current.season_archive;
   $('career').hidden = !state;
+  renderSetup();
   renderInteraction(interaction);
   const changed = renderedSave !== current.save_revision;
   if (changed) {
@@ -178,6 +209,7 @@ function render() {
   renderSquad(state?.squad, changed);
   if (!state) return;
   $('club').textContent = state.club || 'Between clubs';
+  $('manager-name').textContent = state.manager;
   $('season').textContent = state.season.join('–');
   $('week-number').textContent = state.week;
   $('cash').textContent = new Intl.NumberFormat('en-GB').format(state.cash);
@@ -223,16 +255,35 @@ function respond(choice) {
 
 $('open-career').addEventListener('submit', event => {
   event.preventDefault();
+  const fresh = event.submitter?.id === 'new-career';
   const files = ['save-file', 'league-file', 'exe-file'].map(id => $(id).files[0]);
-  if (files.some(file => !file || file.size < 1 || file.size > 1024 * 1024)) {
-    $('error').textContent = 'Select all three One-Nil 96 files, each under 1 MiB.';
+  if (fresh) files[0] = null;
+  const required = fresh ? files.slice(1) : files;
+  if (required.some(file => !file || file.size < 1 || file.size > 1024 * 1024)) {
+    $('error').textContent = fresh ? 'Choose your league file and 1-0.EXE.' : 'Select all three One-Nil 96 files, each under 1 MiB.';
     $('error').hidden = false;
     return;
   }
   const header = new DataView(new ArrayBuffer(12));
-  files.forEach((file, i) => header.setUint32(i * 4, file.size));
-  submit('load', 'Opening your career…', {'X-Onenil-Rules': $('rules').value},
-    new Blob([header.buffer, ...files], {type: 'application/octet-stream'}));
+  files.forEach((file, i) => header.setUint32(i * 4, file?.size || 0));
+  submit(fresh ? 'new' : 'load', fresh ? 'Loading clubs…' : 'Opening your career…',
+    {'X-Onenil-Rules': $('rules').value},
+    new Blob([header.buffer, ...required], {type: 'application/octet-stream'}));
+});
+
+$('setup-club').addEventListener('change', updateManagerDefault);
+$('create-career').addEventListener('submit', event => {
+  event.preventDefault();
+  const fields = {
+    club: Number($('setup-club').value), manager: $('setup-manager').value,
+    nationality: Number($('setup-country').value),
+  };
+  submit('create', 'Creating your career…', {
+    'X-Onenil-Revision': current.setup_revision, 'Content-Type': 'application/json',
+  }, JSON.stringify(fields));
+});
+$('discard-setup').addEventListener('click', () => {
+  submit('discard-setup', '', {'X-Onenil-Revision': current.setup_revision});
 });
 
 $('play').addEventListener('click', () => {
