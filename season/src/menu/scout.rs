@@ -27,7 +27,8 @@ fn scout_word(world: &GuestWorld, club: u8) -> u16 {
 /// [derived: F211] The manager's current conditions when the club has a scout.
 pub fn conditions(world: &GuestWorld) -> Option<&[u8]> {
     let (m, club) = turn(world)?;
-    (scout_word(world, club) != 0).then(|| &world.region(Region::State)[flags(m)..flags(m) + LENGTH])
+    (scout_word(world, club) != 0)
+        .then(|| &world.region(Region::State)[flags(m)..flags(m) + LENGTH])
 }
 
 /// Entering the conditions screen: `false` without a club or a scout ("You don't have a scout"). The DONE flag is cleared.
