@@ -90,3 +90,22 @@ halftime projections include the live target and player status.
 slot with an eligible reserve outside the match bench. The selected profile
 recalculates the allowance before kickoff. Registration outside the fixture's
 club squad remains separate.
+
+## Watched cup week and season publication
+
+[confirmed: T210] The season example replays a watched cup week in memory
+after 40 quick weeks from the authorized original save. It traces both
+extra-time halves and the shootout. A script can enter the human club's
+native penalty-order screen keys. The other club and all other prompts use
+native decisions. The worker checks the calendar score and advancing club,
+then reloads the serialized season in memory and checks both again.
+
+```sh
+cargo build --manifest-path season/Cargo.toml --release --locked --example debug_cup
+./target/release/examples/debug_cup --debug /path/to/One-Nil96 original native
+./target/release/examples/debug_cup --debug /path/to/One-Nil96 original down,return,up,return
+```
+
+With a configured Cargo target directory, use its `release/examples/debug_cup`
+instead. Both `original` and `expanded` run through the season match-week
+caller. The source save, league and executable are read only.
