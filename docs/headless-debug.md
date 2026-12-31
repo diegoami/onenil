@@ -102,8 +102,8 @@ then reloads the serialized season in memory and checks both again.
 
 ```sh
 cargo build --manifest-path season/Cargo.toml --release --locked --example debug_cup
-./target/release/examples/debug_cup --debug /path/to/One-Nil96 original native
-./target/release/examples/debug_cup --debug /path/to/One-Nil96 original down,return,up,return
+./season/target/release/examples/debug_cup --debug /path/to/One-Nil96 original native
+./season/target/release/examples/debug_cup --debug /path/to/One-Nil96 original down,return,up,return
 ```
 
 With a configured Cargo target directory, use its `release/examples/debug_cup`
