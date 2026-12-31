@@ -365,3 +365,4 @@ One line per task: `- [T<nn>](T<nn>.md): <title> (#<issue>).`
 - [T303 Use the transfer market in a browser career](T303.md).
 - [T304 Manage staff, youth trials and the reserve pool in the browser](T304.md).
 - [T305 Use the scout and apply for jobs from the browser](T305.md).
+- [T306 Package the Linux browser preview](T306.md).

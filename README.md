@@ -154,7 +154,9 @@ next fixture in the same browser, including from a fresh tab. **Download save** 
 JSON that the desktop can load. This browser build supports playing the opening exhibition and
 viewing week 1.
 
-For an [imported single-manager career](docs/tasks/T296.md), run the loopback career host.
+For a single-manager browser career, extract the [Linux preview](docs/tasks/T306.md)
+and run `./start-web`. To run directly from a checkout, build the native worker
+and start the loopback host.
 
 ```sh
 cargo build --manifest-path desktop/faithful/Cargo.toml --release --locked --example web_career

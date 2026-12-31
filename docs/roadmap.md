@@ -18,7 +18,7 @@ The earlier browser spike is a source of technical evidence. [Desktop decision a
    Keep original game files out of the web distribution. Validate a full season and reload
    against the desktop's Gate F records. Test the expanded substitution rules separately.
 
-[derived: T296–T300] The local browser career can import a save, play quick or watched matches,
-take weekly decisions, export an archive and show its season overview. The files are working
-copies in the loopback host's session. Browser distribution and the WebAssembly comparison
-are still open. [Run and verify the browser career](tasks/T300.md)
+[derived: T296–T306] The Linux preview can create or import a career, play quick or watched
+matches, take weekly decisions, and manage the club between weeks. The files are working
+copies in the loopback host's session. Hosted delivery, Firefox verification and the
+WebAssembly comparison are still open. [Run and verify the preview](tasks/T306.md)
