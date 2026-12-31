@@ -396,12 +396,19 @@ function renderHistoryView() {
   } else if (view === 'squad') {
     rows = club.squad.map(dataRow);
   } else {
-    const {seasons, titles, fa_cups, league_cups, form} = club.record;
-    rows = [['Seasons in the league', seasons],
-      ...titles.map((titles, i) => [`${tables[i]?.name || 'Division ' + (i + 1)} titles`, titles]),
-      ['FA Cups won', fa_cups], ['League Cups won', league_cups],
-      ['Longest winning run', form[0]], ['Longest losing run', form[1]],
-      ['Longest run without a win', form[2]], ['Longest unbeaten run', form[3]]].map(dataRow);
+    const record = club.record;
+    rows = [
+      ...record.titles.map((titles, i) => [`${tables[i]?.name || 'Division ' + (i + 1)} titles`, titles]),
+      ['Domestic cups won', record.domestic_cups[0]], ['Domestic cup runners-up', record.domestic_cups[1]],
+      ['European cups won', record.european_cups[0]], ['European cup runners-up', record.european_cups[1]],
+      ['Most league points', record.points], ['Most league goals', record.goals],
+      ['Longest winning run', record.form[0]], ['Longest losing run', record.form[1]],
+      ['Longest run without a win', record.form[2]], ['Longest unbeaten run', record.form[3]],
+    ];
+    for (const [label, result] of [['Record win', record.record_win], ['Record defeat', record.record_defeat]]) {
+      if (result) rows.push([label, `${result[1]}–${result[2]} vs ${result[0]}`]);
+    }
+    rows = rows.map(dataRow);
   }
   $(`archive-${view}`).tBodies[0].replaceChildren(...rows);
   $('archive-empty').hidden = !!rows.length;

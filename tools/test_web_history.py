@@ -79,7 +79,16 @@ def verify(page, url, originals, references, launch):
     count = sum(data[i:i + 2] != bytes(2) for i in range(offset, offset + 40, 2))
     expect(page.locator('#archive-squad-rows tr')).to_have_count(count)
     page.locator('#archive-view').select_option('record')
-    expect(page.locator('#archive-record-rows')).to_contain_text('Longest unbeaten run')
+    record = 146_351 + 46 * (managed - 1)
+    for label, value in (
+        ('Most league points', data[record + 9]),
+        ('Most league goals', int.from_bytes(data[record + 10:record + 12], 'little')),
+        ('Domestic cups won', data[record + 6]),
+        ('European cups won', data[record + 8]),
+        ('Longest unbeaten run', data[record + 0x12]),
+    ):
+        row = page.locator('#archive-record-rows tr').filter(has_text=label)
+        expect(row.locator('td').last).to_have_text(str(value))
     page.locator('#archive-view').select_option('scorers')
     expect(page.locator('#archive-scorer-rows tr')).to_have_count(20)
     page.locator('#archive-view').select_option('cups')

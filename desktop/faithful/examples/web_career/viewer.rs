@@ -53,10 +53,14 @@ pub(super) fn archive(world: &World, exe: &Exe) -> Result<Value, String> {
                 "squad": squad,
                 "record": {
                     "titles": record[..5],
-                    "fa_cups": record[5],
-                    "league_cups": record[7],
-                    "seasons": record[9],
+                    // F232: domestic and European rows store runners-up, then wins.
+                    "domestic_cups": [record[6], record[5]],
+                    "european_cups": [record[8], record[7]],
+                    "points": record[9],
+                    "goals": u16::from_le_bytes([record[10], record[11]]),
                     "form": world.form_bests(club),
+                    "record_win": record_result(world, record, 0x14),
+                    "record_defeat": record_result(world, record, 0x18),
                 },
             })
         })
@@ -84,4 +88,13 @@ pub(super) fn archive(world: &World, exe: &Exe) -> Result<Value, String> {
         "clubs": clubs,
         "scorers": scorers,
     }))
+}
+
+fn record_result(world: &World, record: &[u8], at: usize) -> Value {
+    let opponent = record[at];
+    if !(1..=CLUBS).contains(&opponent) {
+        return Value::Null;
+    }
+    let score = record[at + 2];
+    json!([world.club_name(opponent), score & 15, score >> 4])
 }
