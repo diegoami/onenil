@@ -314,6 +314,24 @@ mod python {
             })
         }
 
+        fn set_starting_role(&self, club: u16, player: u16, role: u8) -> PyResult<String> {
+            self.session
+                .lock()
+                .map_err(|_| PyValueError::new_err("debug session lock poisoned"))?
+                .set_starting_role(club, player, role)
+                .map(|value| value.to_string())
+                .map_err(PyValueError::new_err)
+        }
+
+        fn set_marking(&self, club: u16, player: u16, target: Option<u16>) -> PyResult<String> {
+            self.session
+                .lock()
+                .map_err(|_| PyValueError::new_err("debug session lock poisoned"))?
+                .set_marking(club, player, target)
+                .map(|value| value.to_string())
+                .map_err(PyValueError::new_err)
+        }
+
         fn set_team_instruction(&self, club: u16, item: u8, enabled: bool) -> PyResult<String> {
             self.session
                 .lock()
@@ -351,6 +369,15 @@ mod python {
                 .lock()
                 .map_err(|_| PyValueError::new_err("debug session lock poisoned"))?
                 .set_unfit_starting_keeper(club, player)
+                .map(|value| value.to_string())
+                .map_err(PyValueError::new_err)
+        }
+
+        fn select_reserve(&self, club: u16, outgoing: u16, incoming: u16) -> PyResult<String> {
+            self.session
+                .lock()
+                .map_err(|_| PyValueError::new_err("debug session lock poisoned"))?
+                .select_reserve(club, outgoing, incoming)
                 .map(|value| value.to_string())
                 .map_err(PyValueError::new_err)
         }

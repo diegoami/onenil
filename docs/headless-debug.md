@@ -35,7 +35,7 @@ cargo test --manifest-path season/Cargo.toml --locked
 
 ## Setup and tactical reads
 
-[derived: F335/F373] At the zero-tick preparation boundary, a script can
+[derived: F335/F373] At the initial setup checkpoint, a script can
 select an eligible same-role reserve for either club. The engine rebuilds the
 scene through `0AB9:8663`, checks that the other club is intact, and keeps
 the substitution allowance for play.
@@ -73,3 +73,20 @@ already-injured starting goalkeeper. Play waits until a fit keeper is
 selected. The unavailable goalkeeper moves to the bench and reduces the
 number of eligible reserves. The scenario begins with the injury in place
 and does not emit a live injury event.
+
+## Starting roles and marking
+
+[derived: F324/F335/F457] The local setup can assign a current outfield role
+and rebuild the lineup through the native sorter. It preserves one keeper
+and the native limit of three players in an outfield role. A starter change
+from the admitted bench fills the chosen slot's role.
+
+[confirmed: F283/F382/F647] Team instruction row 8 runs the native marking
+assignment after a change. Individual marking can follow the team, protect
+a zone, or select an eligible opposing outfield player. The setup and
+halftime projections include the live target and player status.
+
+[derived: F335/F380/F673/T292] A script can exchange an existing match-bench
+slot with an eligible reserve outside the match bench. The selected profile
+recalculates the allowance before kickoff. Registration outside the fixture's
+club squad remains separate.

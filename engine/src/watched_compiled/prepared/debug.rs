@@ -105,6 +105,69 @@ impl DebugSession {
         Ok(json!({"club": club, "player": player, "condition": 0, "source": "synthetic-setup"}))
     }
 
+    pub fn select_reserve(
+        &mut self,
+        club: u16,
+        outgoing: u16,
+        incoming: u16,
+    ) -> Result<Value, String> {
+        self.setup_stop()?;
+        let mut trial = self.0.clone();
+        let c = &mut trial.cpu;
+        let side = club_side(c, club)?;
+        let before = teams(c)?;
+        let (base, segment) = c.far(0, 0xD7C2)?;
+        let roster = base.wrapping_add(62 * (club - 1));
+        let end = bench_end(c)?;
+        let find_slot = |id, range: std::ops::RangeInclusive<u16>| {
+            range
+                .into_iter()
+                .find(|&slot| id != 0 && c.peek(segment, roster + 2 * (slot - 1), 16) == Ok(id))
+        };
+        let out_slot =
+            find_slot(outgoing, 12..=end).ok_or("outgoing player is outside the match bench")?;
+        let in_slot = find_slot(incoming, (end + 1)..=20)
+            .ok_or("incoming player is outside the club's remaining reserve places")?;
+        if !eligible(c, incoming)? {
+            return Err("incoming reserve is unavailable".into());
+        }
+
+        // [derived: F335] Change two existing club places at setup. The
+        // clubs' first elevens and live records do not move.
+        let (p15, p15_segment) = c.far(0, 0xD7BE)?;
+        for (slot, id) in [(out_slot, incoming), (in_slot, outgoing)] {
+            c.write(segment, roster + 2 * (slot - 1), 16, id)?;
+            let strength = c.peek(p15_segment, p15.wrapping_add(15 * id + 6), 8)?;
+            c.write(0, 0xD197 + 20 * side + slot, 8, strength)?;
+        }
+        let competitive = c.peek(0, 0xD6DD, 8)? != 0;
+        // [derived: F380/F673/T292] The original competitive counter excludes
+        // the additional keeper place. Expanded uses all six eligible places.
+        let expanded = competitive && !keeper_bonus(c, side)?;
+        let counted_end = end - u16::from(competitive && !expanded);
+        let mut count = 0u8;
+        for slot in 12..=counted_end {
+            count += u8::from(eligible(c, c.peek(segment, roster + 2 * (slot - 1), 16)?)?);
+        }
+        let remaining = if expanded {
+            expanded_allowance(count, true)
+        } else {
+            count
+        };
+        c.write(0, 0xD6E0 + side, 8, u16::from(remaining))?;
+        let after = teams(c)?;
+        if after[(1 - side) as usize] != before[(1 - side) as usize]
+            || after[side as usize]["xi"] != before[side as usize]["xi"]
+        {
+            return Err("reserve selection moved a starting lineup or the other club".into());
+        }
+        self.0 = trial;
+        Ok(
+            json!({"club": club, "outgoing": outgoing, "incoming": incoming,
+            "slot": out_slot, "remaining": remaining, "teams": after}),
+        )
+    }
+
     pub fn select_starter(
         &mut self,
         club: u16,
@@ -135,10 +198,19 @@ impl DebugSession {
         if !injury_cover && !eligible(c, outgoing)? {
             return Err("setup starter choice requires both players to be available".into());
         }
-        let role = &team["xi"][(out_slot - 1) as usize]["selection"]["role"];
-        if role != &team["bench"][(in_slot - 12) as usize]["role"] {
-            return Err("setup starter choice requires the same current role".into());
+        let role = team["xi"][(out_slot - 1) as usize]["selection"]["role"]
+            .as_u64()
+            .unwrap() as u16;
+        let reserve = &team["bench"][(in_slot - 12) as usize];
+        if (role == 0) != (reserve["club_role"] == 0) {
+            return Err(
+                "setup starter choice requires corresponding goalkeeper or outfield cover".into(),
+            );
         }
+        // [derived: F324/F335] Retain the selected slot's role when the
+        // script chooses its occupant. The native scene rebuild reads it.
+        let (p8, p8_segment) = c.far(0, 0xD7BA)?;
+        c.write(p8_segment, p8.wrapping_add(8 * incoming + 6), 8, role)?;
         let (base, segment) = c.far(0, 0xD7C2)?;
         let roster = base.wrapping_add(62 * (club - 1));
         c.write(segment, roster + 2 * (out_slot - 1), 16, incoming)?;
@@ -206,30 +278,156 @@ impl DebugSession {
         )
     }
 
+    pub fn set_starting_role(&mut self, club: u16, player: u16, role: u8) -> Result<Value, String> {
+        self.setup_stop()?;
+        if !(1..=13).contains(&role) {
+            return Err("a starting outfield role is between 1 and 13".into());
+        }
+        let current = &self.0.cpu;
+        let side = club_side(current, club)?;
+        let before = teams(current)?;
+        let lineup = before[side as usize]["xi"].as_array().unwrap();
+        let entry = lineup
+            .iter()
+            .find(|row| {
+                row["selection"]["id"] == player
+                    && row["live_player"] == player
+                    && row["selection"]["eligible"] == true
+            })
+            .ok_or("role change requires an available starter on the selected club")?;
+        if entry["selection"]["club_role"] == 0 || entry["selection"]["role"] == 0 {
+            return Err("a goalkeeper cannot move to an outfield role".into());
+        }
+        let original = entry["selection"]["role"].as_u64().unwrap();
+        if original != u64::from(role)
+            && lineup
+                .iter()
+                .filter(|row| row["selection"]["role"] == role)
+                .count()
+                >= 3
+        {
+            return Err("the native lineup rule allows at most three in an outfield role".into());
+        }
+
+        // [confirmed: F324/F457] The position editor writes the player's
+        // current role. Rebuild the live lineup through the native sorter.
+        let mut trial = self.0.clone();
+        let c = &mut trial.cpu;
+        let (p8, segment) = c.far(0, 0xD7BA)?;
+        c.write(segment, p8.wrapping_add(8 * player + 6), 8, u16::from(role))?;
+        run_formation_call(current, c, action_graph::p_0ab9_164f, 0x164F)?;
+        let after = teams(c)?;
+        if selection_without_marking(&after[(1 - side) as usize])
+            != selection_without_marking(&before[(1 - side) as usize])
+        {
+            return Err("role change affected the opposing selection".into());
+        }
+        let confirmed = after[side as usize]["xi"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["live_player"] == player && row["selection"]["role"] == role)
+            .ok_or("native lineup did not confirm the requested live role")?;
+        let scene = confirmed["scene"].clone();
+        trial.validate_abi()?;
+        self.0 = trial;
+        Ok(
+            json!({"club": club, "player": player, "before": original, "effective": role,
+            "scene": scene, "teams": after}),
+        )
+    }
+
+    pub fn set_marking(
+        &mut self,
+        club: u16,
+        player: u16,
+        target: Option<u16>,
+    ) -> Result<Value, String> {
+        self.tactical_stop()?;
+        let current = &self.0.cpu;
+        let side = club_side(current, club)?;
+        let before = teams(current)?;
+        let marker = live_starter(&before[side as usize], player)?;
+        if marker["selection"]["role"].as_u64().unwrap() < 2 {
+            return Err("this role has no individual marking target".into());
+        }
+        if let Some(target) = target.filter(|&target| target != 0) {
+            let other = live_starter(&before[(1 - side) as usize], target)?;
+            if other["selection"]["role"] == 0 {
+                return Err("the opposing goalkeeper is not an allowed marking target".into());
+            }
+        }
+        // [confirmed: F283/F382] B0F5 sets the explicit marking flag and
+        // scene target, then updates the team's role pairing through 10B9.
+        let mut trial = self.0.clone();
+        let c = &mut trial.cpu;
+        let (p15, segment) = c.far(0, 0xD7BE)?;
+        let status_at = p15.wrapping_add(15 * player + 11);
+        let status = c.peek(segment, status_at, 8)?;
+        c.write(
+            segment,
+            status_at,
+            8,
+            (status & !0x40) | if target.is_some() { 0x40 } else { 0 },
+        )?;
+        let scene = marker["scene"].as_u64().unwrap() as u16;
+        c.write(0, 0xCCEF + 25 * scene + 20, 16, target.unwrap_or(0))?;
+        run_formation_call(current, c, action_graph::p_0ab9_10b9, 0x10B9)?;
+        let after = teams(c)?;
+        let confirmed = live_starter(&after[side as usize], player)?;
+        if target.is_some_and(|id| confirmed["marking_target"] != id) {
+            return Err("native marking assignment did not confirm the requested player".into());
+        }
+        let effective = confirmed["marking_target"].clone();
+        self.0 = trial;
+        Ok(
+            json!({"club": club, "player": player, "target": target, "effective": effective,
+            "teams": after}),
+        )
+    }
+
     pub fn set_team_instruction(
         &mut self,
         club: u16,
         item: u8,
         enabled: bool,
     ) -> Result<Value, String> {
-        if self.0.interval {
-            self.0.interval_observation()?;
-        } else {
-            self.setup_stop()?;
-        }
+        self.tactical_stop()?;
         if !(1..=8).contains(&item) {
             return Err("unsupported team instruction row".into());
         }
-        let c = &mut self.0.cpu;
-        club_side(c, club)?;
-        let (base, segment) = c.far(0, 0xD7C2)?;
+        let current = &self.0.cpu;
+        club_side(current, club)?;
+        let (base, segment) = current.far(0, 0xD7C2)?;
         let at = base.wrapping_add(62 * (club - 1) + 57);
-        let before = c.peek(segment, at, 8)?;
+        let before = current.peek(segment, at, 8)?;
         let bit = 1u16 << (item - 1);
+        let value = (before & !bit) | (u16::from(enabled) * bit);
         // [confirmed: F230/F550] Team instruction rows are bits of club+57.
-        c.write(segment, at, 8, (before & !bit) | (u16::from(enabled) * bit))?;
+        if item == 8 {
+            // [confirmed: F647] The team marking row immediately updates
+            // the task of pairing players through the native role assignment.
+            let mut trial = self.0.clone();
+            let c = &mut trial.cpu;
+            c.write(segment, at, 8, value)?;
+            run_formation_call(current, c, action_graph::p_0ab9_10b9, 0x10B9)?;
+            let after = teams(c)?;
+            let effective = c.peek(segment, at, 8)?;
+            self.0 = trial;
+            return Ok(json!({"club": club, "item": item, "enabled": enabled,
+                "before": before, "effective": effective, "teams": after}));
+        }
+        self.0.cpu.write(segment, at, 8, value)?;
         Ok(json!({"club": club, "item": item, "enabled": enabled,
-            "before": before, "effective": c.peek(segment, at, 8)?}))
+            "before": before, "effective": self.0.cpu.peek(segment, at, 8)?}))
+    }
+
+    fn tactical_stop(&self) -> Result<(), String> {
+        if self.0.interval {
+            self.0.interval_observation().map(|_| ())
+        } else {
+            self.setup_stop()
+        }
     }
 
     pub fn set_player_instruction(
@@ -239,26 +437,14 @@ impl DebugSession {
         item: u8,
         value: Option<bool>,
     ) -> Result<Value, String> {
-        if self.0.interval {
-            self.0.interval_observation()?;
-        } else {
-            self.setup_stop()?;
-        }
+        self.tactical_stop()?;
         if !(1..=4).contains(&item) {
             return Err("unsupported individual instruction row".into());
         }
         let c = &mut self.0.cpu;
         let side = club_side(c, club)?;
         let team = teams(c)?;
-        let entry = team[side as usize]["xi"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|row| row["selection"]["id"] == player && row["live_player"] == player)
-            .ok_or("player is outside the club's live XI")?;
-        if player == 0 || entry["selection"]["eligible"] != true {
-            return Err("player is unavailable".into());
-        }
+        live_starter(&team[side as usize], player)?;
         let (base, segment) = c.far(0, 0xD7BE)?;
         let at = base.wrapping_add(15 * player + 10);
         let before = c.peek(segment, at, 8)?;
@@ -518,6 +704,51 @@ fn trial_exchange(
     ))
 }
 
+fn live_starter(team: &Value, id: u16) -> Result<&Value, String> {
+    team["xi"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| {
+            id != 0
+                && row["selection"]["id"] == id
+                && row["live_player"] == id
+                && row["selection"]["eligible"] == true
+        })
+        .ok_or_else(|| "the player is outside the club's available live XI".into())
+}
+
+fn run_formation_call(
+    current: &Cpu,
+    trial: &mut Cpu,
+    routine: crate::watched_compiled::compiled::Proc,
+    address: u16,
+) -> Result<(), String> {
+    trial
+        .invoke(routine, false, 0x0AB9, address, current.pc.1)
+        .map_err(|error| {
+            format!(
+                "{error}; pc={:?}; missing={:?}",
+                trial.pc,
+                trial.missing.get()
+            )
+        })?;
+    if trial.r[4] != current.r[4]
+        || trial.call_chain() != current.call_chain()
+        || trial.watch_tick != current.watch_tick
+        || trial.draws != current.draws
+    {
+        return Err("native lineup update did not preserve the owned frame".into());
+    }
+    trial.pc = current.pc;
+    trial.r = current.r;
+    trial.upper = current.upper;
+    (trial.cf, trial.z, trial.sf, trial.of, trial.pf, trial.df) = (
+        current.cf, current.z, current.sf, current.of, current.pf, current.df,
+    );
+    Ok(())
+}
+
 fn statistics(c: &Cpu) -> Result<Value, String> {
     // [confirmed: F383/F635 §4] The official statistics board's shots and
     // on-target columns, indexed by the same native side as the goal cells.
@@ -708,6 +939,34 @@ mod tests {
     }
 
     #[test]
+    fn both_clubs_prepare_roles_and_native_marking() {
+        let mut debug =
+            DebugSession::open(friendly(), Fixture::Fresh, SubstitutionRules::Original).unwrap();
+        let initial = debug.kickoff().unwrap();
+        assert!(debug.set_starting_role(17, 2582, 1).is_err());
+        assert!(debug.set_starting_role(130, 2581, 2).is_err());
+        assert!(debug.set_marking(130, 2584, Some(2585)).is_err());
+        assert_eq!(debug.kickoff().unwrap(), initial);
+        assert_eq!(
+            debug.set_starting_role(130, 2582, 1).unwrap()["effective"],
+            1
+        );
+        assert_eq!(debug.set_starting_role(17, 323, 5).unwrap()["effective"], 5);
+        assert_eq!(
+            debug.set_marking(130, 2584, Some(325)).unwrap()["effective"],
+            325
+        );
+        assert_eq!(
+            debug.set_marking(17, 324, Some(2585)).unwrap()["effective"],
+            2585
+        );
+        let picked = debug.select_starter(130, 2585, 2594).unwrap();
+        let club = &picked["teams"][1];
+        assert_eq!(live_starter(club, 2594).unwrap()["selection"]["role"], 4);
+        assert_eq!(club["remaining"], 7);
+    }
+
+    #[test]
     fn synthetic_starting_keeper_injury_requires_eligible_cover() {
         let mut debug =
             DebugSession::open(friendly(), Fixture::Fresh, SubstitutionRules::Original).unwrap();
@@ -739,7 +998,14 @@ mod tests {
         let expanded =
             DebugSession::open(input, Fixture::League, SubstitutionRules::Expanded).unwrap();
         let original = original.kickoff().unwrap();
-        let expanded = expanded.kickoff().unwrap();
+        let mut debug = expanded;
+        let expanded = debug.kickoff().unwrap();
+        assert!(debug.select_reserve(122, 2437, 2598).is_err());
+        let change = debug.select_reserve(122, 2437, 2431).unwrap();
+        assert_eq!(change["slot"], 17);
+        assert_eq!(change["remaining"], 5);
+        assert_eq!(change["teams"][1]["bench"][5]["id"], 2431);
+        assert_eq!(change["teams"][1]["xi"], expanded["teams"][1]["xi"]);
         assert_eq!(original["state"], expanded["state"]);
         for team in expanded["teams"].as_array().unwrap() {
             let bench = team["bench"].as_array().unwrap();
