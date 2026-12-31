@@ -61,6 +61,7 @@ button, .download {
 .management-layout { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 1rem; }
 .management-actions { display: grid; gap: .45rem; }
 .management-actions button { text-align: left; }
+.management-actions [aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 .management label { display: block; margin-bottom: .35rem; }
 .season-overview table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
 .season-overview th, .season-overview td { padding: .5rem; border-bottom: 1px solid var(--border); text-align: left; }

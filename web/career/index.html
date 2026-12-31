@@ -63,6 +63,7 @@
             <button type="button" class="download" id="watch">Watch match</button>
             <button type="button" class="download" id="browse-market">Transfer market</button>
             <button type="button" class="download" id="browse-recruitment">Staff and youth</button>
+            <button type="button" class="download" id="browse-jobs">Club jobs</button>
             <a class="download" href="/api/save" download>Download save</a>
             <a class="download" id="archive" href="/api/archive" download hidden>Download season archive</a>
           </div>
@@ -150,6 +151,22 @@
           <label for="market-player">Transfer-listed player</label>
           <select id="market-player" required></select>
           <button type="submit" id="open-bid">Open bid</button>
+        </form>
+      </section>
+      <section id="scouting" class="card management" aria-labelledby="scout-heading" hidden>
+        <h2 id="scout-heading">Scouting</h2>
+        <details>
+          <summary>Search conditions</summary>
+          <div class="management-layout" id="scout-conditions"></div>
+        </details>
+        <button type="button" id="search-scout">Search for players</button>
+      </section>
+      <section id="jobs" class="card setup" aria-labelledby="jobs-heading" hidden>
+        <h2 id="jobs-heading">Club jobs</h2>
+        <form id="job-form">
+          <label for="job-club">Apply to a club</label>
+          <select id="job-club" required></select>
+          <button type="submit" id="apply-job">Apply for job</button>
         </form>
       </section>
       <section id="management" class="card management" aria-labelledby="management-heading" hidden>

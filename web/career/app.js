@@ -10,6 +10,7 @@ let shownActions;
 let renderedSetup;
 let renderedMarket;
 let renderedRecruitment;
+let renderedJobs;
 
 // [derived: T257] Display the native bit fields before submitting native menu edits.
 const TACTICS = [
@@ -61,19 +62,51 @@ function renderPersonal() {
 
 function renderMarketPlayers() {
   const key = $('market-kind').value === '1' ? 'domestic' : 'foreign';
-  const players = current.transfer_market?.[key] || [];
-  $('market-player').replaceChildren(new Option('Choose a player', ''), ...players.map(player =>
+  const players = current.scout_search || current.transfer_market?.[key] || [];
+  $('market-player').replaceChildren(new Option(players.length ? 'Choose a player' : 'No matching players', ''), ...players.map(player =>
     new Option([player.name, player.club, player.position, player.age].filter(Boolean).join(' · '), player.id)));
 }
 
 function renderMarket(locked) {
-  const market = current.transfer_market;
+  const market = current.scout_search || current.transfer_market;
   $('transfer-market').hidden = !market;
   if (market && market !== renderedMarket) {
     renderedMarket = market;
+    $('market-kind').replaceChildren(...(current.scout_search ?
+      [new Option('Scout results', 2)] : [new Option('Domestic', 1), new Option('Foreign', 0)]));
     renderMarketPlayers();
   }
   for (const id of ['market-kind', 'market-player', 'open-bid']) $(id).disabled = locked;
+}
+
+function renderDirectory(conditions, changed, locked) {
+  $('scouting').hidden = !conditions;
+  $('search-scout').disabled = locked;
+  if (conditions && changed) {
+    $('scout-conditions').replaceChildren(...conditions.map(([group, entries]) => {
+      const panel = document.createElement('div');
+      const title = document.createElement('h3');
+      title.textContent = group;
+      panel.append(title);
+      const controls = document.createElement('div');
+      controls.className = 'management-actions';
+      for (const [item, label, active] of entries) {
+        const button = editButton(label, '', {kind: 'scout', item});
+        button.setAttribute('aria-pressed', String(active));
+        controls.append(button);
+      }
+      panel.append(controls);
+      return panel;
+    }));
+  }
+  for (const button of $('scout-conditions').querySelectorAll('button')) button.disabled = locked;
+  $('jobs').hidden = !current.jobs;
+  if (current.jobs && current.jobs !== renderedJobs) {
+    renderedJobs = current.jobs;
+    $('job-club').replaceChildren(new Option('Choose a club', ''), ...current.jobs.map(club =>
+      new Option(`${club.name} · ${club.division}`, club.id)));
+  }
+  $('job-club').disabled = $('apply-job').disabled = locked;
 }
 
 function staffSelection() {
@@ -337,6 +370,7 @@ function render() {
   $('watch').disabled = locked || !state?.next;
   $('browse-market').disabled = locked || !state?.club;
   $('browse-recruitment').disabled = locked || !state?.club;
+  $('browse-jobs').disabled = locked || !state;
   $('week-decisions').disabled = busy || !!interaction;
   $('archive').hidden = !current.season_archive;
   $('career').hidden = !state;
@@ -351,6 +385,7 @@ function render() {
   renderManagement(state, changed, locked);
   renderMarket(locked);
   renderRecruitment(locked);
+  renderDirectory(state?.scout_conditions, changed, locked);
   if (!state) return;
   $('club').textContent = state.club || 'Between clubs';
   $('manager-name').textContent = state.manager;
@@ -511,6 +546,22 @@ $('youth-form').addEventListener('submit', event => {
   submit('manage', '', {
     'X-Onenil-Revision': current.revision, 'Content-Type': 'application/json',
   }, JSON.stringify(edit));
+});
+
+$('search-scout').addEventListener('click', async () => {
+  await submit('scout-search', 'Searching for players…', {'X-Onenil-Revision': current.revision});
+  if (current.scout_search) $('market-player').focus();
+});
+$('browse-jobs').addEventListener('click', async () => {
+  await submit('jobs', 'Opening the club directory…', {'X-Onenil-Revision': current.revision});
+  if (current.jobs) $('job-club').focus();
+});
+$('job-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  await submit('apply-job', '', {
+    'X-Onenil-Revision': current.revision, 'Content-Type': 'application/json',
+  }, JSON.stringify(Number($('job-club').value)));
+  if (current.interaction) $('interaction').focus();
 });
 
 request('state').then(data => { current = data; render(); }).catch(error => {

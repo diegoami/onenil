@@ -21,6 +21,7 @@ pub(super) enum Edit {
     Listing { slot: usize, listed: bool },
     Staff { role: usize, id: u16, hire: bool },
     Trial { line: u8, period: u8 },
+    Scout { item: usize },
 }
 
 pub(super) fn player_at(world: &World, slot: usize) -> Option<u16> {
@@ -108,6 +109,13 @@ pub(super) fn apply(
         }
         Edit::Trial { line, period } => {
             club::trial(&mut next, line, period)?;
+            true
+        }
+        Edit::Scout { item }
+            if (1..=37).contains(&item) && item != 29 && menu::scout::open(&mut next.world) =>
+        {
+            menu::scout::toggle(&mut next.world, item)
+                .map_err(|Unported(place)| format!("The native scout menu stopped at {place}."))?;
             true
         }
         _ => false,

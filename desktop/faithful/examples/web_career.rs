@@ -24,6 +24,8 @@ use std::{
 mod club;
 #[path = "web_career/decisions.rs"]
 mod decisions;
+#[path = "web_career/directory.rs"]
+mod directory;
 #[path = "web_career/management.rs"]
 mod management;
 #[path = "web_career/overview.rs"]
@@ -64,6 +66,11 @@ enum Command {
     },
     Market,
     Recruitment,
+    ScoutSearch,
+    Jobs,
+    ApplyJob {
+        club: u8,
+    },
     Bid {
         kind: u8,
         player: u16,
@@ -123,6 +130,7 @@ fn dashboard(world: &World, machine: &Machine, exe: &Exe) -> Value {
         "reserves": reserves,
         "overview": overview::season(world, exe),
         "management": management::values(world, machine),
+        "scout_conditions": directory::conditions(machine, exe),
     })
 }
 
@@ -252,6 +260,30 @@ fn run(root: &Path, substitutions: SubstitutionRules, fresh: bool) -> Result<(),
                     Err(error) => reply(&json!({"error": error}))?,
                 }
                 continue;
+            }
+            Command::ScoutSearch => {
+                match directory::search(&machine) {
+                    Ok(ids) => {
+                        reply(&json!({"scout_search": transfers::players(&world, &exe, ids)}))?
+                    }
+                    Err(error) => reply(&json!({"error": error}))?,
+                }
+                continue;
+            }
+            Command::Jobs => {
+                reply(&json!({"jobs": directory::clubs(&world)}))?;
+                continue;
+            }
+            Command::ApplyJob { club } => {
+                let interaction = Interaction::default();
+                match directory::apply(&world, &machine, &interaction, club) {
+                    Ok(Some((next, candidate))) => Ok((next, candidate, None)),
+                    Ok(None) => {
+                        reply(&json!({"cancelled": true}))?;
+                        continue;
+                    }
+                    Err(error) => Err(error),
+                }
             }
             Command::Bid { kind, player } => {
                 let interaction = Interaction::default();

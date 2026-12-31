@@ -8,7 +8,7 @@ use onenil_campaign::{
     world::{World, CLUBS, PLAYERS},
 };
 use onenil_desktop::{
-    market_screen::{MarketScreen, Mode, DOMESTIC, FOREIGN},
+    market_screen::{MarketScreen, Mode, DOMESTIC, FOREIGN, SCOUT},
     original_screen::grouped,
     player_panel::{position_name, View},
 };
@@ -16,22 +16,27 @@ use onenil_season::{machine::Machine, menu::market};
 use serde_json::{json, Value};
 use std::sync::Arc;
 
+pub(super) fn players(world: &World, exe: &Exe, ids: Vec<u16>) -> Vec<Value> {
+    ids.into_iter()
+        .filter_map(|id| {
+            if !(1..PLAYERS).contains(&id) {
+                return None;
+            }
+            let club = world.club_of(id);
+            let role = world.current_position(id);
+            let position = (role < 14).then(|| position_name(exe, role)).flatten();
+            Some(json!({
+                "id": id, "name": world.label(id),
+                "club": (1..=CLUBS).contains(&club).then(|| world.club_name(club)),
+                "age": world.age(id),
+                "position": position.map(|bytes| String::from_utf8_lossy(&bytes).into_owned()),
+            }))
+        })
+        .collect()
+}
+
 pub(super) fn catalogue(world: &World, machine: &Machine, exe: &Exe) -> Value {
-    let list =
-        |kind| {
-            market::list(&machine.world, kind).into_iter().filter_map(|id| {
-        if !(1..PLAYERS).contains(&id) { return None; }
-        let club = world.club_of(id);
-        let role = world.current_position(id);
-        let position = (role < 14).then(|| position_name(exe, role)).flatten();
-        Some(json!({
-            "id": id, "name": world.label(id),
-            "club": (1..=CLUBS).contains(&club).then(|| world.club_name(club)),
-            "age": world.age(id),
-            "position": position.map(|bytes| String::from_utf8_lossy(&bytes).into_owned()),
-        }))
-    }).collect::<Vec<_>>()
-        };
+    let list = |kind| players(world, exe, market::list(&machine.world, kind));
     json!({ "domestic": list(DOMESTIC), "foreign": list(FOREIGN) })
 }
 
@@ -53,10 +58,12 @@ pub(super) fn bid(
     kind: u8,
     id: u16,
 ) -> Result<Option<(World, Machine)>, String> {
-    if !matches!(kind, DOMESTIC | FOREIGN)
-        || !(1..PLAYERS).contains(&id)
-        || !market::list(&machine.world, kind).contains(&id)
-    {
+    let list = match kind {
+        DOMESTIC | FOREIGN => market::list(&machine.world, kind),
+        SCOUT => super::directory::search(machine)?,
+        _ => Vec::new(),
+    };
+    if !(1..PLAYERS).contains(&id) || !list.contains(&id) {
         return Err("Choose a player on the current transfer list.".into());
     }
     let mut screen = MarketScreen::bid_on(machine.clone(), exe, id, View::Details)?;
