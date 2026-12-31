@@ -55,12 +55,26 @@ button, .download {
 .squad th, .squad td { border-bottom: 1px solid var(--border); padding: .5rem; }
 .squad thead, .squad td:first-child, .squad td:last-child { color: var(--muted); font-size: .9rem; }
 .squad tr:nth-child(12) td { border-top: 2px solid var(--muted); }
+.season-overview { grid-column: 1 / -1; }
+.season-overview table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+.season-overview th, .season-overview td { padding: .5rem; border-bottom: 1px solid var(--border); text-align: left; }
+.season-overview thead { color: var(--muted); font-size: .85rem; }
+.season-overview .managed { background: #344639; }
+.season-overview small { display: block; color: var(--muted); }
+.standings-heading { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+.standings-heading h3 { margin-right: auto; }
+.standings-heading select { width: auto; max-width: 100%; }
+.season-overview .table-wrap { overflow-x: auto; }
+.calendar { margin: .8rem 0; }
+.calendar summary { padding: .65rem 0; cursor: pointer; color: var(--accent); }
 .interaction { margin-bottom: 1rem; }
 .match-heading, .match-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; }
 .match-heading { justify-content: space-between; }
 .match-heading p { margin: 0; }
 .decision-choice { display: flex; align-items: center; gap: .55rem; width: fit-content; }
 .decision-choice input { width: auto; accent-color: var(--accent); }
+.career-views { display: flex; flex-wrap: wrap; gap: .9rem; margin-top: .9rem; }
+.career-views a { color: var(--accent); text-underline-offset: .2em; }
 .scoreboard { display: grid; grid-template-columns: 1fr auto 1fr; gap: .75rem; align-items: center; text-align: center; margin: .85rem 0; }
 #live-score { font-size: 1.65rem; font-weight: 750; font-variant-numeric: tabular-nums; }
 #pitch { width: 100%; max-height: 48vh; object-fit: contain; display: block; background: #14241d; border-radius: .5rem; }
@@ -80,7 +94,7 @@ form button { margin-top: .5rem; justify-self: start; }
 #error { background: #532c2d; color: #ffdeda; }
 @media (max-width: 720px) {
   header, main { width: calc(100% - 1.5rem); }
-  .layout { grid-template-columns: 1fr; }
+  .layout { grid-template-columns: minmax(0, 1fr); }
   #exchange { grid-template-columns: 1fr; }
   .squad th, .squad td { padding: .4rem .25rem; }
 }

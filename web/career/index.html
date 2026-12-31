@@ -63,6 +63,10 @@
             <a class="download" href="/api/save" download>Download save</a>
             <a class="download" id="archive" href="/api/archive" download hidden>Download season archive</a>
           </div>
+          <nav class="career-views" aria-label="Career views">
+            <a id="squad-link" href="#squad-heading" hidden>Squad</a>
+            <a id="overview-link" href="#overview-heading" hidden>Season overview</a>
+          </nav>
         </div>
       </section>
       <section class="card" aria-labelledby="open-heading">
@@ -102,6 +106,41 @@
           </thead>
           <tbody id="squad-rows"></tbody>
         </table>
+      </section>
+      <section class="card season-overview" id="season-overview" aria-labelledby="overview-heading" hidden>
+        <h2 id="overview-heading">Season overview</h2>
+        <details id="calendar" class="calendar">
+          <summary>Club calendar</summary>
+          <div class="table-wrap">
+            <table aria-label="Club calendar">
+              <thead>
+                <tr><th scope="col">Week</th><th scope="col">Opponent</th><th scope="col">Competition</th><th scope="col">Venue</th><th scope="col">Result</th></tr>
+              </thead>
+              <tbody id="calendar-body"></tbody>
+            </table>
+          </div>
+        </details>
+        <div id="league-tables" hidden>
+          <div class="standings-heading">
+            <h3 id="league-heading">League tables</h3>
+            <label for="division">Division</label>
+            <select id="division"></select>
+          </div>
+          <div class="table-wrap">
+            <table aria-labelledby="league-heading">
+              <thead>
+                <tr>
+                  <th scope="col" abbr="Position">Pos</th><th scope="col">Club</th>
+                  <th scope="col" abbr="Played">P</th><th scope="col" abbr="Wins">W</th>
+                  <th scope="col" abbr="Draws">D</th><th scope="col" abbr="Losses">L</th>
+                  <th scope="col" abbr="Goals for">GF</th><th scope="col" abbr="Goals against">GA</th>
+                  <th scope="col" abbr="Goal difference">GD</th><th scope="col" abbr="Points">Pts</th>
+                </tr>
+              </thead>
+              <tbody id="standings-body"></tbody>
+            </table>
+          </div>
+        </div>
       </section>
     </div>
   </main>

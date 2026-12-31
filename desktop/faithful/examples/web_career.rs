@@ -21,6 +21,8 @@ use std::{
 
 #[path = "web_career/decisions.rs"]
 mod decisions;
+#[path = "web_career/overview.rs"]
+mod overview;
 #[path = "web_career/session.rs"]
 mod session;
 use session::{Interaction, Watched};
@@ -90,6 +92,7 @@ fn dashboard(world: &World, machine: &Machine, exe: &Exe) -> Value {
         "cash": world.cash(),
         "next": next,
         "squad": squad,
+        "overview": overview::season(world, exe),
     })
 }
 

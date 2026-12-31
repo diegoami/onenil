@@ -17,3 +17,8 @@ The earlier browser spike is a source of technical evidence. [Desktop decision a
    files and saves are kept, how they can be exported, and whether a connection is needed.
    Keep original game files out of the web distribution. Validate a full season and reload
    against the desktop's Gate F records. Test the expanded substitution rules separately.
+
+[derived: T296–T300] The local browser career can import a save, play quick or watched matches,
+take weekly decisions, export an archive and show its season overview. The files are working
+copies in the loopback host's session. Browser distribution and the WebAssembly comparison
+are still open. [Run and verify the browser career](tasks/T300.md)

@@ -100,6 +100,7 @@ class Career:
     def __init__(self, binary):
         self.binary = binary
         self.worker = self.snapshot = self.save = self.rules = self.revision = None
+        self.save_revision = None
         self.interaction = None
         self.archive = None
 
@@ -107,6 +108,7 @@ class Career:
         if self.snapshot is None:
             return {'state': None}
         return dict(self.snapshot, revision=self.revision, rules=self.rules,
+                    save_revision=self.save_revision,
                     interaction=self.interaction,
                     season_archive=self.archive['name'] if self.archive else None)
 
@@ -123,6 +125,7 @@ class Career:
         self.snapshot, self.save = candidate.snapshot, files[0]
         self.archive = None
         self.revision = uuid4().hex
+        self.save_revision = self.revision
         return self.state()
 
     def act(self, revision, command):
@@ -157,6 +160,7 @@ class Career:
             self.archive = {'name': archive['name'], 'bytes': bytes(archive['bytes'])}
         self.interaction = None
         self.revision = uuid4().hex
+        self.save_revision = self.revision
         return self.state()
 
 

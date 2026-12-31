@@ -283,7 +283,7 @@ fn sum(page: &mut Page, exe: &Exe, value: i32, row: usize) -> Option<()> {
 }
 
 /// [confirmed: F224 item 7, `1B55:142B`, `1334`] the competition and the round of the next week.
-pub(crate) fn competition(exe: &Exe, kind: u8, week: u8) -> Option<Vec<u8>> {
+pub fn competition(exe: &Exe, kind: u8, week: u8) -> Option<Vec<u8>> {
     let mut label = text(exe, 0x0F30 + 16 * usize::from(kind))?;
     label.push(b' ');
     let class = exe.ds(0xA26A + usize::from(week), 1)?[0];

@@ -3,7 +3,7 @@
 const $ = id => document.getElementById(id);
 let current = {state: null};
 let busy = false;
-let renderedSquad;
+let renderedSave;
 let autoplay = true;
 let nextFrame;
 let shownActions;
@@ -85,11 +85,11 @@ function renderInteraction(prompt) {
   if (live && autoplay && !busy) nextFrame = setTimeout(() => respond('continue'), 95);
 }
 
-function renderSquad(squad) {
+function renderSquad(squad, changed) {
   $('squad').hidden = !squad;
+  $('squad-link').hidden = !squad;
   for (const id of ['move-from', 'move-to', 'swap']) $(id).disabled = busy || !!current.interaction;
-  if (!squad || squad === renderedSquad) return;
-  renderedSquad = squad;
+  if (!squad || !changed) return;
   const from = $('move-from');
   const to = $('move-to');
   from.replaceChildren(new Option('Choose a player', ''));
@@ -110,6 +110,57 @@ function renderSquad(squad) {
   $('squad-rows').replaceChildren(...rows);
 }
 
+function renderStandings(overview) {
+  const table = overview.tables.find(table => String(table.division) === $('division').value);
+  const rows = table?.rows.map(entry => {
+    const row = document.createElement('tr');
+    row.classList.toggle('managed', entry.managed);
+    row.insertCell().textContent = entry.position;
+    const name = document.createElement('th');
+    name.scope = 'row';
+    name.textContent = entry.club;
+    row.append(name);
+    for (const value of [entry.played, ...entry.totals, entry.scored, entry.conceded,
+      entry.scored - entry.conceded, entry.points]) {
+      row.insertCell().textContent = value;
+    }
+    return row;
+  });
+  $('standings-body').replaceChildren(...(rows || []));
+}
+
+function renderOverview(overview) {
+  $('season-overview').hidden = !(overview?.calendar.length || overview?.tables.length);
+  $('overview-link').hidden = $('season-overview').hidden;
+  if (!overview) return;
+  $('league-tables').hidden = !overview.tables.length;
+  $('calendar').hidden = !overview.calendar.length;
+  const select = $('division');
+  const displayed = select.value || String(overview.division);
+  select.replaceChildren(...overview.tables.map(table => new Option(table.name, table.division)));
+  if (overview.tables.some(table => String(table.division) === displayed)) select.value = displayed;
+  renderStandings(overview);
+  const dates = overview.calendar.map(game => {
+    const row = document.createElement('tr');
+    row.dataset.week = game.week;
+    for (const value of [game.week, game.opponent, game.competition || '—', game.venue]) {
+      row.insertCell().textContent = value;
+    }
+    const result = row.insertCell();
+    const score = document.createElement('span');
+    score.dataset.score = '';
+    score.textContent = game.score?.join('–') || 'Scheduled';
+    result.append(score);
+    if (game.advanced !== null) {
+      const decider = document.createElement('small');
+      decider.textContent = game.advanced ? 'Advanced' : 'Opponent advanced';
+      result.append(decider);
+    }
+    return row;
+  });
+  $('calendar-body').replaceChildren(...dates);
+}
+
 function render() {
   const {state, result, rules, interaction} = current;
   $('open').disabled = busy || !!interaction;
@@ -119,7 +170,12 @@ function render() {
   $('archive').hidden = !current.season_archive;
   $('career').hidden = !state;
   renderInteraction(interaction);
-  renderSquad(state?.squad);
+  const changed = renderedSave !== current.save_revision;
+  if (changed) {
+    renderedSave = current.save_revision;
+    renderOverview(state?.overview);
+  }
+  renderSquad(state?.squad, changed);
   if (!state) return;
   $('club').textContent = state.club || 'Between clubs';
   $('season').textContent = state.season.join('–');
@@ -222,6 +278,8 @@ $('exchange').addEventListener('submit', event => {
   submit('swap', 'Exchanging players…',
     {'X-Onenil-Revision': current.revision, 'Content-Type': 'application/json'}, JSON.stringify(places));
 });
+
+$('division').addEventListener('change', () => renderStandings(current.state.overview));
 
 request('state').then(data => { current = data; render(); }).catch(error => {
   $('error').textContent = error.message;
