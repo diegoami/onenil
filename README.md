@@ -183,7 +183,8 @@ squad view includes the manager’s reserve pool, with exchanges between both li
 [**Scouting and jobs**](docs/tasks/T305.md) searches with the native scouting
 conditions and lets you apply to another club.
 [**Squad**](docs/tasks/T297.md) shows availability and lets you exchange starters and reserves,
-including when the game refuses a lineup. **Download save** exports the current career as a
+including when the game refuses a lineup. Select a player in **Tactics and settings** to
+[renew their contract or release them](docs/tasks/T307.md). **Download save** exports the current career as a
 `.1-0` file for the browser or desktop.
 The host retains the working files for its local session. Download the save before closing it.
 

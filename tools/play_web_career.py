@@ -252,6 +252,11 @@ def serve(port, binary):
                 elif self.path == '/api/manage' and 0 < size <= 192:
                     edit = json.loads(self.rfile.read(size))
                     state = career.act(revision, {'action': 'manage', 'edit': edit})
+                elif self.path == '/api/squad-action' and 0 < size <= 96:
+                    fields = json.loads(self.rfile.read(size))
+                    if not isinstance(fields, dict) or fields.keys() != {'slot', 'operation'}:
+                        raise ValueError('Choose a player and a squad action.')
+                    state = career.act(revision, {'action': 'squad_action', **fields})
                 elif self.path in ('/api/market', '/api/recruitment', '/api/scout-search', '/api/jobs') and size == 0:
                     state = career.catalogue(revision, self.path.removeprefix('/api/').replace('-', '_'))
                 elif self.path == '/api/apply-job' and 0 < size <= 32:

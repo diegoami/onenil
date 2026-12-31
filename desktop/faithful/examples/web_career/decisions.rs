@@ -112,6 +112,10 @@ fn rows(exe: &Exe, world: &GuestWorld, dialog: &Dialog) -> Vec<Value> {
         },
         _ => dialog.lines(),
     };
+    lines_to_rows(lines)
+}
+
+pub(super) fn lines_to_rows(lines: Vec<String>) -> Vec<Value> {
     lines
         .into_iter()
         .map(|line| {

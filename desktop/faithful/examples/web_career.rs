@@ -34,6 +34,8 @@ mod overview;
 mod session;
 #[path = "web_career/setup.rs"]
 mod setup;
+#[path = "web_career/squad_actions.rs"]
+mod squad_actions;
 #[path = "web_career/transfers.rs"]
 mod transfers;
 use session::{Interaction, Watched};
@@ -63,6 +65,10 @@ enum Command {
     },
     Manage {
         edit: management::Edit,
+    },
+    SquadAction {
+        slot: usize,
+        operation: squad_actions::Action,
     },
     Market,
     Recruitment,
@@ -305,6 +311,24 @@ fn run(root: &Path, substitutions: SubstitutionRules, fresh: bool) -> Result<(),
             }
             Command::Manage { edit } => management::apply(&world, &machine, edit)
                 .map(|(next, candidate)| (next, candidate, None)),
+            Command::SquadAction { slot, operation } => {
+                let interaction = Interaction::default();
+                match squad_actions::run(
+                    &world,
+                    &machine,
+                    Arc::clone(&exe),
+                    &interaction,
+                    slot,
+                    operation,
+                ) {
+                    Ok(Some((next, candidate))) => Ok((next, candidate, None)),
+                    Ok(None) => {
+                        reply(&json!({"cancelled": true}))?;
+                        continue;
+                    }
+                    Err(error) => Err(error),
+                }
+            }
             Command::Swap { from, to } => exchange(&world, &machine, from, to)
                 .map(|(next, candidate)| (next, candidate, None)),
         };

@@ -25,14 +25,17 @@ const TACTICS = [
 ];
 const SETTINGS = {2: 'Manager sackings', 4: 'Friendlies', 5: 'Automatic selection'};
 
-function editButton(label, detail, edit) {
+function editButton(label, detail, edit, path = 'manage') {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'download';
   button.textContent = detail ? `${label} · ${detail}` : label;
-  button.addEventListener('click', () => submit('manage', '', {
-    'X-Onenil-Revision': current.revision, 'Content-Type': 'application/json',
-  }, JSON.stringify(edit)));
+  button.addEventListener('click', async () => {
+    await submit(path, '', {
+      'X-Onenil-Revision': current.revision, 'Content-Type': 'application/json',
+    }, JSON.stringify(edit));
+    if (current.interaction) $('interaction').focus();
+  });
   return button;
 }
 
@@ -57,7 +60,10 @@ function renderPersonal() {
   const listing = editButton(player.listed ? 'Remove transfer listing' : 'List for transfer', '', {
     kind: 'listing', slot, listed: !player.listed,
   });
-  $('personal-tactics').replaceChildren(...roles, ...instructions, listing);
+  const contracts = [
+    ['Renew contract', 'renew'], ['Release from squad', 'release'],
+  ].map(([label, operation]) => editButton(label, '', {slot, operation}, 'squad-action'));
+  $('personal-tactics').replaceChildren(...roles, ...instructions, listing, ...contracts);
 }
 
 function renderMarketPlayers() {
