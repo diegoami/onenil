@@ -555,7 +555,10 @@ impl DebugSession {
                 "synthetic_keeper_injury": self.0.cpu.debug_applied_injury,
                 "unreached_keeper_injury": self.0.cpu.debug_keeper_injury}),
             Err(error) => {
-                json!({"error": error, "notice_actions": self.0.cpu.debug_notice_receipts})
+                json!({"error": error, "notice_actions": self.0.cpu.debug_notice_receipts,
+                    "stopped_teams": teams(&self.0.cpu).ok(),
+                    "stopped_draws": self.0.cpu.draws.len(),
+                    "synthetic_keeper_injury": self.0.cpu.debug_applied_injury})
             }
         }
     }
