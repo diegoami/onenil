@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""[designed: T306] Build a portable One-Nil browser preview for Linux x86-64."""
+"""[designed: T306, T309] Build a portable One-Nil browser package for Linux x86-64."""
 
 import argparse
 import gzip
@@ -13,6 +13,7 @@ import tarfile
 ROOT = Path(__file__).resolve().parents[1]
 TARGET = 'x86_64-unknown-linux-musl'
 VERSION = '0.2.0-preview'
+VERSIONS = (VERSION, '0.2.0-rc.1', '0.2.0')
 FILES = ('tools/play_web_career.py', 'tools/web_host.py',
          'web/career/index.html', 'web/career/app.js', 'web/career/style.css')
 
@@ -22,9 +23,9 @@ root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 exec python3 -B "$root/tools/play_web_career.py" --worker "$root/bin/web_career" "$@"
 '''
 
-GUIDE = '''# One-Nil 0.2 browser preview
+GUIDE = '''# One-Nil 0.2 browser edition
 
-This preview runs on Linux x86-64, including WSL. It uses Python 3.10 or
+This build runs on Linux x86-64, including WSL. It uses Python 3.10 or
 later and a browser. The browser host uses only Python's standard library.
 
 From the extracted directory, run `./start-web`. Open the address printed
@@ -37,6 +38,10 @@ save before closing the host. You can reopen it from Career files.
 
 **Watch match** follows the native match. Turn on **Ask about weekly
 decisions** when you want to make the decisions yourself.
+
+Select a player under **Tactics and settings** to renew their contract or
+release them. To browse saved standings and results, choose **Open a past
+season** under Career files.
 
 Use your own One-Nil 96 files. The archive contains the rebuilt game and
 its browser host. The manifest records the source commit.
@@ -62,14 +67,16 @@ def git(*args):
     return subprocess.check_output(['git', *args], cwd=ROOT, text=True).strip()
 
 
-def package(output):
+def package(output, version):
     worker = build_worker()
     commit = git('rev-parse', 'HEAD')
     dirty = bool(git('status', '--porcelain'))
+    if dirty and version != VERSION:
+        raise SystemExit('Commit all source changes before building a release candidate or release.')
     suffix = '-dirty' if dirty else ''
-    name = f'One-Nil-{VERSION}-linux-x86_64-{commit[:8]}{suffix}'
+    name = f'One-Nil-{version}-linux-x86_64-{commit[:8]}{suffix}'
     manifest = json.dumps({
-        'version': VERSION, 'target': TARGET, 'source_commit': commit, 'worktree_dirty': dirty,
+        'version': version, 'target': TARGET, 'source_commit': commit, 'worktree_dirty': dirty,
     }, indent=2) + '\n'
     output.mkdir(parents=True, exist_ok=True)
     path = output / f'{name}.tar.gz'
@@ -96,4 +103,6 @@ def package(output):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True)
-    package(parser.parse_args().output.resolve())
+    parser.add_argument('--version', choices=VERSIONS, default=VERSION)
+    args = parser.parse_args()
+    package(args.output.resolve(), args.version)
