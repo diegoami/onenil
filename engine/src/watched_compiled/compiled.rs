@@ -620,6 +620,22 @@ impl Cpu {
         Ok(())
     }
 
+    // [confirmed: 0AB9:6849, F689 §3] Match injury events are posted before
+    // the player is taken off. Sample the live role from that player's row.
+    fn see_injury_role(&self, player: u16, minute: u16) -> Result<(), String> {
+        let (base, segment) = self.far(self.r[11], 0xD7BA)?;
+        let row = base.wrapping_add(player.wrapping_mul(8));
+        self.see(Seen::Mark(serde_json::json!({
+            "kind": "injury_role",
+            "tick": self.watch_tick,
+            "minute": minute,
+            "player": player,
+            "club": self.peek(segment, row, 8)?,
+            "position": self.peek(segment, row.wrapping_add(6), 8)?,
+        })));
+        Ok(())
+    }
+
     /// The presentation boundaries reached since the last call, handed to the observer.
     pub(super) fn see_marks(&mut self) {
         if self.observer.is_some() {
@@ -884,14 +900,20 @@ impl Cpu {
                 }
                 if self.observer.is_some() {
                     let n = |v: &serde_json::Value| v.as_u64().unwrap_or(0);
+                    let code = n(&event["queue"]["code"]) as u8;
+                    let player = n(&event["queue"]["player"]) as u16;
+                    let minute = n(&event["minute"]) as u16;
                     self.see(Seen::Event {
                         tick: self.watch_tick,
-                        code: n(&event["queue"]["code"]) as u8,
+                        code,
                         side: n(&event["queue"]["side"]) as u8,
-                        player: n(&event["queue"]["player"]) as u16,
+                        player,
                         secondary: n(&event["queue"]["secondary"]) as u16,
-                        minute: n(&event["minute"]) as u16,
+                        minute,
                     });
+                    if code == 52 && player != 0 {
+                        let _ = self.see_injury_role(player, minute);
+                    }
                 }
                 if self.debug_readbacks.is_some()
                     && self.watch_pending.is_some()

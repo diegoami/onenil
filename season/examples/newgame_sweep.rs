@@ -67,6 +67,7 @@ fn main() {
         "keeper injury evidence requires native runs without --survey"
     );
     let injuries = Arc::new(AtomicUsize::new(0));
+    let classified_injuries = Arc::new(AtomicUsize::new(0));
     let keeper_hits = Arc::new(Mutex::new(Vec::new()));
     let next = AtomicU16::new(first);
     // what stopped or was counted: the games, and the times
@@ -113,38 +114,35 @@ fn main() {
                         }
                         let watched = matches.clone();
                         let injury_count = injuries.clone();
+                        let classified = classified_injuries.clone();
                         let hits = keeper_hits.clone();
-                        let mut keepers = [None; 2];
                         let result = watch(
                             move |moment| match moment {
                                 Moment::Start(start) => {
                                     if start.sides.iter().any(|side| side.human) {
                                         watched.fetch_add(1, Ordering::Relaxed);
                                     }
-                                    if keeper_injuries {
-                                        keepers = start.sides.each_ref().map(|side| {
-                                            side.squad
-                                                .first()
-                                                .and_then(Option::as_ref)
-                                                .map(|p| u64::from(p.id))
-                                        });
-                                    }
                                 }
-                                Moment::Seen(Seen::Tick { snapshot, .. }) if keeper_injuries => {
-                                    // [confirmed: F689 §3] The keeper scenes are 1 and 12.
-                                    keepers =
-                                        [0, 11].map(|i| snapshot["scenes"][i]["word14"].as_u64());
-                                }
-                                Moment::Seen(Seen::Event {
-                                    code: 52,
-                                    tick,
-                                    minute,
-                                    player,
-                                    ..
-                                }) if keeper_injuries => {
+                                Moment::Seen(Seen::Event { code: 52, .. }) if keeper_injuries => {
                                     injury_count.fetch_add(1, Ordering::Relaxed);
-                                    if player != 0 && keepers.contains(&Some(u64::from(player))) {
-                                        hits.lock().unwrap().push((m, week, minute, tick, player));
+                                }
+                                Moment::Seen(Seen::Mark(mark))
+                                    if keeper_injuries && mark["kind"] == "injury_role" =>
+                                {
+                                    classified.fetch_add(1, Ordering::Relaxed);
+                                    if mark["position"] == 0 {
+                                        let tick = mark["tick"].as_u64().unwrap();
+                                        let minute = mark["minute"].as_u64().unwrap();
+                                        let player = mark["player"].as_u64().unwrap();
+                                        let injured_club = mark["club"].as_u64().unwrap();
+                                        hits.lock().unwrap().push((
+                                            m,
+                                            week,
+                                            minute,
+                                            tick,
+                                            player,
+                                            injured_club,
+                                        ));
                                     }
                                 }
                                 _ => {}
@@ -181,6 +179,11 @@ fn main() {
     let matches = matches.load(Ordering::Relaxed);
     println!("games {games}, weeks run {total}, watched matches {matches}, survey {surveying}");
     if keeper_injuries {
+        assert_eq!(
+            classified_injuries.load(Ordering::Relaxed),
+            injuries.load(Ordering::Relaxed),
+            "missing an event-time injury role"
+        );
         let mut hits = keeper_hits.lock().unwrap();
         hits.sort_unstable();
         println!(
@@ -188,8 +191,8 @@ fn main() {
             injuries.load(Ordering::Relaxed),
             hits.len()
         );
-        for (m, week, minute, tick, player) in hits.iter() {
-            println!("keeper injury candidate m{m}w{week}, minute {minute}, tick {tick}, player {player}");
+        for (m, week, minute, tick, player, club) in hits.iter() {
+            println!("keeper injury candidate m{m}w{week}, minute {minute}, tick {tick}, club {club}, player {player}");
         }
     }
     for (ret, (at, times, held)) in words.lock().unwrap().iter() {
