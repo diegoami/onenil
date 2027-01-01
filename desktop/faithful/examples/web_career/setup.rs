@@ -6,7 +6,7 @@ use onenil_campaign::{
     world::{League, World, CLUBS},
 };
 use onenil_desktop::{
-    new_game::{clocks, default_manager, nationality_name},
+    new_game::{default_manager, nationality_name},
     original_screen::character,
 };
 use onenil_season::{
@@ -16,12 +16,14 @@ use onenil_season::{
     Unported,
 };
 use serde_json::json;
-use std::{path::Path, sync::Arc};
+use std::sync::Arc;
 
-pub(super) fn create(root: &Path, exe: Arc<Exe>) -> Result<Option<World>, String> {
-    let league = League::load(root.join("league.dat"))?;
+pub(super) fn create(
+    league: League,
+    exe: Arc<Exe>,
+    [start, new_game]: [(u8, u8); 2],
+) -> Result<Option<World>, String> {
     let mut guest = new_game::blank_world(league.clone())?.with_exe(Arc::clone(&exe));
-    let (start, new_game) = clocks();
     let mut answers = Answers::with_clocks(start, new_game, Vec::new());
     let stopped = |Unported(place)| format!("The native new-game setup stopped at {place}.");
     new_game::build_before_managers(&mut guest, &mut guest_rng(), &answers).map_err(stopped)?;

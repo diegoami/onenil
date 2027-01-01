@@ -1,23 +1,23 @@
-//! [designed:T296] Loopback browser career worker. The host owns the input
-//! directory, and the worker only writes the last committed save there.
+//! [designed: T296, T311] The native career command loop for desktop and WebAssembly hosts.
 use onenil_campaign::guest::Region;
 use onenil_campaign::{
     exe::Exe,
-    world::{World, CLUBS, PLAYERS},
+    world::{League, World, CLUBS, PLAYERS},
 };
 use onenil_desktop::{
     player_panel::position_name,
-    week::{play_browser_week, write_world_save, MatchPresentation},
+    week::{play_browser_week, MatchPresentation},
 };
 use onenil_season::{
     machine::Machine, menu, week::eligibility::cannot_play, SubstitutionRules, Unported,
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
+use std::sync::Arc;
+#[cfg(not(target_arch = "wasm32"))]
 use std::{
     io::{self, Write},
-    path::{Path, PathBuf},
-    sync::Arc,
+    path::PathBuf,
 };
 
 #[path = "web_career/club.rs"]
@@ -41,6 +41,11 @@ mod transfers;
 #[path = "web_career/viewer.rs"]
 mod viewer;
 use session::{Interaction, Watched};
+#[cfg(target_arch = "wasm32")]
+#[path = "web_career/wasm.rs"]
+mod wasm;
+#[cfg(target_arch = "wasm32")]
+use wasm::{read_command, reply};
 
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
@@ -85,6 +90,7 @@ enum Command {
     },
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn read_command() -> Result<Option<Command>, String> {
     let mut line = String::new();
     if io::stdin()
@@ -185,6 +191,7 @@ fn last_result(before: &World, after: &World) -> Option<Value> {
     }))
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn reply(value: &Value) -> Result<(), String> {
     let mut out = io::stdout().lock();
     serde_json::to_writer(&mut out, value).map_err(|error| error.to_string())?;
@@ -193,21 +200,34 @@ fn reply(value: &Value) -> Result<(), String> {
         .map_err(|error| error.to_string())
 }
 
-fn run(root: &Path, substitutions: SubstitutionRules, mode: &str) -> Result<(), String> {
-    let save = root.join("career.1-0");
-    let exe = Arc::new(Exe::load(root.join("1-0.EXE"))?);
-    if mode == "archive" {
-        let archived = World::load(&save, root.join("league.dat"))?;
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Mode {
+    Load,
+    New,
+    Archive,
+}
+
+fn run(
+    exe: Arc<Exe>,
+    league: League,
+    save: Vec<u8>,
+    substitutions: SubstitutionRules,
+    mode: Mode,
+    clocks: [(u8, u8); 2],
+    commit: impl Fn(&World) -> Result<(), String>,
+) -> Result<(), String> {
+    if mode == Mode::Archive {
+        let archived = World::new(save, league)?;
         return reply(&json!({"history": viewer::archive(&archived, &exe)?}));
     }
-    let mut world = if mode == "new" {
-        let Some(world) = setup::create(root, Arc::clone(&exe))? else {
+    let mut world = if mode == Mode::New {
+        let Some(world) = setup::create(league, Arc::clone(&exe), clocks)? else {
             return Ok(());
         };
-        write_world_save(&world, &save)?;
+        commit(&world)?;
         world
     } else {
-        World::load(&save, root.join("league.dat"))?
+        World::new(save, league)?
     };
     let (first, second) = world.humans();
     if !matches!(world.manager_slot(), 1 | 2) || (first != 0 && second != 0) {
@@ -339,7 +359,7 @@ fn run(root: &Path, substitutions: SubstitutionRules, mode: &str) -> Result<(), 
                 .map(|(next, candidate)| (next, candidate, None)),
         };
         match change.and_then(|(next, candidate, season)| {
-            write_world_save(&next, &save)?;
+            commit(&next)?;
             Ok((next, candidate, season))
         }) {
             Ok((next, candidate, season)) => {
@@ -371,13 +391,13 @@ fn run(root: &Path, substitutions: SubstitutionRules, mode: &str) -> Result<(), 
     Ok(())
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn main() -> Result<(), String> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     let (root, rules, mode) = match args.as_slice() {
-        [root, rules] => (root, rules, ""),
-        [root, rules, mode] if mode == "new" || mode == "archive" => {
-            (root, rules, mode.to_str().unwrap_or_default())
-        }
+        [root, rules] => (root, rules, Mode::Load),
+        [root, rules, mode] if mode == "new" => (root, rules, Mode::New),
+        [root, rules, mode] if mode == "archive" => (root, rules, Mode::Archive),
         _ => return Err("Expected a career directory and substitution rules.".into()),
     };
     let substitutions = match rules.to_str() {
@@ -385,8 +405,32 @@ fn main() -> Result<(), String> {
         Some("original") => SubstitutionRules::Original,
         _ => return Err("Unknown substitution rules.".into()),
     };
-    if let Err(error) = run(&PathBuf::from(root), substitutions, mode) {
+    let root = PathBuf::from(root);
+    let save_path = root.join("career.1-0");
+    let start = || {
+        let exe = Arc::new(Exe::load(root.join("1-0.EXE"))?);
+        let league = League::load(root.join("league.dat"))?;
+        let save = if mode == Mode::New {
+            Vec::new()
+        } else {
+            std::fs::read(&save_path).map_err(|error| error.to_string())?
+        };
+        let (start, new_game) = onenil_desktop::new_game::clocks();
+        run(
+            exe,
+            league,
+            save,
+            substitutions,
+            mode,
+            [start, new_game],
+            |world| onenil_desktop::week::write_world_save(world, &save_path),
+        )
+    };
+    if let Err(error) = start() {
         reply(&json!({"error": error}))?;
     }
     Ok(())
 }
+
+#[cfg(target_arch = "wasm32")]
+fn main() {}

@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>One-Nil · Career</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="/style.css">
-  <script src="/app.js" defer></script>
+  <link rel="stylesheet" href="./style.css">
+  <script src="./app.js" defer></script>
 </head>
 <body>
   <header><span class="brand">ONE<span>–</span>NIL</span><span>Single-manager career</span></header>
@@ -132,7 +132,7 @@
             <button type="button" class="download" id="browse-market">Transfer market</button>
             <button type="button" class="download" id="browse-recruitment">Staff and youth</button>
             <button type="button" class="download" id="browse-jobs">Club jobs</button>
-            <a class="download" href="/api/save" download>Download save</a>
+            <a class="download" id="save-download" href="/api/save" download>Download save</a>
             <button type="button" class="download" id="view-saved-archive" hidden>View saved archive</button>
             <a class="download" id="archive" href="/api/archive" download hidden>Download season archive</a>
           </div>
@@ -146,6 +146,7 @@
       <section class="card" aria-labelledby="open-heading">
         <h2 id="open-heading">Career files</h2>
         <p class="note">Select your own One-Nil 96 files. The app uses working copies on this computer.</p>
+        <p class="note" id="browser-storage" hidden>Files stay in this tab. Download your save or archive before refreshing or closing it.</p>
         <form id="open-career">
           <label for="save-file">Saved game <span>.1-0 · for an existing career</span></label>
           <input id="save-file" type="file" accept=".1-0">

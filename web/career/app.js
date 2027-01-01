@@ -474,6 +474,13 @@ function render() {
   $('browse-jobs').disabled = locked || !state;
   $('week-decisions').disabled = busy || !!interaction;
   $('archive').hidden = $('view-saved-archive').hidden = !current.season_archive;
+  $('browser-storage').hidden = !staticCareer;
+  if (browserCareer) {
+    $('save-download').href = browserCareer.saveUrl;
+    $('save-download').download = 'One-Nil-career.1-0';
+    $('archive').href = browserCareer.archiveUrl;
+    $('archive').download = current.season_archive || '';
+  }
   $('view-archive').disabled = $('view-saved-archive').disabled = locked;
   renderHistory(current.history);
   $('career').hidden = !state;
@@ -504,7 +511,17 @@ function render() {
   if (result) $('score').textContent = `${result.club} ${result.score.join('–')} ${result.opponent}`;
 }
 
+const staticCareer = document.documentElement.hasAttribute('data-static-career');
+let browserCareer;
+
 async function request(path, options) {
+  if (staticCareer) {
+    if (!browserCareer) {
+      const {BrowserCareer} = await import('./browser-career.js');
+      browserCareer = new BrowserCareer();
+    }
+    return browserCareer.request(path, options);
+  }
   const response = await fetch(`/api/${path}`, options);
   const data = await response.json();
   if (!response.ok) throw new Error(data.error);

@@ -370,3 +370,4 @@ One line per task: `- [T<nn>](T<nn>.md): <title> (#<issue>).`
 - [T308 Browse completed seasons in the browser](T308.md).
 - [T309 Verify the 0.2 browser release candidate](T309.md).
 - [T310 Isolate careers on a hosted browser server](T310.md).
+- [T311 Run the browser career on GitHub Pages](T311.md).

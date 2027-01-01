@@ -1,0 +1,46 @@
+name: One-Nil browser release
+
+on:
+  workflow_dispatch:
+    inputs:
+      verified_commit:
+        description: Full main commit that passed the originals release gate
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: onenil-pages-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main' && inputs.verified_commit == github.sha
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - name: Build One-Nil
+        env:
+          RUSTFLAGS: -Dwarnings
+        run: python3 tools/build_web_pages.py --output site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy One-Nil
+        id: deployment
+        uses: actions/deploy-pages@v4

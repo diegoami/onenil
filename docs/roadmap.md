@@ -23,6 +23,9 @@ play quick or watched matches, take weekly decisions, manage squad contracts and
 and browse archived seasons. It was tested in Chromium and Firefox ESR. The player supplies
 the original files and the loopback host keeps working copies for the session.
 [designed: T310] The hosted backend stages the same native engine behind HTTPS,
-with independent, temporary browser sessions. Public deployment and the
-WebAssembly comparison remain open. [Stage the hosted backend](tasks/T310.md)
+with independent, temporary browser sessions. [Stage the hosted backend](tasks/T310.md)
+
+[designed: owner, T311] GitHub Pages is the official web delivery target.
+Run the same career engine in a WebAssembly worker so players keep their
+originals and saves in the browser. [Stage the Pages build](tasks/T311.md)
 [Build and verify the release candidate](tasks/T309.md)
