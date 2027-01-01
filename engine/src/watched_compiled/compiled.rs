@@ -596,6 +596,30 @@ impl Cpu {
         }
         Ok(())
     }
+    // [confirmed: F276] The marked screens are the extra-time D5D6 callers.
+    // These cells are read only and include both clubs in native scene order.
+    pub(super) fn see_extra_time_boundary(&self, phase: &str, edge: &str) -> Result<(), String> {
+        let ds = self.r[11];
+        let word = |at| self.peek(ds, at, 16);
+        let mut pitch = [0; 22];
+        for (index, player) in pitch.iter_mut().enumerate() {
+            *player = word(0xCCEF + 25 * (index as u16 + 1) + 14)?;
+        }
+        let bytes = |at| self.record::<2>(at);
+        self.see(Seen::Mark(serde_json::json!({
+            "kind": "extra_time_team_boundary",
+            "phase": phase,
+            "edge": edge,
+            "clubs": [word(0xD6E4)?, word(0xD6E6)?],
+            "remaining": bytes(0xD6E0)?,
+            "keeper_used": bytes(0xD6DE)?,
+            "separate_keeper": self.peek(ds, 0xD6DD, 8)? != 0,
+            "clock": [word(0xD0B2)?, word(0xD0AE)?],
+            "pitch": pitch,
+        })));
+        Ok(())
+    }
+
     /// The presentation boundaries reached since the last call, handed to the observer.
     pub(super) fn see_marks(&mut self) {
         if self.observer.is_some() {
@@ -819,6 +843,14 @@ impl Cpu {
             } else {
                 None
             };
+        let extra_phase = match (self.observer.is_some(), caller, cs, ip, ret) {
+            (true, 0x0AB9, 0x0AB9, 0xD5D6, 0x7EA7) => Some("ExtraFirst"),
+            (true, 0x0AB9, 0x0AB9, 0xD5D6, 0x7ED2) => Some("ExtraSecond"),
+            _ => None,
+        };
+        if let Some(phase) = extra_phase {
+            let _ = self.see_extra_time_boundary(phase, "before");
+        }
         if (cs, ip) == (0x232A, 0x0098) && self.replacement.is_some() {
             super::projections::replacement_guard_message(self)?;
         } else if (cs, ip) == (0x1B55, 0x44DC) && self.replacement.is_some() {
@@ -832,6 +864,9 @@ impl Cpu {
             super::projections::delay_wait(self)?;
         } else {
             f(self)?;
+        }
+        if let Some(phase) = extra_phase {
+            let _ = self.see_extra_time_boundary(phase, "after");
         }
         if let Some((side, forced)) = debug_notice {
             super::prepared::debug::apply_notice(self, side, forced)?;

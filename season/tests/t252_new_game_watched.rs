@@ -6,9 +6,14 @@ use onenil_engine::watched_compiled::native::REFUSED_UNATTENDED;
 use onenil_engine::watched_compiled::survey;
 use onenil_season::machine::Machine;
 use onenil_season::week::menu;
-use onenil_season::{guest_rng, new_game, Inputs};
+use onenil_season::{
+    guest_rng, new_game,
+    watch::{self, At, Key, Moment, Seen},
+    GameRng, Inputs,
+};
+use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 fn originals() -> Option<PathBuf> {
     std::env::var_os("ONENIL_ORIGINALS")
@@ -43,13 +48,11 @@ fn week_one_of_a_new_game_is_watched_to_its_end() {
     }
 }
 
-/// [designed: T252, T694's case] A forced change that leaves no goalkeeper, with nobody at the keys: the run stops
-/// saying what the screen waits for. The game is reached over unchecked callers, so with the sweep's survey open.
-#[test]
-fn a_side_left_without_a_goalkeeper_stops_an_unattended_run_by_that_name() {
+// [confirmed: T252] The fixture reaches a natural dismissal of the managed keeper in week 12.
+fn forced_keeper_start() -> Option<(Machine, GameRng)> {
     let Some(root) = originals() else {
         eprintln!("skipped: no One-Nil96 originals");
-        return;
+        return None;
     };
     let dir = root.join("One-Nil96");
     let league = League::load(dir.join("ENGL-95.DAT")).unwrap();
@@ -62,6 +65,16 @@ fn a_side_left_without_a_goalkeeper_stops_an_unattended_run_by_that_name() {
     menu::return_to_menu(&mut world);
     let mut machine = Machine::load(exe, league, world.to_save_bytes()).unwrap();
     machine.world.set_u8(Region::State, 0xF2, 1);
+    Some((machine, rng))
+}
+
+/// [designed: T252, T694's case] A forced change that leaves no goalkeeper, with nobody at the keys: the run stops
+/// saying what the screen waits for. The game is reached over unchecked callers, so with the sweep's survey open.
+#[test]
+fn a_side_left_without_a_goalkeeper_stops_an_unattended_run_by_that_name() {
+    let Some((mut machine, mut rng)) = forced_keeper_start() else {
+        return;
+    };
     for week in 1..=12 {
         survey::open();
         let result = machine.advance(&mut rng, &Inputs::default()).map(|_| ());
@@ -73,6 +86,100 @@ fn a_side_left_without_a_goalkeeper_stops_an_unattended_run_by_that_name() {
             assert_eq!(result.unwrap_err().0, REFUSED_UNATTENDED);
         }
     }
+}
+
+/// [confirmed: F689 §2] A fit outfielder can cover the keeper spot after a dismissal.
+#[test]
+fn the_managed_side_can_finish_after_its_keeper_is_sent_off() {
+    let Some((mut machine, mut rng)) = forced_keeper_start() else {
+        return;
+    };
+    survey::open();
+    for week in 1..12 {
+        let report = machine.advance(&mut rng, &Inputs::default()).unwrap();
+        assert_eq!(report.week, week);
+        menu::return_to_menu(&mut machine.world);
+    }
+
+    #[derive(Default)]
+    struct Evidence {
+        starting_keeper: bool,
+        dismissed: bool,
+        notice: bool,
+        first_resumed: Option<(usize, u64)>,
+        result: Option<[u8; 2]>,
+    }
+    let evidence = Arc::new(Mutex::new(Evidence::default()));
+    let observed = evidence.clone();
+    let scripted = evidence.clone();
+    let mut keys = VecDeque::from([Key::Space, Key::Home, Key::R, Key::Esc, Key::Return]);
+    let report = watch::watch(
+        move |moment| {
+            let mut proof = observed.lock().unwrap();
+            match moment {
+                Moment::Start(start) => {
+                    let human = start.sides.iter().find(|side| side.human).unwrap();
+                    assert_eq!(human.club, 4);
+                    let keeper = human.squad[0].as_ref().unwrap();
+                    proof.starting_keeper = (keeper.id, keeper.position) == (61, 0);
+                }
+                Moment::Seen(Seen::Event {
+                    tick: 1062,
+                    code: 51,
+                    player: 61,
+                    minute: 67,
+                    ..
+                }) => {
+                    proof.dismissed = true;
+                }
+                Moment::Seen(Seen::Tick { tick, snapshot, .. }) if proof.notice => {
+                    let scenes = snapshot["scenes"].as_array().unwrap();
+                    // [confirmed: F354/F638] A sent-off scene record retains its ID
+                    // at the off-pitch coordinate (11, 0).
+                    for scene in scenes.iter().filter(|scene| scene["word14"] == 61) {
+                        assert_eq!(scene["word0"], 0x000B, "dismissed keeper at tick {tick}");
+                    }
+                    proof
+                        .first_resumed
+                        .get_or_insert((tick, scenes[0]["word14"].as_u64().unwrap()));
+                }
+                Moment::End(end) => proof.result = Some(end.match_score),
+                _ => {}
+            }
+        },
+        || {
+            watch::keys(
+                move |point| {
+                    let mut proof = scripted.lock().unwrap();
+                    if point.poll.at == At::Notice && point.poll.notice_seconds == Some(10) {
+                        assert_eq!(point.poll.tick, 1062);
+                        assert!(proof.dismissed);
+                        proof.notice = true;
+                    }
+                    if point.poll.at == At::Screen && proof.notice {
+                        let squad = watch::screen_squad();
+                        let cover = &squad[0];
+                        assert_eq!(cover.id, 62);
+                        assert_eq!(cover.position, u8::from(keys.len() >= 3));
+                        return Some(
+                            keys.pop_front()
+                                .expect("forced screen asked for an unexpected key"),
+                        );
+                    }
+                    None
+                },
+                || machine.advance(&mut rng, &Inputs::default()),
+            )
+        },
+    )
+    .unwrap();
+    survey::close();
+    let proof = evidence.lock().unwrap();
+    assert!(proof.starting_keeper && proof.dismissed && proof.notice);
+    assert_eq!(proof.first_resumed, Some((1062, 62)));
+    assert_eq!(proof.result, Some([7, 0]));
+    assert_eq!(report.week, 12);
+    assert_eq!(machine.world.u8(Region::Players8, 8 * 62 + 6), 0);
 }
 
 /// [confirmed: archaeology T709, the run of new game 93] A stack address left unset is read 6 lower in the second half:
