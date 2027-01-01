@@ -131,3 +131,27 @@ worker checks that the outgoing player stays off through extra time.
 ./season/target/release/examples/debug_cup --debug /path/to/One-Nil96 original native 2:13
 ./season/target/release/examples/debug_cup --debug /path/to/One-Nil96 expanded native 2:15
 ```
+
+The same worker can act at the second extra-time team screen. Use
+`second:starter-slot:reserve-slot` to spend a change there. Add
+`second-exhausted:starter-slot:reserve-slot` after a first-half exchange
+to exercise the native quota refusal. The exhausted script picks the
+starter, acknowledges the quota message, and resumes. The receipt reads
+the unchanged XI and allowance at the stop and in the first resumed tick.
+
+```sh
+./season/target/release/examples/debug_cup --debug /path/to/One-Nil96 original native second:9:14
+./season/target/release/examples/debug_cup --debug /path/to/One-Nil96 original native 2:13 second-exhausted:9:14
+```
+
+For keeper-injury discovery, `newgame_sweep` can observe ordinary watched
+careers with `--keeper-injuries`. It counts native injury events and reports
+candidate replays by new-game clock index, week ordinal, player and match
+clock. It uses the kickoff keeper roles and then the two native keeper
+scenes. A hit is a candidate until it has been replayed and the injured
+keeper verified at the stop.
+
+```sh
+cargo run --manifest-path season/Cargo.toml --release --locked --example newgame_sweep -- \
+  /path/to/One-Nil96/ENGL-95.DAT /path/to/One-Nil96/1-0.EXE 1 4 15 --keeper-injuries
+```

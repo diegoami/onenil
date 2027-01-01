@@ -15,6 +15,29 @@ use std::{
     sync::{Arc, Mutex},
 };
 
+const EXTRA_PHASES: [&str; 2] = ["ExtraFirst", "ExtraSecond"];
+
+#[derive(Clone, Copy)]
+struct Exchange {
+    out: usize,
+    incoming: usize,
+    exhausted: bool,
+}
+
+impl Exchange {
+    fn keys(self) -> VecDeque<Key> {
+        let mut keys = VecDeque::from([Key::Space, Key::Home]);
+        keys.extend(std::iter::repeat_n(Key::Down, self.out - 1));
+        keys.push_back(Key::Return);
+        if !self.exhausted {
+            keys.extend(std::iter::repeat_n(Key::Down, self.incoming - self.out));
+        }
+        // Confirm the reserve or dismiss the native quota message.
+        keys.extend([Key::Return, Key::Esc, Key::Return]);
+        keys
+    }
+}
+
 #[derive(Default)]
 struct Trace {
     parts: Vec<String>,
@@ -25,19 +48,21 @@ struct Trace {
     pre_shootout: Option<String>,
     order: Vec<Value>,
     script_remaining: usize,
-    extra_remaining: usize,
-    extra_players: Option<[u16; 2]>,
+    extra_remaining: [usize; 2],
+    extra_players: [Option<[u16; 2]>; 2],
+    quota_refused: bool,
     extra_boundaries: Vec<Value>,
-    extra_first_tick: Option<Value>,
+    extra_first_tick: [Option<Value>; 2],
     extra_reentered: bool,
     pre_extra_sha256: Option<String>,
+    pre_second_extra_sha256: Option<String>,
 }
 
 fn run(
     root: &Path,
     order: &str,
     rules: SubstitutionRules,
-    extra: Option<(usize, usize)>,
+    extra: [Option<Exchange>; 2],
 ) -> Result<Value, String> {
     let save = std::fs::read(root.join("SAVE1.1-0")).map_err(|e| e.to_string())?;
     let league = League::load(root.join("ENGL-95.DAT")).map_err(|e| e.to_string())?;
@@ -74,15 +99,8 @@ fn run(
         }
     }
     trace.lock().unwrap().script_remaining = pending.len();
-    let mut extra_keys = VecDeque::new();
-    if let Some((out, incoming)) = extra {
-        extra_keys.extend([Key::Space, Key::Home]);
-        extra_keys.extend(std::iter::repeat_n(Key::Down, out - 1));
-        extra_keys.push_back(Key::Return);
-        extra_keys.extend(std::iter::repeat_n(Key::Down, incoming - out));
-        extra_keys.extend([Key::Return, Key::Esc, Key::Return]);
-    }
-    trace.lock().unwrap().extra_remaining = extra_keys.len();
+    let mut extra_keys = extra.map(|exchange| exchange.map_or_else(VecDeque::new, Exchange::keys));
+    trace.lock().unwrap().extra_remaining = extra_keys.each_ref().map(VecDeque::len);
     rng.attach_trace();
     let report = watch::watch(
         move |moment| {
@@ -101,6 +119,9 @@ fn run(
                     if part == "ExtraFirst" {
                         t.pre_extra_sha256 = Some(format!("{:x}", t.trace.clone().finalize()));
                     }
+                    if part == "ExtraSecond" {
+                        t.pre_second_extra_sha256 = Some(format!("{:x}", t.trace.clone().finalize()));
+                    }
                     if part == "ShootOut" {
                         t.pre_shootout = Some(format!("{:x}", t.trace.clone().finalize()));
                     }
@@ -111,15 +132,16 @@ fn run(
                     snapshot,
                     score,
                 }) => {
-                    let phase = t.parts.last().map(String::as_str);
-                    if matches!(phase, Some("ExtraFirst" | "ExtraSecond")) {
+                    if let Some(half) = extra_half(&t) {
                         let scenes = snapshot["scenes"].as_array().unwrap();
-                        if t.extra_first_tick.is_none() {
+                        if t.extra_first_tick[half].is_none() {
                             let pitch: Vec<_> = scenes.iter().map(|scene| &scene["word14"]).collect();
-                            t.extra_first_tick = Some(json!({"tick": tick, "pitch": pitch}));
+                            t.extra_first_tick[half] = Some(json!({"tick": tick, "pitch": pitch}));
                         }
-                        if let Some([out, _]) = t.extra_players {
-                            t.extra_reentered |= scenes.iter().any(|scene| scene["word14"] == out);
+                        for i in 0..=half {
+                            if let Some([out, _]) = t.extra_players[i].filter(|_| extra[i].is_some_and(|e| !e.exhausted)) {
+                                t.extra_reentered |= scenes.iter().any(|scene| scene["word14"] == out);
+                            }
                         }
                     }
                     let payload = json!([tick, snapshot, score]);
@@ -150,18 +172,27 @@ fn run(
             watch::keys(
                 move |point| {
                     let mut trace = scripted.lock().unwrap();
-                    if let Some((out, incoming)) = extra.filter(|_| {
-                        trace.parts.last().is_some_and(|part| part == "ExtraFirst")
-                            && matches!(point.poll.at, At::Interval | At::Screen)
-                    }) {
-                        let action = extra_keys.pop_front();
-                        trace.extra_remaining = extra_keys.len();
-                        if point.poll.at == At::Screen && trace.extra_players.is_none() {
-                            let squad = watch::screen_squad();
-                            trace.extra_players = squad.get(out - 1).zip(squad.get(incoming - 1))
-                                .map(|(out, incoming)| [out.id, incoming.id]);
+                    if matches!(point.poll.at, At::Interval | At::Screen) {
+                        if let Some((half, exchange)) = extra_half(&trace)
+                            .and_then(|half| extra[half].map(|exchange| (half, exchange)))
+                        {
+                            let action = extra_keys[half].pop_front();
+                            trace.extra_remaining[half] = extra_keys[half].len();
+                            if point.poll.at == At::Screen && trace.extra_players[half].is_none() {
+                                let squad = watch::screen_squad();
+                                trace.extra_players[half] = squad.get(exchange.out - 1)
+                                    .zip(squad.get(exchange.incoming - 1))
+                                    .map(|(out, incoming)| [out.id, incoming.id]);
+                            }
+                            if exchange.exhausted && point.poll.at == At::Screen {
+                                let page = watch::screen().unwrap_or_default();
+                                let footer: String = page.chunks_exact(2).skip(24 * 80)
+                                    .map(|cell| char::from(cell[0]).to_ascii_lowercase()).collect();
+                                trace.quota_refused |= footer.contains("final substitute must be a goalkeeper")
+                                    || footer.contains("no more substitutes");
+                            }
+                            return action;
                         }
-                        return action;
                     }
                     if point.poll.at != At::Order {
                         return None;
@@ -189,7 +220,7 @@ fn run(
         || clubs != [130, 112]
         || human != 130
         || trace.script_remaining != 0
-        || trace.extra_remaining != 0
+        || trace.extra_remaining != [0, 0]
     {
         return Err("cup fixture identity or completed kick-order script differs".into());
     }
@@ -215,7 +246,7 @@ fn run(
     {
         return Err("season cup calendar does not record the native score and winner".into());
     }
-    verify_extra_time(&trace, extra.is_some())?;
+    verify_extra_time(&trace, extra)?;
     menu::return_to_menu(&mut machine.world);
     let saved = machine.world.to_save_bytes();
     let save_sha256 = format!("{:x}", Sha256::digest(&saved));
@@ -238,7 +269,10 @@ fn run(
         "start_sha256": start_digest, "week": week, "clubs": clubs, "human": human,
         "parts": trace.parts, "pre_shootout_sha256": trace.pre_shootout,
         "pre_extra_sha256": trace.pre_extra_sha256, "extra_boundaries": trace.extra_boundaries,
-        "extra_players": trace.extra_players, "extra_first_tick": trace.extra_first_tick,
+        "extra_players": trace.extra_players[0], "extra_first_tick": trace.extra_first_tick[0],
+        "pre_second_extra_sha256": trace.pre_second_extra_sha256,
+        "second_extra_players": trace.extra_players[1], "second_extra_first_tick": trace.extra_first_tick[1],
+        "second_extra_quota_refused": trace.quota_refused,
         "trace_sha256": format!("{:x}", trace.trace.clone().finalize()),
         "order": trace.order, "result": {"score": end.match_score, "shootout": shootout,
             "goals": end.goals.iter().map(|g| json!({"side":g.side, "player":g.player,
@@ -250,7 +284,12 @@ fn run(
     }))
 }
 
-fn verify_extra_time(trace: &Trace, scripted: bool) -> Result<(), String> {
+fn extra_half(trace: &Trace) -> Option<usize> {
+    let phase = trace.parts.last()?;
+    EXTRA_PHASES.iter().position(|name| phase == name)
+}
+
+fn verify_extra_time(trace: &Trace, extra: [Option<Exchange>; 2]) -> Result<(), String> {
     let boundary = |phase: &str, edge: &str| {
         trace
             .extra_boundaries
@@ -258,43 +297,53 @@ fn verify_extra_time(trace: &Trace, scripted: bool) -> Result<(), String> {
             .find(|mark| mark["phase"] == phase && mark["edge"] == edge)
             .ok_or_else(|| format!("missing {phase} {edge} allowance"))
     };
-    let regulation = boundary("SecondHalf", "after")?;
-    let before = boundary("ExtraFirst", "before")?;
-    let after = boundary("ExtraFirst", "after")?;
-    let second_extra = boundary("ExtraSecond", "before")?;
-    let resumed = trace
-        .extra_first_tick
-        .as_ref()
-        .ok_or("no first extra-time frame")?;
-    for field in ["remaining", "keeper_used", "separate_keeper"] {
-        if regulation[field] != before[field] {
-            return Err(format!("extra time reset the regulation {field}"));
+    let mut previous = boundary("SecondHalf", "after")?;
+    for (half, phase) in EXTRA_PHASES.into_iter().enumerate() {
+        let before = boundary(phase, "before")?;
+        let after = boundary(phase, "after")?;
+        for field in ["remaining", "keeper_used", "separate_keeper"] {
+            if previous[field] != before[field] {
+                return Err(format!("{phase} did not carry over {field}"));
+            }
         }
-    }
-    if let Some([out, incoming]) = trace.extra_players {
+        previous = after;
+        let Some(exchange) = extra[half] else {
+            continue;
+        };
+        let [out, incoming] = trace.extra_players[half].ok_or("extra-time squad unavailable")?;
+        let resumed = trace.extra_first_tick[half]
+            .as_ref()
+            .ok_or("no resumed extra-time frame")?;
         let has_player =
             |state: &Value, id| state["pitch"].as_array().unwrap().contains(&json!(id));
-        if !has_player(before, out)
-            || has_player(before, incoming)
-            || has_player(after, out)
-            || !has_player(after, incoming)
-            || has_player(resumed, out)
-            || !has_player(resumed, incoming)
-            || trace.extra_reentered
-            || after["remaining"][0]
+        let unchanged = after["remaining"][1] == before["remaining"][1]
+            && after["keeper_used"] == before["keeper_used"];
+        let accepted = !exchange.exhausted
+            && !has_player(after, out)
+            && has_player(after, incoming)
+            && !has_player(resumed, out)
+            && has_player(resumed, incoming)
+            && after["remaining"][0]
                 .as_u64()
                 .zip(before["remaining"][0].as_u64())
-                .is_none_or(|(after, before)| after + 1 != before)
-            || after["remaining"][1] != before["remaining"][1]
-            || after["keeper_used"] != before["keeper_used"]
-            || second_extra["remaining"][0] != after["remaining"][0]
+                .is_some_and(|(after, before)| after + 1 == before);
+        let refused = exchange.exhausted
+            && trace.quota_refused
+            && before["remaining"][0] == 0
+            && after["remaining"] == before["remaining"]
+            && before["pitch"] == after["pitch"]
+            && after["pitch"] == resumed["pitch"];
+        if !unchanged
+            || !has_player(before, out)
+            || has_player(before, incoming)
+            || trace.extra_reentered
+            || !(accepted || refused)
         {
             return Err(format!(
-                "native extra-time exchange {out} to {incoming} was not confirmed"
+                "{phase} exchange {out} to {incoming} was not confirmed (quota message: {})",
+                trace.quota_refused
             ));
         }
-    } else if scripted {
-        return Err("extra-time screen did not show the requested squad".into());
     }
     Ok(())
 }
@@ -303,7 +352,7 @@ fn main() -> Result<(), String> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     let [flag, root, profile, order, trailing @ ..] = args.as_slice() else {
         return Err(
-            "usage: debug_cup --debug <One-Nil96-dir> <original|expanded> <native|comma-separated-order-keys> [outfield-slot:reserve-slot]"
+            "usage: debug_cup --debug <One-Nil96-dir> <original|expanded> <native|comma-separated-order-keys> [outfield-slot:reserve-slot] [second[-exhausted]:outfield-slot:reserve-slot]"
                 .into(),
         );
     };
@@ -315,21 +364,30 @@ fn main() -> Result<(), String> {
         "expanded" => SubstitutionRules::Expanded,
         _ => return Err("unknown substitution profile".into()),
     };
-    let extra = match trailing {
-        [] => None,
-        [slots] => {
-            let (out, incoming) = slots
-                .split_once(':')
-                .ok_or("use outfield-slot:reserve-slot")?;
-            let out: usize = out.parse().map_err(|_| "invalid starter slot")?;
-            let incoming: usize = incoming.parse().map_err(|_| "invalid reserve slot")?;
-            if !(2..=11).contains(&out) || !(12..=17).contains(&incoming) {
-                return Err("extra-time starter or reserve slot out of range".into());
-            }
-            Some((out, incoming))
+    let mut extra = [None; 2];
+    for slots in trailing {
+        let (half, exhausted, slots) = if let Some(slots) = slots.strip_prefix("second-exhausted:")
+        {
+            (1, true, slots)
+        } else if let Some(slots) = slots.strip_prefix("second:") {
+            (1, false, slots)
+        } else {
+            (0, false, slots.as_str())
+        };
+        let (out, incoming) = slots
+            .split_once(':')
+            .ok_or("use outfield-slot:reserve-slot")?;
+        let out: usize = out.parse().map_err(|_| "invalid starter slot")?;
+        let incoming: usize = incoming.parse().map_err(|_| "invalid reserve slot")?;
+        if !(2..=11).contains(&out) || !(12..=17).contains(&incoming) || extra[half].is_some() {
+            return Err("invalid or duplicate extra-time exchange".into());
         }
-        _ => return Err("at most one extra-time exchange is accepted".into()),
-    };
+        extra[half] = Some(Exchange {
+            out,
+            incoming,
+            exhausted,
+        });
+    }
     println!("{}", run(Path::new(root), order, rules, extra)?);
     Ok(())
 }

@@ -1,6 +1,6 @@
 //! [designed: T252] New games with Watch match on, every refusal listed:
 //!
-//!     newgame_sweep <league> <1-0.EXE> <first m> <last m> <weeks> [--survey]
+//!     newgame_sweep <league> <1-0.EXE> <first m> <last m> <weeks> [--survey] [--keeper-injuries]
 //!
 //! Game `m` has the clocks (12, m) and (10, m) and the club 1 + m % 176. Each plays `weeks` weeks, over as many seasons as
 //! that is, or to its first refusal. With `--survey` every `1AE2` unset word is counted per caller, per 100 watched
@@ -9,7 +9,7 @@ use onenil_campaign::guest::Region;
 use onenil_campaign::world::League;
 use onenil_engine::watched_compiled::survey;
 use onenil_season::machine::Machine;
-use onenil_season::watch::{keys, watch, At, Key, Moment};
+use onenil_season::watch::{keys, watch, At, Key, Moment, Seen};
 use onenil_season::week::menu;
 use onenil_season::{guest_rng, new_game, Inputs};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -61,6 +61,13 @@ fn main() {
     let last: u16 = args[3].parse().expect("last m");
     let weeks: usize = args[4].parse().expect("weeks");
     let surveying = args.iter().any(|a| a == "--survey");
+    let keeper_injuries = args.iter().any(|a| a == "--keeper-injuries");
+    assert!(
+        !(keeper_injuries && surveying),
+        "keeper injury evidence requires native runs without --survey"
+    );
+    let injuries = Arc::new(AtomicUsize::new(0));
+    let keeper_hits = Arc::new(Mutex::new(Vec::new()));
     let next = AtomicU16::new(first);
     // what stopped or was counted: the games, and the times
     let found: Mutex<BTreeMap<String, (Vec<String>, usize)>> = Mutex::default();
@@ -105,13 +112,42 @@ fn main() {
                             survey::open();
                         }
                         let watched = matches.clone();
+                        let injury_count = injuries.clone();
+                        let hits = keeper_hits.clone();
+                        let mut keepers = [None; 2];
                         let result = watch(
-                            move |moment| {
-                                if let Moment::Start(start) = moment {
+                            move |moment| match moment {
+                                Moment::Start(start) => {
                                     if start.sides.iter().any(|side| side.human) {
                                         watched.fetch_add(1, Ordering::Relaxed);
                                     }
+                                    if keeper_injuries {
+                                        keepers = start.sides.each_ref().map(|side| {
+                                            side.squad
+                                                .first()
+                                                .and_then(Option::as_ref)
+                                                .map(|p| u64::from(p.id))
+                                        });
+                                    }
                                 }
+                                Moment::Seen(Seen::Tick { snapshot, .. }) if keeper_injuries => {
+                                    // [confirmed: F689 §3] The keeper scenes are 1 and 12.
+                                    keepers =
+                                        [0, 11].map(|i| snapshot["scenes"][i]["word14"].as_u64());
+                                }
+                                Moment::Seen(Seen::Event {
+                                    code: 52,
+                                    tick,
+                                    minute,
+                                    player,
+                                    ..
+                                }) if keeper_injuries => {
+                                    injury_count.fetch_add(1, Ordering::Relaxed);
+                                    if player != 0 && keepers.contains(&Some(u64::from(player))) {
+                                        hits.lock().unwrap().push((m, week, minute, tick, player));
+                                    }
+                                }
+                                _ => {}
                             },
                             || {
                                 keys(appoint_a_goalkeeper(), || {
@@ -144,6 +180,18 @@ fn main() {
     let (games, total) = *played.lock().unwrap();
     let matches = matches.load(Ordering::Relaxed);
     println!("games {games}, weeks run {total}, watched matches {matches}, survey {surveying}");
+    if keeper_injuries {
+        let mut hits = keeper_hits.lock().unwrap();
+        hits.sort_unstable();
+        println!(
+            "natural injuries {}, keeper candidates {}",
+            injuries.load(Ordering::Relaxed),
+            hits.len()
+        );
+        for (m, week, minute, tick, player) in hits.iter() {
+            println!("keeper injury candidate m{m}w{week}, minute {minute}, tick {tick}, player {player}");
+        }
+    }
     for (ret, (at, times, held)) in words.lock().unwrap().iter() {
         let shown: Vec<String> = held.iter().take(6).map(|w| format!("{w:04X}")).collect();
         println!(
