@@ -118,3 +118,16 @@ cargo build --manifest-path season/Cargo.toml --release --locked --example debug
 With a configured Cargo target directory, use its `release/examples/debug_cup`
 instead. Both `original` and `expanded` run through the season match-week
 caller. The source save, league and executable are read only.
+
+[confirmed: F276] The watched extra-time callers use the native team
+screen. The cup worker accepts an optional `starter-slot:reserve-slot`
+exchange before the first extra-time half. It checks both clubs'
+allowances at the end of regulation and on entry, records the pitch on
+both sides of the team screen, and reads the first resumed frame. The
+normal rules spend one outfield change for an accepted exchange. The
+worker checks that the outgoing player stays off through extra time.
+
+```sh
+./season/target/release/examples/debug_cup --debug /path/to/One-Nil96 original native 2:13
+./season/target/release/examples/debug_cup --debug /path/to/One-Nil96 expanded native 2:15
+```
