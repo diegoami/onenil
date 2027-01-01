@@ -147,8 +147,8 @@ the unchanged XI and allowance at the stop and in the first resumed tick.
 For keeper-injury discovery, `newgame_sweep` can observe ordinary watched
 careers with `--keeper-injuries`. It counts native injury events and reports
 candidate replays by new-game clock index, week ordinal, player and match
-clock. It uses the kickoff keeper roles and then the two native keeper
-scenes. A hit is a candidate until it has been replayed and the injured
+clock. It reads the player’s live role and club at the native injury event,
+before the engine takes the player off. A hit is a candidate until it has been replayed and the injured
 keeper verified at the stop.
 
 ```sh
