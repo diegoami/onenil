@@ -578,6 +578,9 @@ pub fn run_observed(
             None => e,
         });
     }
+    if c.observer.is_some() && routine == Routine::SecondHalf {
+        let _ = c.see_extra_time_boundary("SecondHalf", "after");
+    }
     let keep: Vec<(usize, Vec<u8>)> = injected
         .iter()
         .map(|&(o, n)| (o, ds[o..o + n].to_vec()))
