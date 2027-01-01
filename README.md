@@ -133,18 +133,69 @@ original-match parity evidence;the alternatives establish supported completion.
 The earlier quick-result preview and its
 lineup/seed controls remain at `tools/play_match.py` on port8040.
 
-For the [live halftime exhibition](docs/tasks/T293.md), run
+For the [live halftime exhibition](docs/tasks/T294.md), run
 `.cache/venv/bin/python tools/play_live_watched.py` and open
 `http://127.0.0.1:8041/`. This localhost session uses the bundled Blackburn–PSG
 fixture under original friendly rules. It computes the first half and holds the
 engine at the break. Choose **Keep lineup** or **Replace I Pearce with T Gale**,
 review the applied XI and remaining substitutions, then **Continue second half**.
-The fixture ends at the match result. It uses no original assets or private save.
-The expanded season option is unavailable in this exhibition.
+The fixture uses original friendly rules and needs no original assets or private save.
+
+To [save and reopen the opening club week](docs/tasks/T295.md), build the native campaign program
+and point the localhost exhibition at it.
+
+```sh
+cargo build --manifest-path campaign/Cargo.toml --release --locked
+.cache/venv/bin/python tools/play_live_watched.py --campaign-bin campaign/target/release/onenil-campaign
+```
+
+After full time, choose **Save completed week**. **Open saved week** shows the result, cash and
+next fixture in the same browser, including from a fresh tab. **Download save** exports the native
+JSON that the desktop can load. This browser build supports playing the opening exhibition and
+viewing week 1.
+
+For a single-manager browser career, extract the [Linux preview](docs/tasks/T306.md)
+and run `./start-web`. To run directly from a checkout, build the native worker
+and start the loopback host.
+
+```sh
+cargo build --manifest-path desktop/faithful/Cargo.toml --release --locked --example web_career
+python3 tools/play_web_career.py --worker desktop/faithful/target/release/examples/web_career
+```
+
+Open `http://127.0.0.1:8042/` and select your One-Nil 96 league DAT and `1-0.EXE`.
+Use [**Start new career**](docs/tasks/T301.md) to choose a club and manager, or add your
+`.1-0` file and choose **Open career**. **Play quick week** uses Watch off and the
+game's preset management replies unless you turn on weekly decisions.
+[**Watch match**](docs/tasks/T298.md) follows the native live match, including the interval
+team screen and full-time result. The current save is available throughout the week.
+Turn on [**Ask about weekly decisions**](docs/tasks/T299.md) in either mode to handle
+contracts, bids, job offers and stadium work. At season end you can request and
+download the native season archive.
+The [**Season overview**](docs/tasks/T300.md) shows the club calendar, results and
+the five saved league tables.
+[**Tactics and settings**](docs/tasks/T302.md) changes the club's playing style,
+individual instructions, player positions and career options.
+[**Transfer market**](docs/tasks/T303.md) opens the domestic and foreign lists
+and lets you submit a bid and negotiate a contract.
+[**Staff and youth**](docs/tasks/T304.md) handles recruitment and trials. The
+squad view includes the manager’s reserve pool, with exchanges between both lists.
+[**Scouting and jobs**](docs/tasks/T305.md) searches with the native scouting
+conditions and lets you apply to another club.
+[**Squad**](docs/tasks/T297.md) shows availability and lets you exchange starters and reserves,
+including when the game refuses a lineup. Select a player in **Tactics and settings** to
+[renew their contract or release them](docs/tasks/T307.md). **Download save** exports the current career as a
+`.1-0` file for the browser or desktop.
+At season rollover, choose to save the season to unlock **View saved archive**.
+Use [**Open a past season**](docs/tasks/T308.md) under Career files to browse a
+downloaded archive with its league DAT and executable. Tables, cup results,
+club fixtures, top scorers, club records and squads are read-only.
+The host retains the working files for its local session. Download the career
+and any season archive you want to keep before closing it.
 
 The original-game illustrated manual is accepted in research milestone135.
 The product is a **desktop game that reproduces the original UI and workflow**.
-Browser delivery is a secondary, later publishing option. Start with the
+The [0.2 release targets a single-manager web application](docs/roadmap.md). Start with the
 [desktop fidelity contract and original-screen study](docs/desktop-fidelity/README.md).
 The [T48 delivery experiments](docs/ui-delivery.md) retain useful file/interaction
 measurements; their generic sample editor and browser-first recommendation are

@@ -7,3 +7,12 @@
 #interval-xi { display: flex; flex-wrap: wrap; gap: .7rem; padding: .75rem 1.25rem 0; }
 #interval-xi .player-name { width: auto; }
 #interval .toolbar { padding: 0 1.25rem; }
+
+#week-save { margin-bottom: 1rem; }
+#week-save .toolbar { margin: 0; padding: 0 1.25rem; flex-wrap: wrap; }
+#week-status { margin: .75rem 1.25rem; color: #b4c6b4; font-size: .85rem; }
+#week-status:empty { margin-bottom: 1rem; }
+#week-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .75rem; margin: 0; padding: 1rem 1.25rem; border-top: 1px solid #35473b; }
+#week-summary[hidden] { display: none; }
+#week-summary dt { color: #b4c6b4; font-size: .75rem; }
+#week-summary dd { margin: .3rem 0 0; color: #f0e5c7; }

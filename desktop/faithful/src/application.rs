@@ -255,16 +255,7 @@ impl Application {
                 return;
             }
         };
-        let seconds = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |d| d.as_secs());
-        // [designed] the clock is read in UTC: it only seeds the generator
-        let clock = (((seconds / 3600) % 24) as u8, ((seconds / 60) % 60) as u8);
-        // [designed:T204] a check declares the two clocks, so that its new game can be set beside a run of the original
-        let clocks = std::env::var("ONENIL_NEW_GAME_CLOCKS")
-            .ok()
-            .and_then(|text| declared_clocks(&text))
-            .unwrap_or((clock, clock));
+        let clocks = crate::new_game::clocks();
         let folder = path.parent().map(PathBuf::from).unwrap_or_default();
         self.start_new_game(&path, &folder, clocks);
     }
@@ -1534,16 +1525,6 @@ impl Application {
             "message":c.message,
         })
     }
-}
-
-/// `12:29,10:00`: the program's start and the new game, each as hour and minute.
-fn declared_clocks(text: &str) -> Option<Clocks> {
-    let clock = |part: &str| {
-        let (hour, minute) = part.split_once(':')?;
-        Some((hour.parse().ok()?, minute.parse().ok()?))
-    };
-    let (start, new_game) = text.split_once(',')?;
-    Some((clock(start)?, clock(new_game)?))
 }
 
 fn game_name(path: &std::path::Path) -> String {

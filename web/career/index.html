@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>One-Nil · Career</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <header><span class="brand">ONE<span>–</span>NIL</span><span>Single-manager career</span></header>
+  <main>
+    <h1>Career</h1>
+    <p id="error" role="alert" hidden></p>
+    <p id="progress" role="status" hidden></p>
+    <div id="hosted-session" class="card" hidden>
+      <p class="note">Your game files are uploaded to a temporary session on this server.
+        Download your save before leaving. The session expires after 30 minutes idle.</p>
+      <button type="button" class="download" id="end-session" hidden>End session</button>
+    </div>
+    <section class="card interaction" id="interaction" aria-labelledby="interaction-heading" tabindex="-1" hidden>
+      <div class="match-heading">
+        <h2 id="interaction-heading"></h2>
+        <p id="match-clock" class="note"></p>
+      </div>
+      <div id="match-view" hidden>
+        <div class="scoreboard">
+          <strong id="live-team-first"></strong>
+          <span id="live-score"></span>
+          <strong id="live-team-second"></strong>
+        </div>
+        <canvas id="pitch" width="840" height="360" aria-label="Live pitch"></canvas>
+        <ul id="commentary" aria-label="Match commentary"></ul>
+      </div>
+      <div id="interaction-rows"></div>
+      <div class="actions">
+        <div id="interaction-actions" class="match-actions"></div>
+        <button type="button" class="download" id="pause-match" hidden>Pause playback</button>
+        <button type="button" class="download" id="cancel-week">Cancel week</button>
+      </div>
+    </section>
+    <section class="card season-overview" id="past-season" aria-labelledby="history-heading" tabindex="-1" hidden>
+      <div class="standings-heading">
+        <h2 id="history-heading"></h2>
+        <button type="button" class="download" id="close-history">Close past season</button>
+      </div>
+      <p class="note">Read-only season archive</p>
+      <div class="history-controls">
+        <label for="archive-view">View</label>
+        <select id="archive-view">
+          <option value="tables">League tables</option>
+          <option value="cups">Cup results</option>
+          <option value="calendar">Club fixtures</option>
+          <option value="scorers">Top scorers</option>
+          <option value="record">Club history</option>
+          <option value="squad">Squads</option>
+        </select>
+        <label for="archive-division" id="archive-division-label">Division</label>
+        <select id="archive-division"></select>
+        <label for="archive-club" id="archive-club-label" hidden>Club</label>
+        <select id="archive-club" hidden></select>
+        <label for="archive-cup" id="archive-cup-label" hidden>Cup</label>
+        <select id="archive-cup" hidden></select>
+      </div>
+      <div class="table-wrap">
+        <table aria-label="Archived league tables" id="archive-tables" hidden>
+          <thead>
+            <tr>
+              <th scope="col" abbr="Position">Pos</th><th scope="col">Club</th>
+              <th scope="col" abbr="Played">P</th><th scope="col" abbr="Wins">W</th>
+              <th scope="col" abbr="Draws">D</th><th scope="col" abbr="Losses">L</th>
+              <th scope="col" abbr="Goals for">GF</th><th scope="col" abbr="Goals against">GA</th>
+              <th scope="col" abbr="Goal difference">GD</th><th scope="col" abbr="Points">Pts</th>
+            </tr>
+          </thead>
+          <tbody id="archive-table-rows"></tbody>
+        </table>
+        <table aria-label="Archived club fixtures" id="archive-calendar" hidden>
+          <thead>
+            <tr><th scope="col">Week</th><th scope="col">Opponent</th><th scope="col">Competition</th><th scope="col">Venue</th><th scope="col">Result</th></tr>
+          </thead>
+          <tbody id="archive-calendar-rows"></tbody>
+        </table>
+        <table aria-label="Archived cup results" id="archive-cups" hidden>
+          <thead>
+            <tr><th scope="col">Week</th><th scope="col">Club</th><th scope="col">Opponent</th><th scope="col">Round</th><th scope="col">Result</th></tr>
+          </thead>
+          <tbody id="archive-cup-rows"></tbody>
+        </table>
+        <table aria-label="Archived top scorers" id="archive-scorers" hidden>
+          <thead><tr><th scope="col">Player</th><th scope="col">Club</th><th scope="col">Goals</th></tr></thead>
+          <tbody id="archive-scorer-rows"></tbody>
+        </table>
+        <table aria-label="Archived squad" id="archive-squad" hidden>
+          <thead><tr><th scope="col">Player</th><th scope="col">Position</th></tr></thead>
+          <tbody id="archive-squad-rows"></tbody>
+        </table>
+        <table aria-label="Archived club history" id="archive-record" hidden>
+          <thead><tr><th scope="col">Record</th><th scope="col">Total</th></tr></thead>
+          <tbody id="archive-record-rows"></tbody>
+        </table>
+      </div>
+      <p class="note" id="archive-empty" hidden>No records in this view.</p>
+    </section>
+    <div class="layout" id="career-layout">
+      <section id="week" class="card" aria-labelledby="club">
+          <h2 id="club">No career open</h2>
+        <div id="career" hidden>
+          <dl class="facts">
+            <div><dt>Manager</dt><dd id="manager-name"></dd></div>
+            <div><dt>Season</dt><dd id="season"></dd></div>
+            <div><dt>Week completed</dt><dd id="week-number"></dd></div>
+            <div><dt>Club balance</dt><dd id="cash"></dd></div>
+          </dl>
+          <div class="fixture">
+            <h3 id="fixture-label">Next fixture</h3>
+            <p id="opponent"></p>
+          </div>
+          <div class="fixture" id="last-result" hidden>
+            <h3>Last result</h3>
+            <p id="score"></p>
+          </div>
+          <p id="active-rules" class="note"></p>
+          <label class="decision-choice">
+            <input id="week-decisions" type="checkbox">
+            Ask about weekly decisions
+          </label>
+          <div class="actions">
+            <button type="button" id="play">Play quick week</button>
+            <button type="button" class="download" id="watch">Watch match</button>
+            <button type="button" class="download" id="browse-market">Transfer market</button>
+            <button type="button" class="download" id="browse-recruitment">Staff and youth</button>
+            <button type="button" class="download" id="browse-jobs">Club jobs</button>
+            <a class="download" id="save-download" href="/api/save" download>Download save</a>
+            <button type="button" class="download" id="view-saved-archive" hidden>View saved archive</button>
+            <a class="download" id="archive" href="/api/archive" download hidden>Download season archive</a>
+          </div>
+          <nav class="career-views" aria-label="Career views">
+            <a id="squad-link" href="#squad-heading" hidden>Squad</a>
+            <a id="management-link" href="#management-heading">Tactics and settings</a>
+            <a id="overview-link" href="#overview-heading" hidden>Season overview</a>
+          </nav>
+        </div>
+      </section>
+      <section class="card" aria-labelledby="open-heading">
+        <h2 id="open-heading">Career files</h2>
+        <p class="note">Select your own One-Nil 96 files. The app uses working copies on this computer.</p>
+        <p class="note" id="browser-storage" hidden>Files stay in this tab. Download your save or archive before refreshing or closing it.</p>
+        <form id="open-career">
+          <label for="save-file">Saved game <span>.1-0 · for an existing career</span></label>
+          <input id="save-file" type="file" accept=".1-0">
+          <label for="league-file">League data <span>.DAT</span></label>
+          <input id="league-file" type="file" accept=".dat" required>
+          <label for="exe-file">Game executable <span>1-0.EXE</span></label>
+          <input id="exe-file" type="file" accept=".exe" required>
+          <label for="rules">Substitution rules</label>
+          <select id="rules">
+            <option value="expanded">Expanded</option>
+            <option value="original">Original One-Nil 96</option>
+          </select>
+          <div class="actions">
+            <button type="submit" id="open">Open career</button>
+            <button type="submit" id="new-career" class="download">Start new career</button>
+          </div>
+          <details class="archive-file">
+            <summary>Open a past season</summary>
+            <label for="season-file">Past-season file <span>Use the matching DAT and executable above</span></label>
+            <input id="season-file" type="file">
+            <button type="submit" class="download" id="view-archive">View past season</button>
+          </details>
+        </form>
+      </section>
+      <section id="setup" class="card setup" aria-labelledby="setup-heading" hidden>
+        <h2 id="setup-heading">Choose your club</h2>
+        <p id="setup-season" class="note"></p>
+        <form id="create-career">
+          <label for="setup-club">Club</label>
+          <select id="setup-club" required></select>
+          <label for="setup-manager">Manager name <span>Leave blank to keep the club's manager name</span></label>
+          <input id="setup-manager" type="text" maxlength="12" pattern="[ -~]{0,12}">
+          <label for="setup-country">Nationality</label>
+          <select id="setup-country"></select>
+          <div class="actions">
+            <button type="submit" id="create">Create career</button>
+            <button type="button" class="download" id="discard-setup">Cancel setup</button>
+          </div>
+        </form>
+      </section>
+      <section class="card squad" id="squad" aria-labelledby="squad-heading" hidden>
+        <h2 id="squad-heading">Squad</h2>
+        <form id="exchange">
+          <div>
+            <label for="move-from">Move player</label>
+            <select id="move-from" required></select>
+          </div>
+          <div>
+            <label for="move-to">Exchange with</label>
+            <select id="move-to" required></select>
+          </div>
+          <button type="submit" id="swap">Exchange places</button>
+        </form>
+        <table aria-labelledby="squad-heading">
+          <thead>
+            <tr><th scope="col">Place</th><th scope="col">Player</th><th scope="col">Position</th><th scope="col">Availability</th></tr>
+          </thead>
+          <tbody id="squad-rows"></tbody>
+        </table>
+        <div id="reserve-pool" hidden>
+          <h3 id="reserve-heading">Manager’s reserve pool</h3>
+          <table aria-labelledby="reserve-heading">
+            <thead>
+              <tr><th scope="col">Place</th><th scope="col">Player</th><th scope="col">Position</th><th scope="col">Availability</th></tr>
+            </thead>
+            <tbody id="reserve-rows"></tbody>
+          </table>
+        </div>
+      </section>
+      <section id="transfer-market" class="card setup" aria-labelledby="market-heading" hidden>
+        <h2 id="market-heading">Transfer market</h2>
+        <form id="bid-form">
+          <label for="market-kind">Market</label>
+          <select id="market-kind">
+            <option value="1">Domestic</option>
+            <option value="0">Foreign</option>
+          </select>
+          <label for="market-player">Transfer-listed player</label>
+          <select id="market-player" required></select>
+          <button type="submit" id="open-bid">Open bid</button>
+        </form>
+      </section>
+      <section id="scouting" class="card management" aria-labelledby="scout-heading" hidden>
+        <h2 id="scout-heading">Scouting</h2>
+        <details>
+          <summary>Search conditions</summary>
+          <div class="management-layout" id="scout-conditions"></div>
+        </details>
+        <button type="button" id="search-scout">Search for players</button>
+      </section>
+      <section id="jobs" class="card setup" aria-labelledby="jobs-heading" hidden>
+        <h2 id="jobs-heading">Club jobs</h2>
+        <form id="job-form">
+          <label for="job-club">Apply to a club</label>
+          <select id="job-club" required></select>
+          <button type="submit" id="apply-job">Apply for job</button>
+        </form>
+      </section>
+      <section id="management" class="card management" aria-labelledby="management-heading" hidden>
+        <h2 id="management-heading">Tactics and settings</h2>
+        <div class="management-layout">
+          <div id="club-tactics">
+            <h3>Team tactics</h3>
+            <div class="management-actions" id="team-tactics"></div>
+          </div>
+          <div id="player-tactics">
+            <h3>Player instructions</h3>
+            <label for="tactical-player">Player</label>
+            <select id="tactical-player"></select>
+            <p class="note" id="tactical-role"></p>
+            <div class="management-actions" id="personal-tactics"></div>
+          </div>
+          <div>
+            <h3>Career settings</h3>
+            <div class="management-actions" id="career-settings"></div>
+          </div>
+        </div>
+      </section>
+      <section id="recruitment" class="card management" aria-labelledby="recruitment-heading" hidden>
+        <h2 id="recruitment-heading">Staff and youth</h2>
+        <div class="management-layout">
+          <form id="staff-form">
+            <label for="staff-role">Staff role</label>
+            <select id="staff-role">
+              <option value="1">Assistant</option>
+              <option value="2">Physio</option>
+              <option value="3">Scout</option>
+            </select>
+            <label for="staff-member">Staff member</label>
+            <select id="staff-member" required></select>
+            <p id="staff-terms" class="note" aria-live="polite"></p>
+            <button type="submit" id="staff-confirm">Hire staff member</button>
+          </form>
+          <form id="youth-form">
+            <label for="trial-position">Trial position</label>
+            <select id="trial-position" required></select>
+            <label for="trial-length">Trial length</label>
+            <select id="trial-length">
+              <option value="1">1 week</option><option value="2">2 weeks</option>
+              <option value="3">3 weeks</option><option value="4">4 weeks</option>
+            </select>
+            <button type="submit" id="trial-confirm">Invite trialist</button>
+          </form>
+        </div>
+      </section>
+      <section class="card season-overview" id="season-overview" aria-labelledby="overview-heading" hidden>
+        <h2 id="overview-heading">Season overview</h2>
+        <details id="calendar" class="calendar">
+          <summary>Club calendar</summary>
+          <div class="table-wrap">
+            <table aria-label="Club calendar">
+              <thead>
+                <tr><th scope="col">Week</th><th scope="col">Opponent</th><th scope="col">Competition</th><th scope="col">Venue</th><th scope="col">Result</th></tr>
+              </thead>
+              <tbody id="calendar-body"></tbody>
+            </table>
+          </div>
+        </details>
+        <div id="league-tables" hidden>
+          <div class="standings-heading">
+            <h3 id="league-heading">League tables</h3>
+            <label for="division">Division</label>
+            <select id="division"></select>
+          </div>
+          <div class="table-wrap">
+            <table aria-labelledby="league-heading">
+              <thead>
+                <tr>
+                  <th scope="col" abbr="Position">Pos</th><th scope="col">Club</th>
+                  <th scope="col" abbr="Played">P</th><th scope="col" abbr="Wins">W</th>
+                  <th scope="col" abbr="Draws">D</th><th scope="col" abbr="Losses">L</th>
+                  <th scope="col" abbr="Goals for">GF</th><th scope="col" abbr="Goals against">GA</th>
+                  <th scope="col" abbr="Goal difference">GD</th><th scope="col" abbr="Points">Pts</th>
+                </tr>
+              </thead>
+              <tbody id="standings-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

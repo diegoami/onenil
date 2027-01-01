@@ -366,6 +366,15 @@ impl MarketScreen {
         self.bidding.as_ref().map(|b| b.offer)
     }
 
+    /// [derived: T202] Read the status of the bid and the contract it opened.
+    pub fn bid_refused(&self) -> bool {
+        self.bidding.as_ref().is_some_and(|bid| bid.refused)
+    }
+
+    pub fn contract_dialog(&self) -> Option<&Dialog> {
+        self.contract.as_ref().map(|contract| &contract.dialog)
+    }
+
     /// [confirmed: `1B55:44DC`] the messages name him by the surname alone.
     fn name(&self, id: usize) -> String {
         player_panel::surname_alone(&self.machine.world, id)

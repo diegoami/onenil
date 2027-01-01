@@ -46,6 +46,11 @@ pub fn colour(exe: &Exe, world: &GuestWorld, player: usize, position: u8) -> Opt
     })
 }
 
+/// [confirmed: F212] The player's position label at `DS:8724`.
+pub fn position_name(exe: &Exe, position: u8) -> Option<Vec<u8>> {
+    text(exe, 0x8724 + 0x13 * usize::from(position))
+}
+
 /// A byte of a table of the data segment, at an offset that may go below its start, as the original's 16 bits do.
 fn table(exe: &Exe, at: usize, index: i32) -> Option<u8> {
     Some(exe.ds((at as i32 + index) as usize & 0xFFFF, 1)?[0])
@@ -109,7 +114,6 @@ fn details(page: &mut Page, exe: &Exe, world: &GuestWorld, id: usize) -> Option<
     let p15 = |k: usize| world.u8(Region::Players15, 15 * id + k);
     let signed = |k: usize| i32::from(p15(k) as i8);
     let word = |t: u8| text(exe, 0x8A0C + 16 * usize::from(t));
-    let position_name = |p: u8| text(exe, 0x8724 + 0x13 * usize::from(p));
 
     // the header
     let mut ink = colour(exe, world, id, p8(6))?;
@@ -122,7 +126,7 @@ fn details(page: &mut Page, exe: &Exe, world: &GuestWorld, id: usize) -> Option<
         .take(10)
         .collect();
     page.print(2, 5, &surname, ink);
-    page.print(3, 8, &position_name(p8(6))?, ink);
+    page.print(3, 8, &position_name(exe, p8(6))?, ink);
     let country = usize::from(world.league_region(LeagueRegion::PlayerBlockB)[id]);
     page.print(4, 11, &text(exe, 0x9A2C + 16 * country)?, ink);
     page.print(2, 23, &number(p8(1)), ink);
@@ -244,7 +248,7 @@ fn details(page: &mut Page, exe: &Exe, world: &GuestWorld, id: usize) -> Option<
 
     if p8(1) > 17 {
         ink = colour(exe, world, id, p8(7))?;
-        page.print(3, 35, &position_name(p8(7))?, ink);
+        page.print(3, 35, &position_name(exe, p8(7))?, ink);
         ink = colour(exe, world, id, p8(6))?;
         let tables = transfers::Tables::from_world(world)?;
         let value = transfers::default_bid(world, &tables, id);

@@ -298,6 +298,69 @@ pub fn play_world_week_answering(
 /// [designed: T202] What answers the week's questions while it is played; it may block, and the week waits.
 pub type Answerer = Box<dyn FnMut(&Question, &GuestWorld) -> Reply + Send>;
 
+/// [designed: T298] The native match's observations and key waits, shared by
+/// the desktop and browser week presenters.
+pub trait MatchPresentation: Send + Sync {
+    fn observe(&self, moment: watch::Moment);
+    fn key(&self, point: watch::KeyPoint, page: Option<Vec<u8>>) -> Option<watch::Key>;
+    fn short_board(&self, _kind: watch::ShortBoardKind, _page: crate::original_screen::Page) {}
+    fn injury_notice(
+        &self,
+        point: watch::KeyPoint,
+        cells: Vec<u8>,
+        _seconds: u16,
+    ) -> Option<watch::Key> {
+        self.key(point, Some(cells))
+    }
+}
+
+impl MatchPresentation for Feed {
+    fn observe(&self, moment: watch::Moment) {
+        self.take(moment);
+    }
+
+    fn key(&self, point: watch::KeyPoint, page: Option<Vec<u8>>) -> Option<watch::Key> {
+        self.key_point(point, page)
+    }
+
+    fn short_board(&self, kind: watch::ShortBoardKind, page: crate::original_screen::Page) {
+        self.show_short_board(kind, page);
+    }
+
+    fn injury_notice(
+        &self,
+        _: watch::KeyPoint,
+        cells: Vec<u8>,
+        seconds: u16,
+    ) -> Option<watch::Key> {
+        Feed::injury_notice(self, cells, seconds)
+    }
+}
+
+/// [designed: T298, T299] Run the same week as the desktop. The caller may
+/// present its match, answer its questions, or do both.
+pub fn play_browser_week(
+    world: &World,
+    exe: Arc<Exe>,
+    carried: &Machine,
+    substitutions: SubstitutionRules,
+    presenter: Option<Arc<dyn MatchPresentation>>,
+    answerer: Option<Answerer>,
+) -> Result<(World, Machine, Option<SaveFile>), String> {
+    let watching = with_watch_match(world, presenter.is_some())?;
+    let (next, machine, _, _, season, ..) = play_world_week_presented(
+        &watching,
+        Ok(exe),
+        Some(carried),
+        Vec::new(),
+        "SAVE1",
+        answerer,
+        presenter,
+        substitutions,
+    )?;
+    Ok((next, machine, season))
+}
+
 /// [designed: T202] [`play_world_week_answering`], the week's questions asked of `answerer`; with none, the headless week's
 /// answers.
 pub fn play_world_week_asking(
@@ -334,6 +397,28 @@ pub(crate) fn play_world_week_with_exe(
     game: &str,
     answerer: Option<Answerer>,
     feed: Option<Arc<Feed>>,
+    substitution_rules: SubstitutionRules,
+) -> Result<Played, String> {
+    play_world_week_presented(
+        world,
+        exe,
+        carried,
+        answers,
+        game,
+        answerer,
+        feed.map(|feed| feed as Arc<dyn MatchPresentation>),
+        substitution_rules,
+    )
+}
+
+fn play_world_week_presented(
+    world: &World,
+    exe: Result<Arc<Exe>, String>,
+    carried: Option<&Machine>,
+    answers: Vec<u8>,
+    game: &str,
+    answerer: Option<Answerer>,
+    feed: Option<Arc<dyn MatchPresentation>>,
     substitution_rules: SubstitutionRules,
 ) -> Result<Played, String> {
     let (first, second) = world.humans();
@@ -386,7 +471,7 @@ pub(crate) fn play_world_week_with_exe(
                             {
                                 return;
                             }
-                            feed.show_short_board(kind, page);
+                            feed.short_board(kind, page);
                         }
                     },
                     advance,
@@ -396,7 +481,7 @@ pub(crate) fn play_world_week_with_exe(
         };
         watch::watch(
             move |moment| match &live {
-                Some(feed) => feed.take(moment),
+                Some(feed) => feed.observe(moment),
                 None => {
                     if let Ok(mut recorder) = log.lock() {
                         recorder.take(moment);
@@ -419,7 +504,7 @@ pub(crate) fn play_world_week_with_exe(
                                         .into_iter()
                                         .flat_map(|(code, colour)| [code, colour])
                                         .collect();
-                                    return feed.key_point(point, Some(cells));
+                                    return feed.key(point, Some(cells));
                                 }
                             }
                         }
@@ -438,10 +523,10 @@ pub(crate) fn play_world_week_with_exe(
                                         out.copy_from_slice(&[code, colour]);
                                     }
                                 }
-                                return feed.injury_notice(cells, seconds);
+                                return feed.injury_notice(point, cells, seconds);
                             }
                         }
-                        feed.key_point(point, page)
+                        feed.key(point, page)
                     },
                     advance,
                 ),

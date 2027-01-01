@@ -3,8 +3,9 @@
 import argparse
 import hashlib
 import json
-from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+
+from web_host import LocalHandler, serve_local
 
 ROOT = Path(__file__).resolve().parents[1]
 PREPARED_SHA = '842f1453cae4ba9ab626d7e57316494cfe7e70f64ea80e746c3834de0e12989f'
@@ -366,18 +367,7 @@ def serve(port, match=None):
     assets = {'/': ('index.html', 'text/html; charset=utf-8'),
               '/app.js': ('app.js', 'text/javascript; charset=utf-8'),
               '/style.css': ('style.css', 'text/css; charset=utf-8')}
-    class Handler(BaseHTTPRequestHandler):
-        def reply(self, status, data, mime='application/json'):
-            payload = json.dumps(data).encode() if mime == 'application/json' else data
-            self.send_response(status)
-            self.send_header('Content-Type', mime)
-            self.send_header('Content-Length', str(len(payload)))
-            self.send_header('Cache-Control', 'no-store')
-            self.send_header('X-Content-Type-Options', 'nosniff')
-            self.end_headers()
-            self.wfile.write(payload)
-        def local(self):
-            return self.headers.get('Host') in (f'127.0.0.1:{self.server.server_port}', f'localhost:{self.server.server_port}')
+    class Handler(LocalHandler):
         def do_GET(self):
             if not self.local():return self.reply(403, {'error':'localhost only'})
             if self.path == '/api/state':return self.reply(200, match.state())
@@ -390,6 +380,18 @@ def serve(port, match=None):
                 return self.reply(403, {'error':'same-origin action header required'})
             try:length=int(self.headers.get('Content-Length','0'))
             except ValueError:return self.reply(400, {'error':'invalid request length'})
+            if getattr(match, 'campaign_bin', None) is not None:
+                try:
+                    if self.path == '/api/save-week':
+                        if length != 0:
+                            return self.reply(400, {'error': 'Save week does not accept a result'})
+                        return self.reply(200, match.save_week())
+                    if self.path == '/api/open-week':
+                        if not 0 < length <= 1024 * 1024 or self.headers.get('Content-Type') != 'application/json':
+                            return self.reply(400, {'error': 'Expected a native JSON save'})
+                        return self.reply(200, match.open_week(self.rfile.read(length)))
+                except ValueError as error:
+                    return self.reply(409, {'error': str(error)})
             if self.path == '/api/configure':
                 if not 0 < length <= 256 or self.headers.get('Content-Type') != 'application/json':
                     return self.reply(400, {'error':'choose a supported lineup and seed'})
@@ -410,12 +412,7 @@ def serve(port, match=None):
                 return self.reply(400, {'error':'unsupported request'})
             try:self.reply(200, match.action(self.path.removeprefix('/api/')))
             except ValueError as error:self.reply(409, {'error':str(error)})
-        def log_message(self,*_):pass
-    server=HTTPServer(('127.0.0.1',port),Handler)
-    print(f'Native watched preview: http://127.0.0.1:{server.server_port}',flush=True)
-    try:server.serve_forever()
-    except KeyboardInterrupt:pass
-    finally:server.server_close()
+    serve_local(port, Handler, 'Native watched preview')
 
 
 if __name__=='__main__':

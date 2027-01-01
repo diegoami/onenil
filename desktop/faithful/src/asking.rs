@@ -549,7 +549,7 @@ impl Dialog {
     }
 
     /// The contract screen's offer as the keys leave it, and the field in hand (1 to 5).
-    pub(crate) fn contract(&self) -> Option<(&Offer, u8)> {
+    pub fn contract(&self) -> Option<(&Offer, u8)> {
         self.offer.as_ref().map(|offer| (offer, self.field))
     }
 

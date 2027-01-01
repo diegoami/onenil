@@ -209,7 +209,7 @@ pub(crate) fn code_text(exe: &Exe, offset: usize) -> Option<Vec<u8>> {
 }
 
 /// [confirmed: F224 item 4, `1B55:0F95`] a sum with a comma before every third digit.
-pub(crate) fn grouped(value: i32) -> String {
+pub fn grouped(value: i32) -> String {
     let digits = value.unsigned_abs().to_string();
     let mut out = String::new();
     for (i, c) in digits.chars().enumerate() {
@@ -283,7 +283,7 @@ fn sum(page: &mut Page, exe: &Exe, value: i32, row: usize) -> Option<()> {
 }
 
 /// [confirmed: F224 item 7, `1B55:142B`, `1334`] the competition and the round of the next week.
-pub(crate) fn competition(exe: &Exe, kind: u8, week: u8) -> Option<Vec<u8>> {
+pub fn competition(exe: &Exe, kind: u8, week: u8) -> Option<Vec<u8>> {
     let mut label = text(exe, 0x0F30 + 16 * usize::from(kind))?;
     label.push(b' ');
     let class = exe.ds(0xA26A + usize::from(week), 1)?[0];
@@ -855,6 +855,11 @@ fn finance_record(world: &World) -> Option<Vec<u8>> {
 
 /// [confirmed: F643] the statement of the manager of the turn; `None` without a club.
 pub fn statement(exe: &Exe, world: &World) -> Option<Page> {
+    statement_page(exe, &statement_values(exe, world)?)
+}
+
+/// [derived: F643] The statement's decoded amounts before text layout.
+pub fn statement_values(exe: &Exe, world: &World) -> Option<Statement> {
     if !whole_league(world) {
         return None;
     }
@@ -869,15 +874,12 @@ pub fn statement(exe: &Exe, world: &World) -> Option<Page> {
     let guest = GuestWorld::load(world.save_bytes().to_vec(), world.league.clone())
         .ok()?
         .with_exe(std::sync::Arc::new(exe.clone()));
-    statement_page(
-        exe,
-        &Statement {
-            club: bytes(&world.club_name(club)),
-            rows,
-            funds: long(0x52),
-            overdraft: overdraft_facility(&guest, usize::from(club)),
-        },
-    )
+    Some(Statement {
+        club: bytes(&world.club_name(club)),
+        rows,
+        funds: long(0x52),
+        overdraft: overdraft_facility(&guest, usize::from(club)),
+    })
 }
 
 /// [confirmed: F558 item 1, `232A:0FD7`] the list navigator: `cursor` is the line of the window (from 1), `top` the list's

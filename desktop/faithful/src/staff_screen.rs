@@ -165,6 +165,28 @@ fn surname(world: &GuestWorld, id: usize) -> String {
         .collect()
 }
 
+/// [derived: F523] A staff member's display name and the terms on their panel.
+pub fn member_name(world: &GuestWorld, id: usize) -> String {
+    format!(
+        "{} {}",
+        char::from(world.u8(Region::Dcd4, id)),
+        surname(world, id)
+    )
+}
+
+pub fn member_terms(world: &GuestWorld, id: usize, tables: &WageTables) -> (u16, i32) {
+    let at = 4 * id;
+    let role = usize::from(world.u8(Region::Dcc8, at + 3));
+    let cost =
+        u16::from(tables.role_cost[role]).wrapping_mul(u16::from(world.u8(Region::Dcc8, at + 2)));
+    let bonus = if world.u8(Region::Dcc8, at) == 0 {
+        0
+    } else {
+        i32::from(cost) * 58
+    };
+    (cost, bonus)
+}
+
 /// [confirmed: `01EF:28E1`] a member's colour: 7 without a team, else the club's.
 fn colour(exe: &Exe, world: &GuestWorld, id: usize) -> Option<u8> {
     let team = world.u8(Region::Dcc8, 4 * id);
@@ -286,9 +308,8 @@ fn panel(page: &mut Page, exe: &Exe, world: &GuestWorld, id: usize) -> Option<()
         }
     }
     let tables = WageTables::from_world(world)?;
-    let cost = u16::from(tables.role_cost[usize::from(p(3))]).wrapping_mul(u16::from(p(2)));
+    let (cost, bonus) = member_terms(world, id, &tables);
     sum(page, exe, 15, i32::from(cost))?;
-    let bonus = if p(0) == 0 { 0 } else { i32::from(cost) * 58 };
     sum(page, exe, 17, bonus)
 }
 

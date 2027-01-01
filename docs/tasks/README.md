@@ -354,3 +354,20 @@ One line per task: `- [T<nn>](T<nn>.md): <title> (#<issue>).`
 - [T292 Expand match substitution allowances](T292.md) (#626).
 - [T293 Publish the Windows desktop installer](T293.md).
 - [T294 Apply one live halftime intervention in the web exhibition](T294.md) (#628).
+- [T295 Save and reopen the first web club week](T295.md).
+- [T296 Play an imported career in the browser](T296.md).
+- [T297 Manage the browser career squad](T297.md).
+- [T298 Watch an imported career match in the browser](T298.md).
+- [T299 Answer weekly questions in the browser career](T299.md).
+- [T300 Show the season overview in the browser career](T300.md).
+- [T301 Start a new browser career](T301.md).
+- [T302 Manage the club’s tactics and settings in the browser](T302.md).
+- [T303 Use the transfer market in a browser career](T303.md).
+- [T304 Manage staff, youth trials and the reserve pool in the browser](T304.md).
+- [T305 Use the scout and apply for jobs from the browser](T305.md).
+- [T306 Package the Linux browser preview](T306.md).
+- [T307 Renew and release players from the browser squad](T307.md).
+- [T308 Browse completed seasons in the browser](T308.md).
+- [T309 Verify the 0.2 browser release candidate](T309.md).
+- [T310 Isolate careers on a hosted browser server](T310.md).
+- [T311 Run the browser career on GitHub Pages](T311.md).
