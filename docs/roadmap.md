@@ -22,5 +22,7 @@ The earlier browser spike is a source of technical evidence. [Desktop decision a
 play quick or watched matches, take weekly decisions, manage squad contracts and releases,
 and browse archived seasons. It was tested in Chromium and Firefox ESR. The player supplies
 the original files and the loopback host keeps working copies for the session.
-Hosted delivery and the WebAssembly comparison remain open.
+[designed: T310] The hosted backend stages the same native engine behind HTTPS,
+with independent, temporary browser sessions. Public deployment and the
+WebAssembly comparison remain open. [Stage the hosted backend](tasks/T310.md)
 [Build and verify the release candidate](tasks/T309.md)

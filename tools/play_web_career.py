@@ -1,15 +1,22 @@
 #!/usr/bin/env python3
-"""[designed:T296] Loopback single-manager quick career using the native desktop week."""
+"""[designed: T296, T310] Single-manager browser career using the native desktop week."""
 
 import argparse
+from contextlib import contextmanager
+from dataclasses import dataclass
+from http.cookies import CookieError, SimpleCookie
+from http.server import ThreadingHTTPServer
 import json
 from pathlib import Path
 from queue import Empty, SimpleQueue
+from secrets import token_urlsafe
 import signal
 import struct
 import subprocess
 from tempfile import TemporaryDirectory
-from threading import Thread
+from threading import BoundedSemaphore, Lock, Thread
+from time import monotonic
+from urllib.parse import urlsplit
 from uuid import uuid4
 
 from web_host import LocalHandler, serve_local
@@ -18,6 +25,9 @@ ASSETS = Path(__file__).resolve().parents[1] / 'web' / 'career'
 FILES = ('career.1-0', 'league.dat', '1-0.EXE')
 MAX_FILE = 1024 * 1024
 HEADER = struct.Struct('>III')
+SESSION_COOKIE = '__Host-onenil-session'
+IDLE_SECONDS = 30 * 60
+MAX_SESSIONS = 8
 
 
 def split_files(packet, fresh=False):
@@ -107,6 +117,15 @@ class Career:
         self.interaction = None
         self.archive = self.history = None
         self.setup = self.setup_revision = None
+
+    def close(self):
+        self.discard_setup()
+        if self.worker is not None:
+            self.worker.close()
+        self.__init__(self.binary)
+
+    def has_data(self):
+        return self.save is not None or self.setup is not None or self.history is not None
 
     def state(self):
         return dict(self.snapshot or {'state': None}, revision=self.revision, rules=self.rules,
@@ -228,8 +247,101 @@ class Career:
         return self.state()
 
 
-def serve(port, binary):
+@dataclass
+class Session:
+    token: str
+    career: Career
+    last_used: float
+    busy: bool = True
+
+
+class SessionUnavailable(RuntimeError):
+    pass
+
+
+class Sessions:
+    """[designed: T310] Limit concurrent careers and serialize each browser's worker."""
+
+    def __init__(self, binary):
+        self.binary = binary
+        self.entries = {}
+        self.lock = Lock()
+
+    @contextmanager
+    def visit(self, token, create):
+        with self.lock:
+            entry = self.entries.get(token)
+            if entry is not None:
+                if entry.busy:
+                    raise SessionUnavailable('Another action is running in this session.')
+                entry.busy = True
+            elif create:
+                if len(self.entries) >= MAX_SESSIONS:
+                    raise SessionUnavailable('All career sessions are in use. Try again later.')
+                token = token_urlsafe(32)
+                entry = Session(token, Career(self.binary), monotonic())
+                self.entries[token] = entry
+        try:
+            yield entry
+        finally:
+            if entry is not None:
+                with self.lock:
+                    if entry.career.has_data():
+                        entry.last_used = monotonic()
+                        entry.busy = False
+                    else:
+                        del self.entries[entry.token]
+
+    def expire(self):
+        deadline = monotonic() - IDLE_SECONDS
+        with self.lock:
+            expired = [self.entries.pop(token) for token, entry in tuple(self.entries.items())
+                       if not entry.busy and entry.last_used <= deadline]
+        for entry in expired:
+            entry.career.close()
+
+    def close(self):
+        for entry in self.entries.values():
+            entry.career.close()
+        self.entries.clear()
+
+
+class HostedServer(ThreadingHTTPServer):
+    # The reverse proxy terminates HTTPS and bounds uploads. This limit also
+    # applies if clients connect to the backend within its private network.
+    daemon_threads = False
+    request_queue_size = 32
+
+    def __init__(self, address, handler, sessions):
+        self.sessions = sessions
+        self.requests = BoundedSemaphore(3 * MAX_SESSIONS)
+        super().__init__(address, handler)
+
+    def process_request(self, request, client_address):
+        if not self.requests.acquire(blocking=False):
+            self.shutdown_request(request)
+            return
+        try:
+            request.settimeout(20)
+            super().process_request(request, client_address)
+        except Exception:
+            self.requests.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self.requests.release()
+
+    def service_actions(self):
+        self.sessions.expire()
+
+
+def serve(port, binary, origin=None, listen='127.0.0.1'):
     career = Career(binary)
+    sessions = Sessions(binary) if origin else None
+    host = urlsplit(origin).netloc if origin else None
     assets = {
         '/': ('index.html', 'text/html; charset=utf-8'),
         '/app.js': ('app.js', 'text/javascript; charset=utf-8'),
@@ -237,29 +349,87 @@ def serve(port, binary):
     }
 
     class Handler(LocalHandler):
+        cookie = None
+
+        def end_headers(self):
+            if self.cookie is not None:
+                self.send_header('Set-Cookie', self.cookie)
+            if origin:
+                self.send_header('Referrer-Policy', 'no-referrer')
+                self.send_header('Content-Security-Policy',
+                                 "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; "
+                                 "base-uri 'none'; form-action 'self'; object-src 'none'")
+            super().end_headers()
+
+        def allowed_host(self):
+            return self.headers.get('Host') == host if origin else self.local()
+
+        def session_token(self):
+            try:
+                cookie = SimpleCookie(self.headers.get('Cookie', '')).get(SESSION_COOKIE)
+            except CookieError:
+                return None
+            return cookie.value if cookie is not None else None
+
+        def set_session_cookie(self, token):
+            self.cookie = f'{SESSION_COOKIE}={token}; Path=/; Secure; HttpOnly; SameSite=Strict'
+            if not token:
+                self.cookie += '; Max-Age=0'
+
         def do_GET(self):
-            if not self.local():
-                return self.reply(403, {'error': 'Localhost only.'})
+            if not self.allowed_host():
+                return self.reply(403, {'error': 'This address does not serve the career.'})
+            if self.path in assets:
+                name, mime = assets[self.path]
+                return self.reply(200, (ASSETS / name).read_bytes(), mime)
+            if sessions is None:
+                return self.read_career(career)
+            try:
+                with sessions.visit(self.session_token(), create=False) as entry:
+                    self.read_career(entry.career if entry else career)
+            except SessionUnavailable as error:
+                self.reply(409, {'error': str(error)})
+
+        def read_career(self, career):
             if self.path == '/api/state':
-                return self.reply(200, career.state())
+                state = career.state()
+                if origin:
+                    state['hosted'] = True
+                return self.reply(200, state)
             if self.path == '/api/save' and career.save is not None:
                 return self.reply(200, career.save, 'application/octet-stream',
                                   download='One-Nil-career.1-0')
             if self.path == '/api/archive' and career.archive is not None:
                 return self.reply(200, career.archive['bytes'], 'application/octet-stream',
                                   download=career.archive['name'])
-            if self.path in assets:
-                name, mime = assets[self.path]
-                return self.reply(200, (ASSETS / name).read_bytes(), mime)
             self.reply(404, {'error': 'Not found.'})
 
         def do_POST(self):
-            if not self.local() or self.headers.get('X-Onenil-Action') != '1':
+            if (not self.allowed_host() or self.headers.get('X-Onenil-Action') != '1' or
+                    (origin and self.headers.get('Origin') != origin)):
                 return self.reply(403, {'error': 'Same-origin action required.'})
             try:
                 size = int(self.headers.get('Content-Length', '0'))
             except ValueError:
                 return self.reply(400, {'error': 'Invalid request length.'})
+            if sessions is None:
+                return self.post_career(career, size)
+            create = (self.path in ('/api/load', '/api/new', '/api/view-archive')
+                      and HEADER.size < size <= 3 * MAX_FILE + HEADER.size)
+            try:
+                with sessions.visit(self.session_token(), create) as entry:
+                    if self.path == '/api/end-session' and size == 0:
+                        if entry is not None:
+                            entry.career.close()
+                        self.set_session_cookie('')
+                        return self.reply(200, dict(career.state(), hosted=True))
+                    if entry is None:
+                        return self.reply(409, {'error': 'Open a career or season archive to start a session.'})
+                    self.post_career(entry.career, size, entry.token)
+            except SessionUnavailable as error:
+                self.reply(503, {'error': str(error)})
+
+        def post_career(self, career, size, token=None):
             revision = self.headers.get('X-Onenil-Revision')
             try:
                 if self.path in ('/api/load', '/api/new') and 0 < size <= 3 * MAX_FILE + HEADER.size:
@@ -316,14 +486,25 @@ def serve(port, binary):
                     return self.reply(400, {'error': 'Unsupported career request or size.'})
             except (OSError, RuntimeError, ValueError) as error:
                 return self.reply(409, {'error': str(error)})
+            if token is not None:
+                self.set_session_cookie(token if career.has_data() else '')
+                state['hosted'] = True
             self.reply(200, state)
 
-    try:
-        serve_local(port, Handler, 'One-Nil web career')
-    finally:
-        career.discard_setup()
-        if career.worker is not None:
-            career.worker.close()
+    if sessions is None:
+        try:
+            serve_local(port, Handler, 'One-Nil web career')
+        finally:
+            career.close()
+    else:
+        try:
+            with HostedServer((listen, port), Handler, sessions) as server:
+                print(f'One-Nil hosted career backend: {listen}:{server.server_port}', flush=True)
+                server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+        finally:
+            sessions.close()
 
 
 def shutdown(*_):
@@ -334,8 +515,17 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--worker', required=True, type=Path)
     parser.add_argument('--port', type=int, default=8042)
+    parser.add_argument('--hosted-origin', help='Exact public HTTPS origin of a reverse proxy')
+    parser.add_argument('--listen', default='127.0.0.1', help='Backend bind address in hosted mode')
     args = parser.parse_args()
+    if args.hosted_origin:
+        origin = urlsplit(args.hosted_origin)
+        if (origin.scheme != 'https' or not origin.hostname or origin.username is not None
+                or args.hosted_origin != f'https://{origin.netloc}'):
+            parser.error('--hosted-origin must be an HTTPS origin without a path.')
+    elif args.listen != '127.0.0.1':
+        parser.error('--listen is only available with --hosted-origin.')
     if not args.worker.is_file():
         parser.error('Build the native web_career example and pass its executable as --worker.')
     signal.signal(signal.SIGTERM, shutdown)
-    serve(args.port, args.worker.resolve())
+    serve(args.port, args.worker.resolve(), args.hosted_origin, args.listen)

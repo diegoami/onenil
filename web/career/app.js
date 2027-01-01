@@ -462,6 +462,9 @@ function renderSetup() {
 
 function render() {
   const {state, result, rules, interaction} = current;
+  $('hosted-session').hidden = !current.hosted;
+  $('end-session').hidden = !(state || current.history || current.setup);
+  $('end-session').disabled = busy;
   const locked = busy || !!interaction || !!current.setup;
   $('open').disabled = $('new-career').disabled = locked;
   $('play').disabled = locked;
@@ -486,7 +489,10 @@ function render() {
   renderMarket(locked);
   renderRecruitment(locked);
   renderDirectory(state?.scout_conditions, changed, locked);
-  if (!state) return;
+  if (!state) {
+    $('club').textContent = 'No career open';
+    return;
+  }
   $('club').textContent = state.club || 'Between clubs';
   $('manager-name').textContent = state.manager;
   $('season').textContent = state.season.join('–');
@@ -568,6 +574,12 @@ $('close-history').addEventListener('click', async () => {
 for (const part of ['view', 'division', 'club', 'cup']) {
   $(`archive-${part}`).addEventListener('change', renderHistoryView);
 }
+
+$('end-session').addEventListener('click', () => {
+  if (window.confirm('End this session and delete its working files? Download your save first.')) {
+    submit('end-session', '', {});
+  }
+});
 
 $('setup-club').addEventListener('change', updateManagerDefault);
 $('create-career').addEventListener('submit', event => {

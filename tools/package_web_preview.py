@@ -13,7 +13,7 @@ import tarfile
 ROOT = Path(__file__).resolve().parents[1]
 TARGET = 'x86_64-unknown-linux-musl'
 VERSION = '0.2.0-preview'
-VERSIONS = (VERSION, '0.2.0-rc.1', '0.2.0')
+VERSIONS = (VERSION, '0.2.0-rc.1', '0.2.0-rc.2', '0.2.0')
 FILES = ('tools/play_web_career.py', 'tools/web_host.py',
          'web/career/index.html', 'web/career/app.js', 'web/career/style.css')
 
@@ -45,6 +45,11 @@ season** under Career files.
 
 Use your own One-Nil 96 files. The archive contains the rebuilt game and
 its browser host. The manifest records the source commit.
+
+For a hosted installation, put the server behind an HTTPS reverse proxy and
+pass its exact origin, for example
+`./start-web --hosted-origin https://game.example.org`. Keep the backend port
+private and put its session files in a private, disposable temp directory.
 '''
 
 
