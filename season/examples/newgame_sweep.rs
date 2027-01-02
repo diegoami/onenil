@@ -68,6 +68,7 @@ fn main() {
     );
     let injuries = Arc::new(AtomicUsize::new(0));
     let classified_injuries = Arc::new(AtomicUsize::new(0));
+    let keeper_fouls = Arc::new(AtomicUsize::new(0));
     let keeper_hits = Arc::new(Mutex::new(Vec::new()));
     let next = AtomicU16::new(first);
     // what stopped or was counted: the games, and the times
@@ -116,6 +117,7 @@ fn main() {
                         let injury_count = injuries.clone();
                         let classified = classified_injuries.clone();
                         let hits = keeper_hits.clone();
+                        let fouls = keeper_fouls.clone();
                         let result = watch(
                             move |moment| match moment {
                                 Moment::Start(start) => {
@@ -125,6 +127,11 @@ fn main() {
                                 }
                                 Moment::Seen(Seen::Event { code: 52, .. }) if keeper_injuries => {
                                     injury_count.fetch_add(1, Ordering::Relaxed);
+                                }
+                                Moment::Seen(Seen::Mark(mark))
+                                    if keeper_injuries && mark["kind"] == "keeper_foul" =>
+                                {
+                                    fouls.fetch_add(1, Ordering::Relaxed);
                                 }
                                 Moment::Seen(Seen::Mark(mark))
                                     if keeper_injuries && mark["kind"] == "injury_role" =>
@@ -183,6 +190,10 @@ fn main() {
             classified_injuries.load(Ordering::Relaxed),
             injuries.load(Ordering::Relaxed),
             "missing an event-time injury role"
+        );
+        println!(
+            "native keeper foul dispatches {}",
+            keeper_fouls.load(Ordering::Relaxed)
         );
         let mut hits = keeper_hits.lock().unwrap();
         hits.sort_unstable();
