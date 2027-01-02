@@ -28,4 +28,8 @@ with independent, temporary browser sessions. [Stage the hosted backend](tasks/T
 [designed: owner, T311] GitHub Pages is the official web delivery target.
 Run the same career engine in a WebAssembly worker so players keep their
 originals and saves in the browser. [Stage the Pages build](tasks/T311.md)
+
+[designed: owner, T312] Let players start without choosing game files.
+The Pages build can read the authorized files from an owner-managed HTTPS
+host, following Goal2's data setup. [Stage the data host](tasks/T312.md)
 [Build and verify the release candidate](tasks/T309.md)

@@ -27,6 +27,7 @@ jobs:
       - name: Build One-Nil
         env:
           RUSTFLAGS: -Dwarnings
+          ONENIL_ORIGINALS_BASE_URL: ${{ vars.ONENIL_ORIGINALS_BASE_URL }}
         run: python3 tools/build_web_pages.py --output site
       - uses: actions/upload-pages-artifact@v3
         with:
