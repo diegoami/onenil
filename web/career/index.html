@@ -145,15 +145,17 @@
       </section>
       <section class="card" aria-labelledby="open-heading">
         <h2 id="open-heading">Career files</h2>
-        <p class="note">Select your own One-Nil 96 files. The app uses working copies on this computer.</p>
         <p class="note" id="browser-storage" hidden>Files stay in this tab. Download your save or archive before refreshing or closing it.</p>
         <form id="open-career">
           <label for="save-file">Saved game <span>.1-0 · for an existing career</span></label>
           <input id="save-file" type="file" accept=".1-0">
-          <label for="league-file">League data <span>.DAT</span></label>
-          <input id="league-file" type="file" accept=".dat" required>
-          <label for="exe-file">Game executable <span>1-0.EXE</span></label>
-          <input id="exe-file" type="file" accept=".exe" required>
+          <details id="original-files" class="archive-file" open>
+            <summary>Use your One-Nil 96 files</summary>
+            <label for="league-file">League data <span>.DAT</span></label>
+            <input id="league-file" type="file" accept=".dat" required>
+            <label for="exe-file">Game executable <span>1-0.EXE</span></label>
+            <input id="exe-file" type="file" accept=".exe" required>
+          </details>
           <label for="rules">Substitution rules</label>
           <select id="rules">
             <option value="expanded">Expanded</option>
@@ -165,7 +167,7 @@
           </div>
           <details class="archive-file">
             <summary>Open a past season</summary>
-            <label for="season-file">Past-season file <span>Use the matching DAT and executable above</span></label>
+            <label for="season-file">Past-season file</label>
             <input id="season-file" type="file">
             <button type="submit" class="download" id="view-archive">View past season</button>
           </details>

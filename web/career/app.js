@@ -512,7 +512,14 @@ function render() {
 }
 
 const staticCareer = document.documentElement.hasAttribute('data-static-career');
+const originalsBase = staticCareer ? document.documentElement.dataset.originalsBase : '';
 let browserCareer;
+let hostedOriginals;
+
+if (originalsBase) {
+  $('original-files').open = false;
+  $('league-file').required = $('exe-file').required = false;
+}
 
 async function request(path, options) {
   if (staticCareer) {
@@ -536,7 +543,8 @@ async function submit(path, message, headers, body) {
   $('progress').hidden = !message;
   render();
   try {
-    current = await request(path, {method: 'POST', headers: {'X-Onenil-Action': '1', ...headers}, body});
+    const packet = typeof body === 'function' ? await body() : body;
+    current = await request(path, {method: 'POST', headers: {'X-Onenil-Action': '1', ...headers}, body: packet});
   } catch (error) {
     autoplay = false;
     $('error').textContent = error.message;
@@ -555,24 +563,46 @@ function respond(choice) {
   }, JSON.stringify(choice));
 }
 
+async function careerPacket(save) {
+  let league = $('league-file').files[0];
+  let exe = $('exe-file').files[0];
+  if (originalsBase && !league && !exe) {
+    try {
+      hostedOriginals ||= import('./hosted-originals.js').then(module => module.fetchOriginals(originalsBase));
+      [league, exe] = await hostedOriginals;
+    } catch {
+      hostedOriginals = undefined;
+      $('original-files').open = true;
+      throw new Error('The hosted game files could not be verified. Try again or choose your league DAT and 1-0.EXE.');
+    }
+  }
+  const files = [save, league, exe];
+  const required = save ? files : [league, exe];
+  if (required.some(file => !file || file.size < 1 || file.size > 1024 * 1024)) {
+    $('original-files').open = true;
+    throw new Error('Choose a matching league DAT and 1-0.EXE. Each file must be under 1 MiB.');
+  }
+  const header = new DataView(new ArrayBuffer(12));
+  files.forEach((file, i) => header.setUint32(i * 4, file?.size || 0));
+  return new Blob([header.buffer, ...required], {type: 'application/octet-stream'});
+}
+
 $('open-career').addEventListener('submit', event => {
   event.preventDefault();
   const fresh = event.submitter?.id === 'new-career';
   const history = event.submitter?.id === 'view-archive';
-  const files = [history ? 'season-file' : 'save-file', 'league-file', 'exe-file'].map(id => $(id).files[0]);
-  if (fresh) files[0] = null;
-  const required = fresh ? files.slice(1) : files;
-  if (required.some(file => !file || file.size < 1 || file.size > 1024 * 1024)) {
-    $('error').textContent = fresh ? 'Choose your league file and 1-0.EXE.' : 'Select all three One-Nil 96 files, each under 1 MiB.';
+  const save = fresh ? null : $(history ? 'season-file' : 'save-file').files[0];
+  if (!fresh && (!save || save.size < 1 || save.size > 1024 * 1024)) {
+    $('error').textContent = history ? 'Choose a past-season file under 1 MiB.' : 'Choose a saved game under 1 MiB.';
     $('error').hidden = false;
     return;
   }
-  const header = new DataView(new ArrayBuffer(12));
-  files.forEach((file, i) => header.setUint32(i * 4, file?.size || 0));
-  const packet = new Blob([header.buffer, ...required], {type: 'application/octet-stream'});
+  const packet = () => careerPacket(save);
   if (history) return openArchive(packet, 'view-archive');
-  submit(fresh ? 'new' : 'load', fresh ? 'Loading clubs…' : 'Opening your career…',
-    {'X-Onenil-Rules': $('rules').value}, packet);
+  const useHosted = originalsBase && !$('league-file').files.length && !$('exe-file').files.length;
+  const progress = useHosted && !hostedOriginals ? 'Loading the game files…' :
+    fresh ? 'Loading clubs…' : 'Opening your career…';
+  submit(fresh ? 'new' : 'load', progress, {'X-Onenil-Rules': $('rules').value}, packet);
 });
 
 async function openArchive(packet, source) {
