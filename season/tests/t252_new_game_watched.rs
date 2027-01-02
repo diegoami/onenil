@@ -105,6 +105,7 @@ fn the_managed_side_can_finish_after_its_keeper_is_sent_off() {
     struct Evidence {
         starting_keeper: bool,
         observed_outfield_injury: bool,
+        keeper_foul: bool,
         dismissed: bool,
         notice: bool,
         first_resumed: Option<(usize, u64)>,
@@ -132,6 +133,15 @@ fn the_managed_side_can_finish_after_its_keeper_is_sent_off() {
                     assert_eq!(mark["minute"], 59);
                     assert_eq!(mark["tick"], 652);
                     proof.observed_outfield_injury = true;
+                }
+                Moment::Seen(Seen::Mark(mark))
+                    if mark["kind"] == "keeper_foul"
+                        && mark["tick"] == 1062
+                        && mark["minute"] == 67 =>
+                {
+                    assert_eq!(mark["target"], 61);
+                    assert_eq!(mark["keeper_target"], true);
+                    proof.keeper_foul = true;
                 }
                 Moment::Seen(Seen::Event {
                     tick: 1062,
@@ -186,7 +196,7 @@ fn the_managed_side_can_finish_after_its_keeper_is_sent_off() {
     survey::close();
     let proof = evidence.lock().unwrap();
     assert!(proof.starting_keeper && proof.dismissed && proof.notice);
-    assert!(proof.observed_outfield_injury);
+    assert!(proof.observed_outfield_injury && proof.keeper_foul);
     assert_eq!(proof.first_resumed, Some((1062, 62)));
     assert_eq!(proof.result, Some([7, 0]));
     assert_eq!(report.week, 12);

@@ -155,3 +155,9 @@ keeper verified at the stop.
 cargo run --manifest-path season/Cargo.toml --release --locked --example newgame_sweep -- \
   /path/to/One-Nil96/ENGL-95.DAT /path/to/One-Nil96/1-0.EXE 1 4 15 --keeper-injuries
 ```
+
+
+The keeper sweep also counts native foul dispatches that include a keeper
+as either participant. This distinguishes matches that never reach a
+keeper injury opportunity from matches where the engine encounters a
+keeper in a foul and settles it without injuring the keeper.

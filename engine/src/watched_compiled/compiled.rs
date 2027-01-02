@@ -620,6 +620,28 @@ impl Cpu {
         Ok(())
     }
 
+    // [confirmed: F279 §5, F689 §3] The foul dispatcher can injure
+    // either participant. The keeper scene indices are 1 and 12.
+    fn see_keeper_foul(&self, return_ip: u16) -> Result<(), String> {
+        let ds = self.r[11];
+        let slots = [self.peek(ds, 0xD09F, 8)?, self.peek(ds, 0xD0A0, 8)?];
+        let [keeper_actor, keeper_target] = slots.map(|slot| matches!(slot, 1 | 12));
+        if keeper_actor || keeper_target {
+            let player = |slot| self.peek(ds, 0xCCEF + 25 * slot + 14, 16);
+            self.see(Seen::Mark(serde_json::json!({
+                "kind": "keeper_foul",
+                "tick": self.watch_tick,
+                "minute": self.peek(ds, 0xD0B2, 16)?,
+                "return_ip": return_ip,
+                "actor": player(slots[0])?,
+                "target": player(slots[1])?,
+                "keeper_actor": keeper_actor,
+                "keeper_target": keeper_target,
+            })));
+        }
+        Ok(())
+    }
+
     // [confirmed: 0AB9:6849, F689 §3] Match injury events are posted before
     // the player is taken off. Sample the live role from that player's row.
     fn see_injury_role(&self, player: u16, minute: u16) -> Result<(), String> {
@@ -859,6 +881,9 @@ impl Cpu {
             } else {
                 None
             };
+        if self.observer.is_some() && (caller, cs, ip) == (0x0AB9, 0x0AB9, 0x69B8) {
+            let _ = self.see_keeper_foul(ret);
+        }
         let extra_phase = match (self.observer.is_some(), caller, cs, ip, ret) {
             (true, 0x0AB9, 0x0AB9, 0xD5D6, 0x7EA7) => Some("ExtraFirst"),
             (true, 0x0AB9, 0x0AB9, 0xD5D6, 0x7ED2) => Some("ExtraSecond"),
